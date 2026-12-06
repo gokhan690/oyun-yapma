@@ -16,6 +16,9 @@ export function createHealthState(): HealthState {
   }
 }
 
+/** Stres/yaş kaynaklı sağlık düşüşü bu değerin altına inmez (ENG-02); hastalıklar inebilir. */
+export const HEALTH_STRESS_FLOOR = 20
+
 export function healthIncomePenalty(health: number): number {
   if (health <= 0) return 0.10
   if (health <= 20) return 0.75
@@ -49,6 +52,8 @@ export function dailyHealthDelta(
   if (stress >= 80) delta -= 0.5
   else if (stress >= 60) delta -= 0.2
   else if (stress >= 40) delta -= 0.05
+  // Düşük stres sağlığı yavaşça toparlar (ENG-02: eskiden geri dönüş yalnız spor/doktor/yemekle idi)
+  else if (stress < 30) delta += 0.15
 
   // Positive factors
   if (state.exerciseDaysActive > 0) delta += 0.3

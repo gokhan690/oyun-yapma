@@ -547,7 +547,10 @@ export const JOB_DAILY_STRESS_SCALE = 0.15
 
 /** Doğal günlük toparlanma: sabit + stresle orantılı (yüksek stres daha hızlı düşer). */
 export function dailyStressRecovery(stress: number): number {
-  return 1.5 + 0.05 * Math.max(0, stress)
+  const s = Math.max(0, stress)
+  // ENG-02: 80'in üstünde ek toparlanma (stres 90'da +3, 100'de +6) — bakım yapmayan oyuncu da
+  // sonunda dinlenir, stres 100'de kilitli kalmaz.
+  return 1.5 + 0.05 * s + (s > 80 ? (s - 80) * 0.3 : 0)
 }
 
 /**

@@ -514,7 +514,7 @@ export function lifestyleVehicleIncomeMult(ls: LifestyleState): number {
 }
 
 export function stressIncomePenalty(stress: number, burnoutDays: number): number {
-  if (burnoutDays >= 3) return 0.5
+  if (burnoutDays >= 3) return 0.75 // ENG-02: eskiden 0.5; üst sınır gevşetildi, bkz. WELLBEING_INCOME_FLOOR
   if (stress >= 80) return 0.75
   if (stress >= 60) return 0.88
   if (stress >= 40) return 0.96
@@ -555,7 +555,8 @@ export function dailyStressDelta(
   let delta = 0
 
   // Stres artışı
-  delta += Math.max(0, (activeBizCount - 5) * 0.4)
+  // ENG-02: firma ÇEŞİDİ başına stres günde en çok +3 (eskiden sınırsızdı; 18+ çeşitte denge ~90'a oturuyordu).
+  delta += Math.min(3, Math.max(0, (activeBizCount - 5) * 0.4))
   delta += illegalHeat * 0.08
 
   // Evcil hayvan azaltma
@@ -633,3 +634,9 @@ export function homeRoomName(r: HomeRoomDef): string {
 export function homeRoomBonus(r: HomeRoomDef): string {
   return requiredDomainText(`room_${r.id}_bonus`)
 }
+
+/** Tükenmişlik sayacı üst sınırı (ENG-02): sınırsız büyüyüp geri dönülmez hale gelmesin. */
+export const BURNOUT_DAYS_CAP = 10
+
+/** Stres + tükenmişlik + sağlık gelir cezalarının BİRLEŞİK alt sınırı (en çok %40 kayıp). */
+export const WELLBEING_INCOME_FLOOR = 0.6

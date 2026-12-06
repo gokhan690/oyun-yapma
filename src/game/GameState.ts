@@ -102,7 +102,7 @@ import {
   hasRaidInsurance,
   hasNode,
 } from './PrestigeTree'
-import { localDayKey, yesterdayLocalKey, calendarWeekKey } from './dateUtils'
+import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor } from './dateUtils'
 import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL } from './FirmLevels'
@@ -353,6 +353,8 @@ import {
   lifestyleRentalIncome,
   lifestyleVehicleIncomeMult,
   stressIncomePenalty,
+  BURNOUT_DAYS_CAP,
+  WELLBEING_INCOME_FLOOR,
   dailyStressDelta,
   residenceSellValue,
   vehicleSellValue,
@@ -393,6 +395,7 @@ import {
   createHealthState,
   dailyHealthDelta,
   healthIncomePenalty,
+  HEALTH_STRESS_FLOOR,
   type HealthState,
 } from './Health'
 import {
@@ -528,6 +531,8 @@ export interface SerializableState {
   prestigePoints: number
   lifetimePrestige: number
   lastSaveTime: number
+  /** Görülen en büyük cihaz saati (ENG-04): saat geri alınınca tarih anahtarları geriye gitmesin. */
+  wallClockHighWater?: number
   dailyLastClaim: string | null
   dailyStreak: number
   adIncomeBoostUntil: number
@@ -831,6 +836,10 @@ const CRIT_CHANCE = 0.1
 const CRIT_MULT = 5
 const BASE_CLICK = 6
 const BASE_OFFLINE_CAP_GAME_DAYS = 365
+/** Rastgele olay kaybının nakde oranı üst sınırı. */
+const RANDOM_LOSS_CASH_FRACTION = 0.4
+/** Offline ödül penceresi için asgari yokluk (ENG-04). */
+const OFFLINE_MIN_AWAY_MS = 10 * MS_PER_GAME_DAY
 const BASE_OFFLINE_CAP_MS = BASE_OFFLINE_CAP_GAME_DAYS * MS_PER_GAME_DAY
 const AD_BOOST_DURATION_MS = 5 * 60 * 1000
 const STREAK_MILESTONES = [7, 14, 30]
@@ -1220,6 +1229,7 @@ export class GameState {
         const passiveDays = currentPassiveGameDay - lastPassiveGameDay
         if (passiveDays > 0) {
           lastPassiveGameDay = currentPassiveGameDay
+          setClockFloor(Date.now()) // ENG-04: duvar saati yüksek-su işareti (oturum içi de ilerlesin)
           // Kariyer gün sıfırlaması — aksiyonlar tıklamaya gerek olmadan otomatik yenilensin.
           if (ensureCareerDay(this.career, currentPassiveGameDay)) {
             this.emit({ type: 'career_day_reset' })
@@ -1878,6 +1888,53 @@ export class GameState {
     return Math.pow(0.5, owed)
   }
 
+  /**
+   * Stres + tükenmişlik + kariyer stresi + sağlık gelir cezalarının BİRLEŞİK çarpanı (ENG-02).
+   * Dört ayrı ceza birbiriyle çarpılıp ×0.04'e kadar iniyordu; artık toplam kayıp en çok
+   * %40'tır (WELLBEING_INCOME_FLOOR) ve neden olduğu `wellbeingIncomeBreakdown()` ile okunur.
+   */
+  wellbeingIncomeFactor(): number {
+    const b = this.wellbeingIncomeBreakdown()
+    return b.combined
+  }
+
+  /**
+   * Salt-okunur: gelirin neden düştüğünü gösterir. Her kalem 1 = ceza yok, 0.9 = %10 kayıp.
+   * `combined` = alt sınırlanmış toplam çarpan; `raw` = sınırdan önceki ham çarpım; `floored` = sınır devrede mi.
+   * `worst` = en büyük kayıp kalemi ('stress' | 'burnout' | 'career' | 'health' | null) — UI "neden" satırı için.
+   */
+  wellbeingIncomeBreakdown(): {
+    stress: number
+    burnout: number
+    career: number
+    health: number
+    raw: number
+    combined: number
+    floored: boolean
+    worst: 'stress' | 'burnout' | 'career' | 'health' | null
+    stressLevel: number
+    burnoutDays: number
+    healthLevel: number
+  } {
+    const st = this.lifestyle.stress
+    const bd = this.lifestyle.burnoutDays
+    // stressIncomePenalty tükenmişlik (≥3 gün) ve yüksek stresi tek sayıda verir; ayrıştır.
+    const burnout = bd >= 3 ? stressIncomePenalty(0, bd) : 1
+    const stress = stressIncomePenalty(st, 0)
+    const career = 1 - careerStressPenalty(this.career.stress)
+    const health = healthIncomePenalty(this.health.health)
+    const stressPart = stressIncomePenalty(st, bd) // tükenmişlik ve yüksek stres tek kalemde (min)
+    const raw = stressPart * career * health
+    const combined = Math.max(WELLBEING_INCOME_FLOOR, raw)
+    const items = [['stress', stress], ['burnout', burnout], ['career', career], ['health', health]] as const
+    let worst: 'stress' | 'burnout' | 'career' | 'health' | null = null
+    let worstV = 0.999
+    for (const [k, v] of items) {
+      if (v < worstV) { worstV = v; worst = k }
+    }
+    return { stress, burnout, career, health, raw, combined, floored: raw < WELLBEING_INCOME_FLOOR, worst, stressLevel: st, burnoutDays: bd, healthLevel: this.health.health }
+  }
+
   globalMultiplier(): number {
     let mult = prestigeMultiplier(this.prestigePoints) * (1 + prestigeMultBonus(this.prestigeTree))
     mult *= Math.pow(1.15, this.ipoCount)
@@ -1915,10 +1972,9 @@ export class GameState {
       if (def.incomeMult) mult *= 1 + def.incomeMult
     }
     mult *= this.vipPassIncomeBonus()
-    mult *= stressIncomePenalty(this.lifestyle.stress, this.lifestyle.burnoutDays)
+    mult *= this.wellbeingIncomeFactor()
     mult *= lifestyleVehicleIncomeMult(this.lifestyle)
     mult *= this.marketSaturationPenalty()
-    mult *= healthIncomePenalty(this.health.health)
     if (this.annualFocusBonus === 'work' && gameDay(this.gameTimeMs) <= this.annualFocusBonusUntilDay) {
       mult *= 1.1
     }
@@ -1935,7 +1991,6 @@ export class GameState {
     const pathMax = Math.max(temiz, acımasız, gölge)
     if (pathMax >= 6) mult *= 1.05
     if (pathMax >= 12) mult *= 1.05
-    mult *= 1 - careerStressPenalty(this.career.stress)
     mult *= 1 + dynastyGenerationBonus(this.dynasty.generation)
     mult *= 1 + pazarlamaGlobalBonus(this.departments['pazarlama'] ?? 0)
     const softCap = Math.max(8, 8 + this.ipoCount * 4)
@@ -2657,15 +2712,22 @@ export class GameState {
    *  kredi, - ise gider olarak borç; her iki yön de deftere yazılır. */
   private applyEventMoneyDelta(delta: number, kind: string): void {
     if (delta > 0) this.creditMoney(delta, { source: 'life_event', countsAsEarned: false, metadata: { kind } })
-    else if (delta < 0) this.debitMoney(-delta, { source: 'life_event', metadata: { kind } })
+    else if (delta < 0) {
+      // COMFORT-21 / ENG-11: rastgele olay kaybı eldeki nakdin %40'ını geçmez (küçük oyuncu bir trafik
+      // cezasıyla sıfırlanmasın; sabit tutarlı olaylar nakdi aşıp sessizce kırpılmasın).
+      const capped = Math.min(-delta, Math.floor(Math.max(0, this.money) * RANDOM_LOSS_CASH_FRACTION))
+      if (capped > 0) this.debitMoney(capped, { source: 'life_event', metadata: { kind } })
+    }
   }
 
   /** AÇIK para çıkışı API'si — totalEarned'e dokunmaz, hareket olarak kaydeder. */
   debitMoney(amount: number, opts: { source: MoneySource; metadata?: Record<string, string | number> }): void {
     if (amount <= 0) return
+    // ENG-11: kasadan gerçekten çıkan tutarı deftere yaz (nakit yetmediğinde nominal tutar yazılıp geçmiş şişiyordu).
+    const deducted = Math.min(amount, Math.max(0, this.money))
     this.money = Math.max(0, this.money - amount)
     this.emit({ type: 'money_changed' })
-    this.recordMoneyTx(amount, 'debit', opts.source, false, opts.metadata)
+    if (deducted > 0) this.recordMoneyTx(deducted, 'debit', opts.source, false, opts.metadata)
   }
 
   private trackBaronPeak(): void {
@@ -3762,8 +3824,10 @@ export class GameState {
 
     if (!Number.isFinite(lastSaveTime) || awayMs <= 0) return 0
 
+    // ENG-04: 12 sn'lik (1 oyun günü) yokluk her yeniden yüklemede ödül penceresi açıyordu;
+    // asgari 2 dakika (10 oyun günü) yokluk gerekir.
     const elapsed = Math.min(awayMs, this.offlineCapMs())
-    const offlineWindowReached = elapsed >= MS_PER_GAME_DAY
+    const offlineWindowReached = elapsed >= OFFLINE_MIN_AWAY_MS
     const shouldPersistSettlement = offlineWindowReached
     this.discardComeback()
 
@@ -3813,11 +3877,10 @@ export class GameState {
     this.offlineRewardPresentedSettlementAt = null
 
     if (amount <= 0) return 0
+    // ENG-04: offline kazanç NAKİT olarak verilir ama totalEarned/IPO ilerlemesi/görev sayaçlarına
+    // yazılmaz (cihaz saati ileri alınarak tek talepte IPO çubuğu doldurulamasın).
     this.addMoneyRaw(amount)
-    this.totalEarned += amount
-    this.lifetimeTotalEarned += amount
-    this.sessionEarned += amount
-    this.recordMoneyTx(amount, 'credit', 'offline_reward', true, { settlementAt })
+    this.recordMoneyTx(amount, 'credit', 'offline_reward', false, { settlementAt })
     this.emit({ type: 'offline_earnings', amount })
     return amount
   }
@@ -5004,9 +5067,10 @@ export class GameState {
     const roomStressReduction = homeRoomDailyStressReduction(ls)
     this.addStress(delta - roomStressReduction)
     if (ls.stress >= 80) {
-      ls.burnoutDays += 1
+      ls.burnoutDays = Math.min(BURNOUT_DAYS_CAP, ls.burnoutDays + 1)
     } else {
-      ls.burnoutDays = Math.max(0, ls.burnoutDays - 1)
+      // ENG-02: tükenmişlik stres 80'in altına inince hızlı (2/gün) çözülür.
+      ls.burnoutDays = Math.max(0, ls.burnoutDays - 2)
     }
     if (day % 30 === 0 && day > 0) {
       const expense = lifestyleMonthlyExpense(ls)
@@ -5043,7 +5107,12 @@ export class GameState {
     const delta = dailyHealthDelta(age, this.lifestyle.stress, this.health)
     const gymBonus = hasHomeRoom(this.lifestyle, 'gym') ? 3 : 0
     const diseaseDmg = diseasesDailyDamage(this.diseases)
-    this.health.health = Math.max(0, Math.min(100, this.health.health + delta + gymBonus - diseaseDmg))
+    // ENG-02: stres/yaş kaynaklı düşüş sağlığı HEALTH_STRESS_FLOOR altına indirmez; yalnız hastalık indirir.
+    const natural = delta + gymBonus
+    const afterNatural = natural < 0
+      ? Math.max(Math.min(this.health.health, HEALTH_STRESS_FLOOR), this.health.health + natural)
+      : this.health.health + natural
+    this.health.health = Math.max(0, Math.min(100, afterNatural - diseaseDmg))
     if (this.health.exerciseDaysActive > 0) {
       this.health.exerciseDaysActive--
     }
@@ -5692,13 +5761,23 @@ export class GameState {
     this.emit({ type: 'dynasty_update', kind: 'child_parenting', name: child.name })
   }
 
+  /** Salt-okunur (TAPS2-08): çocukla vakit geçirilebilir mi? reason: 'unknown' | 'done_today' | 'max_happy' | null. */
+  childTimeStatus(childId: string): { canSpend: boolean; reason: 'unknown' | 'done_today' | 'max_happy' | null } {
+    const child = this.dynasty.children.find((c) => c.id === childId)
+    if (!child) return { canSpend: false, reason: 'unknown' }
+    if (child.lastTimeDay === gameDay(this.gameTimeMs)) return { canSpend: false, reason: 'done_today' }
+    if ((child.happiness ?? 60) >= 100) return { canSpend: false, reason: 'max_happy' }
+    return { canSpend: true, reason: null }
+  }
+
   spendTimeWithChild(childId: string): boolean {
-    const status = this.getDailyRoutineActions()
     const child = this.dynasty.children.find((c) => c.id === childId)
     if (!child) return false
+    // Günde çocuk başına bir kez ve mutluluk tavanındayken yok: eskiden sınırsız bedava stres rahatlamasıydı.
+    if (!this.childTimeStatus(childId).canSpend) return false
+    child.lastTimeDay = gameDay(this.gameTimeMs)
     child.happiness = Math.min(100, (child.happiness ?? 60) + 10)
     this.relieveStress(5)
-    void status
     this.emit({ type: 'dynasty_update', kind: 'child_time', name: child.name })
     return true
   }
@@ -6813,7 +6892,8 @@ export class GameState {
     if (!disaster) return
     this.lastDisasterGameDay = day
     const insured = this.insurance.business
-    const damage = disasterDamage(disaster.baseDamage, this.incomePerDay(), insured)
+    // ENG-11: zarar eldeki nakitle sınırlı; haber/olay gerçekten kesilen tutarı göstersin.
+    const damage = Math.min(disasterDamage(disaster.baseDamage, this.incomePerDay(), insured), Math.floor(Math.max(0, this.money)))
     if (damage > 0) {
       this.debitMoney(damage, { source: 'expense', metadata: { kind: 'disaster' } })
     }
@@ -7313,6 +7393,7 @@ export class GameState {
       prestigePoints: this.prestigePoints,
       lifetimePrestige: this.lifetimePrestige,
       lastSaveTime: Date.now(),
+      wallClockHighWater: (setClockFloor(Date.now()), getClockFloor()),
       dailyLastClaim: this.dailyLastClaim,
       dailyStreak: this.dailyStreak,
       adIncomeBoostUntil: this.adIncomeBoostUntil,
@@ -7906,6 +7987,10 @@ export class GameState {
     this.peakIncomePerDay = data.peakIncomePerDay ?? 0
     this.prestigeShopPurchased = data.prestigeShopPurchased ?? []
     this.lastSaveTime = data.lastSaveTime
+    // Gelecekteki (36 saatten ileri) high-water yanlış ayarlı saatten kalmadır: güvenme.
+    if (Number.isFinite(data.wallClockHighWater) && (data.wallClockHighWater as number) <= Date.now() + 36 * 3600_000) {
+      setClockFloor(data.wallClockHighWater as number)
+    }
     this.isNight = isGameNight(this.gameTimeMs)
     this.dailyPlan = sanitizeDailyPlanState(data.dailyPlan ?? null)
     this.pendingDecisions = data.pendingDecisions ?? []

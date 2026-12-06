@@ -212,6 +212,8 @@ export interface ChildRecord {
   riskLabel: string
   parentingStyle?: ParentingStyle
   happiness?: number
+  /** Bu çocukla son 'vakit geçir' günü (günde bir kez; TAPS2-08). */
+  lastTimeDay?: number
   career?: ChildCareer
   /** Eğitim yolu (10 yaş) */
   educationPath?: ChildEducationPath
