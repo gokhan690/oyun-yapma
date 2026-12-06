@@ -2529,6 +2529,15 @@ export interface Translations {
   ref_life_adopt_section_title: string
   ref_life_types_count_fmt: string
   ref_life_active_count_fmt: string
+  ref_life_move_in: string
+  ref_life_use_this: string
+  ref_life_switch_preview_fmt: string
+  ref_life_switch_preview_veh_fmt: string
+  ref_life_toast_moved_fmt: string
+  ref_life_gift_button: string
+  ref_life_gift_maxed: string
+  ref_life_gift_effect: string
+  ref_life_toast_gift_fmt: string
   ref_life_next_child: string
   ref_life_next_legacy: string
   ref_life_next_all_set: string
