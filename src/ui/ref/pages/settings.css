@@ -236,3 +236,14 @@
 .ref-reset-modal-cancel:active { filter: var(--r-pressed); }
 .ref-reset-modal-confirm:focus-visible,
 .ref-reset-modal-cancel:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+
+/* Nasıl oynanır / sözlük */
+.ref-settings-page .ref-help__sum { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.ref-settings-page .ref-help__intro,
+.ref-settings-page .ref-help__steps,
+.ref-settings-page .ref-help__terms { margin: var(--r-sp-2) 0 0; font-size: var(--r-fs-md); line-height: 1.45; color: var(--r-text2); }
+.ref-settings-page .ref-help__steps { padding-inline-start: var(--r-sp-5); }
+.ref-settings-page .ref-help__steps li { margin-bottom: var(--r-sp-2); }
+.ref-settings-page .ref-help__terms dt { margin-top: var(--r-sp-3); font-weight: 800; color: var(--r-text); }
+.ref-settings-page .ref-help__terms dd { margin: 2px 0 0; }
+.ref-reset-modal-overlay { z-index: 10050; }

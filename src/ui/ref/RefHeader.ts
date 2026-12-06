@@ -1,6 +1,6 @@
 import { assetUrl } from '../../utils/assetUrl'
 import { i18n } from '../../i18n'
-import { fmtMoney, formatSignedMoneyPerDay } from './refShared'
+import { fmtMoney, formatSignedMoneyPerDay, escapeHtml } from './refShared'
 
 export interface HeaderData {
   name: string
@@ -27,7 +27,7 @@ export class RefHeader {
   constructor(data: HeaderData) {
     const avatarInner = data.avatarAsset
       ? `<img src="${assetUrl(data.avatarAsset.startsWith('/') ? data.avatarAsset.slice(1) : data.avatarAsset)}" alt="" class="ref-avatar__img">`
-      : `<span style="font-size:28px">${data.avatarEmoji}</span>`
+      : `<span style="font-size:28px">${escapeHtml(data.avatarEmoji)}</span>`
 
     this.el = document.createElement('div')
     this.el.className = 'ref-header'
@@ -38,16 +38,16 @@ export class RefHeader {
             ${avatarInner}
           </div>
           <div class="ref-header__info">
-            <div class="ref-header__name">${data.name}</div>
-            <div class="ref-header__title">${data.title}</div>
+            <div class="ref-header__name">${escapeHtml(data.name)}</div>
+            <div class="ref-header__title">${escapeHtml(data.title)}</div>
             <div class="ref-header__meta" hidden>
-              <span class="ref-header__meta-item">👤 ${data.age}</span>
-              <span class="ref-header__meta-item">📍 ${data.city}</span>
+              <span class="ref-header__meta-item">👤 ${escapeHtml(data.age)}</span>
+              <span class="ref-header__meta-item">📍 ${escapeHtml(data.city)}</span>
             </div>
           </div>
           ${data.onProfile ? '<span class="ref-header__profile-chevron">›</span>' : ''}
         </div>
-        <div class="ref-hdr-cash" role="status" aria-label="${i18n.t('ref_dash_cash_label')}">
+        <div class="ref-hdr-cash" role="status" aria-label="${i18n.t('ref_dash_cash_label')}" title="${i18n.t('ref_hdr_income_day')}">
           <span class="ref-hdr-cash__val">${fmtMoney(0)}</span>
           <span class="ref-hdr-cash__inc"></span>
         </div>
@@ -138,7 +138,9 @@ export class RefHeader {
     if (this.cashTarget === target) return
     const prev = this.cashShown
     this.cashTarget = target
-    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // COMFORT-10: hem işletim sistemi hem oyun içi "Azaltılmış Hareket" sayacı atlar.
+    const reduce = document.documentElement.classList.contains('reduced-motion')
+      || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     const delta = target - prev
     const significant = Math.abs(delta) >= Math.max(1, Math.abs(prev) * 0.02)
     if (this.cashRaf) { cancelAnimationFrame(this.cashRaf); this.cashRaf = 0 }
@@ -170,6 +172,19 @@ export class RefHeader {
   }
 
   /**
+   * Günlük yerleşim sessiz geri bildirimi (eski "+₺X günlük gelir" toast'ının yerine):
+   * gelir satırı kısa süre vurgulanır, hiçbir şeyi örtmez. Hareket yok, yalnız renk geçişi.
+   */
+  pulseIncome(): void {
+    const incEl = this.cashIncEl ?? (this.cashIncEl = this.el.querySelector<HTMLElement>('.ref-hdr-cash__inc')!)
+    incEl.classList.remove('is-day')
+    void incEl.offsetWidth
+    incEl.classList.add('is-day')
+    if (this.incPulseTimer) window.clearTimeout(this.incPulseTimer)
+    this.incPulseTimer = window.setTimeout(() => { incEl.classList.remove('is-day'); this.incPulseTimer = 0 }, 900)
+  }
+
+  /**
    * Sayfa başlığı: ana sekmelerde gizli (alt nav'daki aktif sekme nerede olunduğunu söyler);
    * Profil/Başarımlar/Bildirimler/Ayarlar gibi yardımcı ekranlarda ince başlık satırı olarak görünür.
    */
@@ -178,10 +193,13 @@ export class RefHeader {
     if (existing) existing.remove()
     const row = document.createElement('div')
     row.className = 'ref-page-title'
-    row.innerHTML = `
-      <span class="ref-page-title__deco">${deco}</span>
-      <span class="ref-page-title__text">${title}</span>
-    `
+    const decoEl = document.createElement('span')
+    decoEl.className = 'ref-page-title__deco'
+    decoEl.textContent = deco
+    const textEl = document.createElement('span')
+    textEl.className = 'ref-page-title__text'
+    textEl.textContent = title
+    row.append(decoEl, textEl)
     this.el.appendChild(row)
   }
 
@@ -189,6 +207,7 @@ export class RefHeader {
   destroy(): void {
     if (this.cashRaf) cancelAnimationFrame(this.cashRaf)
     if (this.cashFlashTimer) window.clearTimeout(this.cashFlashTimer)
+    if (this.incPulseTimer) window.clearTimeout(this.incPulseTimer)
     this.cashRaf = 0
     this.cashFlashTimer = 0
   }
@@ -200,5 +219,6 @@ export class RefHeader {
   private cashInit = false
   private cashRaf = 0
   private cashFlashTimer = 0
+  private incPulseTimer = 0
   private lastInc = Number.NaN
 }

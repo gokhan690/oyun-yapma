@@ -31,6 +31,11 @@ const SAVE_KEY_V1 = 'para_tuzagi_save_v1'
 const OBFUSCATION_KEY = 'PT2026x'
 const CURRENT_VERSION = 10
 const MAX_SAVE_BYTES = 4_000_000
+const STAMP_KEY = 'ii_save_stamp'
+
+function readStamp(): string | null {
+  try { return localStorage.getItem(STAMP_KEY) } catch { return null }
+}
 
 interface SaveEnvelope {
   payload: string
@@ -57,12 +62,49 @@ export class SaveManager {
   private saveEnabled = true
   private boundBeforeUnload: (() => void) | null = null
   private boundVisibilityChange: (() => void) | null = null
+  /** SHELL-10: çok sekme koruması. Her yazım küçük bir damga anahtarına (tabId:n) işlenir. */
+  private readonly tabId = Math.random().toString(36).slice(2, 10)
+  private writeSeq = 0
+  private knownStamp: string | null = readStamp()
+  private conflict = false
+  private conflictCb: (() => void) | null = null
+  private boundStorage: ((e: StorageEvent) => void) | null = null
+
+  /** Başka sekme aynı kaydı değiştirince çağrılır (bu sekme artık kaydetmez). */
+  onConflict(cb: () => void): void {
+    this.conflictCb = cb
+    if (!this.boundStorage) {
+      this.boundStorage = (e: StorageEvent) => {
+        if (e.key === STAMP_KEY && e.newValue !== this.knownStamp) this.raiseConflict()
+      }
+      window.addEventListener('storage', this.boundStorage)
+    }
+  }
+
+  hasConflict(): boolean { return this.conflict }
+
+  private raiseConflict(): void {
+    if (this.conflict) return
+    this.conflict = true
+    this.stopAutoSave()
+    this.conflictCb?.()
+  }
+
+  /** "Burada devam et": bu sekmeyi kaydın sahibi yap (diğer sekme dondurulur). */
+  takeOver(state: GameState): void {
+    this.conflict = false
+    this.knownStamp = readStamp()
+    this.save(state)
+  }
 
   save(state: GameState): void {
-    if (!this.saveEnabled) return
+    if (!this.saveEnabled || this.conflict) return
+    if (readStamp() !== this.knownStamp) { this.raiseConflict(); return }
     const data = state.toJSON()
     data.lastSaveTime = Date.now()
     this.writeSave(data, CURRENT_VERSION, SAVE_KEY_V10)
+    const stamp = `${this.tabId}:${++this.writeSeq}`
+    try { localStorage.setItem(STAMP_KEY, stamp); this.knownStamp = stamp } catch { /* noop */ }
   }
 
   /** Yükleme başarısızken boş kaydın üzerine yazmayı engelle */
@@ -101,6 +143,7 @@ export class SaveManager {
   }
 
   load(state: GameState): LoadResult {
+    this.knownStamp = readStamp()
     const v10 = this.tryLoadEnvelope(state, SAVE_KEY_V10, CURRENT_VERSION, true)
     if (v10.ok) return { ...v10, source: 'v10' }
 
@@ -184,6 +227,8 @@ export class SaveManager {
     localStorage.removeItem(SAVE_KEY_V2)
     localStorage.removeItem(SAVE_KEY_V1)
     localStorage.removeItem('baron_setup_done')
+    try { localStorage.removeItem(STAMP_KEY) } catch { /* noop */ }
+    this.knownStamp = null
   }
 
   startAutoSave(state: GameState, intervalMs = 15_000): void {

@@ -1,5 +1,4 @@
 import { assetUrl } from '../../utils/assetUrl'
-import { formatMoney } from '../../game/Economy'
 import { i18n } from '../../i18n'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
@@ -7,20 +6,57 @@ export function ua(p: string): string {
   return assetUrl(p.startsWith('/') ? p.slice(1) : p)
 }
 
+/** Büyük sayı birimleri (1e3 adımlarla): K, M, B, T, Qa (1e15), Qi (1e18), Sx, Sp, Oc, No, Dc. */
+const MONEY_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'] as const
+
 /**
- * ₺ kısaltmalı para formatı.
- * TEK KAYNAK: eski oyunun formatMoney'sini birebir kullanır; RefApp'te görünen
- * tüm para değerleri eski UI/ShopPanel ile aynı sayıyı (aynı ondalık/kısaltma)
- * gösterir. Sadece başına ₺ önekini ekler.
+ * Kısa para metni (₺ öneksiz, işaretsiz). Normal değerlerde eski formatMoney ile aynı
+ * (<10 → 1 ondalık, <1000 → tam sayı, K/M için 10'un altında 1 ondalık yoksa 0, B ve üstü 1 ondalık);
+ * fark yalnız sınırlarda: önce YUVARLA, sonra birimi seç (999.999 → 1.0M, 9.9999K → 10K) ve
+ * ₺1T üstü için Qa/Qi/Sx… birimleri var (eskiden "₺1000.0T" / "₺2500000.0T"). 0 → "0" ("0.0" değil).
  */
-export function fmtMoney(n: number): string {
-  const neg = n < 0 ? '-' : ''
-  return `${neg}₺${formatMoney(Math.abs(n))}`
+export function compactMoney(value: number): string {
+  if (!Number.isFinite(value)) return value > 0 ? '∞' : '0'
+  const v = Math.max(0, value)
+  if (v < 1000) {
+    if (v < 9.95) return v < 0.05 ? '0' : v.toFixed(1)
+    return String(Math.floor(v < 10 ? 10 : v))
+  }
+  let unit = 1
+  while (unit < MONEY_UNITS.length - 1 && v >= Math.pow(1000, unit + 1)) unit++
+  for (;;) {
+    const scaled = v / Math.pow(1000, unit)
+    // K/M: 10'un altında 1 ondalık, üstünde tam sayı. B ve üstü: hep 1 ondalık.
+    let text = unit <= 2 && scaled >= 10 ? scaled.toFixed(0) : scaled.toFixed(1)
+    if (unit <= 2 && scaled < 10 && Number(text) >= 10) text = scaled.toFixed(0)
+    if (Number(text) >= 1000) {
+      if (unit < MONEY_UNITS.length - 1) { unit++; continue }
+      return v.toExponential(1).replace('e+', 'e')
+    }
+    return `${text}${MONEY_UNITS[unit]}`
+  }
 }
 
-/** Tam sayı tutarlarda gereksiz `.0` göstermez (ör. ₺1.0 → ₺1, ₺3.0K → ₺3K). */
+/**
+ * ₺ kısaltmalı para formatı (RefApp'in tüm sayfaları bunu kullanır). Normal değerlerde eski
+ * oyunun formatMoney'siyle aynı çıktı; sınırlar ve ₺1T üstü düzeltildi — bkz. compactMoney.
+ */
+export function fmtMoney(n: number): string {
+  const body = compactMoney(Math.abs(n))
+  const neg = n < 0 && body !== '0' ? '-' : ''
+  return `${neg}₺${body}`
+}
+
+/** Tam sayı tutarlarda gereksiz `.0` göstermez (ör. ₺1.0 → ₺1, ₺3.0K → ₺3K, ₺1.0Qa → ₺1Qa). */
 export function fmtMoneyTrim(n: number): string {
-  return fmtMoney(n).replace(/\.0(?=[KMBT]?$)/, '')
+  return fmtMoney(n).replace(/\.0(?=(?:[KMBT]|Qa|Qi|Sx|Sp|Oc|No|Dc)?$)/, '')
+}
+
+/** Oyuncu/dış kaynaklı metni innerHTML'e güvenle gömmek için kaçış (SHELL-16). */
+export function escapeHtml(s: unknown): string {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => (
+    c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
+  ))
 }
 
 /**
@@ -46,20 +82,85 @@ export function starsHtml(count: number, max = 5): string {
 /** Kısa süreli bildirim (satın alma başarı/başarısızlık geri bildirimi). */
 let refToastEl: HTMLElement | null = null
 let refToastTimer: number | null = null
-export function refToast(message: string, kind: 'ok' | 'err' = 'ok'): void {
+let refToastGapTimer: number | null = null
+interface QueuedToast { message: string; kind: 'ok' | 'err' }
+const refToastQueue: QueuedToast[] = []
+let refToastCurrent: QueuedToast | null = null
+const TOAST_MAX_QUEUE = 4
+const TOAST_GAP_MS = 160
+
+/** Okuma süresi: mesaj uzunluğuna göre 2.4–5 sn; hata mesajı biraz daha uzun kalır. */
+function toastDuration(t: QueuedToast): number {
+  const base = 1900 + t.message.length * 42
+  return Math.min(5000, Math.max(2400, t.kind === 'err' ? base + 600 : base))
+}
+
+function toastEl(): HTMLElement {
   if (!refToastEl) {
     refToastEl = document.createElement('div')
     refToastEl.className = 'ref-toast'
+    refToastEl.setAttribute('role', 'status')
+    refToastEl.setAttribute('aria-live', 'polite')
     document.body.appendChild(refToastEl)
   }
-  refToastEl.textContent = message
-  refToastEl.classList.remove('ok', 'err', 'show')
-  void refToastEl.offsetWidth   // reflow → animasyon yeniden tetiklensin
-  refToastEl.classList.add(kind, 'show')
+  return refToastEl
+}
+
+function showToastNow(t: QueuedToast): void {
+  const el = toastEl()
+  refToastCurrent = t
+  el.textContent = t.message
+  el.setAttribute('role', t.kind === 'err' ? 'alert' : 'status')
+  el.classList.remove('ok', 'err', 'show')
+  void el.offsetWidth   // reflow → geçiş yeniden tetiklensin
+  el.classList.add(t.kind, 'show')
   if (refToastTimer !== null) window.clearTimeout(refToastTimer)
-  refToastTimer = window.setTimeout(() => {
-    refToastEl?.classList.remove('show')
-  }, 1800)
+  refToastTimer = window.setTimeout(hideToast, toastDuration(t))
+}
+
+function hideToast(): void {
+  refToastTimer = null
+  refToastEl?.classList.remove('show')
+  refToastCurrent = null
+  if (refToastGapTimer !== null) window.clearTimeout(refToastGapTimer)
+  refToastGapTimer = window.setTimeout(() => {
+    refToastGapTimer = null
+    const next = refToastQueue.shift()
+    if (next) showToastNow(next)
+  }, TOAST_GAP_MS)
+}
+
+/**
+ * Kısa süreli bildirim. TEK toast öğesi, ama SIRALI: yeni mesaj eskisini ezmez, sıraya girer
+ * (aynı mesaj art arda gelirse tekrar edilmez; sıra en çok 4). Hata ('err') beklemez: gösterilen
+ * 'ok' mesajının yerine hemen geçer, böylece geri bildirim gecikmez. Süre metin uzunluğuna göre.
+ */
+export function refToast(message: string, kind: 'ok' | 'err' = 'ok'): void {
+  if (!message) return
+  const t: QueuedToast = { message, kind }
+  if (refToastCurrent && refToastCurrent.message === message && refToastCurrent.kind === kind) {
+    // Aynı mesaj ekrandayken tekrar: süreyi uzat, yeniden çizme/sıralama yok.
+    if (refToastTimer !== null) window.clearTimeout(refToastTimer)
+    refToastTimer = window.setTimeout(hideToast, toastDuration(t))
+    return
+  }
+  if (kind === 'err') {
+    // Hata hemen görünür; bekleyen 'ok' mesajlarından önce gelir.
+    if (refToastGapTimer !== null) { window.clearTimeout(refToastGapTimer); refToastGapTimer = null }
+    showToastNow(t)
+    return
+  }
+  const last = refToastQueue[refToastQueue.length - 1]
+  if (last && last.message === message && last.kind === kind) return
+  if (!refToastCurrent && refToastGapTimer === null && refToastQueue.length === 0) {
+    showToastNow(t)
+    return
+  }
+  refToastQueue.push(t)
+  while (refToastQueue.length > TOAST_MAX_QUEUE) {
+    const i = refToastQueue.findIndex((q) => q.kind === 'ok')
+    refToastQueue.splice(i < 0 ? 0 : i, 1)
+  }
 }
 
 /**
