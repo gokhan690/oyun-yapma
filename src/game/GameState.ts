@@ -1823,7 +1823,7 @@ export class GameState {
     if (now - this.lastAutoBuyTick < cooldown) return
     this.lastAutoBuyTick = now
     for (const p of PRODUCERS) {
-      if (!this.managerAutoBuy[p.id] || !hasManager(this.managers, p.id)) continue
+      if (!this.managerAutoBuy[p.id] || !this.canAutoBuyFirm(p.id)) continue
       if (!isProducerUnlocked(p, this.totalEarned, this.forcedUnlocks, this.ipoCount)) continue
       if (this.buyProducer(p.id, 1)) {
         this.emit({ type: 'auto_buy', producerId: p.id })
@@ -3511,8 +3511,13 @@ export class GameState {
     return true
   }
 
+  /** Otomatik alım bu firmada açılabilir mi? Eski genel yönetici VEYA firmaya atanmış isimli menajer (ENG2-02). */
+  canAutoBuyFirm(producerId: string): boolean {
+    return hasManager(this.managers, producerId) || this.firmManagerAssignments[producerId] !== undefined
+  }
+
   toggleManagerAutoBuy(producerId: string): void {
-    if (!hasManager(this.managers, producerId)) return
+    if (!this.canAutoBuyFirm(producerId)) return
     this.managerAutoBuy[producerId] = !this.managerAutoBuy[producerId]
     if (this.managerAutoBuy[producerId]) {
       this.updateMissionProgress('autobuy_enable', 1)
@@ -3520,7 +3525,7 @@ export class GameState {
   }
 
   managerAutoBuyCount(): number {
-    return Object.values(this.managerAutoBuy).filter(Boolean).length
+    return Object.entries(this.managerAutoBuy).filter(([id, on]) => on && this.canAutoBuyFirm(id)).length
   }
 
   setActiveStockTicker(id: string): void {
@@ -6696,7 +6701,6 @@ export class GameState {
     this.firmManagerAssignments[producerId] = managerId
     // TAPS1-01: isimli atama günlük plan görevini ve manager bekleyen görevleri tamamlar.
     this.recordDailyEvent('manager_hired')
-    this.updateMissionProgress('autobuy_enable', 1) // 'yönetici/otomasyon' görevi: isimli atama da sayılır (generic UI yok)
     this.emit({ type: 'money_changed' })
     this.emit({ type: 'purchase' })
     return { ok: true, reason: 'ok' }
@@ -6706,6 +6710,7 @@ export class GameState {
   unassignFirmManager(producerId: string): boolean {
     if (!this.firmManagerAssignments[producerId]) return false
     delete this.firmManagerAssignments[producerId]
+    if (!hasManager(this.managers, producerId)) this.managerAutoBuy[producerId] = false // menajersiz firmada auto-buy kalmaz
     this.emit({ type: 'money_changed' })
     this.emit({ type: 'purchase' })
     return true
@@ -7099,7 +7104,7 @@ export class GameState {
         prestigeTreeCount: ownedNodeCount(this.prestigeTree),
         stockTickerCount: ownedTickerCount(this.stock),
         nightEarnings: this.nightEarningsSession,
-        managerAutoBuyCount: this.managerAutoBuyCount() + Object.keys(this.firmManagerAssignments).length, // ENG-07: isimli atamalar da otomasyon sayılır
+        managerAutoBuyCount: Object.entries(this.managerAutoBuy).filter(([id, on]) => on && this.canAutoBuyFirm(id)).length, // ENG2-02: gerçek açık auto-buy sayısı
         dailyStreak: this.dailyStreak,
         comebackClaimed: this.comebackClaimed,
         heatSurvived: this.heatSurvived,
