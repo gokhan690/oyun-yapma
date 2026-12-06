@@ -1,0 +1,103 @@
+/* comfort — göz yorgunluğu / okunabilirlik: sayfalar ARASI geçersiz kılmalar.
+   Bu dosya themeApply.ts üzerinden yüklenir → pakette ref-ui.css ve sayfa CSS'inden ÖNCE gelir;
+   bu yüzden her kural `html:root` ön ekiyle özgüllük kazanır ((0,1,1) ekler: eşit/alt özgüllüklü her sayfa kuralını ezer).
+   Renkler yalnız tokenlarla verilir (ref-ui.css :root → --r-fill*, --r-*-text). Sayfa sahipleri aşağıdaki
+   "ÜRETİLEN" listedeki kuralları kendi CSS'lerinde token'a geçirdiğinde ilgili satır silinebilir. */
+
+/* ── Hareket: sistem VEYA oyun içi "Azaltılmış Hareket" (html.reduced-motion) ─────────────────────
+   styles.css yalnız süreyi 0.01ms yapıyordu: sonsuz animasyonlar saniyede ~100 000 kez yeniden başlıyordu. */
+@media (prefers-reduced-motion: reduce) {
+  html:root *, html:root *::before, html:root *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  html:root .ref-timebar__dot,
+  html:root .ref-opps__chip--pulse { animation: none !important; }
+}
+html.reduced-motion:root *, html.reduced-motion:root *::before, html.reduced-motion:root *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+html.reduced-motion:root .ref-timebar__dot,
+html.reduced-motion:root .ref-opps__chip--pulse { animation: none !important; }
+
+/* ── Okunabilirlik: çok satırlı metinde satır aralığı ≥ 1.3 ─────────────────────────────────── */
+html:root .ref-shell { line-height: var(--r-lh-text); }
+
+/* ═══ Açık tema (yalnız açık/varsayılan/theme-light) — token ile çözülemeyen yerler ═══
+   Önek: :is(html.theme-light, html:not([class*="theme-"])) = açık tema. Koyu temalar themes.css'teki kendi kurallarını kullanır. */
+
+/* ÜRETİLEN-1 (COMFORT-04/06): zaman çubuğu "durdu" hapı — kırmızı metin kırmızı %14 zeminde 4.4:1 idi → daha açık zemin */
+:is(html.theme-light, html:not([class*="theme-"])) .ref-timebar__status.paused,
+:is(html.theme-light, html:not([class*="theme-"])) .ref-timebar--stopped .ref-timebar__status {
+  background: color-mix(in srgb, var(--r-danger) 5%, var(--r-card-soft));
+}
+/* ÜRETİLEN-2: hero rozetleri — beyaz %18-20 örtü teal dolguyu açıp beyaz metni 4.3:1'e düşürüyordu */
+:is(html.theme-light, html:not([class*="theme-"])) .ref-dash-page .ref-dash-hero__chip:not(.ref-dash-hero__chip--income),
+:is(html.theme-light, html:not([class*="theme-"])) .ref-detail .ref-detail-net__growth {
+  background: color-mix(in srgb, var(--r-on-dark) 10%, transparent);
+}
+/* ÜRETİLEN-3: ödül al (altın) düğmeleri — koyu altın uca lacivert metin 4:1 idi → açık altın gradyan (beach teması ile aynı) */
+:is(html.theme-light, html:not([class*="theme-"])) .ref-daily-btn--claim,
+:is(html.theme-light, html:not([class*="theme-"])) .ref-dash-page .ref-daily-btn--claim {
+  background: linear-gradient(180deg, var(--r-gold-lt), var(--r-gold));
+  color: var(--r-text);
+}
+/* ÜRETİLEN-4: yıldızlar — dolu = koyu altın (metin tonu), boş = soluk ama görünür */
+:is(html.theme-light, html:not([class*="theme-"])) .ref-detail .ref-stars .on,
+:is(html.theme-light, html:not([class*="theme-"])) .ref-life-page .ref-dynasty-stars .on { color: var(--r-gold-dk); }
+:is(html.theme-light, html:not([class*="theme-"])) .ref-detail .ref-stars .off,
+:is(html.theme-light, html:not([class*="theme-"])) .ref-life-page .ref-dynasty-stars .off { color: var(--r-muted); }
+/* ÜRETİLEN-5 (COMFORT-06): kilitli/pasif düğmeler — metin "ne kadar lazım" cevabıdır → yarı saydam dolgu yerine okunur düz yüzey (tüm temalar) */
+html:root:root .ref-world-btn:disabled,
+html:root:root .ref-trade-qty-btn:disabled,
+html:root:root .ref-ipo-confirm-btn:disabled,
+html:root:root .ref-disease-treat-btn:disabled,
+html:root:root .mk-act:disabled,
+html:root:root .ref-emp-buy[disabled],
+html:root:root .ref-city-mgmt-btn--off,
+html:root:root .ref-opps__btn--primary:disabled {
+  opacity: 1; background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none;
+}
+
+/* ÜRETİLEN-6 (COMFORT-06): kilitli kartlar — opacity .6-.72 "🔒 ₺5.0K kazanınca" (açılış koşulu) metnini 2.7:1'e düşürüyordu.
+   Pasif görünüm gri emoji + kesikli çerçeve + 🔒 ile sürer; metin tam kontrastta kalır. */
+html:root .ref-prod-card.locked,
+html:root .ref-empire-card.locked,
+html:root .ref-city-card.locked,
+html:root .ref-rank-row.locked,
+html:root .ref-ach-card.locked { opacity: 1; }
+
+/* ÜRETİLEN-7: bölüm başlığı yanındaki bağlantı metni gökyüzü üstünde (teal-dk sky-mid üstünde 4.07:1 idi) */
+html:root .ref-sec-action { color: var(--r-on-sky-muted); }
+
+/* ÜRETİLEN-8 (COMFORT-07): background:var(--r-text) + beyaz metin — koyu temada --r-text krem olduğundan 1.15:1.
+   Aynı görünüm açık temada (--r-fill-ink = --r-text), koyu temada koyu yüzey. career.css:246/533, market.css:274 */
+html:root .ref-career-page .ref-career-job-card__button,
+html:root .ref-career-page .ref-cj-cta2 { background: var(--r-fill-ink); }
+html:root .ref-market-page .mk-act.sell { background: var(--r-fill-ink); }
+
+/* ÜRETİLEN-9: teal-lt çip/kutu üstünde soluk metin (muted 3.8:1) */
+html:root .ref-life-page .life-row__why { color: var(--r-text2); }
+
+/* ═══ 12px taban sonrası sığdırma + çok satırlı metin satır aralığı ≥1.3 (COMFORT-05) — yerleşim nötr araçlar ═══ */
+html:root .ref-life-page .life-chip { column-gap: var(--r-sp-1); padding-inline: var(--r-sp-1); }
+html:root .ref-life-page .life-chip__ico { font-size: var(--r-fs-lg); }
+html:root .ref-life-page .life-chip__lab { overflow-wrap: anywhere; letter-spacing: -0.01em; }
+html:root .ref-life-page .life-chip__lab,
+html:root .ref-prod-name__txt,
+html:root .ref-prod-btn__top,
+html:root .ref-prod-lvl-inline,
+html:root .ref-best-buy__what { line-height: 1.3; }
+
+/* ÜRETİLEN-10 (koyu tema): vurgu metni tonu dolgu üstünde / tonlu kart üstünde okunmuyordu */
+html:root .ref-city-mgmt-btn:not(.ref-city-mgmt-btn--off) { color: var(--r-on-dark); }
+html:root .ref-career-page .ref-career-job-card__path { color: var(--r-text2); }
