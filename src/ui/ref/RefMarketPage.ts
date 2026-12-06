@@ -11,6 +11,7 @@ import {
   STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker,
 } from '../../game/StockMarket'
 import {
+  interestTickCountdownMs,
   depositRate, bondRate, loanRate,
   perTickDepositRate, perTickBondRate, perTickLoanRate,
 } from '../../game/FinanceBank'
@@ -147,6 +148,15 @@ export class RefMarketPage implements RefPage {
     this.closeTradePanel()
   }
 
+  /** Kabuk `ref-nav` {sub} ile çağırır: 'stocks' | 'bank' | 'insurance'. Bilinmeyeni yok say. */
+  openSub(sub: string): void {
+    const id = sub === 'insurance' ? 'ins' : sub
+    if (!this.tabs || (id !== 'stocks' && id !== 'bank' && id !== 'ins')) return
+    this.tabs.setActive(id)
+    this.el.closest<HTMLElement>('.ref-body')?.scrollTo?.(0, 0)
+    if (this.state) this.refresh(this.state)
+  }
+
   onShow(): void { if (this.state) this.refresh(this.state) }
 
   // ── Gerçek veri (GameState borsa/banka/IPO sistemleri) ───────────────
@@ -227,7 +237,6 @@ export class RefMarketPage implements RefPage {
     const portfolio = Math.round(portfolioValue(s.stock))
     const loan = Math.round(s.bank.loan)
     return [
-      { icon: '💵', label: i18n.t('ref_market_kpi_cash'),      value: fmtMoney(Math.round(s.money)), sub: i18n.t('ref_market_kpi_liquid_sub'), subDir: 'muted' },
       { icon: '💼', label: i18n.t('ref_market_kpi_portfolio'), value: fmtMoney(portfolio), sub: i18n.t('ref_market_kpi_shares_sub'), subDir: portfolio > 0 ? 'up' : 'muted' },
       { icon: '💎', label: i18n.t('ref_market_kpi_net_worth'), value: fmtMoney(Math.round(s.financeNetWorth())), sub: i18n.t('ref_market_kpi_total_sub'), subDir: 'muted' },
       { icon: '🏦', label: i18n.t('ref_market_kpi_loan'),      value: loan > 0 ? fmtMoney(loan) : i18n.t('ref_market_kpi_no_loan'), sub: i18n.t('ref_market_kpi_credit_sub'), subDir: loan > 0 ? 'down' : 'muted' },
@@ -263,7 +272,13 @@ export class RefMarketPage implements RefPage {
     this.renderCountdown(s)
   }
 
+  private intCountText(s: GameState): string {
+    return `⏱ ${fmt('ref_mk_next_interest_fmt', { sec: String(Math.ceil(interestTickCountdownMs(s.bank, performance.now()) / 1000)) })}`
+  }
+
   private renderCountdown(s: GameState): void {
+    const ic = this.bankGrid?.querySelector<HTMLElement>('.mk-int-count')
+    if (ic) { const t = this.intCountText(s); if (ic.textContent !== t) ic.textContent = t }
     if (!this.countEl) return
     const sec = this.secondsToNextTick(s)
     const txt = sec > 0 ? `⏱ ${fmt('ref_mk_next_update_fmt', { sec: String(sec) })}` : `⏱ ${i18n.t('ref_mk_updating')}`
@@ -492,6 +507,7 @@ export class RefMarketPage implements RefPage {
       <div class="mk-bank__top">
         <span>${i18n.t('ref_market_kpi_cash')}: <b>${m(s.money)}</b></span>
         <span>${i18n.t('ref_market_credit_score_label')}: <b>${Math.round(s.bank.creditScore)}</b></span>
+        <span class="mk-int-count">${this.intCountText(s)}</span>
       </div>
       ${order.map((c) => this.bankCardHtml(s, c)).join('')}
       <div class="mk-note">${i18n.t('ref_mk_interest_note')}</div>`
@@ -506,16 +522,22 @@ export class RefMarketPage implements RefPage {
   }
 
   private insSig(s: GameState): string {
-    return `${s.insurance.business}|${s.insurance.illegal}|${s.insurance.dynasty}|${this.insCostFor(s, 'business')}|${this.insCostFor(s, 'illegal')}|${this.insCostFor(s, 'dynasty')}|${Math.floor(s.money)}`
+    return `${s.insurance.business}|${s.insurance.illegal}|${s.insurance.dynasty}|${this.insCostFor(s, 'business')}|${this.insCostFor(s, 'illegal')}|${this.insCostFor(s, 'dynasty')}|${Math.floor(s.money)}|${s.heirlessDeathPenalty()}`
   }
 
   private insHtml(s: GameState): string {
     const totalBiz = Object.values(s.producers).reduce((a, b) => a + (b ?? 0), 0)
     const illegalOwned = PRODUCERS.some((p) => p.illegal && (s.producers[p.id] ?? 0) > 0)
+    // Motorun kendi hesabı: sigortalı / sigortasız mirasçısız ölüm cezası (anlık geri alınır, olay yok).
+    const flag = s.insurance.dynasty
+    s.insurance.dynasty = true; const insured = s.heirlessDeathPenalty()
+    s.insurance.dynasty = false; const uninsured = s.heirlessDeathPenalty()
+    s.insurance.dynasty = flag
+    const dyn = { insured, uninsured }
     const defs: { kind: keyof InsuranceState; ico: string; name: string; prot: string }[] = [
       { kind: 'business', ico: '🏢', name: i18n.t('ref_market_insurance_business'), prot: i18n.t('ref_mk_ins_protects_business') },
       { kind: 'illegal',  ico: '🕶️', name: i18n.t('ref_market_insurance_illegal'),  prot: i18n.t('ref_mk_ins_protects_illegal') },
-      { kind: 'dynasty',  ico: '👨‍👩‍👧', name: i18n.t('ref_market_insurance_dynasty'),  prot: i18n.t('ref_mk_ins_protects_dynasty') },
+      { kind: 'dynasty',  ico: '👨‍👩‍👧', name: i18n.t('ref_market_insurance_dynasty'),  prot: fmt('ref_mk_ins_protects_dynasty', { insured: m(dyn.insured), uninsured: m(dyn.uninsured) }) },
     ]
     return defs.map((d) => {
       const on = s.insurance[d.kind]
@@ -524,7 +546,7 @@ export class RefMarketPage implements RefPage {
       const pct = Number.isFinite(ratio) ? (ratio > 9.99 ? '>999%' : ratio < 0.01 ? '<1%' : `${Math.round(ratio * 100)}%`) : '—'
       let verdict: string
       let tone: 'good' | 'warn' | 'muted'
-      if (d.kind === 'dynasty') { verdict = i18n.t('ref_mk_ins_v_none'); tone = 'muted' }
+      if (d.kind === 'dynasty' && dyn.uninsured <= 0) { verdict = i18n.t('ref_mk_ins_v_none'); tone = 'muted' }
       else if (d.kind === 'business' && totalBiz === 0) { verdict = i18n.t('ref_mk_ins_v_no_firms'); tone = 'muted' }
       else if (d.kind === 'illegal' && !illegalOwned) { verdict = i18n.t('ref_mk_ins_v_no_illegal'); tone = 'muted' }
       else if (ratio > 0.5) { verdict = i18n.t('ref_mk_ins_v_pricey'); tone = 'warn' }
