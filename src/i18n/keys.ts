@@ -2532,6 +2532,77 @@ export interface Translations {
   ref_life_adopt_section_title: string
   ref_life_types_count_fmt: string
   ref_life_active_count_fmt: string
+  ref_life_kid_hint: string
+  ref_life_kid_succ_with_fmt: string
+  ref_life_kid_succ_none_fmt: string
+  ref_life_kid_succ_ins_on: string
+  ref_life_kid_succ_ins_off: string
+  ref_life_kid_ruler_tag: string
+  ref_life_kid_style_label: string
+  ref_life_kid_style_strict: string
+  ref_life_kid_style_free: string
+  ref_life_kid_style_strict_desc: string
+  ref_life_kid_style_free_desc: string
+  ref_life_kid_path_label: string
+  ref_life_kid_path_note_fmt: string
+  ref_life_kid_career_label: string
+  ref_life_kid_career_note: string
+  ref_life_kid_role_label: string
+  ref_life_kid_eff_edu_fmt: string
+  ref_life_kid_eff_passive_fmt: string
+  ref_life_kid_eff_research_fmt: string
+  ref_life_kid_eff_rep_fmt: string
+  ref_life_kid_eff_raid_fmt: string
+  ref_life_kid_eff_illegal_fmt: string
+  ref_life_kid_eff_heat_fmt: string
+  ref_life_kid_eff_none: string
+  ref_life_kid_if_chosen_fmt: string
+  ref_life_kid_current_fmt: string
+  ref_life_kid_not_set: string
+  ref_life_kid_set_toast_fmt: string
+  ref_life_kid_time_effect: string
+  ref_life_kid_time_done: string
+  ref_life_kid_time_full: string
+  ref_life_kid_time_fail: string
+  ref_life_kid_risk_low: string
+  ref_life_kid_risk_gambler: string
+  ref_life_kid_risk_illegal: string
+  ref_life_kid_risk_scandal: string
+  ref_life_kid_risk_note: string
+  ref_life_kid_crisis_tag: string
+  ref_life_kid_crisis_gambler: string
+  ref_life_kid_crisis_illegal: string
+  ref_life_kid_crisis_scandal: string
+  ref_life_kid_crisis_no_action: string
+  ref_life_kid_crisis_resolve_btn: string
+  ref_life_fr_title: string
+  ref_life_fr_hint: string
+  ref_life_fr_rel_label: string
+  ref_life_fr_time_btn: string
+  ref_life_fr_money_btn: string
+  ref_life_fr_time_done: string
+  ref_life_fr_full: string
+  ref_life_fr_time_effect: string
+  ref_life_fr_money_preview_fmt: string
+  ref_life_fr_toast_time_fmt: string
+  ref_life_fr_toast_money_fmt: string
+  ref_life_fr_perk_at_fmt: string
+  ref_life_fr_eff_income_fmt: string
+  ref_life_fr_eff_cost_fmt: string
+  ref_life_fr_eff_prestige_fmt: string
+  ref_life_fr_eff_stress_fmt: string
+  ref_life_fr_eff_rep_fmt: string
+  ref_life_fr_eff_none: string
+  ref_life_fr_next_fmt: string
+  ref_life_fr_none: string
+  ref_life_ls_already_active: string
+  ref_life_ls_vac_effect_fmt: string
+  ref_life_ls_travel_replace_fmt: string
+  ref_life_ls_travel_vac_fmt: string
+  ref_life_ls_effect_active_fmt: string
+  ref_life_ls_rest_word: string
+  ref_life_ls_bill_next_fmt: string
+  ref_life_ls_bill_short: string
   ref_life_move_in: string
   ref_life_use_this: string
   ref_life_switch_preview_fmt: string
