@@ -48,20 +48,20 @@
 .ref-firms-page .ref-main-tab:active { filter: var(--r-pressed); }
 .ref-firms-page .ref-main-tab:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 
-/* ── Kontrol paneli: adet / kademe / sıralama ────────────────────────── */
+/* ── Kontrol çubuğu: tek satır — adet seçici + "filtre ve sıralama" ─────── */
 .ref-firms-page .ref-firms-controls {
-  margin: var(--r-sp-3) var(--r-page-x) var(--r-sp-1);
-  padding: var(--r-sp-3) var(--r-card-pad);
-  background: var(--r-card-soft); border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg); box-shadow: var(--r-elev-1), var(--r-card-inset);
+  margin: var(--r-sp-2) var(--r-page-x) 0;
   display: flex; flex-direction: column; gap: var(--r-sp-2);
+}
+.ref-firms-page .ref-firms-ctrl-bar {
+  display: flex; align-items: stretch; gap: var(--r-sp-2);
 }
 .ref-firms-page .ref-buy-mode-row,
 .ref-firms-page .ref-tier-filter-row,
 .ref-firms-page .ref-sort-row {
   display: flex; align-items: center; gap: var(--r-sp-2); padding: 0; max-width: 100%;
 }
-.ref-firms-page .ref-buy-mode-lbl,
+.ref-firms-page .ref-buy-mode-row { flex: 0 0 auto; gap: var(--r-sp-1); }
 .ref-firms-page .ref-tier-lbl,
 .ref-firms-page .ref-sort-lbl {
   flex: 0 0 56px; width: 56px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -71,14 +71,14 @@
 .ref-firms-page .ref-buy-mode-btn,
 .ref-firms-page .ref-tier-btn,
 .ref-firms-page .ref-sort-btn {
-  min-height: 40px; padding: var(--r-sp-2) var(--r-sp-3);
+  min-height: 44px; padding: var(--r-sp-2) var(--r-sp-3);
   font-size: var(--r-fs-sm); font-weight: 800; line-height: 1.1; cursor: pointer;
   border-radius: var(--r-md); border: 1.5px solid var(--r-border);
   background: var(--r-surface); color: var(--r-text2);
   transition: background var(--r-dur) var(--r-ease), color var(--r-dur) var(--r-ease),
               border-color var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
-.ref-firms-page .ref-buy-mode-btn,
+.ref-firms-page .ref-buy-mode-btn { flex: 0 0 auto; min-width: 44px; padding: var(--r-sp-2); }
 .ref-firms-page .ref-tier-btn { flex: 1 1 0; min-width: 0; }
 .ref-firms-page .ref-sort-btn { flex: 0 0 auto; white-space: nowrap; }
 .ref-firms-page .ref-buy-mode-btn.active,
@@ -89,10 +89,40 @@
 }
 .ref-firms-page .ref-buy-mode-btn:active,
 .ref-firms-page .ref-tier-btn:active,
-.ref-firms-page .ref-sort-btn:active { filter: var(--r-pressed); }
+.ref-firms-page .ref-sort-btn:active,
+.ref-firms-page .ref-filter-toggle:active { filter: var(--r-pressed); }
 .ref-firms-page .ref-buy-mode-btn:focus-visible,
 .ref-firms-page .ref-tier-btn:focus-visible,
-.ref-firms-page .ref-sort-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-firms-page .ref-sort-btn:focus-visible,
+.ref-firms-page .ref-filter-toggle:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+
+.ref-firms-page .ref-filter-toggle {
+  flex: 1 1 0; min-width: 0; min-height: 44px; cursor: pointer;
+  display: flex; align-items: center; gap: var(--r-sp-2);
+  padding: var(--r-sp-1) var(--r-sp-3); text-align: start;
+  background: var(--r-card-soft); border: 1.5px solid var(--r-border-lt); border-radius: var(--r-md);
+  color: var(--r-text); box-shadow: var(--r-elev-1);
+}
+.ref-firms-page .ref-filter-toggle.open { border-color: var(--r-accent); }
+.ref-firms-page .ref-filter-ico { flex: 0 0 auto; font-size: var(--r-fs-lg); line-height: 1; }
+.ref-firms-page .ref-filter-txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.ref-firms-page .ref-filter-txt small {
+  font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ref-firms-page .ref-filter-txt b {
+  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ref-firms-page .ref-filter-caret { flex: 0 0 auto; color: var(--r-muted); transition: transform var(--r-dur) var(--r-ease); }
+.ref-firms-page .ref-filter-toggle.open .ref-filter-caret { transform: rotate(180deg); }
+.ref-firms-page .ref-filter-panel {
+  display: flex; flex-direction: column; gap: var(--r-sp-2);
+  padding: var(--r-sp-3); background: var(--r-card-soft);
+  border: 1px solid var(--r-border-lt); border-radius: var(--r-lg);
+  box-shadow: var(--r-elev-1), var(--r-card-inset);
+}
+.ref-firms-page .ref-filter-panel[hidden] { display: none; }
 .ref-firms-page .ref-sort-scroll {
   flex: 1 1 0; min-width: 0; display: flex; gap: var(--r-sp-2); overflow-x: auto;
   padding: 2px var(--r-sp-4) 2px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch;
@@ -100,34 +130,72 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
 
-/* ── Kilit bandı ─────────────────────────────────────────────────────── */
+/* ── Kilit bandı (kompakt) ───────────────────────────────────────────── */
 .ref-firms-page .ref-firms-lock-banner {
-  margin: var(--r-sp-3) var(--r-page-x) 0; padding: var(--r-card-pad);
+  margin: var(--r-sp-2) var(--r-page-x) 0; padding: var(--r-sp-3);
   background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd);
   border-radius: var(--r-lg); box-shadow: var(--r-elev-1), var(--r-card-inset);
+  display: flex; flex-direction: column; gap: var(--r-sp-2);
 }
-.ref-firms-page .ref-firms-lock-banner__title {
-  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text);
-}
+.ref-firms-page .ref-firms-lock-banner__row { display: flex; align-items: center; gap: var(--r-sp-3); }
+.ref-firms-page .ref-firms-lock-banner__text { flex: 1 1 0; min-width: 0; }
+.ref-firms-page .ref-firms-lock-banner__title { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); }
 .ref-firms-page .ref-firms-lock-banner__msg {
-  margin-top: var(--r-sp-1); font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4;
+  margin-top: 2px; font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.3;
+}
+.ref-firms-page .ref-firms-lock-banner__cta {
+  flex: 0 0 auto; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-4);
+  background: var(--r-accent); color: var(--r-on-dark); border: 1.5px solid var(--r-accent-dk);
+  border-radius: var(--r-md); font-size: var(--r-fs-md); font-weight: 800; cursor: pointer;
+  box-shadow: var(--r-shadow-btn);
+}
+.ref-firms-page .ref-firms-lock-banner__cta:active { filter: var(--r-pressed); }
+.ref-firms-page .ref-firms-lock-banner__cta:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-firms-page .ref-firms-lock-banner__bar {
+  height: 6px; border-radius: var(--r-pill); background: var(--r-surface); overflow: hidden;
+}
+.ref-firms-page .ref-firms-lock-banner__bar > span {
+  display: block; height: 100%; border-radius: var(--r-pill); background: var(--r-accent);
 }
 .ref-firms-page .ref-firms-lock-banner__progress {
-  margin-top: var(--r-sp-2); display: inline-block; padding: var(--r-sp-1) var(--r-sp-3);
-  background: var(--r-surface); border: 1px solid var(--r-border-lt); border-radius: var(--r-pill);
   font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text);
 }
 
-/* ── Üretici (firma) kartları ────────────────────────────────────────── */
+/* ── Sabit "en iyi hamle" kartı ──────────────────────────────────────── */
+.ref-firms-page .ref-best-buy {
+  margin: var(--r-sp-2) var(--r-page-x) 0; padding: var(--r-sp-2) var(--r-sp-3);
+  background: var(--r-card-soft); border: 1px solid var(--r-border-gold);
+  border-radius: var(--r-lg); box-shadow: var(--r-elev-1), var(--r-card-inset);
+  display: flex; flex-direction: column; gap: var(--r-sp-2);
+}
+.ref-firms-page .ref-best-buy[hidden] { display: none; }
+.ref-firms-page .ref-best-buy--ready {
+  border-color: var(--r-success-brd); background: var(--r-success-bg);
+}
+.ref-firms-page .ref-best-buy__main { display: flex; align-items: center; gap: var(--r-sp-3); }
+.ref-firms-page .ref-best-buy__emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-firms-page .ref-best-buy__txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ref-firms-page .ref-best-buy__title {
+  font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase;
+  letter-spacing: var(--r-ls-label); color: var(--r-muted);
+}
+.ref-firms-page .ref-best-buy__what {
+  font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ref-firms-page .ref-best-buy__sub { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); line-height: 1.25; }
+.ref-firms-page .ref-best-buy__btn { flex: 0 0 112px; width: 112px; }
+
+/* ── Üretici (firma) satırları: kompakt, dokununca açılır ─────────────── */
 .ref-firms-page .ref-prod-list {
   padding: var(--r-sp-2) var(--r-page-x) var(--r-sp-4);
-  display: flex; flex-direction: column; gap: var(--r-sp-3);
+  display: flex; flex-direction: column; gap: var(--r-sp-2);
 }
 .ref-firms-page .ref-prod-card {
   background: var(--r-card-soft); border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg); padding: var(--r-card-pad);
+  border-radius: var(--r-lg); padding: calc(var(--r-sp-1) + 2px) var(--r-sp-3);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
-  display: flex; flex-direction: column; gap: var(--r-sp-3);
+  display: flex; flex-direction: column; gap: 0;
   transition: border-color var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
 }
 .ref-firms-page .ref-prod-card.owned {
@@ -139,21 +207,28 @@
   border-color: var(--r-success-brd);
   box-shadow: var(--r-elev-2), var(--r-card-inset), inset 4px 0 0 var(--r-success);
 }
+.ref-firms-page .ref-prod-card--best { border-color: var(--r-border-gold); box-shadow: var(--r-elev-2), var(--r-card-inset), inset 4px 0 0 var(--r-gold-brd); }
 .ref-firms-page .ref-prod-card.no-cash { opacity: 1; }
-.ref-firms-page .ref-prod-card.locked {
-  opacity: 0.72; background: var(--r-card);
-}
+.ref-firms-page .ref-prod-card.locked { opacity: 0.72; background: var(--r-card); }
 .ref-firms-page .ref-prod-card.locked .ref-prod-emoji { filter: grayscale(0.7); }
 
 .ref-firms-page .ref-prod-card__head {
   display: flex; align-items: center; gap: var(--r-sp-3); margin: 0;
-  min-height: 44px;
+  min-height: 72px; cursor: pointer; border-radius: var(--r-md);
+  -webkit-tap-highlight-color: transparent;
 }
-.ref-firms-page .ref-prod-emoji { font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-firms-page .ref-prod-card__head--clickable::after { content: none; }
+.ref-firms-page .ref-prod-card__head:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-firms-page .ref-prod-emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; width: 32px; text-align: center; }
+.ref-firms-page .ref-prod-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ref-firms-page .ref-prod-name {
-  flex-wrap: wrap; gap: var(--r-sp-2); row-gap: var(--r-sp-1);
+  display: flex; align-items: center; flex-wrap: nowrap; gap: var(--r-sp-1);
   font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.2;
 }
+.ref-firms-page .ref-prod-name__txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-firms-page .ref-prod-owned-badge,
+.ref-firms-page .ref-prod-lv-badge,
+.ref-firms-page .ref-prod-best-badge { flex: 0 0 auto; white-space: nowrap; }
 .ref-firms-page .ref-prod-owned-badge {
   background: var(--r-accent); color: var(--r-on-dark); border-radius: var(--r-pill);
   font-size: var(--r-fs-xs); font-weight: 800; padding: 2px var(--r-sp-2); line-height: 1.4;
@@ -161,26 +236,89 @@
 .ref-firms-page .ref-prod-lv-badge {
   background: var(--r-blue-bg); color: var(--r-blue); border: 1px solid var(--r-blue-brd);
   border-radius: var(--r-pill); font-size: var(--r-fs-xs); font-weight: 800;
-  padding: 2px var(--r-sp-2); margin: 0; line-height: 1.4;
+  padding: 1px var(--r-sp-2); margin: 0; line-height: 1.4;
 }
-.ref-firms-page .ref-prod-lv-badge--max {
+.ref-firms-page .ref-prod-lv-badge--max { background: var(--r-gold-lt); color: var(--r-text); border-color: var(--r-gold-brd); }
+.ref-firms-page .ref-prod-best-badge {
+  background: var(--r-gold-lt); color: var(--r-text); border: 1px solid var(--r-gold-brd);
+  border-radius: var(--r-pill); font-size: var(--r-fs-xs); font-weight: 800; padding: 1px var(--r-sp-2); line-height: 1.4;
+}
+.ref-firms-page .ref-prod-sub {
+  display: flex; align-items: center; gap: var(--r-sp-1); min-width: 0; white-space: nowrap;
+  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); line-height: 1.2;
+}
+.ref-firms-page .ref-prod-sub b { font-weight: 800; color: var(--r-text); overflow: hidden; text-overflow: ellipsis; }
+.ref-firms-page .ref-prod-chev {
+  margin-inline-start: auto; color: var(--r-muted); transition: transform var(--r-dur) var(--r-ease);
+}
+.ref-firms-page .ref-prod-card.expanded .ref-prod-chev { transform: rotate(180deg); }
+
+/* Erişilebilirlik rehberi: ilerleme çubuğu + ETA */
+.ref-firms-page .ref-prod-afford { display: flex; align-items: center; gap: var(--r-sp-2); min-height: 14px; }
+.ref-firms-page .ref-prod-afford-bar {
+  flex: 1 1 0; min-width: 0; height: 5px; border-radius: var(--r-pill);
+  background: var(--r-border-lt); overflow: hidden;
+}
+.ref-firms-page .ref-prod-afford-fill {
+  display: block; height: 100%; border-radius: var(--r-pill); background: var(--r-accent);
+  transition: width var(--r-dur) var(--r-ease);
+}
+.ref-firms-page .ref-prod-eta {
+  flex: 0 0 auto; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-text2); white-space: nowrap;
+}
+
+/* Sağ sütun: satır içi eylemler */
+.ref-firms-page .ref-prod-actions {
+  flex: 0 0 116px; width: 116px; display: flex; flex-direction: column; gap: 2px;
+}
+.ref-firms-page .ref-prod-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-height: 44px; padding: var(--r-sp-1) var(--r-sp-2);
+  border: 1.5px solid transparent; border-radius: var(--r-md); cursor: pointer;
+  font-size: var(--r-fs-sm); font-weight: 800; white-space: normal; line-height: 1.15; text-align: center;
+  transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
+}
+.ref-firms-page .ref-prod-btn__top { font-size: var(--r-fs-sm); font-weight: 800; }
+.ref-firms-page .ref-prod-btn__price { font-size: var(--r-fs-md); font-weight: 800; }
+.ref-firms-page .ref-prod-btn.buyable {
+  background: var(--r-success); color: var(--r-on-dark); border-color: var(--r-success);
+  box-shadow: var(--r-shadow-btn);
+}
+.ref-firms-page .ref-prod-btn.buyable:active { filter: var(--r-pressed); transform: translateY(2px); box-shadow: none; }
+.ref-firms-page .ref-prod-btn.lock {
   background: var(--r-gold-lt); color: var(--r-text); border-color: var(--r-gold-brd);
 }
+.ref-firms-page .ref-prod-btn.lock:active { filter: var(--r-pressed); }
+.ref-firms-page .ref-prod-btn:focus-visible,
+.ref-firms-page .ref-prod-lvl-btn:focus-visible,
+.ref-firms-page .ref-prod-lvl-inline:focus-visible,
+.ref-firms-page .ref-prod-action-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-firms-page .ref-prod-btn.disabled,
+.ref-firms-page .ref-prod-btn[disabled] {
+  background: var(--r-surface); color: var(--r-text2); border: 1.5px dashed var(--r-border);
+  box-shadow: none; opacity: 1; cursor: not-allowed;
+}
+.ref-firms-page .ref-prod-btn.disabled .ref-prod-btn__price { font-size: var(--r-fs-xs); color: var(--r-muted); }
+.ref-firms-page .ref-prod-lvl-inline {
+  width: 100%; min-height: 44px; padding: var(--r-sp-1) var(--r-sp-2); cursor: pointer;
+  background: var(--r-accent); color: var(--r-on-dark); border: 1.5px solid var(--r-accent-dk);
+  border-radius: var(--r-md); font-size: var(--r-fs-sm); font-weight: 800; line-height: 1.15;
+  box-shadow: var(--r-elev-1); white-space: nowrap;
+}
+.ref-firms-page .ref-prod-lvl-inline:active { filter: var(--r-pressed); transform: translateY(1px); }
+
+/* Açılan ayrıntılar */
+.ref-firms-page .ref-prod-details {
+  display: none; flex-direction: column; gap: var(--r-sp-3);
+  padding-top: var(--r-sp-3); margin-top: var(--r-sp-1); border-top: 1px solid var(--r-border-lt);
+}
+.ref-firms-page .ref-prod-card.expanded .ref-prod-details { display: flex; }
 .ref-firms-page .ref-prod-desc {
-  font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-muted); margin-top: var(--r-sp-1);
-  white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-muted); margin: 0;
 }
 .ref-firms-page .ref-prod-lv-mult {
   display: inline-block; margin-left: var(--r-sp-2); color: var(--r-success); font-weight: 800;
   font-size: var(--r-fs-xs);
-}
-.ref-firms-page .ref-prod-card__head--clickable {
-  cursor: pointer; border-radius: var(--r-md);
-  transition: background var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
-}
-.ref-firms-page .ref-prod-card__head--clickable:active { filter: var(--r-pressed); }
-.ref-firms-page .ref-prod-card__head--clickable::after {
-  color: var(--r-accent-dk); font-size: var(--r-fs-xl); padding: 0 var(--r-sp-1);
 }
 
 /* Seviye ilerleme noktaları */
@@ -192,9 +330,7 @@
 .ref-firms-page .ref-prod-lvl-pip.on { background: var(--r-accent); }
 
 /* İstatistik ızgarası: ana değer = gelir */
-.ref-firms-page .ref-prod-stats {
-  display: flex; gap: var(--r-sp-2); padding: 0; margin: 0;
-}
+.ref-firms-page .ref-prod-stats { display: flex; gap: var(--r-sp-2); padding: 0; margin: 0; }
 .ref-firms-page .ref-prod-stat {
   flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px;
   background: var(--r-surface); border: 1px solid var(--r-border-lt);
@@ -247,37 +383,10 @@
   color: var(--r-muted); background: var(--r-surface); border-color: var(--r-border-lt);
 }
 
-/* Alt eylem alanı: satın al = birincil */
 .ref-firms-page .ref-prod-card__foot {
   display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
   gap: var(--r-sp-2); padding: 0;
 }
-.ref-firms-page .ref-prod-btn {
-  width: 100%; min-height: 48px; padding: var(--r-sp-3) var(--r-sp-4);
-  border: 1.5px solid transparent; border-radius: var(--r-md); cursor: pointer;
-  font-size: var(--r-fs-md); font-weight: 800; white-space: normal; line-height: 1.2;
-  transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
-}
-.ref-firms-page .ref-prod-btn.buyable {
-  background: var(--r-success); color: var(--r-on-dark); border-color: var(--r-success);
-  box-shadow: var(--r-shadow-btn);
-}
-.ref-firms-page .ref-prod-btn.buyable:active { filter: var(--r-pressed); transform: translateY(2px); box-shadow: none; }
-.ref-firms-page .ref-prod-btn:focus-visible,
-.ref-firms-page .ref-prod-lvl-btn:focus-visible,
-.ref-firms-page .ref-prod-action-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-firms-page .ref-prod-btn.disabled,
-.ref-firms-page .ref-prod-btn[disabled] {
-  background: var(--r-surface); color: var(--r-text2); border: 1.5px dashed var(--r-border);
-  box-shadow: none; opacity: var(--r-disabled-opacity); cursor: not-allowed;
-}
-.ref-firms-page .ref-prod-locked-lbl {
-  display: block; text-align: center; padding: var(--r-sp-3);
-  background: var(--r-surface); border: 1px dashed var(--r-border); border-radius: var(--r-md);
-  font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text2);
-}
-
-/* Seviye yükselt: ikincil eylem, kazanç görünür */
 .ref-firms-page .ref-prod-lvl-btn {
   display: block; width: 100%; margin: 0; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-3);
   background: var(--r-surface); border: 1.5px solid var(--r-border); border-radius: var(--r-md);
@@ -285,6 +394,7 @@
   cursor: not-allowed; opacity: var(--r-disabled-opacity);
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease);
 }
+.ref-firms-page .ref-prod-lvl-missing { display: block; font-size: var(--r-fs-sm); font-weight: 700; }
 .ref-firms-page .ref-prod-lvl-btn--active {
   background: var(--r-accent); color: var(--r-on-dark); border-color: var(--r-accent-dk);
   opacity: 1; cursor: pointer; box-shadow: var(--r-elev-1);
@@ -294,8 +404,8 @@
   text-align: center; font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted);
 }
 
-/* Yönetici / modernize */
-.ref-firms-page .ref-prod-action-row { display: flex; gap: var(--r-sp-2); padding: 0; }
+/* Yönetici / modernize / ayrıntılar */
+.ref-firms-page .ref-prod-action-row { display: flex; flex-wrap: wrap; gap: var(--r-sp-2); padding: 0; }
 .ref-firms-page .ref-prod-action-btn {
   flex: 1 1 0; min-width: 0; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-3);
   border-radius: var(--r-md); border: 1.5px solid var(--r-border); cursor: pointer;
@@ -307,6 +417,7 @@
 .ref-firms-page .ref-prod-action-btn.manager:not(.disabled):hover { background: var(--r-blue); color: var(--r-on-dark); }
 .ref-firms-page .ref-prod-action-btn.modernize { background: var(--r-accent-lt); color: var(--r-accent-dk); border-color: var(--r-border-lt); }
 .ref-firms-page .ref-prod-action-btn.modernize:not(.disabled):hover { background: var(--r-accent); color: var(--r-on-dark); }
+.ref-firms-page .ref-prod-action-btn.detail { background: var(--r-accent); color: var(--r-on-dark); border-color: var(--r-accent-dk); }
 .ref-firms-page .ref-prod-action-btn:not(.disabled):active { filter: var(--r-pressed); }
 .ref-firms-page .ref-prod-action-btn.disabled,
 .ref-firms-page .ref-prod-action-btn[disabled] { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
@@ -334,37 +445,40 @@
 .ref-firms-page .ref-empire-tab:active { filter: var(--r-pressed); }
 .ref-firms-page .ref-empire-tab:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-firms-page .ref-empire-inv-content { padding: var(--r-sp-2) var(--r-page-x) var(--r-sp-1); }
-.ref-firms-page .ref-empire-cards { display: flex; flex-direction: column; gap: var(--r-sp-3); }
+.ref-firms-page .ref-empire-cards { display: flex; flex-direction: column; gap: var(--r-sp-2); }
 .ref-firms-page .ref-empire-empty {
   font-size: var(--r-fs-md); font-weight: 700; color: var(--r-on-sky-muted); text-align: center; padding: var(--r-sp-6) 0;
 }
 .ref-firms-page .ref-empire-card {
   background: var(--r-card-soft); border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg); padding: var(--r-card-pad);
+  border-radius: var(--r-lg); padding: var(--r-sp-2) var(--r-sp-3);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
-  display: flex; flex-direction: column; gap: var(--r-sp-3);
 }
 .ref-firms-page .ref-empire-card.owned {
   background: var(--r-card-soft); border-color: var(--r-border-gold);
 }
 .ref-firms-page .ref-empire-card.locked { opacity: 0.72; background: var(--r-card); }
-.ref-firms-page .ref-empire-card__head { margin: 0; gap: var(--r-sp-3); min-height: 44px; }
-.ref-firms-page .ref-empire-card__emoji { font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-firms-page .ref-empire-card__head {
+  display: flex; align-items: center; margin: 0; gap: var(--r-sp-3); min-height: 72px;
+}
+.ref-firms-page .ref-empire-card__emoji { flex: 0 0 auto; width: 32px; text-align: center; font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-firms-page .ref-empire-card__info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ref-firms-page .ref-empire-card__name {
-  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.25;
+  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.2;
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--r-sp-1);
 }
 .ref-firms-page .ref-empire-card__tier {
-  margin-top: var(--r-sp-1); font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-muted);
+  font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-muted); line-height: 1.25;
 }
 .ref-firms-page .ref-empire-card__tier b { color: var(--r-text); font-weight: 800; }
 .ref-firms-page .ref-empire-card__badge {
   background: var(--r-gold-lt); color: var(--r-text); border: 1px solid var(--r-gold-brd);
-  font-size: var(--r-fs-sm); font-weight: 800; border-radius: var(--r-pill); padding: 2px var(--r-sp-2);
+  font-size: var(--r-fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 1px var(--r-sp-2);
 }
-.ref-firms-page .ref-empire-card__foot { display: flex; flex-direction: column; align-items: stretch; }
+.ref-firms-page .ref-empire-card__foot { flex: 0 0 116px; width: 116px; display: flex; flex-direction: column; }
 .ref-firms-page .ref-empire-cat-chip {
   font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
-  padding: 2px var(--r-sp-2); margin-left: var(--r-sp-2); border-radius: var(--r-pill);
+  padding: 1px var(--r-sp-2); border-radius: var(--r-pill);
 }
 .ref-firms-page .ref-empire-cat-chip--sport    { background: var(--r-card); color: var(--r-orange-dk); }
 .ref-firms-page .ref-empire-cat-chip--politics { background: var(--r-blue-bg); color: var(--r-blue); }

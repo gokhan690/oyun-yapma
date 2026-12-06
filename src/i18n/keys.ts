@@ -1438,6 +1438,23 @@ export interface Translations {
   firms_stat_cost: string
   firms_buy_button: string
   firms_insufficient: string
+  firms_sort_smart: string
+  firms_filter_btn: string
+  firms_eta_days_fmt: string
+  firms_eta_years_fmt: string
+  firms_eta_lt_day: string
+  firms_eta_no_income: string
+  firms_missing_fmt: string
+  firms_best_title: string
+  firms_best_goal_title: string
+  firms_best_buy_fmt: string
+  firms_best_levelup_fmt: string
+  firms_best_payback_fmt: string
+  firms_best_badge: string
+  firms_details_btn: string
+  firms_expand_aria: string
+  firms_lock_progress2_fmt: string
+  firms_lock_cta: string
   firms_lock_ipo_fmt: string
   firms_lock_earn_fmt: string
   firms_upgrade_button: string
