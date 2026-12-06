@@ -1447,6 +1447,7 @@ export const tr: Translations = {
   career_path_siyaset: 'Siyaset yolu',
 
   ref_market_title: 'PİYASA',
+  ref_mk_next_interest_fmt: 'Sonraki faiz {sec} sn',
   ref_mk_next_update_fmt: 'Sonraki güncelleme {sec} sn',
   ref_mk_updating: 'Güncelleniyor…',
   ref_mk_cb_rate_fmt: 'Merkez bankası %{rate}',
@@ -1494,7 +1495,7 @@ export const tr: Translations = {
   ref_mk_interest_note: 'Oranlar merkez bankasını izler. Tutarlar gerçek zamanlı dakika başına tahmindir.',
   ref_mk_ins_protects_business: 'Doğal afet hasarını sıfırlar, baskın cezasını yarıya indirir.',
   ref_mk_ins_protects_illegal: 'Her günün ilk polis baskınını tamamen engeller.',
-  ref_mk_ins_protects_dynasty: 'Miras kaydında seni sigortalı gösterir. Şimdilik başka oyun etkisi yok.',
+  ref_mk_ins_protects_dynasty: 'Mirasçısız ölümde kaybedeceğin nakdi yarıya indirir: şu anki nakdinle {uninsured} yerine {insured}.',
   ref_mk_ins_cost_fmt: 'Günlük {cost} · nakdinin {pct}’i',
   ref_mk_ins_v_worth: 'Düşünmeye değer',
   ref_mk_ins_v_no_firms: 'Şimdilik gereksiz — hiç firman yok',

@@ -1606,6 +1606,7 @@ export interface Translations {
 
   // RefApp Market
   ref_market_title: string
+  ref_mk_next_interest_fmt: string
   ref_mk_next_update_fmt: string
   ref_mk_updating: string
   ref_mk_cb_rate_fmt: string
