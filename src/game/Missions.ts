@@ -22,6 +22,8 @@ export interface MissionProgress {
   tier: MissionTier
   progress: number
   claimed: boolean
+  /** mission_complete olayı bir kez yayımlandı (ENG-08). */
+  notified?: boolean
   rewardMoney: number
   rewardBoostMinutes: number
 }

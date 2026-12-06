@@ -122,7 +122,8 @@ export function migrateStockState(raw: StockState): StockState {
   state.marketFear = typeof raw.marketFear === 'number' ? raw.marketFear : 28
   state.macroHeadline = raw.macroHeadline ?? fmt('stock_initial_rate', { rate: (state.centralBankRate * 100).toFixed(1) })
   state.bankruptTickerId = raw.bankruptTickerId ?? null
-  state.bankruptUntil = raw.bankruptUntil ?? 0
+  // Eski sürümler performance.now() ölçeğinde yazmıştı (< 1e11) → anlamsız, temizle.
+  state.bankruptUntil = (raw.bankruptUntil ?? 0) > 1e11 ? raw.bankruptUntil : 0
   // Kayıttan gelen değer başka bir oturumun performance.now()'u (ya da eski
   // sürümlerden kalma epoch) → anlamsız. Her yüklemede sıfırlanır.
   state.lastMacroTick = 0
@@ -232,7 +233,8 @@ export function tickMacro(state: StockState, now: number): MacroTickResult | nul
     victim.price = Math.max(8, victim.price * (1 - drop))
     pushHistory(victim)
     state.bankruptTickerId = victimId
-    state.bankruptUntil = now + 180_000
+    // Epoch (Date.now) ile yazılır: okuyanlar Date.now() ile karşılaştırır (ENG-03).
+    state.bankruptUntil = Date.now() + 180_000
     state.marketFear = Math.min(95, state.marketFear + 12)
     state.macroHeadline = fmt('stock_bankruptcy', { name: stockTickerName(victimId), drop: Math.round(drop * 100) })
     return { headline: state.macroHeadline, kind: 'bankruptcy', crash: true }

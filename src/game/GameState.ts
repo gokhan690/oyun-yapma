@@ -634,6 +634,7 @@ export interface SerializableState {
   gazetteEntries?: GazetteEntry[]
   activeCrisis?: ActiveCrisis | null
   crisisIncomeMult?: number
+  crisisIncomeUntil?: number
   crisisHoldBonusUntil?: number
   victoryMechanics?: VictoryMechanic[]
   bankruptcyCount?: number
@@ -1001,6 +1002,7 @@ export class GameState {
   gazetteEntries: GazetteEntry[] = []
   activeCrisis: ActiveCrisis | null = null
   crisisIncomeMult = 1
+  crisisIncomeUntil = 0
   crisisHoldBonusUntil = 0
   victoryMechanics: VictoryMechanic[] = []
   bankruptcyCount = 0
@@ -1543,7 +1545,7 @@ export class GameState {
       startMarketEvent(this.stock, crash)
       this.emit({ type: 'market_event', crash })
     }
-    const interest = tickBankInterest(this.bank, this.stock.centralBankRate, now)
+    const interest = tickBankInterest(this.bank, this.stock.centralBankRate, now, this.money + portfolioValue(this.stock))
     if (interest) {
       const snap = this.bank.lastInterestSnapshot
       if (snap && Math.abs(snap.net) >= 500_000) {
@@ -1676,7 +1678,10 @@ export class GameState {
       if (m.claimed || m.type !== 'reach_heat') continue
       if (this.illegalHeat >= m.target) {
         m.progress = m.target
-        if (m.progress >= m.target) this.emit({ type: 'mission_complete', mission: m })
+        if (m.progress >= m.target && !m.notified) {
+          m.notified = true
+          this.emit({ type: 'mission_complete', mission: m })
+        }
       }
     }
   }
@@ -1898,7 +1903,7 @@ export class GameState {
       if (t === 'merchant' || t === 'diplomat') mult *= 1.05
     }
     mult *= 1 + this.legacyMonuments.length * 0.004
-    mult *= this.crisisIncomeMult
+    mult *= this.crisisIncomeFactor()
     if (Date.now() < this.crisisHoldBonusUntil) mult *= 1.4
     mult *= calendarPassiveMult()
     mult *= 1 + franchiseIncomeBonus(this.franchises)
@@ -3946,7 +3951,8 @@ export class GameState {
       if (m.claimed || m.type !== type) continue
       m.progress = Math.min(m.target, m.progress + amount)
       if (this.ownerFlag('instant_missions')) m.progress = m.target
-      if (m.progress >= m.target) {
+      if (m.progress >= m.target && !m.notified) {
+        m.notified = true
         this.emit({ type: 'mission_complete', mission: m })
       }
     }
@@ -6020,6 +6026,26 @@ export class GameState {
     this.resolveCrisis('timeout')
   }
 
+  /**
+   * Kriz gelir çarpanı SÜRELİ ve kalıcıdır (ENG-01): bitiş zamanı epoch olarak saklanır,
+   * çarpan yalnız süre dolmamışken uygulanır. Eskiden window.setTimeout ile sıfırlanıyordu;
+   * sayfa yenilenince zamanlayıcı kayboluyor, çarpan kalıcı oluyordu.
+   */
+  private setCrisisIncome(mult: number, durationMs: number): void {
+    this.crisisIncomeMult = mult
+    this.crisisIncomeUntil = Date.now() + durationMs
+  }
+
+  /** Şu an geçerli kriz gelir çarpanı (süre bittiyse 1). Salt-okunur. */
+  crisisIncomeFactor(): number {
+    return Date.now() < this.crisisIncomeUntil ? this.crisisIncomeMult : 1
+  }
+
+  /** Kriz gelir cezasının kalan süresi (ms); yoksa 0. Salt-okunur. */
+  crisisIncomeRemainingMs(): number {
+    return Math.max(0, this.crisisIncomeUntil - Date.now())
+  }
+
   resolveCrisis(choiceId: string): boolean {
     if (!this.activeCrisis || this.activeCrisis.resolved) return false
     const id = this.activeCrisis.crisisId
@@ -6027,25 +6053,26 @@ export class GameState {
     let summary = ''
     this.activeCrisis.resolved = true
 
-    if (id === 'economic') {
+    if (choiceId === 'timeout') {
+      // ENG-09: cevaplanmamış (çoğu kez hiç görülmemiş) kararlar otomatik ceza uygulamaz;
+      // kriz sessizce geçer. Cezalar yalnız oyuncunun bilinçli seçimlerinden gelir.
+      summary = 'Karar verilmedi — kriz kendiliğinden geçti'
+    } else if (id === 'economic') {
       if (choiceId === 'sell') {
-        this.crisisIncomeMult = 0.8
+        this.setCrisisIncome(0.8, 60_000)
         summary = 'Erken çıktın — gelir geçici -%20'
-        window.setTimeout(() => { this.crisisIncomeMult = 1 }, 60_000)
       } else if (choiceId === 'hold') {
-        this.crisisIncomeMult = 0.6
+        this.setCrisisIncome(0.6, 90_000)
         this.crisisHoldBonusUntil = Date.now() + 90_000
         summary = 'Tut ve bekle — kriz sonrası +%40 bonus şansı'
-        window.setTimeout(() => { this.crisisIncomeMult = 1 }, 90_000)
       } else if (choiceId === 'buy') {
         const loan = Math.min(this.maxAvailableLoan(), Math.floor(this.incomePerDay() * 5))
         if (loan > 0) this.bankTakeLoan(loan)
         this.crisisHoldBonusUntil = Date.now() + 120_000
         summary = 'Ucuza aldın — büyük fırsat penceresi açık'
       } else {
-        this.crisisIncomeMult = 0.6
+        this.setCrisisIncome(0.6, 60_000)
         summary = 'Kararsız kaldın — gelir baskı altında'
-        window.setTimeout(() => { this.crisisIncomeMult = 1 }, 60_000)
       }
     } else if (id === 'scandal') {
       if (choiceId === 'lobby') {
@@ -6067,14 +6094,12 @@ export class GameState {
     } else if (id === 'rival_attack') {
       const rival = this.rivals.find((r) => r.relation !== 'merged')
       if (choiceId === 'pricewar') {
-        this.crisisIncomeMult = 0.75
+        this.setCrisisIncome(0.75, 75_000)
         if (rival) rival.attitude = Math.max(-100, rival.attitude - 5)
         summary = 'Fiyat savaşı — gelir geçici -%25'
-        window.setTimeout(() => { this.crisisIncomeMult = 1 }, 75_000)
       } else if (choiceId === 'retreat') {
-        this.crisisIncomeMult = 0.85
+        this.setCrisisIncome(0.85, 90_000)
         summary = 'Sektörden çekildin — 3 gün düşük gelir'
-        window.setTimeout(() => { this.crisisIncomeMult = 1 }, 90_000)
       } else if (rival) {
         const cost = mergeRivalCost(rival) * 0.15
         if (this.canAfford(cost)) {
@@ -7358,6 +7383,7 @@ export class GameState {
       gazetteEntries: this.gazetteEntries.map((e) => ({ ...e })),
       activeCrisis: this.activeCrisis ? { ...this.activeCrisis } : null,
       crisisIncomeMult: this.crisisIncomeMult,
+      crisisIncomeUntil: this.crisisIncomeUntil,
       crisisHoldBonusUntil: this.crisisHoldBonusUntil,
       victoryMechanics: [...this.victoryMechanics],
       bankruptcyCount: this.bankruptcyCount,
@@ -7744,7 +7770,9 @@ export class GameState {
     this.childCrises = data.childCrises ?? []
     this.gazetteEntries = data.gazetteEntries ?? []
     this.activeCrisis = data.activeCrisis ?? null
-    this.crisisIncomeMult = data.crisisIncomeMult ?? 1
+    // Eski kayıtlarda bitiş zamanı yok: zamanlayıcı kayboldu, çarpan sonsuza dek takılıydı → sıfırla.
+    this.crisisIncomeUntil = Number(data.crisisIncomeUntil) > Date.now() ? Number(data.crisisIncomeUntil) : 0
+    this.crisisIncomeMult = this.crisisIncomeUntil > 0 ? (data.crisisIncomeMult ?? 1) : 1
     this.crisisHoldBonusUntil = data.crisisHoldBonusUntil ?? 0
     this.bankruptcyCount = data.bankruptcyCount ?? 0
     this.insurance = data.insurance ? { ...createInsuranceState(), ...data.insurance } : createInsuranceState()

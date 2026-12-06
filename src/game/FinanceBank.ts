@@ -13,6 +13,8 @@ export interface BankState {
   loan: number
   bonds: number
   lastInterestTick: number
+  /** Son faiz ödemesinin duvar saati (epoch ms); yeniden yüklemede periyodu korur. */
+  lastInterestWall?: number
   creditScore: number
   bankruptcyCooldownUntil: number
   lastInterestSnapshot?: BankInterestSnapshot
@@ -104,15 +106,22 @@ export function tickBankInterest(
   bank: BankState,
   centralRate: number,
   now: number,
+  /** Eldeki nakit + hisse portföyü: iflas kontrolünde borcu karşılayan likit varlık (varsayılan 0 = eski davranış). */
+  otherLiquid = 0,
 ): InterestTickResult | null {
   if (bank.lastInterestTick <= 0 || bank.lastInterestTick > now) {
-    // Henüz kurulmamış (yeni oyun / yükleme) ya da başka bir saatten kalma değer:
-    // bu oturumun saatine sabitle, tam bir periyot sonra öde.
-    bank.lastInterestTick = now
-    return null
+    // Henüz kurulmamış (yeni oyun / yükleme) ya da başka bir saatten kalma değer.
+    // Duvar saatiyle (epoch) son ödemeden bu yana geçen süreyi koru: yeniden yükleme
+    // faiz periyodunu sıfırlamasın (ENG-14). Bir periyottan uzun süre geçtiyse bu çağrıda öde.
+    const wallNow = Date.now()
+    const wallLast = bank.lastInterestWall ?? 0
+    const elapsed = wallLast > 0 && wallLast <= wallNow ? wallNow - wallLast : 0
+    bank.lastInterestTick = Math.max(1, now - Math.min(elapsed, INTEREST_TICK_MS))
+    if (elapsed < INTEREST_TICK_MS) return null
   }
   if (now - bank.lastInterestTick < INTEREST_TICK_MS) return null
   bank.lastInterestTick = now
+  bank.lastInterestWall = Date.now()
 
   const depositGain = Math.floor(bank.deposit * perTickDepositRate(centralRate))
   const bondGain = Math.floor(bank.bonds * perTickBondRate(centralRate))
@@ -141,7 +150,9 @@ export function tickBankInterest(
       : `Kredi faizi: ${formatMoney(loanCost)}`
   }
 
-  const bankrupt = bank.loan > 0 && bank.deposit + bank.bonds < bank.loan * 0.08 && loanCost > 0
+  // Nakit ve portföy de borcu karşılar (TAPS2-01): yalnız mevduat+tahvile bakmak, parası
+  // cüzdanında duran oyuncuyu bir sonraki faiz ucunda iflas ettiriyordu.
+  const bankrupt = bank.loan > 0 && bank.deposit + bank.bonds + Math.max(0, otherLiquid) < bank.loan * 0.08 && loanCost > 0
   return { depositGain, bondGain, loanCost, bankrupt, headline }
 }
 
