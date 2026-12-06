@@ -12,10 +12,10 @@ import { PLAYER_RANKS, rankProgress, rankName } from '../../game/PlayerRank'
 import { JOB_DEFS, EDUCATION_DEFS, LIFESTYLE_DEFS, profileJobLabel, educationLabel, lifestyleLabel } from '../../game/CharacterProfile'
 import {
   CAREER_JOBS, BINDABLE_CAREER_ACTION_IDS, careerJobDef, careerActionPreview, careerJobName, careerJobDesc,
-  dailyCareerWage, backgroundDef, careerBgName, careerBgBonus, careerWageMultiplier, careerStressPenalty,
+  dailyCareerWage, backgroundDef, careerBgName, careerBgBonus, careerWageMultiplier, careerStressPenalty, JOB_DAILY_STRESS_SCALE,
   type CareerJobId, type CareerActionId, type CareerJobChangeResult, type MissingCareerRequirement,
 } from '../../game/Career'
-import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
+import { WELLBEING_ACTIVITIES, dailyStressDelta, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { MS_PER_GAME_DAY, REAL_SECONDS_PER_GAME_DAY, gameDay } from '../../game/GameClock'
 
@@ -132,6 +132,16 @@ export class RefCareerPage implements RefPage {
       this.lastDayIdx = gameDay(state.gameTimeMs)
       window.setInterval(() => this.onTick(), 250)
     }
+  }
+
+  /** Shell sözleşmesi: alt-sekmeyi aç ve içeriği başa kaydır ('job' | 'health'; bilinmeyen yok sayılır). */
+  openSub(sub: string): void {
+    if (sub !== 'job' && sub !== 'health') return
+    this.tabs.setActive(sub)
+    if (this.state) this.refresh(this.state)
+    const toTop = () => { (this.el.closest<HTMLElement>('.ref-body') ?? this.el.parentElement)?.scrollTo({ top: 0 }) }
+    toTop()
+    requestAnimationFrame(toTop)
   }
 
   /** Geri sayım metinlerini canlı tut; gün değişince / flash bitince sayfayı tazele. */
@@ -575,7 +585,7 @@ export class RefCareerPage implements RefPage {
           <span class="ref-career-job-card__name">${careerJobName(job)}${isRec ? ` <em class="ref-cj-rec">⭐ ${i18n.t('ref_career_recommended')}</em>` : ''}</span>
           <span class="ref-career-job-card__facts">
             <span>${fmtMoney(job.baseDailyWage)}${this.dayUnit()}</span>
-            <span>😤 +${job.stressDelta} ${i18n.t('ref_career_stress_unit')}${this.dayUnit()}</span>
+            <span>😤 +${+(job.stressDelta * JOB_DAILY_STRESS_SCALE).toFixed(2)} ${i18n.t('ref_career_stress_unit')}${this.dayUnit()}</span>
             ${pathChip}
           </span>
           ${locked ? `<span class="ref-career-job-card__missing">${missing}</span>` : ''}
@@ -760,6 +770,13 @@ export class RefCareerPage implements RefPage {
       const stressAfter = Math.max(0, stressNow - act.stressReduction)
       const until = id === 'terapi' ? s.lifestyle.therapyActiveUntilDay : s.lifestyle.vacationActiveUntilDay
       const activeDays = Math.max(0, until - day)
+      // Günlük etki: motorun dailyStressDelta'sından (aktif/pasif farkı) — metinden değil.
+      const lsBase = { ...s.lifestyle, therapyActiveUntilDay: 0, vacationActiveUntilDay: 0 }
+      const lsAct = id === 'terapi'
+        ? { ...lsBase, therapyActiveUntilDay: day + act.durationDays }
+        : { ...lsBase, vacationActiveUntilDay: day + act.durationDays }
+      const perDayRelief = Math.round((dailyStressDelta(lsBase, 0, 0, day) - dailyStressDelta(lsAct, 0, 0, day)) * 10) / 10
+      const daily = perDayRelief > 0 ? ` · ${fmt('ref_career_well_daily_fmt', { n: String(perDayRelief) })}` : ''
       const dur = activeDays > 0
         ? fmt('ref_career_well_active_fmt', { days: String(activeDays) })
         : fmt('ref_career_well_duration_fmt', { days: String(act.durationDays) })
@@ -768,7 +785,7 @@ export class RefCareerPage implements RefPage {
           <span class="ref-routine-btn__ico">${act.emoji}</span>
           <div class="ref-wellbeing-row__main">
             <div class="ref-wellbeing-row__name">${wellbeingName(act)}</div>
-            <div class="ref-wellbeing-row__effect">😌 -${act.stressReduction} ${i18n.t('ref_career_stress_unit')} <span class="ref-wellbeing-row__after">· ${stressNow}% → ${stressAfter}% · ${dur}</span></div>
+            <div class="ref-wellbeing-row__effect">😌 -${act.stressReduction} ${i18n.t('ref_career_stress_unit')} <span class="ref-wellbeing-row__after">· ${stressNow}% → ${stressAfter}%${daily} · ${dur}</span></div>
             ${canBuy ? '' : `<div class="ref-treat-hint">${fmt('ref_career_need_more_fmt', { amount: fmtMoney(Math.ceil(act.cost - s.money)) })}</div>`}
           </div>
           <button class="ref-disease-treat-btn" type="button" data-wellbeing="${id}" ${canBuy ? '' : 'disabled'}>

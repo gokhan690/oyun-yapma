@@ -2346,6 +2346,7 @@ export interface Translations {
   ref_career_toast_same_job: string
   ref_career_toast_job_failed: string
   ref_career_bonus_suffix: string
+  ref_career_well_daily_fmt: string
   ref_career_do_all_fmt: string
   ref_career_stress_to_fmt: string
   ref_career_penalty_none: string
