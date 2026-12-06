@@ -1,17 +1,64 @@
+const MAX_VOICES = 10
+
 export type AmbientMode = 'day' | 'night' | 'crisis' | 'idle'
 
 export class SoundManager {
   private ctx: AudioContext | null = null
   private enabled = true
   private ambientEnabled = true
+  /** Ana ses seviyesi 0..1 (tüm efektlerin kazancı bununla çarpılır). */
+  private masterVolume = 0.7
+  /** Aynı anda çalan osilatör sayısı — hızlı tıklamada sınırsız düğüm oluşmasın. */
+  private activeVoices = 0
   private ambientMode: AmbientMode = 'idle'
   private ambientOsc: OscillatorNode | null = null
   private ambientGain: GainNode | null = null
+  private ambientBaseVol = 0
   private lastComboPitch = 0
 
   private getContext(): AudioContext {
     if (!this.ctx) this.ctx = new AudioContext()
     return this.ctx
+  }
+
+  /** Kullanıcı hareketi sonrası çağrılır: bağlamı oluşturur ve uyandırır. */
+  unlock(): void {
+    try {
+      this.getContext()
+      this.resume()
+    } catch { /* ses yok */ }
+  }
+
+  setVolume(v: number): void {
+    this.masterVolume = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.7))
+    if (this.ambientGain && this.ctx) {
+      this.ambientGain.gain.value = this.ambientBaseVol * this.masterVolume
+    }
+  }
+
+  getVolume(): number {
+    return this.masterVolume
+  }
+
+  /** Düğme dokunuşu: çok kısa, çok kısık "tık"; her seferinde hafif farklı perde. */
+  playTap(): void {
+    if (!this.enabled) return
+    const f = 760 * (0.94 + Math.random() * 0.12)
+    this.beep(f, 0.04, 0.016, 'triangle')
+  }
+
+  /** Küçük kazanç: iki nota, kısa ve kısık (sık kullanım için). */
+  playCoin(): void {
+    if (!this.enabled) return
+    const k = 0.97 + Math.random() * 0.06
+    this.beep(988 * k, 0.07, 0.026, 'sine')
+    window.setTimeout(() => this.beep(1319 * k, 0.1, 0.024, 'sine'), 55)
+  }
+
+  /** Reddedilen/devre dışı dokunuş: alçak, yumuşak "bonk". */
+  playError(): void {
+    if (!this.enabled) return
+    this.thump(190, 0.1, 0.03)
   }
 
   setEnabled(enabled: boolean): void {
@@ -57,7 +104,7 @@ export class SoundManager {
   playPurchase(): void {
     if (!this.enabled) return
     ;[523, 659, 784].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.13, 0.05, 'sine'), i * 70)
+      window.setTimeout(() => this.beep(f, 0.1, 0.036, 'sine'), i * 60)
     })
   }
 
@@ -85,7 +132,7 @@ export class SoundManager {
   playReward(): void {
     if (!this.enabled) return
     ;[587, 740, 880].forEach((freq, i) => {
-      window.setTimeout(() => this.beep(freq, 0.12, 0.045, 'sine'), i * 82)
+      window.setTimeout(() => this.beep(freq, 0.1, 0.034, 'sine'), i * 70)
     })
   }
 
@@ -106,7 +153,7 @@ export class SoundManager {
   playAchievement(): void {
     if (!this.enabled) return
     ;[523, 659, 784, 1047].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.15, 0.055, 'sine'), i * 78)
+      window.setTimeout(() => this.beep(f, 0.13, 0.042, 'sine'), i * 70)
     })
   }
 
@@ -164,7 +211,8 @@ export class SoundManager {
       }
       const cfg = configs[mode]
       osc.frequency.value = cfg.freq
-      gain.gain.value = cfg.vol
+      this.ambientBaseVol = cfg.vol
+      gain.gain.value = cfg.vol * this.masterVolume
       osc.connect(gain)
       gain.connect(ctx.destination)
       osc.start()
@@ -185,8 +233,24 @@ export class SoundManager {
     this.ambientGain = null
   }
 
+  /** Düğümleri bitince (veya bağlam uykudaysa zaman aşımıyla) serbest bırak. */
+  private releaseVoice(osc: OscillatorNode, gain: GainNode, duration: number): void {
+    let done = false
+    const free = (): void => {
+      if (done) return
+      done = true
+      this.activeVoices = Math.max(0, this.activeVoices - 1)
+      try { osc.disconnect(); gain.disconnect() } catch { /* noop */ }
+    }
+    osc.onended = free
+    window.setTimeout(free, (duration + 0.4) * 1000)
+  }
+
   private thump(frequency: number, duration: number, volume: number): void {
+    if (!this.enabled || this.masterVolume < 0.01 || this.activeVoices >= MAX_VOICES) return
+    volume *= this.masterVolume
     try {
+      this.activeVoices++
       const ctx = this.getContext()
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
@@ -200,8 +264,8 @@ export class SoundManager {
       gain.connect(ctx.destination)
       osc.start()
       osc.stop(ctx.currentTime + duration)
-      osc.onended = () => { osc.disconnect(); gain.disconnect() }
-    } catch { /* noop */ }
+      this.releaseVoice(osc, gain, duration)
+    } catch { this.activeVoices = Math.max(0, this.activeVoices - 1) }
   }
 
   private beep(
@@ -210,7 +274,10 @@ export class SoundManager {
     volume: number,
     type: OscillatorType = 'sine',
   ): void {
+    if (!this.enabled || this.masterVolume < 0.01 || this.activeVoices >= MAX_VOICES) return
+    volume *= this.masterVolume
     try {
+      this.activeVoices++
       const ctx = this.getContext()
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
@@ -223,7 +290,7 @@ export class SoundManager {
       gain.connect(ctx.destination)
       osc.start()
       osc.stop(ctx.currentTime + duration)
-      osc.onended = () => { osc.disconnect(); gain.disconnect() }
-    } catch { /* noop */ }
+      this.releaseVoice(osc, gain, duration)
+    } catch { this.activeVoices = Math.max(0, this.activeVoices - 1) }
   }
 }

@@ -8,6 +8,26 @@ import { applyDocumentTheme } from '../../utils/themeApply'
 import { THEMES } from '../../game/Themes'
 import { rescheduleFromPrefs } from '../../notifications/NotificationManager'
 
+// Ses tercihleri (GameState'e alan eklenmez). Anahtar/olay adı extras/feedback.ts ile aynıdır.
+const FEEL_PREFS_KEY = 'ii_feel_prefs_v1'
+interface FeelPrefs { sfx: boolean; volume: number; ambient: boolean }
+function readFeelPrefs(): FeelPrefs {
+  const d: FeelPrefs = { sfx: true, volume: 0.7, ambient: false }
+  try {
+    const raw = JSON.parse(localStorage.getItem(FEEL_PREFS_KEY) || '{}') as Partial<FeelPrefs>
+    if (typeof raw.sfx === 'boolean') d.sfx = raw.sfx
+    if (typeof raw.ambient === 'boolean') d.ambient = raw.ambient
+    if (typeof raw.volume === 'number' && raw.volume >= 0 && raw.volume <= 1) d.volume = raw.volume
+  } catch { /* varsayılan */ }
+  return d
+}
+function writeFeelPrefs(p: FeelPrefs, commit: boolean): void {
+  if (commit) {
+    try { localStorage.setItem(FEEL_PREFS_KEY, JSON.stringify(p)) } catch { /* noop */ }
+  }
+  window.dispatchEvent(new CustomEvent('ii-feel-prefs', { detail: { ...p, commit } }))
+}
+
 interface RefSettingsPageOpts {
   state: GameState
   saveManager: SaveManager
@@ -156,7 +176,28 @@ export class RefSettingsPage implements RefPage {
       (val) => {
         state.hapticsEnabled = val
         this.opts.onPersist()
+        if (val && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(12) } catch { /* noop */ }
+        }
       },
+    ))
+
+    // Ses: tercihler localStorage'da; feedback eklentisi 'ii-feel-prefs' olayıyla uygular.
+    const prefs = readFeelPrefs()
+    wrap.appendChild(this.buildToggle(
+      i18n.t('ref_settings_sound'),
+      prefs.sfx,
+      (val) => { prefs.sfx = val; writeFeelPrefs(prefs, true) },
+    ))
+    wrap.appendChild(this.buildSlider(
+      i18n.t('ref_settings_volume'),
+      prefs.volume,
+      (val, commit) => { prefs.volume = val; writeFeelPrefs(prefs, commit) },
+    ))
+    wrap.appendChild(this.buildToggle(
+      i18n.t('ref_settings_ambient'),
+      prefs.ambient,
+      (val) => { prefs.ambient = val; writeFeelPrefs(prefs, true) },
     ))
 
     return wrap
@@ -351,6 +392,28 @@ export class RefSettingsPage implements RefPage {
     wrap.appendChild(resetBtn)
     wrap.appendChild(modal)
     return wrap
+  }
+
+  private buildSlider(label: string, initial: number, onChange: (val: number, commit: boolean) => void): HTMLElement {
+    const row = document.createElement('div')
+    row.className = 'ref-settings-toggle-row ref-settings-slider-row'
+    const lbl = document.createElement('label')
+    lbl.className = 'ref-settings-toggle-label'
+    lbl.textContent = label
+    const input = document.createElement('input')
+    input.type = 'range'
+    input.className = 'ref-settings-slider'
+    input.min = '0'
+    input.max = '100'
+    input.step = '5'
+    input.value = String(Math.round(initial * 100))
+    input.setAttribute('aria-label', label)
+    lbl.htmlFor = (input.id = 'ref-settings-vol-' + Math.random().toString(36).slice(2, 7))
+    input.addEventListener('input', () => onChange(Number(input.value) / 100, false))
+    input.addEventListener('change', () => onChange(Number(input.value) / 100, true))
+    row.appendChild(lbl)
+    row.appendChild(input)
+    return row
   }
 
   private buildToggle(label: string, initial: boolean, onChange: (val: boolean) => void): HTMLElement {
