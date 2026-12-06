@@ -237,7 +237,9 @@ export function install(ctx: ExtrasCtx): void {
   const eventInfo = (): { emoji: string; mult: string; durMs: number; left: number } | null => {
     const ev = s.getActiveGoldenEvent()
     if (!ev) return null
-    const exp = (s as unknown as { activeEventExpires?: number }).activeEventExpires ?? 0
+    const fn = (s as unknown as { goldenEventExpiresAt?: () => number | null }).goldenEventExpiresAt
+    const fromEngine = typeof fn === 'function' ? fn.call(s) : null
+    const exp = fromEngine ?? (s as unknown as { activeEventExpires?: number }).activeEventExpires ?? 0
     const left = exp - Date.now()
     if (left <= 0) return null
     return { emoji: ev.emoji, mult: BOOST_MULT[ev.boostKind] ?? '2', durMs: ev.boostDurationMs, left }
@@ -257,10 +259,8 @@ export function install(ctx: ExtrasCtx): void {
     if (s.shopBoostUntil > now) out.push({ mult: '1.5', label: s.shopBoostLabel, emoji: s.shopBoostEmoji, left: s.shopBoostUntil - now })
     return out
   }
-  const onAchievementsPage = (): boolean => !!root.querySelector('.ref-ach-page')
-
-  const chip = (cls: string, key: string, html: string): string =>
-    `<button type="button" class="ref-opps__chip ${cls}" data-chip="${key}">${html}</button>`
+  const chip = (cls: string, key: string, html: string, label: string): string =>
+    `<button type="button" class="ref-opps__chip ${cls}" data-chip="${key}" aria-label="${esc(label)}" title="${esc(label)}">${html}</button>`
 
   const doPersist = (): void => { try { ctx.persist() } catch { /* kayıt hatası oyunu durdurmaz */ } }
 
@@ -276,7 +276,6 @@ export function install(ctx: ExtrasCtx): void {
     const pending = s.pendingBoosts.length
     const active = activeBoosts()
     const count = countClaimables(s)
-    const showHint = count > 0 && !onAchievementsPage()
 
     // Dış sayaç/rozet: yalnız sayı değişince bildir.
     if (count !== lastCount) {
@@ -293,7 +292,7 @@ export function install(ctx: ExtrasCtx): void {
     const sig = [
       ev ? `e:${s.getActiveGoldenEvent()?.id}` : '', off ? `i:${off.o.id}:${afford ? 1 : 0}` : '',
       `p:${s.pendingBoosts.map((b) => b.id).join(',')}`, `a:${active.map((a) => a.mult).join(',')}`,
-      `h:${showHint ? count : 0}`, `panel:${panel}`,
+      `panel:${panel}`,
     ].join('|')
 
     if (!force && sig === lastSig) { tickTexts(); return }
@@ -302,24 +301,22 @@ export function install(ctx: ExtrasCtx): void {
     const chips: string[] = []
     if (ev) {
       chips.push(chip('ref-opps__chip--gold ref-opps__chip--pulse', 'event',
-        `<span class="ref-opps__emoji">${ev.emoji}</span><span>${esc(i18n.t('ref_rw_evt_label'))}</span><b data-t="event">${fmtClock(ev.left)}</b>`))
+        `<span class="ref-opps__emoji">${ev.emoji}</span><b data-t="event">${fmtClock(ev.left)}</b>`, i18n.t('ref_rw_evt_label')))
     }
     if (off) {
       chips.push(chip('ref-opps__chip--blue', 'invest',
-        `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><span>${esc(i18n.t('ref_rw_inv_title'))}</span><b data-t="invest">${fmtClock(off.left)}</b>`))
+        `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><b data-t="invest">${fmtClock(off.left)}</b>`, i18n.t('ref_rw_inv_title')))
     }
     if (pending > 0) {
-      chips.push(chip('ref-opps__chip--teal', 'boost', `<span>${esc(fmt('ref_rw_boost_pending_fmt', { n: String(pending) }))}</span>`))
+      chips.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><b>${pending}</b>`, fmt('ref_rw_boost_pending_fmt', { n: String(pending) })))
     }
     if (active.length > 0) {
       const top = active.reduce((a, b) => (b.left > a.left ? b : a))
       chips.push(chip('ref-opps__chip--active', 'boost',
-        `<span class="ref-opps__emoji">⚡</span><span>${esc(fmt('ref_rw_income_mult_fmt', { mult: top.mult }))}</span><b data-t="boost">${fmtClock(top.left)}</b>`))
-    }
-    if (showHint) {
-      chips.push(chip('ref-opps__chip--gold-soft', 'hint', `<span>${esc(fmt('ref_rw_ready_hint_fmt', { n: String(count) }))}</span>`))
+        `<span>⚡</span><span>×${top.mult}</span><b data-t="boost">${fmtClock(top.left)}</b>`, i18n.t('ref_rw_boost_active_title')))
     }
     stack.innerHTML = chips.join('')
+    root.classList.toggle('ref-opps-docked', chips.length > 0)
 
     renderPanel(ev, off, afford)
     tickTexts()
@@ -399,10 +396,6 @@ export function install(ctx: ExtrasCtx): void {
     const chipEl = target.closest<HTMLElement>('[data-chip]')
     if (chipEl) {
       const k = chipEl.dataset.chip
-      if (k === 'hint') {
-        root.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } }))
-        return
-      }
       panel = k === 'event' ? 'event' : k === 'invest' ? 'invest' : 'boost'
       render(true)
       return
@@ -454,11 +447,14 @@ export function install(ctx: ExtrasCtx): void {
     unsub()
     root.removeEventListener('ref-reward-claimed', onClaimed)
     layer.remove()
+    root.classList.remove('ref-opps-docked')
   }
 
   timer = window.setInterval(() => {
     if (root.isConnected) wasConnected = true
     else if (wasConnected) { teardown(); return }
+    // Toast (refToast) aynı bantta çıkar: görünürken dock'u bir toast boyu yukarı kaldır.
+    stack.classList.toggle('ref-opps__stack--lift', !!document.querySelector('.ref-toast.show'))
     render()
   }, 500)
   if (root.isConnected) wasConnected = true
