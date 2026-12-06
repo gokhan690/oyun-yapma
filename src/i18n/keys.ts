@@ -2319,6 +2319,70 @@ export interface Translations {
   ref_life_adopt_section_title: string
   ref_life_types_count_fmt: string
   ref_life_active_count_fmt: string
+  ref_life_next_child: string
+  ref_life_next_legacy: string
+  ref_life_next_all_set: string
+  ref_life_next_step_label: string
+  ref_life_go_earn: string
+  ref_life_eta_days_fmt: string
+  ref_life_eta_no_income: string
+  ref_life_need_money_fmt: string
+  ref_life_need_earned_fmt: string
+  ref_life_can_afford_now: string
+  ref_life_confirm: string
+  ref_life_cancel: string
+  ref_life_toast_bought_fmt: string
+  ref_life_toast_sold_fmt: string
+  ref_life_relief_now_fmt: string
+  ref_life_toast_married_fmt: string
+  ref_life_toast_legacy_on: string
+  ref_life_toast_legacy_off: string
+  ref_life_toast_child_time_fmt: string
+  ref_life_marriage_title: string
+  ref_life_marry_button: string
+  ref_life_next_marry_fmt: string
+  ref_life_marry_preview_fmt: string
+  ref_life_marriage_why: string
+  ref_life_spouse_mult_fmt: string
+  ref_life_children_arrive_info: string
+  ref_life_spend_time: string
+  ref_life_legacy_turn_on: string
+  ref_life_legacy_turn_off: string
+  ref_life_heir_fmt: string
+  ref_life_heir_none: string
+  ref_life_legacy_hint: string
+  ref_life_sibling_legacy_fmt: string
+  ref_life_next_home_fmt: string
+  ref_life_next_vehicle_fmt: string
+  ref_life_next_rent_out: string
+  ref_life_next_property_ok: string
+  ref_life_living_here: string
+  ref_life_in_use: string
+  ref_life_spare_note: string
+  ref_life_stops_rent_fmt: string
+  ref_life_resale_note: string
+  ref_life_sell_preview_fmt: string
+  ref_life_buy_home_preview_fmt: string
+  ref_life_buy_spare_preview_fmt: string
+  ref_life_buy_veh_preview_fmt: string
+  ref_life_cant_rent_home: string
+  ref_life_cant_sell_home: string
+  ref_life_cant_rent_vehicle: string
+  ref_life_cant_sell_vehicle: string
+  ref_life_show_more_fmt: string
+  ref_life_show_less: string
+  ref_life_per_stress_fmt: string
+  ref_life_income_penalty_fmt: string
+  ref_life_stress_already_low: string
+  ref_life_next_early_fmt: string
+  ref_life_next_stress_fmt: string
+  ref_life_next_hobby: string
+  ref_life_next_trip_fmt: string
+  ref_life_next_all_ok: string
+  ref_life_income_by_stress: string
+  ref_life_hobby_ramp_fmt: string
+  ref_life_hobby_ramp_note: string
+  ref_life_hobby_switch_fmt: string
 
   // Shared / Header
   ref_test_mode_exit: string
