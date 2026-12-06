@@ -1,4 +1,4 @@
-import { RefKpiStrip, type KpiItem }  from './RefKpiStrip'
+import { RefKpiStrip }  from './RefKpiStrip'
 import { RefCard, type FirmData } from './RefCard'
 import { fmtMoney, fmtMoneyTrim, refToast } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
@@ -128,7 +128,6 @@ export class RefFirmsPage implements RefPage {
   /** Açık satırlar — refresh/yeniden kurulumlarda korunur. */
   private expanded = new Set<string>()
   private lastInteract = 0
-  private kpiStrip?: RefKpiStrip
 
   // Tur 2: Buy mode + tier filter
   private buyMode: 1 | 10 | 100 | 'max' = 1
@@ -157,7 +156,7 @@ export class RefFirmsPage implements RefPage {
 
   private buildPage(): void {
     // KPI strip — state varsa gerçek, yoksa mock'tan türetilir
-    this.el.appendChild(this.buildKpi())
+    if (!this.state) this.el.appendChild(this.buildKpi())
 
     // Ana sekmeler
     this.el.appendChild(this.buildMainTabs())
@@ -185,11 +184,6 @@ export class RefFirmsPage implements RefPage {
 
   // ── KPI ─────────────────────────────────────────────────────────────
   private buildKpi(): HTMLElement {
-    const s = this.state
-    if (s) {
-      this.kpiStrip = new RefKpiStrip(this.liveKpiItems(s))
-      return this.kpiStrip.el
-    }
     // Mock
     const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
     const totalIncome = data.reduce((a, f) => a + f.income, 0)
@@ -219,6 +213,13 @@ export class RefFirmsPage implements RefPage {
       wrap.appendChild(btn)
     }
     return wrap
+  }
+
+  /** Shell `ref-nav` { sub } sözleşmesi: alt sekmeyi aç ve en üste kaydır. */
+  openSub(sub: string): void {
+    if (sub !== 'normal' && sub !== 'empire') return
+    this.switchMainTab(sub)
+    this.el.closest('.ref-body')?.scrollTo({ top: 0 })
   }
 
   private switchMainTab(id: MainTab): void {
@@ -1251,18 +1252,6 @@ export class RefFirmsPage implements RefPage {
     this.renderEmpireTab(this.activeEmpireTab, this.empireContent)
   }
 
-  private liveKpiItems(s: GameState): KpiItem[] {
-    const legalIncome   = Math.round(s.legalIncomePerDay())
-    return [
-      { icon: '📈', label: i18n.t('firms_kpi_legal_income'),    value: fmtMoney(legalIncome), sub: i18n.t('firms_kpi_daily_sub'), subDir: 'up' },
-      { icon: '💵', label: i18n.t('ref_career_cash_label'),          value: fmtMoney(Math.round(s.money)), sub: i18n.t('ref_dash_cash_sub'), subDir: 'muted' },
-    ]
-  }
-
-  private updateKpi(): void {
-    if (this.kpiStrip && this.state) this.kpiStrip.update(this.liveKpiItems(this.state))
-  }
-
   private scrollEl: Element | null = null
   /** Kaydırma sırasında 'Önerilen' sıra yeniden dizilmesin diye .ref-body kaydırmasını izler. */
   private hookScroll(): void {
@@ -1276,7 +1265,6 @@ export class RefFirmsPage implements RefPage {
   refresh(state: GameState): void {
     this.state = state
     this.hookScroll()
-    this.updateKpi()
     this.refreshProducerCards()
     this.refreshEmpireSection()
   }

@@ -222,10 +222,10 @@
 .ref-firms-page .ref-prod-emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; width: 32px; text-align: center; }
 .ref-firms-page .ref-prod-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ref-firms-page .ref-prod-name {
-  display: flex; align-items: center; flex-wrap: nowrap; gap: var(--r-sp-1);
+  display: flex; align-items: flex-start; flex-wrap: nowrap; gap: var(--r-sp-1);
   font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.2;
 }
-.ref-firms-page .ref-prod-name__txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-firms-page .ref-prod-name__txt { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .ref-firms-page .ref-prod-owned-badge,
 .ref-firms-page .ref-prod-lv-badge,
 .ref-firms-page .ref-prod-best-badge { flex: 0 0 auto; white-space: nowrap; }
