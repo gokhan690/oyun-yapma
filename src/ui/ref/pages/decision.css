@@ -231,3 +231,106 @@
 @media (prefers-reduced-motion: reduce) {
   .ref-decision-overlay.is-locked .ref-decision-card::before { animation-duration: 0.01s; }
 }
+
+/* ── Seçenek satırı: etiket + bedel rozeti, etki, engel nedeni ── */
+.ref-decision-overlay .ref-decision-opt__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--r-sp-2, 8px);
+  width: 100%;
+  text-align: start;
+}
+.ref-decision-overlay .ref-decision-opt__price {
+  flex: none;
+  padding: 2px var(--r-sp-2, 8px);
+  border-radius: var(--r-pill, 999px);
+  background: var(--r-danger-bg);
+  border: 1px solid var(--r-danger-brd);
+  color: var(--r-text);
+  font-size: var(--r-fs-sm, 12px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ref-decision-overlay .ref-decision-opt__why {
+  font-size: var(--r-fs-sm, 12px);
+  font-weight: 800;
+  color: var(--r-text);
+  line-height: 1.35;
+}
+.ref-decision-overlay .ref-decision-opt.is-blocked { background: var(--r-card-soft); }
+.ref-decision-overlay .ref-decision-opt.is-blocked .ref-decision-opt__why {
+  padding: 2px var(--r-sp-2, 8px);
+  border-radius: var(--r-sm, 6px);
+  background: var(--r-danger-bg);
+  border: 1px solid var(--r-danger-brd);
+}
+.ref-decision-overlay .ref-decision-opt { text-align: start; align-items: stretch; }
+.ref-decision-overlay.is-locked .ref-decision-opt { opacity: 0.8; }
+
+.ref-decision-overlay .ref-decision-note,
+.ref-decision-overlay .ref-decision-error {
+  margin: 0 0 var(--r-sp-2, 8px);
+  padding: var(--r-sp-2, 8px) var(--r-sp-3, 12px);
+  border-radius: var(--r-md);
+  background: var(--r-danger-bg);
+  border: 1px solid var(--r-danger-brd);
+  color: var(--r-text);
+  font-size: var(--r-fs-sm, 12px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.ref-decision-overlay .ref-decision-error { margin: var(--r-sp-2, 8px) 0 0; }
+.ref-decision-overlay [hidden] { display: none; }
+.ref-decision-overlay .ref-decision-later {
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--r-sp-2, 8px);
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-md);
+  background: var(--r-surface);
+  color: var(--r-text2);
+  font-family: inherit;
+  font-size: var(--r-fs-md, 13.5px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── Ölüm ekranı ── */
+.ref-decision-overlay .ref-death { margin: 0 0 var(--r-sp-3, 12px); text-align: start; }
+.ref-decision-overlay .ref-death p { margin: 0 0 var(--r-sp-2, 8px); font-size: var(--r-fs-sm, 12px); color: var(--r-text2); line-height: 1.45; }
+.ref-decision-overlay .ref-death-stats { font-weight: 800; color: var(--r-text); }
+.ref-decision-overlay .ref-death-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--r-sp-3, 12px); font-size: var(--r-fs-sm, 12px); color: var(--r-text2); }
+.ref-decision-overlay .ref-death-cols:has(> div:only-child) { grid-template-columns: 1fr; }
+.ref-decision-overlay .ref-death-cols ul { margin: 2px 0 0; padding-inline-start: 16px; line-height: 1.4; }
+.ref-decision-overlay .ref-death-epitaph { margin: var(--r-sp-2, 8px) 0; padding-inline-start: var(--r-sp-3, 12px); border-inline-start: 3px solid var(--r-border); font-size: var(--r-fs-sm, 12px); font-style: italic; color: var(--r-text2); }
+.ref-decision-overlay .ref-death-legacy { font-weight: 700; }
+.ref-decision-overlay .ref-death-next {
+  padding: var(--r-sp-2, 8px) var(--r-sp-3, 12px);
+  border-radius: var(--r-md);
+  background: var(--r-card-soft);
+  border: 1px solid var(--r-border-lt);
+  color: var(--r-text);
+}
+.ref-decision-overlay .ref-death-pick { margin-bottom: 0; color: var(--r-text); }
+
+/* ── Ödül modalı: iflas ayrıntısı, reklam bonusu, onaylı vazgeç ── */
+.ref-reward-overlay .ref-reward-detail { margin: 0 0 var(--r-sp-2, 8px); font-size: var(--r-fs-sm, 12px); color: var(--r-text2); line-height: 1.45; }
+.ref-reward-overlay .ref-reward-card { max-height: calc(100dvh - 2 * var(--r-page-x, 14px)); overflow-y: auto; }
+.ref-reward-overlay .ref-reward-bonus {
+  width: 100%;
+  min-height: 48px;
+  margin-top: var(--r-sp-3, 12px);
+  padding: var(--r-sp-2, 8px) var(--r-sp-3, 12px);
+  border: 1.5px solid var(--r-teal-dk);
+  border-radius: var(--r-md);
+  background: var(--r-surface);
+  color: var(--r-teal-dk);
+  font-family: inherit;
+  font-size: var(--r-fs-md, 13.5px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.ref-reward-overlay .ref-reward-bonus:disabled { opacity: var(--r-disabled-opacity, 0.55); cursor: not-allowed; }
+.ref-reward-overlay .ref-reward-hint { margin: var(--r-sp-1, 4px) 0 0; min-height: 1em; font-size: var(--r-fs-sm, 12px); font-weight: 700; color: var(--r-text2); }
+.ref-reward-overlay .ref-reward-discard.is-armed { border-color: var(--r-danger); color: var(--r-text); background: var(--r-danger-bg); }
