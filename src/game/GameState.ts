@@ -159,6 +159,7 @@ import {
   heirCareerPassiveBonus,
   pickChildRiskProfile,
   migrateChildRecord,
+  type ChildRecord,
 } from './Dynasty'
 import {
   rollDailyMortality,
@@ -300,6 +301,7 @@ import {
 } from './InvestmentOffers'
 import {
   FRANCHISE_COST,
+  franchiseOpenFailureReason,
   FRANCHISE_UNLOCK_COUNT,
   FRANCHISE_REPUTATION_MIN,
   FRANCHISE_CITIES,
@@ -706,6 +708,8 @@ export interface SerializableState {
   karma?: number
   characterProfile?: CharacterProfile | null
   characterIncomeDailyBonus?: number
+  profileResearchBonus?: number
+  profileExpenseMult?: number
   career?: CareerState
   producerLevels?: Record<string, number>
   producerUpgrades?: Record<string, string[]>
@@ -946,6 +950,10 @@ export class GameState {
   karma = 0
   characterProfile: CharacterProfile | null = null
   characterIncomeDailyBonus = 0
+  /** Onboarding: eğitim/meslek araştırma bonusu (SHELL-05), pasif çarpanda toplanır. */
+  profileResearchBonus = 0
+  /** Onboarding: yaşam tarzı aylık gider çarpanı (SHELL-05). */
+  profileExpenseMult = 1
   career: CareerState = createCareerState()
   producerLevels: Record<string, number> = {}
   producerUpgrades: Record<string, string[]> = {}
@@ -1718,6 +1726,7 @@ export class GameState {
     heat *= heatGainReduction(this.undergroundTree)
     heat *= 1 - empirePoliticsHeatReduction(this.empire.politics)
     heat += this.empire.darkIndustry.heatBonus
+    heat += backgroundDef(this.characterBackground)?.heatBonus ?? 0 // SHELL-05: geçmiş kartındaki 'Heat +N'
     const heirRole = this.activeHeirRole()
     if (heirRole?.heatBonus) heat += heirRole.heatBonus
     return Math.max(0, heat)
@@ -2006,7 +2015,7 @@ export class GameState {
     const hobResearch = hobbyResearchBonus(this.hobby)
     const travelRes = travelResearchBonus(this.travel, gameDay(this.gameTimeMs))
     const homeRes = homeRoomResearchBonus(this.lifestyle)
-    const bgResearch = backgroundDef(this.characterBackground)?.researchBonus ?? 0
+    const bgResearch = (backgroundDef(this.characterBackground)?.researchBonus ?? 0) + this.profileResearchBonus
     const heirResearch = this.activeHeirRole()?.researchBonus ?? 0
     const argeRes = argeBonus(this.departments['arge'] ?? 0)
     return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
@@ -2023,6 +2032,7 @@ export class GameState {
     mult *= researchClickBonus(this.research)
     mult *= this.comboMultiplier
     mult *= 1 + clickBonus(this.prestigeTree)
+    mult *= 1 + (backgroundDef(this.characterBackground)?.clickBonus ?? 0) // SHELL-05: Satışçı aktif gelir bonusu
     mult *= 1 + this.dayNightClickBonus()
     mult *= traitClickMult(activeDynastyTrait(this.dynasty))
     mult *= this.marketNewsClickMult()
@@ -2064,6 +2074,7 @@ export class GameState {
     factors.push({ id: 'market_news', mult: this.marketNewsProducerMult(def.id) })
     factors.push({ id: 'spouse', mult: spouseProducerBonus(this.dynasty, def.id, hasNode(this.prestigeTree, 'dynasty_1')) })
     if (def.illegal) factors.push({ id: 'underground', mult: illegalIncomeBonus(this.undergroundTree) })
+    if (def.illegal) factors.push({ id: 'illegal_bonus', mult: 1 + (backgroundDef(this.characterBackground)?.illegalBonus ?? 0) }) // SHELL-05
     if (def.category === 'dark') {
       factors.push({ id: 'empire_dark', mult: empireDarkProductionMult(this.empire.darkIndustry, this.gameTimeMs) })
     }
@@ -2339,9 +2350,31 @@ export class GameState {
     return true
   }
 
+  /** Salt-okunur: devir için seçilebilecek çocuklar (şu an oyuncu olan çocuk hariç). */
+  successionCandidates(): ChildRecord[] {
+    return this.dynasty.children.filter((c) => c.id !== this.dynasty.activeHeirId)
+  }
+
+  /**
+   * Salt-okunur: ölüm ekranı özeti (ENG-05/SHELL-01). `canSucceed` = seçilebilir çocuk var;
+   * `heirlessPenalty` = mirasçısız devirde kesilecek nakit (sigorta dahil); `pending` = ölüm bekliyor mu.
+   */
+  deathSummary(): { pending: boolean; age: number; canSucceed: boolean; candidates: { id: string; name: string; heirRole: string | undefined }[]; heirlessPenalty: number; insured: boolean; generation: number } {
+    const d = this.dynasty.pendingDeath
+    return {
+      pending: d !== null,
+      age: d ? d.age : this.playerAge(),
+      canSucceed: this.successionCandidates().length > 0,
+      candidates: this.successionCandidates().map((c) => ({ id: c.id, name: c.name, heirRole: c.heirRole })),
+      heirlessPenalty: this.heirlessDeathPenalty(),
+      insured: this.insurance.dynasty,
+      generation: this.dynasty.generation,
+    }
+  }
+
   successionToChild(childId: string): boolean {
     const child = this.dynasty.children.find((c) => c.id === childId)
-    if (!child) return false
+    if (!child || child.id === this.dynasty.activeHeirId) return false
     const prevName = this.playerName
     this.playerName = child.name
     this.dynasty.activeHeirId = child.id
@@ -2368,11 +2401,11 @@ export class GameState {
   }
 
   needsSuccession(): boolean {
-    return this.dynasty.pendingDeath !== null && this.dynasty.children.length > 0
+    return this.dynasty.pendingDeath !== null && this.successionCandidates().length > 0
   }
 
   canSuccessionNow(): boolean {
-    return this.dynasty.children.length > 0
+    return this.successionCandidates().length > 0
   }
 
   mortalityContext(): MortalityContext {
@@ -4868,6 +4901,28 @@ export class GameState {
     this.emit({ type: 'child_crisis', childName: child.name, crisisType: type, message: messages[type] })
   }
 
+  /** Salt-okunur (TAPS2-06): çocuğun krizi var mı ve müdahale bedeli. */
+  childCrisisInfo(childId: string): { active: boolean; type: 'gambler' | 'illegal' | 'scandal' | null; resolveCost: number; affordable: boolean } {
+    const c = this.childCrises.find((x) => x.childId === childId)
+    const cost = Math.max(2000, Math.floor(this.incomePerDay() * 3))
+    return { active: !!c, type: c?.type ?? null, resolveCost: c ? cost : 0, affordable: !!c && this.money >= cost }
+  }
+
+  /** Çocuğun krizine ücretli müdahale (danışmanlık/avukat): krizi bitirir, mutluluğu artırır. */
+  resolveChildCrisis(childId: string): boolean {
+    const info = this.childCrisisInfo(childId)
+    if (!info.active || !info.affordable) return false
+    const child = this.dynasty.children.find((c) => c.id === childId)
+    if (!child) return false
+    this.debitMoney(info.resolveCost, { source: 'expense', metadata: { kind: 'child_crisis_resolve', child: child.name } })
+    this.childCrises = this.childCrises.filter((c) => c.childId !== childId)
+    child.happiness = Math.min(100, (child.happiness ?? 60) + 10)
+    this.recordChronicle('dynasty', '✅', `${child.name} krizden çıktı (müdahale)`)
+    this.emit({ type: 'dynasty_update', kind: 'child_crisis_resolved', name: child.name })
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
   private tickChildCrises(): void {
     if (this.childCrises.length === 0) return
     for (const crisis of this.childCrises) {
@@ -5077,7 +5132,7 @@ export class GameState {
       ls.burnoutDays = Math.max(0, ls.burnoutDays - 2)
     }
     if (day % 30 === 0 && day > 0) {
-      const expense = lifestyleMonthlyExpense(ls)
+      const expense = Math.round(lifestyleMonthlyExpense(ls) * this.profileExpenseMult)
       if (expense > 0 && this.money >= expense) {
         this.debitMoney(expense, { source: 'expense', metadata: { kind: 'lifestyle_monthly' } })
         this.emit({ type: 'money_changed' })
@@ -5453,15 +5508,30 @@ export class GameState {
     return true
   }
 
+  /**
+   * Salt-okunur (TAPS2-05/ENG-06): düşmanı çözme seçenekleri, GERÇEK bedelleriyle. Bedel sabit tavanı
+   * aşmaz ve günlük gelirle ölçeklenir (₺500/gün'lük oyuncuya ₺100K–₺500K sorulmaz).
+   * `active` = çözülmemiş bir düşman var.
+   */
+  enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean }[] } {
+    const fixed: Record<string, number> = { money: 500_000, law: 200_000, politics: 350_000, diplomacy: 100_000 }
+    const rep: Record<string, number> = { money: -20, law: 15, politics: 5, diplomacy: 10 }
+    const ipd = this.incomePerDay()
+    const active = !!this.mentorEnemy.enemyId && !this.mentorEnemy.enemyResolved
+    const options = Object.keys(fixed).map((method) => {
+      const f = fixed[method]!
+      const cost = Math.max(500, Math.min(f, Math.floor(ipd * (f / 100_000) * 8)))
+      return { method, cost, reputationDelta: rep[method]!, affordable: this.money >= cost }
+    })
+    return { active, enemyId: this.mentorEnemy.enemyId ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, options }
+  }
+
   resolveEnemy(method: string): boolean {
     if (!this.mentorEnemy.enemyId || this.mentorEnemy.enemyResolved) return false
-    const costMap: Record<string, number> = {
-      money: 500_000, law: 200_000, politics: 350_000, diplomacy: 100_000,
-    }
-    const repMap: Record<string, number> = {
-      money: -20, law: 15, politics: 5, diplomacy: 10,
-    }
-    const cost = costMap[method] ?? 200_000
+    const opt = this.enemyResolveOptions().options.find((o) => o.method === method)
+    if (!opt) return false
+    const cost = opt.cost
+    const repMap: Record<string, number> = { money: -20, law: 15, politics: 5, diplomacy: 10 }
     if (this.money < cost) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'resolve_enemy' } })
     this.mentorEnemy.enemyResolved = true
@@ -6305,7 +6375,11 @@ export class GameState {
     if (units <= 0 || units > held) return false
     const price = this.commodities.prices[id] ?? 0
     this.commodities.holdings[id] = held - units
-    this.creditMoney(Math.floor(price * units), { source: 'asset_sell', countsAsEarned: true, metadata: { kind: 'commodity_sell', id } })
+    const proceeds = Math.floor(price * units)
+    const basis = Math.floor((this.commodities.avgBuy[id] ?? price) * units)
+    // Yalnız kâr kazanç sayılır (hisse satışıyla aynı kural); anapara geri dönüşü totalEarned'i şişirmez.
+    this.creditMoney(proceeds, { source: 'asset_sell', countsAsEarned: false, earnedAmount: Math.max(0, proceeds - basis), metadata: { kind: 'commodity_sell', id } })
+    if (held - units <= 0) this.commodities.avgBuy[id] = 0
     return true
   }
 
@@ -6332,6 +6406,17 @@ export class GameState {
 
   canOpenFranchise(producerId: string): boolean {
     return (this.producers[producerId] ?? 0) >= FRANCHISE_UNLOCK_COUNT
+  }
+
+  /** Salt-okunur (ENG-16): franchise açılabilir mi? `reason` null değilse neden açılamadığı (metin). */
+  franchiseOpenStatus(producerId: string, city: FranchiseCity): { canOpen: boolean; reason: string | null; cost: number; owned: number; requiredOwned: number; repRequired: number } {
+    const cityDef = FRANCHISE_CITIES.find((c) => c.id === city)
+    const reason = franchiseOpenFailureReason(
+      { producers: this.producers, reputation: this.reputation, franchises: this.franchises, canAfford: (a) => this.canAfford(a) },
+      producerId,
+      city,
+    )
+    return { canOpen: reason === null, reason, cost: FRANCHISE_COST, owned: this.producers[producerId] ?? 0, requiredOwned: FRANCHISE_UNLOCK_COUNT, repRequired: cityDef?.repReq ?? FRANCHISE_REPUTATION_MIN }
   }
 
   openFranchise(producerId: string, city: FranchiseCity): boolean {
@@ -6991,7 +7076,7 @@ export class GameState {
         prestigeTreeCount: ownedNodeCount(this.prestigeTree),
         stockTickerCount: ownedTickerCount(this.stock),
         nightEarnings: this.nightEarningsSession,
-        managerAutoBuyCount: this.managerAutoBuyCount(),
+        managerAutoBuyCount: this.managerAutoBuyCount() + Object.keys(this.firmManagerAssignments).length, // ENG-07: isimli atamalar da otomasyon sayılır
         dailyStreak: this.dailyStreak,
         comebackClaimed: this.comebackClaimed,
         heatSurvived: this.heatSurvived,
@@ -7519,6 +7604,8 @@ export class GameState {
       karma: this.karma,
       characterProfile: this.characterProfile ? { ...this.characterProfile } : null,
       characterIncomeDailyBonus: this.characterIncomeDailyBonus,
+      profileResearchBonus: this.profileResearchBonus,
+      profileExpenseMult: this.profileExpenseMult,
       characterBackground: this.characterBackground,
       career: { ...this.career, actionsUsedToday: [...this.career.actionsUsedToday] },
       producerLevels: { ...this.producerLevels },
@@ -7816,6 +7903,8 @@ export class GameState {
     this.karma = data.karma ?? 0
     this.characterProfile = data.characterProfile ? { ...data.characterProfile } : null
     this.characterIncomeDailyBonus = data.characterIncomeDailyBonus ?? 0
+    this.profileResearchBonus = data.profileResearchBonus ?? 0
+    this.profileExpenseMult = data.profileExpenseMult ?? 1
     this.characterBackground = data.characterBackground ?? null
     if (!this.characterBackground && this.characterProfile?.backgroundId) {
       this.characterBackground = this.characterProfile.backgroundId
