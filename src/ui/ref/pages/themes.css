@@ -18,7 +18,7 @@ html.theme-neon, html.theme-red, html.theme-galactic {
   color-scheme: dark;
 
   --r-on-dark:        #FFFFFF;
-  --r-on-dark-muted:  rgba(255,255,255,0.80);
+  --r-on-dark-muted:  rgba(255,255,255,0.90);
   --r-on-sky:         var(--r-text);
   --r-on-sky-muted:   rgba(255,255,255,0.74);
 
@@ -51,6 +51,7 @@ html.theme-neon, html.theme-red, html.theme-galactic {
   --r-fill-warn:     #a15c00;
   --r-fill-orange:   #b45309;  --r-fill-orange-dk:  #92400e;
   --r-on-light-fill: #1a1200;
+  --r-fill-ink:      var(--r-surface);  /* COMFORT-07: lacivert düğme zemini koyu temada krem olmasın (beyaz metin 1.15:1 idi) */
 
   --r-shadow-sm:   0 2px 8px rgba(0,0,0,0.40);
   --r-shadow:      0 4px 16px rgba(0,0,0,0.50);

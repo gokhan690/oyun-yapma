@@ -1,5 +1,6 @@
 // Tema token katmanı (html.theme-* → --r-* geçersiz kılmaları). Tema uygulanan her yerde yüklensin.
 import '../ui/ref/pages/themes.css'
+import '../ui/ref/pages/comfort.css'
 import { THEMES, themeDef, type ThemeId } from '../game/Themes'
 
 const EXTRA_THEME_CLASSES = ['theme-light', 'theme-dark']

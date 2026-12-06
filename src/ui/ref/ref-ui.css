@@ -7,59 +7,62 @@
 /* ── Design Tokens ── */
 :root {
   /* Sky */
-  --r-sky-top:    #3a8fd4;
-  --r-sky-mid:    #6ab4e8;
-  --r-sky-high:   #a8d8f0;
-  --r-sky-low:    #d4ecf9;
-  --r-sky-base:   #edf8fd;
+  /* COMFORT: gökyüzü daha koyu ve daha az doygun (parlama/göz yorgunluğu); üst bant beyaz metin için koyu */
+  --r-sky-top:    #35607f;
+  --r-sky-mid:    #7698ae;
+  --r-sky-high:   #a9c3d2;
+  --r-sky-low:    #c6d6dd;
+  --r-sky-base:   #d6e0e4;
 
   /* Brand */
-  --r-teal:       #13B8A6;
-  --r-teal-dk:    #078B83;
-  --r-teal-lt:    #d0f5f0;
-  --r-gold:       #F6C84C;
-  --r-gold-dk:    #C98512;
-  --r-gold-lt:    #fff0b3;
-  --r-gold-brd:   rgba(246,200,76,0.45);
-  --r-orange:     #FF9B36;
-  --r-orange-dk:  #e07d10;
-  --r-coral:      #FF6F61;
+  /* COMFORT: marka tonları artık hem DOLGU (üstüne beyaz metin ≥4.5:1) hem METİN (açık yüzeyde ≥4.5:1) olarak
+     kullanılabilir. Koyu temalarda aynı tokenlar themes.css'te metin/dolgu olarak AYRILIR. */
+  --r-teal:       #167770;
+  --r-teal-dk:    #0b5651;
+  --r-teal-lt:    #d9ede9;
+  --r-gold:       #EBC355;
+  --r-gold-dk:    #85570a;
+  --r-gold-lt:    #f6e8b6;
+  --r-gold-brd:   rgba(200,150,30,0.40);
+  --r-orange:     #E8913C;
+  --r-orange-dk:  #9a4b0c;
+  --r-coral:      #D9695C;
 
   /* Semantic */
-  --r-success:    #28C76F;
-  --r-success-bg: rgba(40,199,111,0.12);
-  --r-success-brd:rgba(40,199,111,0.3);
-  --r-danger:     #EA5455;
-  --r-danger-bg:  rgba(234,84,85,0.10);
-  --r-danger-brd: rgba(234,84,85,0.28);
-  --r-warning:    #FFB02E;
-  --r-blue:       #2563EB;
-  --r-blue-bg:    rgba(37,99,235,0.10);
-  --r-blue-brd:   rgba(37,99,235,0.25);
+  --r-success:    #14703a;
+  --r-success-bg: rgba(20,112,58,0.10);
+  --r-success-brd:rgba(20,112,58,0.28);
+  --r-danger:     #b92527;
+  --r-danger-bg:  rgba(185,37,39,0.08);
+  --r-danger-brd: rgba(185,37,39,0.26);
+  --r-warning:    #E5A52E;
+  --r-blue:       #2850a8;
+  --r-blue-bg:    rgba(40,80,168,0.09);
+  --r-blue-brd:   rgba(40,80,168,0.24);
 
   /* Text */
   --r-text:       #123A52;
   --r-text2:      #2C5068;
-  --r-muted:      #5F7F91;
-  --r-muted-lt:   #94B4C2;
+  --r-muted:      #4a6577;   /* COMFORT-03: kartta ≥4.9:1, gökyüzünde ≥4.6:1 (eskiden 4.19) */
+  --r-muted-lt:   #8aa5b3;
 
   /* Surface */
-  --r-card:       #FFF7E4;
-  --r-card-soft:  #FFFDF7;
-  --r-surface:    #FFFFFF;
+  --r-card:       #F3ECDA;   /* COMFORT: parlama — saf beyaz/krem yerine daha düşük parlaklık */
+  --r-card-soft:  #F9F5E8;
+  --r-surface:    #FCF9F0;
   /* TUR14: modal/bottom-sheet TAM OPAK zemin (tanımsızken şeffaf kalıyordu →
      panel başlığından arka sayfa görünüyordu). */
-  --r-bg:         #FBF7EC;
-  --r-border:     #E8D9B4;
-  --r-border-lt:  #F0E8D0;
-  --r-border-gold:rgba(246,200,76,0.55);
+  --r-bg:         #F4EEDF;
+  --r-border:     #DDD0AE;
+  --r-border-lt:  #E7DEC5;
+  --r-border-gold:rgba(200,150,30,0.45);
 
   /* Shadows */
-  --r-shadow-sm:  0 2px 8px rgba(0,60,80,0.08);
-  --r-shadow:     0 4px 16px rgba(0,60,80,0.12);
-  --r-shadow-lg:  0 8px 28px rgba(0,60,80,0.16);
-  --r-shadow-btn: 0 5px 0 rgba(0,0,0,0.13);
-  --r-shadow-gold:0 4px 14px rgba(198,133,18,0.25);
+  --r-shadow-sm:  0 1px 5px rgba(0,60,80,0.07);
+  --r-shadow:     0 3px 12px rgba(0,60,80,0.09);
+  --r-shadow-lg:  0 6px 22px rgba(0,60,80,0.12);
+  --r-shadow-btn: 0 3px 0 rgba(0,0,0,0.10);
+  --r-shadow-gold:0 3px 10px rgba(160,110,10,0.16);
 
   /* Radius */
   --r-xl:    28px;
@@ -85,22 +88,44 @@
   --r-accent-dk:  var(--r-teal-dk);
   --r-accent-lt:  var(--r-teal-lt);
 
+  /* COMFORT-01/02/04/07 — DOLGU ailesi: üstüne BEYAZ (--r-on-dark) metin gelen her zemin bunları kullanır (≥4.5:1).
+     Koyu temalar (themes.css) aynı adları kendi koyu tonlarıyla yeniden tanımlar → sayfa CSS'i tek token yazar. */
+  --r-fill:          var(--r-teal);
+  --r-fill-dk:       var(--r-teal-dk);
+  --r-fill-gold:     #8f5d08;  --r-fill-gold-dk:    #744a05;
+  --r-fill-success:  var(--r-success);  --r-fill-success-dk: #0f5a2d;
+  --r-fill-danger:   var(--r-danger);   --r-fill-danger-dk:  #9a1d1f;
+  --r-fill-blue:     var(--r-blue);
+  --r-fill-warn:     #9a5600;
+  --r-fill-orange:   var(--r-orange-dk);  --r-fill-orange-dk: #7f3f09;
+  --r-fill-ink:      var(--r-text);       /* lacivert düğme zemini (eskiden background:var(--r-text) → koyu temada krem üstüne beyaz) */
+  --r-on-light-fill: #1a1200;             /* parlak (altın) dolgu üstünde koyu metin */
+
+  /* METİN ailesi: açık yüzeyde ≥4.5:1 yazı tonları (koyu temada kendiliğinden açık tona çözülür) */
+  --r-teal-text:     var(--r-teal-dk);
+  --r-success-text:  var(--r-success);
+  --r-danger-text:   var(--r-danger);
+  --r-gold-text:     var(--r-gold-dk);
+  --r-blue-text:     var(--r-blue);
+
   /* Gökyüzü ÜSTÜNDE yazı: shell zemini üstte koyu mavi, altta neredeyse beyaz.
      Üst bantta (header) beyaz; onun altındaki her şeyde lacivert kullan. */
   --r-on-sky:        var(--r-text);
-  --r-on-sky-muted:  rgba(18,58,82,0.68);
+  --r-on-sky-muted:  #163e57;
   --r-on-dark:       #FFFFFF;
-  --r-on-dark-muted: rgba(255,255,255,0.78);
+  --r-on-dark-muted: rgba(255,255,255,0.88);
 
   /* Tip ölçeği (px) — başlık/etiket/değer hiyerarşisi her sayfada aynı */
-  --r-fs-xs:   10.5px;   /* ETİKET (uppercase, letter-spacing) */
-  --r-fs-sm:   12px;     /* yardımcı metin */
-  --r-fs-md:   13.5px;   /* gövde */
-  --r-fs-lg:   15.5px;   /* kart başlığı */
+  /* COMFORT-05: hiçbir metin 12px'in altında olmasın */
+  --r-fs-xs:   12px;     /* ETİKET (uppercase, letter-spacing) */
+  --r-fs-sm:   13px;     /* yardımcı metin */
+  --r-fs-md:   14px;     /* gövde */
+  --r-fs-lg:   16px;     /* kart başlığı */
   --r-fs-xl:   19px;     /* bölüm başlığı */
   --r-fs-2xl:  24px;     /* KPI değeri */
   --r-fs-hero: 30px;     /* hero değeri */
-  --r-ls-label: 0.06em;
+  --r-ls-label: 0.03em;  /* 12px'e çıkan etiketler satıra sığsın diye iz boşluğu azaltıldı */
+  --r-lh-text: 1.35;     /* çok satırlı metin için alt sınır ≥1.3 */
 
   /* Boşluk ölçeği */
   --r-sp-1: 4px;  --r-sp-2: 8px;  --r-sp-3: 12px;  --r-sp-4: 16px;
@@ -109,10 +134,10 @@
   --r-card-pad: 14px;
 
   /* Durumlar */
-  --r-focus-ring: 0 0 0 3px rgba(19,184,166,0.35);
+  --r-focus-ring: 0 0 0 3px rgba(22,119,112,0.40);
   --r-pressed:    brightness(0.94) translateY(1px);
-  --r-disabled-opacity: 0.45;
-  --r-card-inset: inset 0 1px 0 rgba(255,255,255,0.65);   /* üst ışık kenarı */
+  --r-disabled-opacity: 0.8;   /* COMFORT-06: pasif metin ≥4.5:1 kalsın; ayrım düz gri zemin + kesik çerçeve + kilit ile */
+  --r-card-inset: inset 0 1px 0 rgba(255,255,255,0.4);   /* üst ışık kenarı */
 
   /* Yükseklik katmanları */
   --r-elev-1: var(--r-shadow-sm);
@@ -135,9 +160,9 @@
   flex-direction: column;
   background: linear-gradient(175deg,
     var(--r-sky-top)  0%,
-    var(--r-sky-mid)  18%,
-    var(--r-sky-high) 38%,
-    var(--r-sky-low)  60%,
+    var(--r-sky-mid)  16%,
+    var(--r-sky-high) 30%,
+    var(--r-sky-low)  56%,
     var(--r-sky-base) 100%
   );
   overflow: hidden;
