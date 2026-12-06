@@ -2,7 +2,7 @@ import { backRow, refToast } from './refShared'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
 import type { SaveManager } from '../../security/SaveManager'
-import { i18n, PRODUCTION_LANGS, type LangCode } from '../../i18n'
+import { i18n, fmt, PRODUCTION_LANGS, type LangCode } from '../../i18n'
 import { LANG_META } from '../../i18n'
 import { applyDocumentTheme } from '../../utils/themeApply'
 import { THEMES } from '../../game/Themes'
@@ -131,31 +131,57 @@ export class RefSettingsPage implements RefPage {
     themeWrap.appendChild(themeLabel)
     const themeRow = document.createElement('div')
     themeRow.className = 'ref-settings-theme-row'
+    const themeNote = document.createElement('div')
+    themeNote.className = 'ref-settings-theme-note'
+    themeNote.setAttribute('role', 'status')
+    themeNote.setAttribute('aria-live', 'polite')
+    const reqText = (theme: (typeof THEMES)[number]): string =>
+      theme.ipoRequired
+        ? fmt('ref_settings_theme_ipo_fmt', { n: String(theme.ipoRequired) })
+        : fmt('ref_settings_theme_tier_fmt', { tier: String(theme.unlockTier) })
+    const buttons: Array<{ id: string; btn: HTMLButtonElement }> = []
+    const syncLocks = (): void => {
+      for (const { id, btn } of buttons) {
+        const on = id === state.activeTheme
+        btn.classList.toggle('active', on)
+        btn.setAttribute('aria-pressed', String(on))
+      }
+    }
     for (const theme of THEMES) {
+      const locked = !state.unlockedThemes.has(theme.id)
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = 'ref-settings-theme-btn' + (theme.id === state.activeTheme ? ' active' : '')
-      btn.title = theme.name
-      btn.setAttribute('aria-label', theme.name)
+      btn.className = 'ref-settings-theme-btn'
+        + (theme.id === state.activeTheme ? ' active' : '')
+        + (locked ? ' locked' : '')
+      const label = locked ? `${theme.name} — ${i18n.t('ref_settings_theme_locked')}: ${reqText(theme)}` : theme.name
+      btn.title = label
+      btn.setAttribute('aria-label', label)
       btn.setAttribute('aria-pressed', String(theme.id === state.activeTheme))
+      if (locked) btn.setAttribute('aria-disabled', 'true')
       btn.textContent = theme.emoji ?? ''
       // Tema rengi veri kaynaklı (Themes.ts); yoksa token rengi
       btn.style.background = (theme.colors?.[1]) ?? 'var(--r-muted-lt)'
-      btn.style.borderColor = ''
       btn.addEventListener('click', () => {
+        if (!state.unlockedThemes.has(theme.id)) {
+          // Kilitli: hiçbir şey değişmez, yalnız gereksinim açıklanır.
+          themeNote.textContent = `🔒 ${theme.name}: ${reqText(theme)}`
+          themeNote.classList.add('show')
+          return
+        }
         state.setActiveTheme(theme.id)
+        if (state.activeTheme !== theme.id) return
         applyDocumentTheme(theme.id)
         this.opts.onPersist()
-        themeRow.querySelectorAll('.ref-settings-theme-btn').forEach(b => {
-          b.classList.remove('active')
-          b.setAttribute('aria-pressed', 'false')
-        })
-        btn.classList.add('active')
-        btn.setAttribute('aria-pressed', 'true')
+        themeNote.textContent = theme.name
+        themeNote.classList.add('show')
+        syncLocks()
       })
+      buttons.push({ id: theme.id, btn })
       themeRow.appendChild(btn)
     }
     themeWrap.appendChild(themeRow)
+    themeWrap.appendChild(themeNote)
     wrap.appendChild(themeWrap)
 
     // Reduced motion toggle

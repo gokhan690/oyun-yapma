@@ -1266,6 +1266,9 @@ export interface Translations {
   ref_settings_appearance_title: string
   ref_settings_reduced_motion: string
   ref_settings_haptic: string
+  ref_settings_theme_tier_fmt: string,
+  ref_settings_theme_ipo_fmt: string,
+  ref_settings_theme_locked: string,
   ref_settings_sound: string,
   ref_settings_volume: string,
   ref_settings_ambient: string,

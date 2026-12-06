@@ -1,4 +1,15 @@
 ;(function () {
+  // İlk boyamadan ÖNCE kayıtlı temayı uygula (themeApply.ts bunu 'ii_active_theme' anahtarına yansıtır):
+  // koyu tema kayıtlıyken yükleme ekranı açık temayla yanıp sönmesin.
+  try {
+    var savedTheme = localStorage.getItem('ii_active_theme')
+    if (savedTheme && /^(dark|gold|night|neon|beach|red|galactic)$/.test(savedTheme)) {
+      var root = document.documentElement
+      root.classList.remove('theme-light')
+      root.classList.add('theme-' + savedTheme)
+    }
+  } catch (e) { /* gizli mod: açık tema kalır */ }
+
   var BOOT_MS = 18000
   var booted = false
 
