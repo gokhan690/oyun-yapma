@@ -110,6 +110,8 @@ export function tickBankInterest(
   now: number,
   /** Eldeki nakit + hisse portföyü: iflas kontrolünde borcu karşılayan likit varlık (varsayılan 0 = eski davranış). */
   otherLiquid = 0,
+  /** Araştırma: mevduat/tahvil faiz getirisi çarpanı (TAPS2-09). */
+  depositMult = 1,
 ): InterestTickResult | null {
   if (bank.lastInterestTick <= 0 || bank.lastInterestTick > now) {
     // Henüz kurulmamış (yeni oyun / yükleme) ya da başka bir saatten kalma değer.
@@ -125,8 +127,8 @@ export function tickBankInterest(
   bank.lastInterestTick = now
   bank.lastInterestWall = Date.now()
 
-  const depositGain = Math.floor(bank.deposit * perTickDepositRate(centralRate))
-  const bondGain = Math.floor(bank.bonds * perTickBondRate(centralRate))
+  const depositGain = Math.floor(bank.deposit * perTickDepositRate(centralRate) * depositMult)
+  const bondGain = Math.floor(bank.bonds * perTickBondRate(centralRate) * depositMult)
   const loanCost = Math.floor(bank.loan * perTickLoanRate(centralRate, bank.creditScore))
 
   bank.deposit += depositGain

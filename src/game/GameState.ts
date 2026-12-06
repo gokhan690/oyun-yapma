@@ -20,6 +20,8 @@ import {
   researchEfficiencyBonus,
   researchFootballBonus,
   researchHeatGainReduction,
+  researchDepositInterestMult,
+  CREDIT_MGMT_SCORE_PER_LEVEL,
 } from './Research'
 import { pickRandomEvent, type GameEventDef } from './Events'
 import { computeGoldenEventDelay, EVENT_PREVIEW_LEAD_MS, NEAR_MISS_COOLDOWN_MS } from './EventDirector'
@@ -307,6 +309,7 @@ import {
 } from './Franchise'
 import {
   namedManagerDef,
+  NAMED_MANAGERS,
   namedManagerFirmBonus,
   managerApplicability,
   managerRequiredFirmLevel,
@@ -1556,7 +1559,7 @@ export class GameState {
       startMarketEvent(this.stock, crash)
       this.emit({ type: 'market_event', crash })
     }
-    const interest = tickBankInterest(this.bank, this.stock.centralBankRate, now, this.money + portfolioValue(this.stock))
+    const interest = tickBankInterest(this.bank, this.stock.centralBankRate, now, this.money + portfolioValue(this.stock), researchDepositInterestMult(this.research))
     if (interest) {
       const snap = this.bank.lastInterestSnapshot
       if (snap && Math.abs(snap.net) >= 500_000) {
@@ -3020,6 +3023,7 @@ export class GameState {
       this.prestigePoints -= cost
     }
     this.research[nodeId] = level + 1
+    if (nodeId === 'credit_mgmt') this.bank.creditScore = Math.min(100, this.bank.creditScore + CREDIT_MGMT_SCORE_PER_LEVEL)
     this.emit({ type: 'research_purchased', nodeId, level: level + 1 })
     this.emit({ type: 'money_changed' })
     return true
@@ -6441,12 +6445,17 @@ export class GameState {
       : null
     const requiredFirmLevel = def ? managerRequiredFirmLevel(def, producerId) : 1
     const firmLevel = prod ? this.producerLevel(producerId) : 0
-    const incomeBefore = prod ? Math.round(this.producerIncome(prod)) : 0
-    let incomeAfter = incomeBefore
+    const currentIncomeNow = prod ? Math.round(this.producerIncome(prod)) : 0
+    // TAPS1-05: karşılaştırma tabanı HER ZAMAN "menajersiz" gelirdir. Atanmış menajer varken eski kod
+    // mevcut menajeri taban alıyor, mevcut menajerin kartı 0 katkı / zarar gösteriyordu.
+    let incomeBefore = currentIncomeNow
+    let incomeAfter = currentIncomeNow
     if (def && prod && owned && applicabilityType !== null) {
       const prev = this.firmManagerAssignments[producerId]
-      this.firmManagerAssignments[producerId] = managerId
       try {
+        delete this.firmManagerAssignments[producerId]
+        incomeBefore = Math.round(this.producerIncome(prod))
+        this.firmManagerAssignments[producerId] = managerId
         incomeAfter = Math.round(this.producerIncome(prod))
         dailySalary = this.managerDailySalaryFor(producerId)
       } finally {
@@ -6496,7 +6505,7 @@ export class GameState {
       paybackDays,
       appliesToFirm: applicabilityType !== null,
       applicabilityType,
-      currentIncome: incomeBefore,
+      currentIncome: currentIncomeNow,
       projectedIncome: incomeAfter,
       incomeDelta: grossDailyDelta,
       dailySalary,
@@ -6504,6 +6513,48 @@ export class GameState {
       assignedFirmId,
       canAssign: reason === 'ok',
     }
+  }
+
+  /**
+   * TAPS1-06: firmaya ŞU AN atanmış menajerin gerçek rakamları (tek kaynak). UI statik def.dailySalary /
+   * nominal bonus yerine bunu okur. Atanmış menajer yoksa null.
+   */
+  assignedManagerSummary(producerId: string): {
+    managerId: NamedManagerId
+    salaryPerDay: number
+    grossDailyDelta: number
+    netDailyDelta: number
+    incomeWithout: number
+    incomeWith: number
+    bonusPct: number
+  } | null {
+    const mgr = this.firmManagerAssignments[producerId]
+    const prod = PRODUCERS.find((p) => p.id === producerId)
+    if (!mgr || !prod) return null
+    const st = this.managerHireStatus(producerId, mgr)
+    const bonusPct = st.incomeBefore > 0 ? Math.round((st.incomeAfter / st.incomeBefore - 1) * 100) : 0
+    return {
+      managerId: mgr,
+      salaryPerDay: st.salaryPerDay,
+      grossDailyDelta: st.grossDailyDelta,
+      netDailyDelta: st.netDailyDelta,
+      incomeWithout: st.incomeBefore,
+      incomeWith: st.incomeAfter,
+      bonusPct,
+    }
+  }
+
+  /** Salt-okunur: atanabilir bir isimli menajer var mı? (günlük görev uygunluğu; `budgetMult` bedel tamponu) */
+  canAssignAnyNamedManager(budgetMult = 1): boolean {
+    for (const p of PRODUCERS) {
+      if ((this.producers[p.id] ?? 0) <= 0 || this.firmManagerAssignments[p.id]) continue
+      for (const m of NAMED_MANAGERS) {
+        const st = this.managerHireStatus(p.id, m.id)
+        if (st.canHire) return true
+        if (st.reason === 'insufficient' && this.money >= st.hireCost * budgetMult) return true
+      }
+    }
+    return false
   }
 
   previewManagerAssignment(producerId: string, managerId: NamedManagerId): ReturnType<GameState['managerHireStatus']> {
@@ -6535,6 +6586,9 @@ export class GameState {
     }
     // Manager identity is exclusive; a manager must be dismissed before another firm can assign them.
     this.firmManagerAssignments[producerId] = managerId
+    // TAPS1-01: isimli atama günlük plan görevini ve manager bekleyen görevleri tamamlar.
+    this.recordDailyEvent('manager_hired')
+    this.updateMissionProgress('autobuy_enable', 1) // 'yönetici/otomasyon' görevi: isimli atama da sayılır (generic UI yok)
     this.emit({ type: 'money_changed' })
     this.emit({ type: 'purchase' })
     return { ok: true, reason: 'ok' }
@@ -6930,7 +6984,7 @@ export class GameState {
         lifetimePrestige: this.lifetimePrestige,
         lifetimeTotalEarned: this.lifetimeTotalEarned,
         ipoCount: this.ipoCount,
-        managers: this.managers,
+        managers: { ...this.managers, ...Object.fromEntries(Object.keys(this.firmManagerAssignments).map((k) => [k, true])) },
         stockShares: totalShares(this.stock),
         weeklyClaimed: this.weekly.claimed,
         seasonTier: currentTier(this.season.xp),
@@ -7300,13 +7354,9 @@ export class GameState {
     const canDoMarketAction =
       Object.values(this.stock.tickers).some(t => this.money >= t.price) ||
       Object.values(this.stock.tickers).some(t => t.shares > 0)
-    const canHireManager = PRODUCERS.some(p => {
-      const owned = this.producers[p.id] ?? 0
-      if (owned <= 0) return false
-      if (hasManager(this.managers, p.id)) return false
-      const cost = managerCost(p.baseIncome, owned)
-      return this.money >= cost * DAILY_TASK_SPEND_BUFFER
-    })
+    // TAPS1-01: uygunluk isimli menajerlere göre — yönetici atanmamış, sahip olunan firmaya uygun ve bütçeye
+    // sığan bir isimli menajer (ya da zaten işe alınmış boşta menajer) var mı.
+    const canHireManager = this.canAssignAnyNamedManager(DAILY_TASK_SPEND_BUFFER)
     return {
       hasJob: this.career.jobId != null && !this.career.isEntrepreneur,
       isEntrepreneur: this.career.isEntrepreneur,

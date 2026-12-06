@@ -10,7 +10,7 @@ export interface ResearchNode {
   baseCost: number
   costScale: number
   currency: 'money' | 'prestige'
-  effect: 'click' | 'passive' | 'offline' | 'synergy' | 'efficiency' | 'heat_reduce' | 'football'
+  effect: 'click' | 'passive' | 'offline' | 'synergy' | 'efficiency' | 'heat_reduce' | 'football' | 'finance'
   valuePerLevel: number
   branch: ResearchBranch
   /** Önkoşul: bu node ID'si max seviyeye ulaşmadan kilit */
@@ -140,7 +140,7 @@ export const RESEARCH_NODES: ResearchNode[] = [
     baseCost: 2500,
     costScale: 2.6,
     currency: 'money',
-    effect: 'passive',
+    effect: 'finance',
     valuePerLevel: 0.08,
     branch: 'finans',
   },
@@ -152,7 +152,7 @@ export const RESEARCH_NODES: ResearchNode[] = [
     baseCost: 4000,
     costScale: 2.5,
     currency: 'money',
-    effect: 'passive',
+    effect: 'finance',
     valuePerLevel: 0.03,
     branch: 'finans',
     prerequisite: 'finance_interest',
@@ -247,7 +247,7 @@ export const RESEARCH_NODES: ResearchNode[] = [
   },
 ]
 
-const PASSIVE_NODE_IDS = ['automation', 'logistics', 'automation2', 'finance_interest', 'credit_mgmt', 'dark_production'] as const
+const PASSIVE_NODE_IDS = ['automation', 'logistics', 'automation2', 'dark_production'] as const
 const CLICK_NODE_IDS = ['marketing', 'stock_analysis'] as const
 const EFFICIENCY_NODE_IDS = ['efficiency', 'energy_eff', 'tax_shield'] as const
 const SYNERGY_NODE_IDS = ['lobby', 'politics_lobby_r'] as const
@@ -326,3 +326,13 @@ export function researchNodeName(n: ResearchNode): string {
 export function researchNodeDesc(n: ResearchNode): string {
   return tRaw('res_' + n.id + '_desc') ?? n.description
 }
+
+/**
+ * TAPS2-09: "Faiz Optimizasyonu" gerçekten mevduat+tahvil faiz getirisini artırır (+%8/seviye);
+ * eskiden tüm pasif geliri artırıyordu. "Kredi Yönetimi" her seviye alımında kredi puanına +2 ekler (GameState.buyResearch).
+ */
+export function researchDepositInterestMult(levels: Record<string, number>): number {
+  const node = RESEARCH_NODES.find((n) => n.id === 'finance_interest')
+  return 1 + (levels['finance_interest'] ?? 0) * (node?.valuePerLevel ?? 0.08)
+}
+export const CREDIT_MGMT_SCORE_PER_LEVEL = 2
