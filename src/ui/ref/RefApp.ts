@@ -63,6 +63,11 @@ export interface RefPage {
    * RefApp tek aboneliğinden (yalnız aktif sayfa için) çağrılır.
    */
   refresh?(state: GameState): void
+  /**
+   * Alt-sekme derin bağlantısı (ref-nav detail.sub): ilgili alt sekmeye geç ve içeriği başa kaydır.
+   * Bilinmeyen id yok sayılır.
+   */
+  openSub?(sub: string): void
   /** Overlay kapanınca abonelik/timer temizliği. */
   destroy?(): void
 }
@@ -157,8 +162,8 @@ export class RefApp {
 
     // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open / ref-claimables ──
     this.el.addEventListener('ref-nav', (e) => {
-      const tab = (e as CustomEvent<{ tab?: unknown }>).detail?.tab
-      if (isRefNavTab(tab)) this.show(tab)
+      const d = (e as CustomEvent<{ tab?: unknown; sub?: unknown }>).detail
+      if (isRefNavTab(d?.tab)) this.navigate(d.tab, typeof d.sub === 'string' ? d.sub : undefined)
     })
     this.el.addEventListener('ref-open', (e) => {
       const page = (e as CustomEvent<{ page?: unknown }>).detail?.page
@@ -345,7 +350,7 @@ export class RefApp {
         dashboard.onOpenAchievements = () => this.showAchievements()
         dashboard.onNavigate = (tab) => this.show(tab)
         dashboard.onQuickNewFirm = () => {
-          this.show('firms')
+          this.navigate('firms', 'normal')
           requestAnimationFrame(() => {
             const card = this.pages.get('firms')?.el.querySelector('.ref-prod-card.available')
               ?? this.pages.get('firms')?.el.querySelector('.ref-prod-card')
@@ -353,7 +358,7 @@ export class RefApp {
           })
         }
         dashboard.onQuickOpenCity = () => {
-          this.show('empire')
+          this.navigate('empire', 'city')
           requestAnimationFrame(() => {
             const sec = this.pages.get('empire')?.el.querySelector('.ref-cities-journey')
               ?? this.pages.get('empire')?.el.querySelector('.ref-cities-kpi')
@@ -376,6 +381,15 @@ export class RefApp {
     }
   }
 
+  /** Sekmeyi göster; sayfa `openSub` destekliyorsa alt sekmeyi tam bir kez aç. */
+  navigate(tab: RefNavTab, sub?: string): void {
+    this.show(tab)
+    if (sub) {
+      const page = this.pages.get(tab)
+      try { page?.openSub?.(sub) } catch (err) { console.warn('openSub başarısız:', err) }
+    }
+  }
+
   /** Aktif nav sekmesini değiştir. */
   show(tab: RefNavTab): void {
     const previousTab = this.currentTab
@@ -393,6 +407,7 @@ export class RefApp {
   private showAchievements(): void {
     if (!this.achievements) {
       this.achievements = new RefAchievementsPage(this.gameState)
+      this.achievements.onPersist = this.onPersist
       this.achievements.onBack = () => this.show(this.active)
     }
     this.mountBody(this.achievements)

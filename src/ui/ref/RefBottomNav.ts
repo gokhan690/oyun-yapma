@@ -25,6 +25,11 @@ const TABS: TabDef[] = [
 
 export const REF_NAV_TABS: readonly RefNavTab[] = TABS.map((t) => t.id)
 
+/** Firmalar rozeti için en uzun kabul edilen geri dönüş süresi (oyun günü; 1 gün = 12 sn). */
+export const FIRMS_BADGE_MAX_PAYBACK_DAYS = 30
+/** ...ve günlük gelire en az bu oranda katkı yapmalı (orta oyunda ucuz bir birim "yapılacak iş" sayılmaz). */
+export const FIRMS_BADGE_MIN_INCOME_GAIN = 0.02
+
 export function isRefNavTab(v: unknown): v is RefNavTab {
   return typeof v === 'string' && (REF_NAV_TABS as readonly string[]).includes(v)
 }
@@ -33,8 +38,8 @@ export function isRefNavTab(v: unknown): v is RefNavTab {
  * Sekme rozetleri: "burada yapılacak bir şey var" sinyali. Tamamen state'ten hesaplanır
  * (kalıcı alan yok) → koşul kalkınca rozet kendiliğinden söner.
  *  - career: iş seçilmemiş VEYA bugün kullanılmamış günlük aksiyon var
- *  - firms : satın alma açık VE (bir firma alınabilir VEYA bir firma geliştirilebilir)
- *  - empire: bekleyen rakip olayı/teklifi VEYA alınabilir departman/şehir
+ *  - firms : satın alma açık VE alınabilir bir alım/geliştirme geri dönüşü ≤ 30 gün VE günlük geliri ≥ %2 artırıyor
+ *  - empire: bekleyen rakip olayı/teklifi VEYA alınabilir departman/şehir (harcama ≤ ~30 günlük gelir)
  */
 export function computeNavBadges(s: GameState): Partial<Record<RefNavTab, boolean>> {
   const out: Partial<Record<RefNavTab, boolean>> = {}
@@ -47,27 +52,48 @@ export function computeNavBadges(s: GameState): Partial<Record<RefNavTab, boolea
     out.career = BINDABLE_CAREER_ACTION_IDS.some((id) => !c.actionsUsedToday.includes(id))
   }
 
-  // Firmalar
+  // Firmalar: "alınabilir" yetmez; geri dönüşü makul (≤ FIRMS_BADGE_MAX_PAYBACK_DAYS gün) bir hamle olmalı.
   if (s.firmsPurchaseUnlocked()) {
     let any = false
+    const perDay = Math.max(1, s.incomePerDay())
+    const worthIt = (gain: number, cost: number): boolean =>
+      gain > 0 && cost / gain <= FIRMS_BADGE_MAX_PAYBACK_DAYS && gain / perDay >= FIRMS_BADGE_MIN_INCOME_GAIN
     for (const def of PRODUCERS) {
+      if (def.illegal) continue
       const owned = s.producers[def.id] ?? 0
-      if (owned > 0 && s.producerLevel(def.id) < FIRM_MAX_LEVEL && s.money >= s.firmLevelUpCostFor(def)) { any = true; break }
-      if (isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount) && s.money >= s.producerCostFor(def, owned, 1)) { any = true; break }
+      if (owned > 0 && s.producerLevel(def.id) < FIRM_MAX_LEVEL) {
+        const cost = s.firmLevelUpCostFor(def)
+        if (s.money >= cost) {
+          const lv = s.firmLevelUpStatus(def)
+          const gain = lv.nextIncome - lv.currentIncome
+          if (worthIt(gain, cost)) { any = true; break }
+        }
+      }
+      if (isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)) {
+        const cost = s.producerCostFor(def, owned, 1)
+        if (s.money >= cost) {
+          const gain = s.producerIncomeBuyDelta(def, 1)
+          if (worthIt(gain, cost)) { any = true; break }
+        }
+      }
     }
     out.firms = any
   }
 
   // İmparatorluk
+  // Rakip olayı her zaman aksiyon ister; departman/şehir için "makul harcama" (≤ ~30 günlük gelir) şartı.
+  const empireCap = Math.max(50_000, s.incomePerDay() * 30)
   let empire = (s.activeRivalEvents?.length ?? 0) > 0 || !!s.pendingRivalOffer
   if (!empire) {
     empire = DEPARTMENTS.some((d) => {
       const lvl = s.departments[d.id] ?? 0
-      return lvl < DEPARTMENT_MAX_LEVEL && s.money >= s.departmentUpgradeCostFor(d.id)
+      if (lvl >= DEPARTMENT_MAX_LEVEL) return false
+      const cost = s.departmentUpgradeCostFor(d.id)
+      return s.money >= cost && cost <= empireCap
     })
   }
   if (!empire) {
-    empire = EXPANSION_CITIES.some((city) => canUnlockCity(city.id, s.cities, s.money, s.reputation, s.ipoCount).ok)
+    empire = EXPANSION_CITIES.some((city) => city.unlockCost <= empireCap && canUnlockCity(city.id, s.cities, s.money, s.reputation, s.ipoCount).ok)
   }
   out.empire = empire
 
