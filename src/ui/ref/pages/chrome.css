@@ -1,33 +1,35 @@
 /* chrome — paylaşılan çerçeve: header, sayfa başlığı, zaman çubuğu, KPI şeridi, alt nav, alt sekmeler.
-   Tasarım token sözleşmesi: ref-ui.css :root (--r-*). Sabit renk YOK (yalnız token / color-mix(token)). */
+   Tasarım token sözleşmesi: ref-ui.css :root (--r-*). Sabit renk YOK (yalnız token / color-mix(token)).
+   v2: kompakt çerçeve — header(~56px) + zaman çubuğu(~52px) + alt nav(~58px); nakit kalıcı olarak header'da. */
+
+.ref-hdr-btn__count[hidden], .ref-nav-btn__badge[hidden], .ref-header__meta[hidden] { display: none; }
 
 /* ───────── Header (koyu üst bant: beyaz yazı burada serbest) ───────── */
 .ref-header {
-  padding: var(--r-sp-3) var(--r-page-x) 0;
+  padding: var(--r-sp-2) var(--r-page-x);
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--r-text) 46%, transparent) 0%,
     color-mix(in srgb, var(--r-text) 22%, transparent) 100%);
   border-bottom: 1px solid color-mix(in srgb, var(--r-on-dark) 14%, transparent);
 }
-.ref-header__row { gap: var(--r-sp-3); align-items: center; }
-.ref-header__left { gap: var(--r-sp-3); }
+.ref-header__row { gap: var(--r-sp-2); align-items: center; flex-wrap: nowrap; }
+.ref-header__left { gap: var(--r-sp-2); flex: 1 1 0; min-width: 0; }
 .ref-avatar {
-  width: 52px; height: 52px;
+  width: 40px; height: 40px; flex-shrink: 0;
   border: 2px solid var(--r-gold);
   background: linear-gradient(135deg, var(--r-text2), var(--r-blue));
-  box-shadow: 0 0 0 3px var(--r-gold-brd), var(--r-elev-2);
+  box-shadow: 0 0 0 2px var(--r-gold-brd), var(--r-elev-1);
 }
+.ref-header__info { flex: 1 1 auto; min-width: 0; }
 .ref-header__name {
-  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-on-dark);
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--r-fs-md); font-weight: 800; line-height: 1.2; color: var(--r-on-dark);
   text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 60%, transparent);
 }
 .ref-header__title {
-  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-gold-lt);
-  text-shadow: none; margin-top: 1px;
-}
-.ref-header__meta { gap: var(--r-sp-3); margin-top: var(--r-sp-1); }
-.ref-header__meta-item {
-  font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-on-dark-muted);
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--r-fs-xs); font-weight: 700; line-height: 1.25; color: var(--r-gold-lt);
+  text-shadow: none; margin-top: 0;
 }
 .ref-header__left--clickable {
   padding: var(--r-sp-1) var(--r-sp-2); margin: calc(var(--r-sp-1) * -1) calc(var(--r-sp-2) * -1);
@@ -37,10 +39,39 @@
 .ref-header__left--clickable:active { background: color-mix(in srgb, var(--r-on-dark) 14%, transparent); }
 .ref-header__left--clickable:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-header__profile-chevron {
-  font-size: var(--r-fs-xl); font-weight: 400; color: var(--r-on-dark-muted);
+  flex-shrink: 0; margin: 0; font-size: var(--r-fs-lg); font-weight: 400; color: var(--r-on-dark-muted);
 }
 
-.ref-header__actions { gap: var(--r-sp-2); padding-top: 0; }
+/* Kalıcı nakit göstergesi: sabit genişlik + tabular rakam → yerleşim oynamaz */
+.ref-hdr-cash {
+  flex: 0 0 auto; width: 104px;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap;
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 55%, transparent);
+}
+.ref-hdr-cash__val {
+  max-width: 100%; overflow: hidden; text-overflow: clip;
+  font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-on-dark);
+  font-variant-numeric: tabular-nums;
+}
+.ref-hdr-cash__inc {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-dark-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ref-hdr-cash__inc.is-neg { color: color-mix(in srgb, var(--r-danger) 55%, var(--r-on-dark)); }
+.ref-hdr-cash__val.is-up   { animation: refCashUp 700ms var(--r-ease) 1; }
+.ref-hdr-cash__val.is-down { animation: refCashDown 700ms var(--r-ease) 1; }
+@keyframes refCashUp {
+  0%   { color: color-mix(in srgb, var(--r-success) 80%, var(--r-on-dark)); }
+  100% { color: var(--r-on-dark); }
+}
+@keyframes refCashDown {
+  0%   { color: color-mix(in srgb, var(--r-danger) 70%, var(--r-on-dark)); }
+  100% { color: var(--r-on-dark); }
+}
+
+.ref-header__actions { gap: var(--r-sp-1); padding-top: 0; flex: 0 0 auto; }
 .ref-hdr-btn {
   width: 40px; height: 40px; font-size: var(--r-fs-lg);
   border: 1px solid color-mix(in srgb, var(--r-on-dark) 40%, transparent);
@@ -55,6 +86,15 @@
   background: var(--r-danger); border: 2px solid var(--r-on-dark);
   box-shadow: var(--r-elev-1);
 }
+.ref-hdr-btn__count {
+  position: absolute; top: -3px; right: -3px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--r-fs-xs); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--r-text); background: var(--r-gold);
+  border: 2px solid var(--r-on-dark); border-radius: var(--r-pill);
+  box-shadow: var(--r-elev-1);
+}
 .ref-hdr-close {
   width: 40px; height: 40px; margin-left: 0; font-size: var(--r-fs-md);
   color: var(--r-on-dark);
@@ -65,18 +105,22 @@
 }
 .ref-hdr-close:active { background: color-mix(in srgb, var(--r-on-dark) 40%, transparent); filter: var(--r-pressed); transform: none; }
 
-/* ───────── Sayfa başlığı (header bandı içinde) ───────── */
-.ref-page-title { gap: var(--r-sp-3); padding: var(--r-sp-3) 0 var(--r-sp-3); }
+/* ───────── Sayfa başlığı: yalnız yardımcı ekranlarda (Profil/Başarım/Bildirim/Ayar) ───────── */
+.ref-page-title { display: none; }
+.ref-shell--utility .ref-page-title {
+  display: flex; align-items: center; justify-content: center; gap: var(--r-sp-2);
+  padding: var(--r-sp-1) 0 0;
+}
 .ref-page-title__deco { font-size: var(--r-fs-md); color: var(--r-gold); }
 .ref-page-title__text {
-  font-size: var(--r-fs-xl); font-weight: 800; letter-spacing: var(--r-ls-label);
+  font-size: var(--r-fs-md); font-weight: 800; letter-spacing: var(--r-ls-label);
   text-transform: uppercase; color: var(--r-on-dark);
   text-shadow: 0 1px 4px color-mix(in srgb, var(--r-text) 55%, transparent);
 }
 
-/* ───────── Zaman çubuğu ───────── */
+/* ───────── Zaman çubuğu (tek kompakt blok) ───────── */
 .ref-timebar {
-  gap: var(--r-sp-3); padding: var(--r-sp-2) var(--r-page-x);
+  gap: var(--r-sp-2); padding: var(--r-sp-1) var(--r-page-x);
   background: var(--r-card-soft);
   border-bottom: 1px solid var(--r-border-lt);
   box-shadow: var(--r-elev-1);
@@ -87,23 +131,30 @@
   background: color-mix(in srgb, var(--r-danger) 9%, var(--r-card-soft));
   border-bottom-color: var(--r-danger-brd);
 }
-.ref-timebar__clock-row { gap: var(--r-sp-2); margin-bottom: var(--r-sp-1); }
+.ref-timebar__clock-row { gap: var(--r-sp-2); margin-bottom: 0; flex-wrap: nowrap; min-width: 0; }
+.ref-timebar--stopped .ref-timebar__age { display: none; }
 .ref-timebar__clock {
-  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text);
-  overflow: visible; text-overflow: clip;
+  flex: 0 0 auto;
+  font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ref-timebar__age {
+  margin-left: auto; flex: 0 0 auto; white-space: nowrap;
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2);
 }
 .ref-timebar__status {
-  gap: var(--r-sp-1); padding: 2px var(--r-sp-2);
+  gap: var(--r-sp-1); padding: 1px var(--r-sp-2); min-width: 0;
   font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
   color: var(--r-success);
   background: var(--r-success-bg); border: 1px solid var(--r-success-brd);
   border-radius: var(--r-pill);
 }
+.ref-timebar__status-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ref-timebar__status.paused,
 .ref-timebar--stopped .ref-timebar__status {
   color: var(--r-danger); background: var(--r-danger-bg); border-color: var(--r-danger-brd);
 }
-.ref-timebar__dot { width: 8px; height: 8px; background: var(--r-success); animation: refPulse 1.6s ease-out infinite; }
+.ref-timebar__dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--r-success); animation: refPulse 1.6s ease-out infinite; }
 .ref-timebar__status.paused .ref-timebar__dot,
 .ref-timebar--stopped .ref-timebar__dot { background: var(--r-danger); animation: none; }
 @keyframes refPulse {
@@ -111,9 +162,9 @@
   70%  { box-shadow: 0 0 0 5px transparent; }
   100% { box-shadow: 0 0 0 0 transparent; }
 }
-.ref-timebar__progress-row { gap: var(--r-sp-2); margin: var(--r-sp-1) 0; }
+.ref-timebar__progress-row { gap: var(--r-sp-2); margin: 3px 0 0; }
 .ref-timebar__progress-track {
-  height: 6px; border-radius: var(--r-pill);
+  height: 5px; border-radius: var(--r-pill);
   background: var(--r-border-lt);
   box-shadow: inset 0 1px 2px color-mix(in srgb, var(--r-text) 14%, transparent);
 }
@@ -121,11 +172,7 @@
 .ref-timebar--stopped .ref-timebar__progress-fill { background: var(--r-danger); }
 .ref-timebar__next-day {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted);
-  min-width: 64px;
-}
-.ref-timebar__meta {
-  gap: var(--r-sp-3); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2);
-  flex-wrap: wrap;
+  min-width: 64px; line-height: 1.2;
 }
 .ref-timebar__btn {
   width: 44px; height: 44px; font-size: var(--r-fs-lg);
@@ -143,7 +190,7 @@
   background: var(--r-muted-lt); color: var(--r-on-dark);
 }
 
-/* ───────── KPI şeridi ───────── */
+/* ───────── KPI şeridi (temel: 2×2 kartlar; dashboard/profil kendi kapsamlı kurallarını kullanır) ───────── */
 .ref-kpi-strip {
   gap: var(--r-sp-2); padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-2);
 }
@@ -177,18 +224,47 @@
 .ref-kpi-sub.down  { color: var(--r-danger); }
 .ref-kpi-sub.muted { color: var(--r-muted); }
 
+/* Kompakt tek satır: Firmalar / Piyasa / İmparatorluk / Aile (dashboard + profil hariç).
+   Basit seçicilerle (:not(.sınıf)) yazıldı; o iki sayfanın kapsamlı kuralları dokunulmadan kalır. */
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-strip {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: none;
+  gap: var(--r-sp-1); padding: var(--r-sp-2) var(--r-page-x) var(--r-sp-1);
+}
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-card {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  min-width: 0; min-height: 64px; padding: var(--r-sp-2) 6px;
+  border-radius: var(--r-md);
+}
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-icon { display: none; }
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-label {
+  font-size: var(--r-fs-xs); font-weight: 700; text-transform: none; letter-spacing: 0;
+  line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-value {
+  font-size: var(--r-fs-md); font-weight: 800; line-height: 1.2; margin-top: 0;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.ref-page:not(.ref-dash-page):not(.ref-profile-page) .ref-kpi-sub {
+  font-size: var(--r-fs-xs); line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
 /* ───────── Alt gezinme ───────── */
 .ref-bottom-nav {
   background: var(--r-surface);
   border-top: 1px solid var(--r-border-lt);
   box-shadow: 0 -4px 18px color-mix(in srgb, var(--r-text) 14%, transparent);
-  align-items: stretch; justify-content: space-between;
-  gap: var(--r-sp-1);
-  padding: var(--r-sp-2) var(--r-sp-2) calc(var(--r-sp-2) + env(safe-area-inset-bottom, 0px));
+  height: calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px));
+  /* Eşit sütunlar; uzun etiket (İmparatorluk/Entreprises) sığmazsa sütun içeriğe göre genişler → kırpma yok */
+  display: grid; grid-template-columns: repeat(6, minmax(max-content, 1fr));
+  align-items: stretch; justify-content: stretch;
+  gap: 0;
+  padding: var(--r-sp-1) var(--r-sp-1) calc(var(--r-sp-1) + env(safe-area-inset-bottom, 0px));
 }
 .ref-nav-btn {
   min-width: 0; min-height: 48px;
-  gap: 2px; padding: var(--r-sp-1) 2px;
+  gap: 2px; padding: var(--r-sp-1) 3px;
   border-radius: var(--r-md);
   transition: background var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
@@ -198,13 +274,25 @@
   background: var(--r-accent);
   box-shadow: var(--r-elev-2), var(--r-card-inset);
 }
-.ref-nav-btn__ico { font-size: var(--r-fs-xl); filter: none; opacity: 0.85; }
+.ref-nav-btn__ico { position: relative; font-size: var(--r-fs-xl); line-height: 1.1; filter: none; opacity: 0.85; }
 .ref-nav-btn.active .ref-nav-btn__ico { opacity: 1; }
+.ref-nav-btn__badge {
+  position: absolute; top: -2px; right: -7px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--r-danger); border: 2px solid var(--r-surface);
+  box-shadow: var(--r-elev-1);
+}
+.ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-accent); }
 .ref-nav-btn__lbl {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2);
-  max-width: 100%;
+  max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; line-height: 1.2;
+  letter-spacing: 0;
 }
 .ref-nav-btn.active .ref-nav-btn__lbl { color: var(--r-on-dark); font-weight: 800; }
+@media (prefers-reduced-motion: reduce) {
+  .ref-hdr-cash__val.is-up, .ref-hdr-cash__val.is-down { animation: none; }
+  .ref-timebar__dot { animation: none; }
+}
 
 /* ───────── Alt sekmeler (segmented) ───────── */
 .ref-main-tabs {

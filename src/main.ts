@@ -13,6 +13,7 @@ import { applyProfileToState } from './game/CharacterProfile'
 import { i18n, normalizeToProductionLang } from './i18n'
 import { installGlobalCrashHandlers, reportCrash } from './utils/crashReport'
 import { RefApp } from './ui/ref/RefApp'
+import type { RefNavTab } from './ui/ref/RefBottomNav'
 import { buildRefViewModel } from './ui/ref/refAppDataAdapter'
 
 installGlobalCrashHandlers()
@@ -134,11 +135,39 @@ function showRecoveryScreen(
   app.appendChild(errMsg)
 }
 
+/** Extras eklentilerine verilen bağlam (src/ui/ref/extras/*.ts → install(ctx)). */
+interface RefExtrasContext {
+  state: GameState
+  /** .ref-shell elementi */
+  root: HTMLElement
+  sound: SoundManager | null
+  persist: () => void
+  navigate: (tab: RefNavTab) => void
+}
+
+type RefExtrasModule = { install?: (ctx: RefExtrasContext) => void }
+
+// Boş dizin olsa da derlenir/çalışır (glob boş obje döner).
+const REF_EXTRAS = import.meta.glob<RefExtrasModule>('./ui/ref/extras/*.ts', { eager: true })
+
+/** Kabuk bağlandıktan sonra her extras modülünü bir kez, kendi try/catch'inde kurar. */
+function installRefExtras(ctx: RefExtrasContext): void {
+  for (const [path, mod] of Object.entries(REF_EXTRAS)) {
+    if (!mod || typeof mod.install !== 'function') continue
+    try {
+      mod.install(ctx)
+    } catch (err) {
+      console.error(`Extras modülü kurulamadı (${path}):`, err)
+    }
+  }
+}
+
 function mountProductionShell(
   app: HTMLElement,
   state: GameState,
   ads: AdManager,
   saveManager: SaveManager,
+  sound: SoundManager | null = null,
 ): RefApp {
   if (state.isIntroFlowReady() && !state.isTicking()) {
     state.startTick()
@@ -168,6 +197,13 @@ function mountProductionShell(
   document.body.style.background = 'var(--r-sky-top, #3a8fd4)'
   app.replaceChildren()
   refApp.mount(app)
+  installRefExtras({
+    state,
+    root: refApp.el,
+    sound,
+    persist: () => saveManager.save(state),
+    navigate: (tab) => refApp.show(tab),
+  })
   return refApp
 }
 
@@ -226,7 +262,7 @@ async function bootstrap(): Promise<void> {
           saveManager.setSaveEnabled(true)
           saveManager.save(freshState)
           if (!freshState.isTicking()) freshState.startTick()
-          mountProductionShell(app, freshState, ads, saveManager)
+          mountProductionShell(app, freshState, ads, saveManager, sound)
           saveManager.startAutoSave(freshState)
         })
         onboarding.show()
@@ -254,7 +290,7 @@ async function bootstrap(): Promise<void> {
         state.startTick()
       }
 
-      const refApp = mountProductionShell(app, state, ads, saveManager)
+      const refApp = mountProductionShell(app, state, ads, saveManager, sound)
       saveManager.startAutoSave(state)
 
       if (loaded.source === 'backup') {
@@ -274,7 +310,7 @@ async function bootstrap(): Promise<void> {
         localStorage.setItem('baron_setup_done', '1')
         saveManager.save(state)
         if (!state.isTicking()) state.startTick()
-        mountProductionShell(app, state, ads, saveManager)
+        mountProductionShell(app, state, ads, saveManager, sound)
         saveManager.startAutoSave(state)
       })
       onboarding.show()
