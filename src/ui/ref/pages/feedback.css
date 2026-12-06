@@ -1,0 +1,53 @@
+/* ── Geri bildirim katmanı: yüzen para farkları + kutlama patlaması ──
+   Tüm düğümler pointer-events:none; JS animationend/zaman aşımıyla siler. */
+.ii-feel-layer {
+  position: fixed; inset: 0; z-index: 10050;
+  pointer-events: none; overflow: hidden;
+}
+
+.ii-delta {
+  position: absolute; transform: translateX(-50%);
+  font-family: inherit; font-size: var(--r-fs-lg); font-weight: 900; line-height: 1;
+  white-space: nowrap; direction: ltr; unicode-bidi: isolate;
+  text-shadow: 0 1px 0 var(--r-surface), 0 0 5px var(--r-surface), 0 0 9px var(--r-surface);
+  pointer-events: none; opacity: 0;
+  animation: ii-delta-rise 1150ms var(--r-ease) forwards;
+}
+.ii-delta.up { color: var(--r-success); }
+.ii-delta.down { color: var(--r-danger); }
+.ii-delta.is-static { animation: ii-delta-fade 1300ms linear forwards; }
+
+@keyframes ii-delta-rise {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(.9); }
+  14%  { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+  70%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -58px) scale(1); }
+}
+@keyframes ii-delta-fade {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.ii-burst { position: absolute; width: 0; height: 0; pointer-events: none; }
+.ii-burst > i {
+  position: absolute; left: -4px; top: -4px; width: 8px; height: 8px;
+  border-radius: var(--r-pill); opacity: 0;
+  animation: ii-burst-fly 760ms var(--r-ease) forwards;
+}
+.ii-burst > i:nth-child(5n+1) { background: var(--r-gold); }
+.ii-burst > i:nth-child(5n+2) { background: var(--r-teal); }
+.ii-burst > i:nth-child(5n+3) { background: var(--r-coral); }
+.ii-burst > i:nth-child(5n+4) { background: var(--r-success); }
+.ii-burst > i:nth-child(5n)   { background: var(--r-blue); border-radius: var(--r-xs); }
+
+@keyframes ii-burst-fly {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ii-delta { animation: ii-delta-fade 1300ms linear forwards; }
+  .ii-burst { display: none; }
+}

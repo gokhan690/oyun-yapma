@@ -111,6 +111,15 @@
 .ref-settings-page .ref-settings-toggle.on::before { content: '✓'; right: auto; left: var(--r-sp-2); }
 .ref-settings-page .ref-settings-toggle.on::after { transform: translateX(22px); }
 
+/* ── Ses seviyesi kaydırıcısı ── */
+.ref-settings-page .ref-settings-slider-row { min-height: 52px; }
+.ref-settings-page .ref-settings-slider-row .ref-settings-toggle-label { flex: 0 0 auto; }
+.ref-settings-page .ref-settings-slider {
+  flex: 1; min-width: 0; max-width: 55%; height: 44px; margin: 0;
+  accent-color: var(--r-accent); background: transparent; cursor: pointer;
+}
+.ref-settings-page .ref-settings-slider:focus-visible { outline: none; box-shadow: var(--r-focus-ring); border-radius: var(--r-pill); }
+
 /* ── Oyun verileri ── */
 .ref-settings-page .ref-settings-data { display: flex; flex-direction: column; gap: var(--r-sp-3); }
 .ref-settings-page .ref-settings-data-item {
