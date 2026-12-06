@@ -1084,6 +1084,7 @@ export const de: Translations = {
   ref_time_next_day: '{sec}s bis zum nächsten Tag',
   ref_time_resume: 'Fortsetzen',
   ref_time_pause: 'Pause',
+  ob_summary_hint: 'Oben im Hauptbildschirm siehst du dein Bargeld und dein tägliches Nettoeinkommen, daneben dein ⭐ Ansehen.',
   ref_dec_rival_paid: '{cost} zahlen · Angriffsschaden entfällt',
   ref_dec_rival_free_damage: 'Kostenlos · der Angriff kostet dich {damage}',
   ref_notice_child_resolve: 'Eingreifen · {cost}',

@@ -1089,6 +1089,7 @@ export const tr: Translations = {
   ref_time_next_day: 'Yeni güne {sec} sn',
   ref_time_resume: 'Devam Et',
   ref_time_pause: 'Duraklat',
+  ob_summary_hint: 'Ana ekranda üstte nakdini ve günlük net gelirini, yanında ⭐ itibarını göreceksin.',
   ref_dec_rival_paid: '{cost} öde · saldırı zararı uygulanmaz',
   ref_dec_rival_free_damage: 'Bedelsiz · saldırı zararı {damage} uygulanır',
   ref_notice_child_resolve: 'Müdahale et · {cost}',

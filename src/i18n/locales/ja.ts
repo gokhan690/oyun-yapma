@@ -1084,6 +1084,7 @@ export const ja: Translations = {
   ref_time_next_day: '次の日まで{sec}秒',
   ref_time_resume: '再開',
   ref_time_pause: '一時停止',
+  ob_summary_hint: 'ホーム画面の上部に所持金と1日の純収入、その横に⭐評判が表示されます。',
   ref_dec_rival_paid: '{cost}を支払う · 攻撃の被害は免除',
   ref_dec_rival_free_damage: '無料 · 攻撃で{damage}を失う',
   ref_notice_child_resolve: '介入する · {cost}',

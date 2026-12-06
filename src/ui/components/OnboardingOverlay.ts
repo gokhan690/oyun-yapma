@@ -88,6 +88,8 @@ export class OnboardingOverlay {
   private selectedLifestyle: LifestyleType = 'orta'
   private summaryHost?: HTMLElement
   private nameTouched = false
+  private currentStep = 1
+  private resumeStep = 1
   private renderedAt = 0
   private readonly onComplete: (country: CountryId, profile: CharacterProfile) => void
 
@@ -103,7 +105,7 @@ export class OnboardingOverlay {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         c: this.selectedCountry, n: this.selectedName, nt: this.nameTouched, g: this.selectedGender,
         b: this.selectedBackground, d: this.selectedDifficulty, j: this.selectedJob,
-        e: this.selectedEducation, l: this.selectedLifestyle,
+        e: this.selectedEducation, l: this.selectedLifestyle, s: this.currentStep,
       }))
     } catch { /* gizli mod */ }
   }
@@ -120,6 +122,7 @@ export class OnboardingOverlay {
       if (d.j in JOB_DEFS) this.selectedJob = d.j
       if (d.e in EDUCATION_DEFS) this.selectedEducation = d.e
       if (d.l in LIFESTYLE_DEFS) this.selectedLifestyle = d.l
+      if (Number.isInteger(d.s) && d.s >= 1 && d.s <= 8) this.resumeStep = d.s
     } catch { /* bozuk taslak yok sayilir */ }
   }
 
@@ -131,8 +134,14 @@ export class OnboardingOverlay {
   show(): void {
     this.root = document.createElement('div')
     this.root.className = 'onboarding-overlay'
-    this.renderLangStep()
     document.body.appendChild(this.root)
+    // Yenileme ortasında kalan kurulum: seçimler VE adım geri gelir (eskiden 1. adımdan başlıyordu).
+    const resume: Record<number, () => void> = {
+      2: () => this.renderCountryStep(), 3: () => this.renderNameGenderStep(), 4: () => this.renderBackgroundStep(),
+      5: () => this.renderEducationStep(), 6: () => this.renderJobStep(), 7: () => this.renderLifestyleStep(),
+      8: () => this.renderDifficultyStep(),
+    }
+    ;(resume[this.resumeStep] ?? (() => this.renderLangStep()))()
   }
 
   private clear(): void {
@@ -158,6 +167,8 @@ export class OnboardingOverlay {
   }
 
   private mkTopRow(step: number, onBack?: () => void): HTMLElement {
+    this.currentStep = step
+    this.saveDraft()
     const row = document.createElement('div')
     row.className = 'ob-top-row'
     if (onBack) {
@@ -252,6 +263,7 @@ export class OnboardingOverlay {
         `<span class="ob-country-capital">${c.cities[0].emoji} ${countryCityDisplayName(c.id, 0)}</span>`
       btn.addEventListener('click', () => {
         this.selectedCountry = c.id
+        this.saveDraft()
         grid.querySelectorAll('.onboarding-country-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
       })
@@ -322,6 +334,7 @@ export class OnboardingOverlay {
       btn.innerHTML = `<span class="ob-gender-emoji">${g.emoji}</span>${i18n.t(g.labelKey)}`
       btn.addEventListener('click', () => {
         this.selectedGender = g.id
+        this.saveDraft()
         genderRow.querySelectorAll('.ob-gender-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
       })
@@ -544,7 +557,8 @@ export class OnboardingOverlay {
     const wrap = document.createElement('div')
     wrap.className = 'ob-summary'
     wrap.innerHTML = `<div class="ob-summary__title">${i18n.t('ob_summary_title')}</div>` +
-      rows.map(r => `<div class="ob-summary__row">${escapeHtml(r).replace(/([+−-])(₺)/g, '$1\u2060$2')}</div>`).join('')
+      rows.map(r => `<div class="ob-summary__row">${escapeHtml(r).replace(/([+−-])(₺)/g, '$1\u2060$2')}</div>`).join('') +
+      `<div class="ob-summary__hint">${escapeHtml(i18n.t('ob_summary_hint'))}</div>`
     return wrap
   }
 
@@ -594,6 +608,7 @@ export class OnboardingOverlay {
         chipsHtml
       btn.addEventListener('click', () => {
         opts.onSelect(id)
+        this.saveDraft()
         grid.querySelectorAll('.onboarding-country-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
         if (this.summaryHost) { this.summaryHost.replaceChildren(this.buildStartingSummary()) }

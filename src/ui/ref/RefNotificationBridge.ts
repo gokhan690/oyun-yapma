@@ -473,7 +473,7 @@ export class RefNotificationBridge {
   /** Yaşam olayı seçeneğinin etki önizlemesi (HUD ile aynı kalemler). */
   private lifePreview(c: LifeEventChoice): string {
     const parts: string[] = []
-    if (c.moneyDelta) parts.push(fmtMoney(c.moneyDelta))
+    if (c.moneyDelta) parts.push(`${c.moneyDelta > 0 ? '+' : ''}${fmtMoney(c.moneyDelta)}`)
     if (c.reputationDelta) parts.push(`${i18n.t('ref_preview_rep')} ${c.reputationDelta > 0 ? '+' : ''}${c.reputationDelta}`)
     if (c.stressDelta) parts.push(`${i18n.t('ref_preview_stress')} ${c.stressDelta > 0 ? '+' : ''}${c.stressDelta}`)
     if (c.healthDelta) parts.push(`${i18n.t('ref_preview_health')} ${c.healthDelta > 0 ? '+' : ''}${c.healthDelta}`)

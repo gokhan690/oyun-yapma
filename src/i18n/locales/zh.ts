@@ -1084,6 +1084,7 @@ export const zh: Translations = {
   ref_time_next_day: '下一天还有{sec}秒',
   ref_time_resume: '继续',
   ref_time_pause: '暂停',
+  ob_summary_hint: '主界面顶部会显示现金和每日净收入，旁边是⭐声望。',
   ref_dec_rival_paid: '支付{cost} · 免除攻击损失',
   ref_dec_rival_free_damage: '免费 · 攻击将损失{damage}',
   ref_notice_child_resolve: '出手干预 · {cost}',

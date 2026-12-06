@@ -230,7 +230,8 @@ export class RefApp {
     st.applyOfflineEarnings(Date.now() - uncredited)
     if (st.pendingOfflineEarnings > before) {
       this.onPersist?.()
-      if (!document.querySelector('.ref-decision-overlay')) this.rewardQueue?.start()
+      // Açık bir karar modalı varsa kuyruk kendisi bekler (mustWait + yeniden deneme); burada atlanırsa ödül yalnız sonraki açılışta gelirdi.
+      this.rewardQueue?.start()
     }
   }
 

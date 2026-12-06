@@ -1084,6 +1084,7 @@ export const fr: Translations = {
   ref_time_next_day: '{sec}s avant le jour suivant',
   ref_time_resume: 'Reprendre',
   ref_time_pause: 'Pause',
+  ob_summary_hint: 'Sur l’écran principal, tu verras en haut ton argent et ton revenu net quotidien, et à côté ta ⭐ réputation.',
   ref_dec_rival_paid: 'Payer {cost} · les dégâts de l’attaque sont annulés',
   ref_dec_rival_free_damage: 'Gratuit · l’attaque te coûte {damage}',
   ref_notice_child_resolve: 'Intervenir · {cost}',

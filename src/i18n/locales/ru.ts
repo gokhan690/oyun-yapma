@@ -1084,6 +1084,7 @@ export const ru: Translations = {
   ref_time_next_day: '{sec}с до следующего дня',
   ref_time_resume: 'Продолжить',
   ref_time_pause: 'Пауза',
+  ob_summary_hint: 'На главном экране сверху вы увидите наличные и чистый дневной доход, а рядом — ⭐ репутацию.',
   ref_dec_rival_paid: 'Заплатить {cost} · ущерб от атаки отменяется',
   ref_dec_rival_free_damage: 'Бесплатно · атака обойдётся в {damage}',
   ref_notice_child_resolve: 'Вмешаться · {cost}',

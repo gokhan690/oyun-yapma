@@ -18,12 +18,14 @@
       html, body { margin: 0; min-height: 100%; background: #edf1f7; color: #1a2030; }
       html.theme-dark, html.theme-dark body { background: #121417; color: #e8ecef; color-scheme: dark; }
       #app:empty { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
-      #app:empty::after { content: 'Yükleniyor…'; font-family: system-ui, sans-serif; color: #c97f00; font-weight: 700; }
-      #boot-error { display: none; padding: 24px; max-width: 420px; margin: 0 auto; font-family: system-ui, sans-serif; color: #fecaca; text-align: center; line-height: 1.5; }
+      #app:empty::after { content: attr(data-loading); font-family: system-ui, sans-serif; color: #8a5a00; font-weight: 700; }
+      html.theme-dark #app:empty::after { color: #f8b84e; }
+      #boot-error { display: none; padding: 24px; max-width: 420px; margin: 0 auto; font-family: system-ui, sans-serif; color: #7f1d1d; text-align: center; line-height: 1.5; }
+      html.theme-dark #boot-error { color: #fecaca; }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" data-loading="Yükleniyor…"></div>
     <div id="boot-error"></div>
     <script src="./boot.js"></script>
     <script type="module" src="/src/main.ts"></script>

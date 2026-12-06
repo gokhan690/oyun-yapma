@@ -1229,6 +1229,7 @@ export interface Translations {
   ref_time_next_day: string
   ref_time_resume: string
   ref_time_pause: string
+  ob_summary_hint: string
   ref_dec_rival_paid: string
   ref_dec_rival_free_damage: string
   ref_notice_child_resolve: string

@@ -1089,6 +1089,7 @@ export const en: Translations = {
   ref_time_next_day: '{sec}s to next day',
   ref_time_resume: 'Resume',
   ref_time_pause: 'Pause',
+  ob_summary_hint: 'On the main screen you will see your cash and daily net income at the top, and your ⭐ reputation beside them.',
   ref_dec_rival_paid: 'Pay {cost} · attack damage is waived',
   ref_dec_rival_free_damage: 'Free · the attack costs you {damage}',
   ref_notice_child_resolve: 'Step in · {cost}',

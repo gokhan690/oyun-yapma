@@ -1084,6 +1084,7 @@ export const ar: Translations = {
   ref_time_next_day: '{sec}ث للنهار التالي',
   ref_time_resume: 'استئناف',
   ref_time_pause: 'إيقاف مؤقت',
+  ob_summary_hint: 'ستظهر في أعلى الشاشة الرئيسية أموالك ودخلك الصافي اليومي، وبجانبهما ⭐ السمعة.',
   ref_dec_rival_paid: 'ادفع {cost} · يُلغى ضرر الهجوم',
   ref_dec_rival_free_damage: 'مجاني · يكلّفك الهجوم {damage}',
   ref_notice_child_resolve: 'تدخّل · {cost}',
