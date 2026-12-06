@@ -70,6 +70,8 @@ export interface FriendState {
   name: string
   relationship: number
   lastInteractDay: number
+  /** Son 'vakit geçir' günü (günde bir kez; sınırsız bedava ilişki puanı çiftçiliğini önler). */
+  lastTimeDay?: number
   /** Kaç kez vakit geçirildi */
   interactCount: number
 }
@@ -124,6 +126,8 @@ export function addFriend(state: FriendshipsState, typeId: FriendTypeId, name: s
 export function spendTimeWithFriend(state: FriendshipsState, typeId: FriendTypeId, currentDay: number): number {
   const f = state.friends.find((f) => f.typeId === typeId)
   if (!f) return 0
+  if (f.lastTimeDay === currentDay) return 0
+  f.lastTimeDay = currentDay
   const gain = 8 + Math.floor(Math.random() * 8)
   f.relationship = Math.min(100, f.relationship + gain)
   f.lastInteractDay = currentDay

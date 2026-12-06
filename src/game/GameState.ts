@@ -4898,6 +4898,7 @@ export class GameState {
       scandal: `${child.name} skandala karıştı — itibar düşüyor!`,
     }
     this.recordChronicle('crisis', '⚠️', messages[type])
+    this.addGazette(`⚠️ ${messages[type]}`, 'crisis') // SHELL-07: oyuncu görebilsin
     this.emit({ type: 'child_crisis', childName: child.name, crisisType: type, message: messages[type] })
   }
 
@@ -5426,6 +5427,26 @@ export class GameState {
     }
     const e = enemies[this.mentorEnemy.enemyId] ?? { name: '?', title: '?' }
     this.emit({ type: 'enemy_appeared', enemyName: e.name, title: e.title })
+  }
+
+  /** Salt-okunur: bu arkadaşla bugün vakit geçirilebilir mi? */
+  canSpendTimeWithFriend(typeId: FriendTypeId): boolean {
+    const f = this.friendships.friends.find((x) => x.typeId === typeId)
+    return !!f && f.lastTimeDay !== gameDay(this.gameTimeMs)
+  }
+
+  /** Salt-okunur: prestij ağacı düğümü satın alınabilir mi (puan + önkoşul)? */
+  canBuyPrestigeTreeNode(nodeId: string): boolean {
+    const node = PRESTIGE_TREE_NODES.find((n) => n.id === nodeId)
+    return !!node && canBuyNode(this.prestigeTree, node, this.prestigePoints)
+  }
+
+  /** Salt-okunur: yeraltı ağacı düğümünün bir sonraki seviye bedeli (maks. seviyedeyse null). */
+  undergroundTreeNodeCost(nodeId: string): number | null {
+    const node = treeNodeDef(nodeId)
+    if (!node) return null
+    const level = this.undergroundTree[nodeId] ?? 0
+    return level >= node.maxLevel ? null : treeNodeCost(node, level)
   }
 
   spendTimeWithFriend(typeId: FriendTypeId): void {
