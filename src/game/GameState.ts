@@ -149,6 +149,8 @@ import {
   CHILD_EDUCATION_MAX,
   CHILD_EDUCATION_PATHS,
   heirRoleDef,
+  effectiveHeirRoleId,
+  childCareerEffects,
   calculateInheritance,
   dynastyGenerationBonus,
   type DynastyState,
@@ -864,6 +866,17 @@ const DAILY_REWARD_MIN_PLAY_MS = 90_000
 /** Hanedan: en çok çocuk sayısı. */
 export const MAX_CHILDREN = 3
 const SPOUSE_GIFT_COST = 50_000
+export type DailyRoutineId = 'exercise' | 'read' | 'network' | 'family' | 'meditate'
+/** Günlük rutin etkileri — TEK TABLO (önizleme ve uygulama aynı değerleri kullanır). */
+export const DAILY_ROUTINE_EFFECTS: Record<DailyRoutineId, { stress: number; health: number; exerciseDays: number; nextDayIncomeBoost: number; networkIncomeShare: number; spouseSatisfaction: number; childHappiness: number }> = {
+  exercise: { stress: 1, health: 5, exerciseDays: 2, nextDayIncomeBoost: 0, networkIncomeShare: 0, spouseSatisfaction: 0, childHappiness: 0 },
+  read: { stress: 0, health: 0, exerciseDays: 0, nextDayIncomeBoost: 0.05, networkIncomeShare: 0, spouseSatisfaction: 0, childHappiness: 0 },
+  network: { stress: 0, health: 0, exerciseDays: 0, nextDayIncomeBoost: 0, networkIncomeShare: 0.5, spouseSatisfaction: 0, childHappiness: 0 },
+  family: { stress: 1, health: 0, exerciseDays: 0, nextDayIncomeBoost: 0, networkIncomeShare: 0, spouseSatisfaction: 5, childHappiness: 10 },
+  meditate: { stress: 2, health: 0, exerciseDays: 0, nextDayIncomeBoost: 0, networkIncomeShare: 0, spouseSatisfaction: 0, childHappiness: 0 },
+}
+const SPOUSE_GIFT_SATISFACTION = 20
+const SPOUSE_GIFT_STRESS_RELIEF = 5
 const MARRIAGE_CRISIS_COST = 100_000
 
 export class GameState {
@@ -2024,7 +2037,7 @@ export class GameState {
     const travelRes = travelResearchBonus(this.travel, gameDay(this.gameTimeMs))
     const homeRes = homeRoomResearchBonus(this.lifestyle)
     const bgResearch = (backgroundDef(this.characterBackground)?.researchBonus ?? 0) + this.profileResearchBonus
-    const heirResearch = this.activeHeirRole()?.researchBonus ?? 0
+    const heirResearch = (this.activeHeirRole()?.researchBonus ?? 0) + this.heirCareerEffects().research
     const argeRes = argeBonus(this.departments['arge'] ?? 0)
     return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
   }
@@ -2090,6 +2103,7 @@ export class GameState {
       const club = this.empire.football.find((c) => c.clubId === def.id)
       if (club) factors.push({ id: 'empire_sport', mult: empireFootballIncomeMult(club) })
       factors.push({ id: 'empire_sport', mult: researchFootballBonus(this.research) })
+      if (this.heirCareerEffects().footballIncome > 0) factors.push({ id: 'empire_sport', mult: 1 + this.heirCareerEffects().footballIncome })
     }
     // (TUR14 P5: eski global isimli-menajer producerMult döngüsü kaldırıldı —
     //  etki artık yalnız atanmış firmaya, yukarıda uygulanıyor.)
@@ -2590,6 +2604,7 @@ export class GameState {
       const club = this.empire.football.find((c) => c.clubId === def.id)
       if (club) mult *= empireFootballIncomeMult(club)
       mult *= researchFootballBonus(this.research)
+      mult *= 1 + this.heirCareerEffects().footballIncome
     }
     return scaledBaseIncome(def.baseIncome, def) * count * mult * this.passiveMultiplier()
   }
@@ -3108,6 +3123,7 @@ export class GameState {
         * skillPrestigeMult(this.playerSkills)
         * friendshipPrestigeMult(this.friendships)
         * mentorPrestigeMult(this.mentorEnemy)
+        * (1 + (this.activeHeirRole()?.ipoBonus ?? 0))
         * (1 + travelPrestigeBonus(this.travel, gameDay(this.gameTimeMs))),
     )
   }
@@ -4223,7 +4239,9 @@ export class GameState {
     if (sold <= 0) return false
     const costBasis = avgBefore * sold
     const realizedProfit = Math.max(0, revenue - costBasis) // yalnız kâr kazanç sayılır; ana para DEĞİL
-    this.creditMoney(revenue, { source: 'stock_sell', countsAsEarned: false, earnedAmount: realizedProfit, metadata: { ticker: tickerId, shares: sold } })
+    // Finans varisi: gerçekleşen KÂRA ek pay (anaparaya değil).
+    const heirStockExtra = Math.floor(realizedProfit * (this.activeHeirRole()?.stockBonus ?? 0))
+    this.creditMoney(revenue + heirStockExtra, { source: 'stock_sell', countsAsEarned: false, earnedAmount: realizedProfit + heirStockExtra, metadata: { ticker: tickerId, shares: sold, heirBonus: heirStockExtra } })
     this.emit({ type: 'stock_trade', action: 'sell', amount: sold })
     this.updateMissionProgress('stock_trade', 1)
     this.recordDailyEvent('market_action_completed')
@@ -4402,10 +4420,18 @@ export class GameState {
 
   /** Aktif varisin rol tanımı (varis bonusları) */
   activeHeirRole() {
-    const heir = this.dynasty.dynastyBonusId
-      ? this.dynasty.children.find((c) => c.id === this.dynasty.dynastyBonusId)
+    return heirRoleDef(effectiveHeirRoleId(this.activeHeirChild()))
+  }
+
+  private activeHeirChild() {
+    return this.dynasty.dynastyBonusId
+      ? this.dynasty.children.find((c) => c.id === this.dynasty.dynastyBonusId) ?? null
       : null
-    return heirRoleDef(heir?.heirRole)
+  }
+
+  /** Aktif varisin MESLEK etkileri (ENG2-05). */
+  heirCareerEffects() {
+    return childCareerEffects(this.activeHeirChild()?.career)
   }
 
   private heirIllegalBonus(): number {
@@ -4413,7 +4439,7 @@ export class GameState {
   }
 
   heirReputationBonus(): number {
-    return this.activeHeirRole()?.reputationBonus ?? 0
+    return (this.activeHeirRole()?.reputationBonus ?? 0) + this.heirCareerEffects().reputationGain
   }
 
   setHeirRole(childId: string, role: HeirRoleId): void {
@@ -4429,7 +4455,7 @@ export class GameState {
     const heir = this.dynasty.dynastyBonusId
       ? this.dynasty.children.find((c) => c.id === this.dynasty.dynastyBonusId)
       : null
-    const hasLawyerHeir = heir?.heirRole === 'hukukcu'
+    const hasLawyerHeir = effectiveHeirRoleId(heir) === 'hukukcu'
     const base = calculateInheritance(
       !!this.dynasty.hasWill,
       !!this.dynasty.hasTrust,
@@ -4438,7 +4464,7 @@ export class GameState {
       hasLawyerHeir,
       this.dynasty.children.length,
     )
-    const role = heirRoleDef(heir?.heirRole)
+    const role = heirRoleDef(effectiveHeirRoleId(heir))
     if (role?.inheritanceBonus) {
       base.transferPct = Math.min(0.95, base.transferPct + role.inheritanceBonus)
       base.reason.push(`${role.name}: +%${Math.round(role.inheritanceBonus * 100)}`)
@@ -5031,7 +5057,7 @@ export class GameState {
   /** Rakibe karşı lobi bedeli (UI ve rivalLobby aynı sayıyı kullanır). */
   rivalLobbyCost(rivalId?: string): number {
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
-    const base = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+    const base = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2) * (1 - (this.activeHeirRole()?.lobbiCostDiscount ?? 0)))
     // TAPS2-18: küçük bir rakibe karşı lobi, rakibin net değerinin çok üstünde tutara mal olmasın.
     const rival = rivalId ? rivalById(this.rivals, rivalId) : undefined
     if (!rival) return base
@@ -5856,36 +5882,56 @@ export class GameState {
     return { used: [...this.dailyRoutineUsed], remaining: Math.max(0, max - this.dailyRoutineUsed.length), max }
   }
 
-  doDailyRoutine(action: 'exercise' | 'read' | 'network' | 'family' | 'meditate'): boolean {
+  /**
+   * Salt-okunur: günlük rutinin ETKİ önizlemesi — doDailyRoutine tam bunu uygular (ENG2-05).
+   * stress: nominal azalma (−1); stressActual: mevcut stresle sınırlı gerçek azalma.
+   */
+  dailyRoutinePreview(action: DailyRoutineId): {
+    action: DailyRoutineId
+    available: boolean
+    stress: number
+    stressActual: number
+    health: number
+    money: number
+    incomeBoostPct: number
+    spouseSatisfaction: number
+    childHappiness: number
+  } {
+    const fx = DAILY_ROUTINE_EFFECTS[action]
+    const st = this.getDailyRoutineActions()
+    const available = st.remaining > 0 && !st.used.includes(action)
+    return {
+      action,
+      available,
+      stress: -fx.stress,
+      stressActual: -Math.min(fx.stress, this.stressValue),
+      health: Math.min(fx.health, Math.max(0, 100 - this.health.health)),
+      money: fx.networkIncomeShare > 0 ? Math.floor(this.incomePerDay() * fx.networkIncomeShare) : 0,
+      incomeBoostPct: Math.round(fx.nextDayIncomeBoost * 100),
+      spouseSatisfaction: this.dynasty.spouseId ? fx.spouseSatisfaction : 0,
+      childHappiness: this.dynasty.children.length > 0 ? fx.childHappiness : 0,
+    }
+  }
+
+  doDailyRoutine(action: DailyRoutineId): boolean {
     const status = this.getDailyRoutineActions()
     if (status.remaining <= 0) return false
     if (this.dailyRoutineUsed.includes(action)) return false
     this.dailyRoutineUsed.push(action)
-    switch (action) {
-      case 'exercise':
-        this.health.health = Math.min(100, this.health.health + 5)
-        this.relieveStress(1)
-        this.health.exerciseDaysActive = Math.max(this.health.exerciseDaysActive, 2)
-        break
-      case 'read':
-        this.dailyReadBonusUntilDay = gameDay(this.gameTimeMs) + 1
-        break
-      case 'network':
-        this.creditMoney(Math.floor(this.incomePerDay() * 0.5), { source: 'reward', countsAsEarned: false, metadata: { kind: 'network' } })
-        break
-      case 'family':
-        if (this.dynasty.spouseId) {
-          this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + 5)
-        }
-        for (const c of this.dynasty.children) {
-          c.happiness = Math.min(100, (c.happiness ?? 60) + 10)
-        }
-        this.relieveStress(1)
-        break
-      case 'meditate':
-        this.relieveStress(2)
-        break
+    const fx = DAILY_ROUTINE_EFFECTS[action]
+    if (fx.health > 0) this.health.health = Math.min(100, this.health.health + fx.health)
+    if (fx.exerciseDays > 0) this.health.exerciseDaysActive = Math.max(this.health.exerciseDaysActive, fx.exerciseDays)
+    if (fx.nextDayIncomeBoost > 0) this.dailyReadBonusUntilDay = gameDay(this.gameTimeMs) + 1
+    if (fx.networkIncomeShare > 0) {
+      this.creditMoney(Math.floor(this.incomePerDay() * fx.networkIncomeShare), { source: 'reward', countsAsEarned: false, metadata: { kind: 'network' } })
     }
+    if (fx.spouseSatisfaction > 0 && this.dynasty.spouseId) {
+      this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + fx.spouseSatisfaction)
+    }
+    if (fx.childHappiness > 0) {
+      for (const c of this.dynasty.children) c.happiness = Math.min(100, (c.happiness ?? 60) + fx.childHappiness)
+    }
+    this.relieveStress(fx.stress)
     this.emit({ type: 'money_changed' })
     return true
   }
@@ -5899,13 +5945,18 @@ export class GameState {
   /** Evlilik krizinde parayla çözme bedeli (salt-okunur). */
   marriageCrisisCost(): number { return MARRIAGE_CRISIS_COST }
 
+  /** Salt-okunur: eş hediyesinin etkisi (bedel, memnuniyet artışı, stres rahatlaması). */
+  spouseGiftEffect(): { cost: number; satisfaction: number; stressRelief: number } {
+    return { cost: SPOUSE_GIFT_COST, satisfaction: SPOUSE_GIFT_SATISFACTION, stressRelief: SPOUSE_GIFT_STRESS_RELIEF }
+  }
+
   giveSpouseGift(): boolean {
     if (!this.dynasty.spouseId) return false
     const cost = this.spouseGiftCost()
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'spouse_gift' } })
-    this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + 20)
-    this.relieveStress(5)
+    this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + SPOUSE_GIFT_SATISFACTION)
+    this.relieveStress(SPOUSE_GIFT_STRESS_RELIEF)
     this.addGazette(requiredDomainText('gz_spouse_gift'), 'player')
     this.emit({ type: 'money_changed' })
     this.emit({ type: 'dynasty_update', kind: 'spouse_gift', name: this.dynasty.spouseName ?? '' })
@@ -5934,8 +5985,12 @@ export class GameState {
   setChildParentingStyle(childId: string, style: ParentingStyle): void {
     const child = this.dynasty.children.find((c) => c.id === childId)
     if (!child) return
+    // ENG2-05: tek seferlik bonus — aynı çocukta tekrar tekrar 'free' seçmek mutluluğu çiftlemez.
     child.parentingStyle = style
-    if (style === 'free') child.happiness = Math.min(100, (child.happiness ?? 60) + 15)
+    if (style === 'free' && !child.freeStyleBonusGiven) {
+      child.freeStyleBonusGiven = true
+      child.happiness = Math.min(100, (child.happiness ?? 60) + 15)
+    }
     this.emit({ type: 'dynasty_update', kind: 'child_parenting', name: child.name })
   }
 
@@ -6404,6 +6459,23 @@ export class GameState {
     return Math.max(0, this.crisisIncomeUntil - Date.now())
   }
 
+  /**
+   * Salt-okunur (ENG2-05): kriz seçeneğinin nakit bedeli. resolveCrisis aynı değeri tahsil eder.
+   * 0 = ücretsiz seçenek.
+   */
+  crisisChoiceCost(crisisId: string, choiceId: string): number {
+    if (crisisId === 'scandal') {
+      if (choiceId === 'lobby') return Math.floor(Math.max(8000, this.incomePerDay() * 0.25))
+      if (choiceId === 'pay') return Math.floor(Math.max(5000, this.incomePerDay() * 0.15))
+      return 0
+    }
+    if (crisisId === 'rival_attack' && choiceId !== 'pricewar' && choiceId !== 'retreat' && choiceId !== 'timeout') {
+      const rival = this.rivals.find((r) => r.relation !== 'merged')
+      return rival ? Math.floor(mergeRivalCost(rival) * 0.15) : 0
+    }
+    return 0
+  }
+
   resolveCrisis(choiceId: string): boolean {
     if (!this.activeCrisis || this.activeCrisis.resolved) return false
     const id = this.activeCrisis.crisisId
@@ -6434,14 +6506,14 @@ export class GameState {
       }
     } else if (id === 'scandal') {
       if (choiceId === 'lobby') {
-        const cost = Math.max(8000, this.incomePerDay() * 0.25)
+        const cost = this.crisisChoiceCost('scandal', 'lobby')
         if (this.canAfford(cost)) {
           this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_lobby' } })
           this.addReputation(reputationFromLobby())
           summary = 'Lobi yaptın — itibar korundu'
         } else summary = 'Lobi için para yetmedi — itibar düştü'
       } else if (choiceId === 'pay') {
-        const fine = Math.max(5000, this.incomePerDay() * 0.15)
+        const fine = this.crisisChoiceCost('scandal', 'pay')
         if (this.canAfford(fine)) this.debitMoney(fine, { source: 'expense', metadata: { kind: 'crisis_fine' } })
         this.addReputation(-5)
         summary = 'Para cezası ödendi'
@@ -6459,7 +6531,7 @@ export class GameState {
         this.setCrisisIncome(0.85, 90_000)
         summary = 'Sektörden çekildin — 3 gün düşük gelir'
       } else if (rival) {
-        const cost = mergeRivalCost(rival) * 0.15
+        const cost = this.crisisChoiceCost('rival_attack', choiceId)
         if (this.canAfford(cost)) {
           this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_merger_table' } })
           cooperateWithRival(rival)
@@ -6526,6 +6598,12 @@ export class GameState {
     this.investmentOffer = null
   }
 
+  /** Salt-okunur: franchise şubelerinin toplam pasif gelir bonusu (gelir çarpanına +bonus). */
+  franchiseBonusInfo(): { branches: number; bonus: number; pct: number; perBranch: number } {
+    const bonus = franchiseIncomeBonus(this.franchises)
+    return { branches: this.franchises.length, bonus, pct: Math.round(bonus * 1000) / 10, perBranch: this.franchises[0]?.incomeMult ?? 0.08 }
+  }
+
   canOpenFranchise(producerId: string): boolean {
     return (this.producers[producerId] ?? 0) >= FRANCHISE_UNLOCK_COUNT
   }
@@ -6566,14 +6644,14 @@ export class GameState {
   hireNamedManager(id: NamedManagerId): boolean {
     if (this.namedManagers.some((m) => m.id === id)) return false
     const def = namedManagerDef(id)
-    if (!def || !this.canAfford(def.hireCost)) return false
-    this.debitMoney(def.hireCost, { source: 'manager_hire', metadata: { kind: 'named_manager', manager: id } })
+    if (!def || !this.canAfford(this.namedManagerHireCost(id))) return false
+    this.debitMoney(this.namedManagerHireCost(id), { source: 'manager_hire', metadata: { kind: 'named_manager', manager: id } })
     this.namedManagers.push({ id, hiredGameDay: gameDay(this.gameTimeMs) })
     this.pendingUndo = {
       id: `nm_${id}_${Date.now()}`,
       kind: 'named_manager',
       label: `${def.name} işe alımını geri al`,
-      cost: Math.max(1000, Math.floor(def.hireCost * 0.2)),
+      cost: Math.max(1000, Math.floor(this.namedManagerHireCost(id) * 0.2)),
       expiresAt: Date.now() + 60_000,
       namedManagerId: id,
     }
@@ -6584,6 +6662,15 @@ export class GameState {
   }
 
   // ── TUR14 P5: isimli menajer firma ataması ────────────────────────────────
+  /** İsimli menajer işe alma bedeli: prestij ağacı (İK Departmanı −%25) ve prestij dükkânı (İnsan Kaynakları −%15) indirimleriyle. */
+  namedManagerHireCost(id: NamedManagerId): number {
+    const def = namedManagerDef(id)
+    if (!def) return 0
+    let cost = Math.floor(def.hireCost * (1 - managerCostDiscount(this.prestigeTree)))
+    if (this.prestigeShopPurchased.includes('manager_discount')) cost = Math.floor(cost * 0.85)
+    return cost
+  }
+
   isNamedManagerHired(id: NamedManagerId): boolean {
     return this.namedManagers.some((m) => m.id === id)
   }
@@ -6646,7 +6733,7 @@ export class GameState {
     // TUR15-B — Önizleme maaşı TEK KAYNAKTAN: atama gerçekleşseydi settlement'ın
     // keseceği gerçek maaş (managerDailySalaryFor), geçici atama bloğunda ölçülür.
     let dailySalary = 0
-    const hireCost = alreadyHired ? 0 : (def?.hireCost ?? 0)
+    const hireCost = alreadyHired ? 0 : this.namedManagerHireCost(managerId)
     const applicabilityType: ManagerApplicability = def && prod
       ? managerApplicability(def, producerId, !!prod.illegal)
       : null
@@ -6787,8 +6874,9 @@ export class GameState {
     if (prevFirm && prevFirm !== producerId) return { ok: false, reason: 'assigned_elsewhere' }
     const alreadyHired = this.isNamedManagerHired(managerId)
     if (!alreadyHired) {
-      if (!this.canAfford(def.hireCost)) return { ok: false, reason: 'insufficient' }
-      this.debitMoney(def.hireCost, { source: 'manager_hire', metadata: { manager: managerId, firm: producerId } })
+      const hireCost = this.namedManagerHireCost(managerId)
+      if (!this.canAfford(hireCost)) return { ok: false, reason: 'insufficient' }
+      this.debitMoney(hireCost, { source: 'manager_hire', metadata: { manager: managerId, firm: producerId } })
       this.namedManagers.push({ id: managerId, hiredGameDay: gameDay(this.gameTimeMs) })
     }
     // Manager identity is exclusive; a manager must be dismissed before another firm can assign them.
