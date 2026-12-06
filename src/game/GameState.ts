@@ -741,6 +741,7 @@ export type GameEvent =
   | { type: 'event_missed'; event: GameEventDef }
   | { type: 'achievement'; def: AchievementDef }
   | { type: 'mission_complete'; mission: MissionProgress }
+  | { type: 'insurance_lapsed'; kinds: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
   | { type: 'manager_hired'; producerId: string }
@@ -3222,6 +3223,7 @@ export class GameState {
     const nw = netWorth(this.money, portfolioValue(this.stock), this.bank)
     const cap = maxLoan(this.totalEarned, nw)
     if (this.bank.loan + n > cap) return false
+    if (this.bank.loan <= 0) this.bank.loanTakenDay = gameDay(this.gameTimeMs)
     this.bank.loan += n
     if (torpilBypassCreditScore(this.torpil) && reputationLoanBlocked(this.reputation)) {
       this.addReputation(reputationFromScandal())
@@ -3236,7 +3238,13 @@ export class GameState {
     const pay = Math.min(n, this.bank.loan, this.money)
     if (pay <= 0) return false
     this.bank.loan -= pay
-    if (this.bank.loan === 0) this.bank.creditScore = Math.min(100, this.bank.creditScore + 3)
+    if (this.bank.loan === 0) {
+      // TAPS2-16: kredi puanı ödülü yalnız kredi gerçekten kullanıldıysa (≥ 5 oyun günü) verilir;
+      // al-hemen-öde döngüsüyle puan çiftçiliği yapılamaz.
+      const held = gameDay(this.gameTimeMs) - (this.bank.loanTakenDay ?? 0)
+      if (held >= 5) this.bank.creditScore = Math.min(100, this.bank.creditScore + 3)
+      this.bank.loanTakenDay = undefined
+    }
     this.debitMoney(pay, { source: 'loan_repaid' })
     return true
   }
@@ -3487,10 +3495,13 @@ export class GameState {
     const ipd = this.incomePerDay()
     if (actionId === 'lawyer') {
       const cost = ipd * 0.5
+      // TAPS2-13: korunacak yasa dışı iş yoksa avukat tutmanın anlamı yok.
+      if (this.illegalIncomePerDay() <= 0 && this.illegalHeat <= 0) return { ok: false, reason: 'Yasa dışı iş yok' }
       if (!this.canAfford(cost)) return { ok: false, reason: 'Yetersiz para' }
     }
     if (actionId === 'bribe') {
       const cost = Math.floor(this.money * 0.05)
+      if (this.illegalHeat <= 0) return { ok: false, reason: 'Isı yok' }
       if (cost <= 0 || !this.canAfford(cost)) return { ok: false, reason: 'Yetersiz para' }
     }
     if (actionId === 'launder') {
@@ -4671,30 +4682,56 @@ export class GameState {
     this.emit({ type: 'rival_event', event })
   }
 
+  /**
+   * Rakip saldırısı kuralı (TAPS2-04):
+   *  - Ücretli bir cevap saldırıyı karşılar: hasar UYGULANMAZ, yalnız cevap bedeli ve cevabın itibar etkisi olur.
+   *  - Ücretsiz cevap ("görmezden gel" / "bekle") süre dolmasıyla aynıdır: hasar uygulanır, ek itibar cezası YOKTUR
+   *    (cevabın itibar etkisi eksiyse sıfırlanır; böylece görmezden gelmek süre dolmasından kötü olamaz).
+   * `responseId` null ise "süre doldu" sonucunu verir. Salt-okunur; UI düğmede gerçek toplam bedeli gösterebilir.
+   */
+  rivalEventOutcome(eventId: string, responseId: string | null): {
+    cost: number
+    moneyDamage: number
+    reputationDamage: number
+    reputationDelta: number
+    totalMoney: number
+    waivesDamage: boolean
+  } | null {
+    const ev = this.activeRivalEvents.find((e) => e.id === eventId)
+    if (!ev) return null
+    const response = responseId === null ? null : ev.responses.find((r) => r.id === responseId)
+    if (responseId !== null && !response) return null
+    const waives = !!response && response.cost > 0
+    const red = guvenlikRivalReduction(this.departments['guvenlik'] ?? 0)
+    const moneyDamage = waives || ev.moneyDamage <= 0
+      ? 0
+      : Math.min(Math.floor(ev.moneyDamage * (1 - red)), Math.floor(this.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
+    const reputationDamage = waives || ev.reputationDamage <= 0 ? 0 : ev.reputationDamage * (1 - red)
+    const cost = response?.cost ?? 0
+    const reputationDelta = response ? (waives ? response.reputationDelta : Math.max(0, response.reputationDelta)) : 0
+    return { cost, moneyDamage, reputationDamage, reputationDelta, totalMoney: moneyDamage + cost, waivesDamage: waives }
+  }
+
   resolveRivalEvent(eventId: string, responseId: string): boolean {
     const ev = this.activeRivalEvents.find((e) => e.id === eventId)
     if (!ev) return false
     const response = ev.responses.find((r) => r.id === responseId)
     if (!response) return false
-    // ÖNCE ödeme gücü kontrolü: eskiden ücret "parası yetiyorsa" kesiliyordu,
-    // yetmiyorsa SESSİZCE atlanıp etki yine uygulanıyordu → parasız oyuncu
-    // 'buy_out' ile rakibi bedavaya satın alabiliyordu. Ayrıca hasar bu
-    // kontrolden ÖNCE kesildiği için atlanma ihtimali daha da artıyordu.
+    // ÖNCE ödeme gücü kontrolü (parasız oyuncu 'buy_out' ile rakibi bedavaya alamasın).
     if (response.cost > 0 && !this.canAfford(response.cost)) return false
 
-    const guvenlikRed = guvenlikRivalReduction(this.departments['guvenlik'] ?? 0)
-    if (ev.reputationDamage > 0) {
-      this.reputation = Math.max(0, this.reputation - ev.reputationDamage * (1 - guvenlikRed))
+    const out = this.rivalEventOutcome(eventId, responseId)!
+    if (out.reputationDamage > 0) {
+      this.reputation = Math.max(0, this.reputation - out.reputationDamage)
     }
-    if (ev.moneyDamage > 0) {
-      const dmgMoney = Math.min(Math.floor(ev.moneyDamage * (1 - guvenlikRed)), Math.floor(this.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
-      if (dmgMoney > 0) this.debitMoney(dmgMoney, { source: 'expense', metadata: { kind: 'rival_damage' } })
+    if (out.moneyDamage > 0) {
+      this.debitMoney(out.moneyDamage, { source: 'expense', metadata: { kind: 'rival_damage' } })
     }
     if (response.cost > 0) {
       this.debitMoney(response.cost, { source: 'expense', metadata: { kind: 'rival_response', response: responseId } })
     }
-    if (response.reputationDelta !== 0) {
-      this.reputation = Math.max(0, Math.min(100, this.reputation + response.reputationDelta))
+    if (out.reputationDelta !== 0) {
+      this.reputation = Math.max(0, Math.min(100, this.reputation + out.reputationDelta))
     }
     const rival = this.rivals.find((r) => r.id === ev.rivalId)
     if (rival) {
@@ -4786,9 +4823,13 @@ export class GameState {
   }
 
   /** Rakibe karşı lobi bedeli (UI ve rivalLobby aynı sayıyı kullanır). */
-  rivalLobbyCost(_rivalId?: string): number {
+  rivalLobbyCost(rivalId?: string): number {
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
-    return Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+    const base = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+    // TAPS2-18: küçük bir rakibe karşı lobi, rakibin net değerinin çok üstünde tutara mal olmasın.
+    const rival = rivalId ? rivalById(this.rivals, rivalId) : undefined
+    if (!rival) return base
+    return Math.min(base, Math.max(5000, Math.floor(rival.netWorth * 0.1)))
   }
 
   /** Rakiple işbirliği bedeli (UI ve rivalCooperate aynı sayıyı kullanır). */
@@ -5295,6 +5336,17 @@ export class GameState {
     return true
   }
 
+  /**
+   * Salt-okunur: bu gezi şu an aktif bir gezi bonusunu değiştirir mi? UI onay metninde uyarı gösterebilir.
+   */
+  travelReplacesActiveBonus(destinationId: TravelDestinationId): { replaces: boolean; type: string | null; daysLeft: number } {
+    const def = travelDestinationDef(destinationId)
+    const day = gameDay(this.gameTimeMs)
+    const daysLeft = Math.max(0, this.travel.travelBonusUntilDay - day)
+    const active = !!this.travel.travelBonusType && daysLeft > 0
+    return { replaces: !!def && def.bonusDurationDays > 0 && active, type: active ? this.travel.travelBonusType : null, daysLeft }
+  }
+
   goTravel(destinationId: TravelDestinationId): boolean {
     const def = travelDestinationDef(destinationId)
     if (!def || this.totalEarned < def.unlockAt) return false
@@ -5304,7 +5356,8 @@ export class GameState {
     // Apply stress reduction via lifestyle
     this.relieveStress(def.stressReduction)
     // Apply income penalty (reuse vacation system)
-    this.lifestyle.vacationActiveUntilDay = day + def.incomePenaltyDays
+    // TAPS2-12: devam eden tatil süresini KISALTMA (ör. 8 → 4); uzun olan kazanır.
+    this.lifestyle.vacationActiveUntilDay = Math.max(this.lifestyle.vacationActiveUntilDay, day + def.incomePenaltyDays)
     // Apply bonus
     this.travel.lastDestinationId = destinationId
     this.travel.totalTrips++
@@ -5312,10 +5365,8 @@ export class GameState {
       this.travel.travelBonusUntilDay = day + def.bonusDurationDays
       this.travel.travelBonusType = def.bonusType
       this.travel.travelBonusValue = def.bonusValue
-    } else {
-      this.travel.travelBonusUntilDay = 0
-      this.travel.travelBonusType = null
     }
+    // (Bonussuz gezi, süren bir gezi bonusunu SİLMEZ — TAPS2-12.)
     // Reputation bonus (flat)
     if (def.bonusType === 'reputation') {
       this.addReputation(def.bonusValue)
@@ -5893,11 +5944,35 @@ export class GameState {
     return true
   }
 
+  /**
+   * Salt-okunur durum (TAPS1-03): bu rahatlama etkinliği şimdi satın alınabilir mi, değilse neden?
+   * reason: 'unknown' | 'active' (aynı etki sürüyor, daysLeft gün) | 'no_stress' (stres zaten 0) | 'cost' (para yetmiyor) | null.
+   */
+  wellbeingStatus(id: WellbeingActivityId): {
+    canBuy: boolean
+    reason: 'unknown' | 'active' | 'no_stress' | 'cost' | null
+    daysLeft: number
+    cost: number
+  } {
+    const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
+    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0 }
+    const cost = act.cost
+    const day = gameDay(this.gameTimeMs)
+    const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : this.lifestyle.vacationActiveUntilDay
+    const daysLeft = Math.max(0, until - day)
+    if (daysLeft > 0) return { canBuy: false, reason: 'active', daysLeft, cost }
+    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost }
+    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost }
+    return { canBuy: true, reason: null, daysLeft: 0, cost }
+  }
+
   buyWellbeing(id: WellbeingActivityId): boolean {
     this.ensureDailyPlan()
     const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
     if (!act) return false
     const cost = act.cost // getter: ekonomiyle ölçeklenir; tek okuma → tutarlı
+    const st = this.wellbeingStatus(id)
+    if (st.reason === 'active' || st.reason === 'no_stress') return false // aynı etki sürerken/etkisizken ücret kesilmez
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'wellbeing', id } })
     this.emit({ type: 'money_changed' })
@@ -5932,6 +6007,14 @@ export class GameState {
       // sigorta HER oyun günü kesildiği için oyuncu parasının nereye gittiğini
       // göremiyordu.
       this.debitMoney(cost, { source: 'expense', metadata: { kind: 'insurance' } })
+    } else if (cost > 0) {
+      // TAPS2-14 / ENG-10: ödenemeyen poliçe sessizce "aktif" kalmasın; kapat ve haber ver.
+      const lapsed = (Object.keys(this.insurance) as (keyof InsuranceState)[]).filter((k) => this.insurance[k])
+      for (const k of lapsed) this.insurance[k] = false
+      if (lapsed.length > 0) {
+        this.addGazette(requiredDomainText('gz_insurance_lapsed'), 'crisis')
+        this.emit({ type: 'insurance_lapsed', kinds: lapsed.map(String), cost })
+      }
     }
   }
 
@@ -6461,6 +6544,11 @@ export class GameState {
 
   acceptRivalAllianceOffer(): boolean {
     if (!this.pendingRivalOffer) return false
+    // TAPS2-17: süresi dolmuş teklif kabul edilemez (günlük tick temizlemeden önceki pencere).
+    if (Date.now() > this.pendingRivalOffer.expiresAt) {
+      this.pendingRivalOffer = null
+      return false
+    }
     const rival = rivalById(this.rivals, this.pendingRivalOffer.rivalId)
     if (!rival) return false
     acceptRivalAlliance(rival)

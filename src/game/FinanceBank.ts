@@ -15,6 +15,8 @@ export interface BankState {
   lastInterestTick: number
   /** Son faiz ödemesinin duvar saati (epoch ms); yeniden yüklemede periyodu korur. */
   lastInterestWall?: number
+  /** Kredinin alındığı oyun günü (kredi puanı çiftçiliğini önler). */
+  loanTakenDay?: number
   creditScore: number
   bankruptcyCooldownUntil: number
   lastInterestSnapshot?: BankInterestSnapshot
