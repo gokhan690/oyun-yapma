@@ -221,6 +221,11 @@ import { currentWorldStage, type WorldStageId } from './WorldStage'
 import {
   createRivalsState,
   tickRivals,
+  RIVAL_EVENT_MIN_INCOME_PER_DAY,
+  RIVAL_EVENT_MIN_FIRMS,
+  RIVAL_EVENT_COOLDOWN_DAYS,
+  RIVAL_EVENT_MIN_CASH,
+  RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION,
   rivalById,
   lobbyAgainstRival,
   cooperateWithRival,
@@ -671,6 +676,7 @@ export interface SerializableState {
   characterAlignment?: { temiz: number; acımasız: number; gölge: number }
   abilityCooldowns?: Record<string, number>
   activeRivalEvents?: RivalEvent[]
+  lastRivalEventFiredDay?: number
   health?: HealthState
   lastAnnualSummaryYear?: number
   personality?: PersonalityId | null
@@ -902,6 +908,7 @@ export class GameState {
   abilityCooldowns: Record<string, number> = {}
   activeRivalEvents: RivalEvent[] = []
   private lastRivalEventDay = -1
+  private lastRivalEventFiredDay = -999
   health = createHealthState()
   friendships = createFriendshipsState()
   mentorEnemy = createMentorEnemyState()
@@ -4566,6 +4573,12 @@ export class GameState {
     return true
   }
 
+  /** Rakip olayları için "anlamlı iş" kapısı (salt-okunur). */
+  rivalEventsUnlocked(): boolean {
+    const firms = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
+    return firms >= RIVAL_EVENT_MIN_FIRMS && this.incomePerDay() >= RIVAL_EVENT_MIN_INCOME_PER_DAY
+  }
+
   private tickRivalEvents(): void {
     const day = gameDay(this.gameTimeMs)
     if (day === this.lastRivalEventDay) return
@@ -4583,13 +4596,19 @@ export class GameState {
         this.reputation = Math.max(0, this.reputation - e.reputationDamage * (1 - red))
       }
       if (e.moneyDamage > 0) {
-        this.debitMoney(Math.floor(e.moneyDamage * (1 - red)), { source: 'expense', metadata: { kind: 'rival_ignored' } })
+        const dmgMoney = Math.min(Math.floor(e.moneyDamage * (1 - red)), Math.floor(this.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
+        if (dmgMoney > 0) this.debitMoney(dmgMoney, { source: 'expense', metadata: { kind: 'rival_ignored' } })
       }
       this.addGazette(`⚔️ ${e.headline}`, 'crisis')
     }
 
     // Only generate if no active rival event pending
     if (this.activeRivalEvents.length > 0) return
+    // Kapı: anlamlı bir işi olmayan yeni oyuncuya rakip saldırısı yok; iki olay
+    // arası asgari bekleme; nakit en az ucuz bir cevabı karşılayacak kadar.
+    if (!this.rivalEventsUnlocked()) return
+    if (day - this.lastRivalEventFiredDay < RIVAL_EVENT_COOLDOWN_DAYS) return
+    if (this.money < RIVAL_EVENT_MIN_CASH) return
 
     // IPO/prestij sonrası totalEarned sıfırlanır, RefEmpirePage tüm rakipleri
     // isRivalUnlocked ile filtreleyip gizler ('🔒 kilitli' kartı gösterir).
@@ -4599,8 +4618,9 @@ export class GameState {
     const hostile = this.rivals.filter((r) => isRivalUnlocked(r.id, this.totalEarned) && r.attitude < 0 && r.relation !== 'bankrupt' && r.relation !== 'merged')
     if (hostile.length === 0) return
     const rival = hostile[Math.floor(Math.random() * hostile.length)]!
-    const event = generateRivalEvent(rival, this.financeNetWorth(), day)
+    const event = generateRivalEvent(rival, this.financeNetWorth(), day, this.money)
     if (!event) return
+    this.lastRivalEventFiredDay = day
 
     this.activeRivalEvents.push(event)
     this.addGazette(`⚔️ ${event.headline}`, 'rival')
@@ -4623,7 +4643,8 @@ export class GameState {
       this.reputation = Math.max(0, this.reputation - ev.reputationDamage * (1 - guvenlikRed))
     }
     if (ev.moneyDamage > 0) {
-      this.debitMoney(Math.floor(ev.moneyDamage * (1 - guvenlikRed)), { source: 'expense', metadata: { kind: 'rival_damage' } })
+      const dmgMoney = Math.min(Math.floor(ev.moneyDamage * (1 - guvenlikRed)), Math.floor(this.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
+      if (dmgMoney > 0) this.debitMoney(dmgMoney, { source: 'expense', metadata: { kind: 'rival_damage' } })
     }
     if (response.cost > 0) {
       this.money -= response.cost
@@ -7146,6 +7167,7 @@ export class GameState {
       characterAlignment: { ...this.characterAlignment },
       abilityCooldowns: { ...this.abilityCooldowns },
       activeRivalEvents: this.activeRivalEvents.map((e) => ({ ...e })),
+      lastRivalEventFiredDay: this.lastRivalEventFiredDay,
       health: { ...this.health },
       lastAnnualSummaryYear: this.lastAnnualSummaryYear,
       personality: this.personality,
@@ -7423,6 +7445,7 @@ export class GameState {
     this.characterAlignment = data.characterAlignment ?? { temiz: 0, acımasız: 0, gölge: 0 }
     this.abilityCooldowns = data.abilityCooldowns ?? {}
     this.activeRivalEvents = data.activeRivalEvents ?? []
+    this.lastRivalEventFiredDay = data.lastRivalEventFiredDay ?? -999
     if (data.health) {
       this.health = { ...createHealthState(), ...data.health }
     }

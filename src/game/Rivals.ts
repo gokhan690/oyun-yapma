@@ -479,7 +479,23 @@ export interface RivalEvent {
   expiresAtDay: number
 }
 
-export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: number, gameDay: number): RivalEvent | null {
+/** Rakip olayları ancak anlamlı bir işi olan oyuncuya gelir: günlük pasif gelir eşiği. */
+export const RIVAL_EVENT_MIN_INCOME_PER_DAY = 3_000
+/** ...ve en az bu kadar firma adedi. */
+export const RIVAL_EVENT_MIN_FIRMS = 4
+/** İki rakip olayı arasındaki asgari oyun günü. */
+export const RIVAL_EVENT_COOLDOWN_DAYS = 10
+/** Olay tetiklenirken en az bu kadar nakit olmalı (ucuz bir cevap karşılanabilsin). */
+export const RIVAL_EVENT_MIN_CASH = 2_000
+/** Para hasarı mevcut nakdin en çok bu oranı kadardır. */
+export const RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION = 0.1
+
+/**
+ * `cash` verilirse bedeller/hasar oyuncunun nakdine göre ölçeklenir: her
+ * cevap bedeli sabit tavanı AŞMAZ ve nakdin bir kesriyle sınırlıdır; para
+ * hasarı nakdin %10'unu geçmez.
+ */
+export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: number, gameDay: number, cash?: number): RivalEvent | null {
   if (rival.relation === 'bankrupt' || rival.relation === 'merged') return null
   if (rival.attitude > 20) return null  // friendly rivals don't attack
   if (Math.random() > 0.25) return null
@@ -491,6 +507,11 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
   const kind = kinds[Math.floor(Math.random() * kinds.length)]!
 
   const halfNW = Math.max(10_000, Math.round(playerNetWorth * 0.04))
+  // Nakde göre ölçekleme (cash verilmediyse eski sabit davranış).
+  const scaled = (fixed: number, fraction: number): number =>
+    cash === undefined ? fixed : Math.max(1, Math.min(fixed, Math.floor(cash * fraction)))
+  const dmg = (fixed: number): number =>
+    cash === undefined ? fixed : Math.floor(Math.min(fixed, cash * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
 
   const configs: Record<RivalEventKind, { headline: string; desc: string; repDmg: number; moneyDmg: number; responses: RivalEventResponse[] }> = {
     media_scandal: {
@@ -498,28 +519,28 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
       desc: fmt('rival_evt_media_scandal_desc', { rivalName: rival.name }),
       repDmg: 8, moneyDmg: 0,
       responses: [
-        { id: 'counter_pr', label: requiredDomainText('rival_resp_counter_pr'), emoji: '📰', cost: 50_000, reputationDelta: 12 },
-        { id: 'legal', label: requiredDomainText('rival_resp_legal'), emoji: '⚖️', cost: 100_000, reputationDelta: 5 },
+        { id: 'counter_pr', label: requiredDomainText('rival_resp_counter_pr'), emoji: '📰', cost: scaled(50_000, 0.25), reputationDelta: 12 },
+        { id: 'legal', label: requiredDomainText('rival_resp_legal'), emoji: '⚖️', cost: scaled(100_000, 0.45), reputationDelta: 5 },
         { id: 'ignore', label: requiredDomainText('rival_resp_ignore'), emoji: '🤷', cost: 0, reputationDelta: -4 },
       ],
     },
     market_manipulation: {
       headline: fmt('rival_evt_market_manip_headline', { rivalName: rival.name }),
       desc: fmt('rival_evt_market_manip_desc', { rivalName: rival.name }),
-      repDmg: 0, moneyDmg: halfNW,
+      repDmg: 0, moneyDmg: dmg(halfNW),
       responses: [
-        { id: 'buy_dip', label: requiredDomainText('rival_resp_buy_dip'), emoji: '📈', cost: Math.round(halfNW * 0.8), reputationDelta: 5 },
-        { id: 'report', label: requiredDomainText('rival_resp_report'), emoji: '🏛️', cost: 25_000, reputationDelta: 8 },
+        { id: 'buy_dip', label: requiredDomainText('rival_resp_buy_dip'), emoji: '📈', cost: scaled(Math.round(halfNW * 0.8), 0.3), reputationDelta: 5 },
+        { id: 'report', label: requiredDomainText('rival_resp_report'), emoji: '🏛️', cost: scaled(25_000, 0.2), reputationDelta: 8 },
         { id: 'wait', label: requiredDomainText('rival_resp_wait'), emoji: '⏳', cost: 0, reputationDelta: 0 },
       ],
     },
     business_competition: {
       headline: fmt('rival_evt_biz_competition_headline', { rivalName: rival.name }),
       desc: fmt('rival_evt_biz_competition_desc', { rivalName: rival.name }),
-      repDmg: 0, moneyDmg: Math.round(halfNW * 0.6),
+      repDmg: 0, moneyDmg: dmg(Math.round(halfNW * 0.6)),
       responses: [
-        { id: 'price_war', label: requiredDomainText('rival_resp_price_war'), emoji: '⚔️', cost: Math.round(halfNW * 0.9), reputationDelta: -3 },
-        { id: 'differentiate', label: requiredDomainText('rival_resp_differentiate'), emoji: '💡', cost: 30_000, reputationDelta: 3 },
+        { id: 'price_war', label: requiredDomainText('rival_resp_price_war'), emoji: '⚔️', cost: scaled(Math.round(halfNW * 0.9), 0.4), reputationDelta: -3 },
+        { id: 'differentiate', label: requiredDomainText('rival_resp_differentiate'), emoji: '💡', cost: scaled(30_000, 0.2), reputationDelta: 3 },
         { id: 'buy_out', label: requiredDomainText('rival_resp_buy_out'), emoji: '🤝', cost: rival.netWorth, reputationDelta: 5 },
       ],
     },
@@ -528,8 +549,8 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
       desc: fmt('rival_evt_political_lobby_desc', { rivalName: rival.name }),
       repDmg: 6, moneyDmg: 0,
       responses: [
-        { id: 'counter_lobby', label: requiredDomainText('rival_resp_counter_lobby'), emoji: '🏛️', cost: 80_000, reputationDelta: 8 },
-        { id: 'alliance', label: requiredDomainText('rival_resp_alliance'), emoji: '🤝', cost: 50_000, reputationDelta: 4 },
+        { id: 'counter_lobby', label: requiredDomainText('rival_resp_counter_lobby'), emoji: '🏛️', cost: scaled(80_000, 0.35), reputationDelta: 8 },
+        { id: 'alliance', label: requiredDomainText('rival_resp_alliance'), emoji: '🤝', cost: scaled(50_000, 0.2), reputationDelta: 4 },
         { id: 'ignore', label: requiredDomainText('rival_resp_ignore'), emoji: '🤷', cost: 0, reputationDelta: -3 },
       ],
     },
