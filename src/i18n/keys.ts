@@ -1387,6 +1387,34 @@ export interface Translations {
   ref_dash_goals: string
   ref_dash_activity: string
   ref_dash_no_activity: string
+  ref_dash_nba_waiting: string
+  ref_dash_nba_pick_job_late_d: string
+  ref_dash_nba_manager_d2: string
+  ref_dash_nba_career_go_d2: string
+  ref_dash_nba_cta_career_all: string
+  ref_dash_wealth_lbl: string
+  ref_dash_wealth_sub: string
+  career_routine_read_label: string
+  career_routine_read_effect: string
+  career_routine_network_label: string
+  career_routine_network_effect: string
+  career_routine_family_label: string
+  career_routine_family_effect: string
+  ref_career_leave_confirm_text: string
+  ref_career_confirm_yes_leave: string
+  ref_career_confirm_cancel: string
+  ref_career_entre_btn: string
+  ref_career_entre_missing_fmt: string
+  ref_career_entre_confirm_text: string
+  ref_career_entre_confirm_yes: string
+  ref_career_entre_done: string
+  ref_career_return_job_btn: string
+  ref_career_return_job_done: string
+  ref_career_former_job_fmt: string
+  ref_career_well_active_btn: string
+  ref_career_well_stress_zero: string
+  ref_career_delta_stress_fmt: string
+  ref_career_delta_health_fmt: string
   ref_dash_nba_claim_rewards_t: string
   ref_dash_nba_claim_rewards_d: string
   ref_dash_nba_title: string

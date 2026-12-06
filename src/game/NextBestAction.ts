@@ -12,7 +12,7 @@
 import type { GameState } from './GameState'
 import type { Translations } from '../i18n/keys'
 import { PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
-import { BINDABLE_CAREER_ACTION_IDS } from './Career'
+import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult } from './FirmLevels'
 import { EXPANSION_CITIES, canUnlockCity, cityLabel } from './ExpansionMap'
@@ -21,7 +21,8 @@ import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty } from './Life
 import { currentTier } from './SeasonPass'
 import { DISEASES } from './Diseases'
 import { TASK_DEFS, TASK_SEQUENTIAL_DEPS, taskLabel, dailyCompletionBonusAmount } from './DailyPlan'
-import { hasManager } from './Managers'
+import { NAMED_MANAGERS, managerDisplayName, type NamedManagerId } from './NamedManagers'
+import { LONG_TERM_PAYBACK_DAYS } from './CompanyEconomy'
 
 type TabId = 'home' | 'career' | 'firms' | 'market' | 'empire' | 'life'
 type K = keyof Translations
@@ -115,11 +116,13 @@ export function computeNextActions(s: GameState): NextAction[] {
   const free = hasJob ? freeCareerActions(s) : 0
   const ownedFirms = PRODUCERS.filter((p) => (s.producers[p.id] ?? 0) > 0)
 
-  // 1) İş seç
+  // 1) İş seç. Firma satın alma kilidi hâlâ kapalıysa ilerlemenin anahtarı budur; kilit
+  //    açıksa (ör. zengin oyuncu işten ayrıldı) yalnız düşük öncelikli bir hatırlatmadır.
   if (!lock.jobSelected) {
     out.push(make({
-      id: 'pick_job', priority: 10, emoji: '💼',
-      titleKey: 'ref_dash_nba_pick_job_t', descKey: 'ref_dash_nba_pick_job_d', ctaKey: 'ref_dash_nba_cta_pick_job',
+      id: 'pick_job', priority: lock.locked ? 10 : 90, emoji: '💼',
+      titleKey: 'ref_dash_nba_pick_job_t', descKey: lock.locked ? 'ref_dash_nba_pick_job_d' : 'ref_dash_nba_pick_job_late_d',
+      ctaKey: 'ref_dash_nba_cta_pick_job',
       target: tab('career', 'job'), ready: true,
     }))
   }
@@ -167,11 +170,13 @@ export function computeNextActions(s: GameState): NextAction[] {
   }
 
   // 4) Hastalık / düşük sağlık
+  let reserve = 0 // Koçun kendi listelediği ACİL (hazır) işlerin parası: diğer harcamalar bunu yemez.
   const disease = (s.diseases ?? [])[0]
   if (disease) {
     const def = DISEASES.find((d) => d.id === disease.id)
     if (def) {
       const ok = money >= def.treatCost
+      if (ok) reserve += def.treatCost
       out.push(make({
         id: 'treat_disease', priority: ok ? 30 : 82, emoji: def.emoji,
         titleKey: 'ref_dash_nba_treat_t', descKey: 'ref_dash_nba_treat_d', ctaKey: 'ref_dash_nba_cta_open',
@@ -182,6 +187,44 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
+  // 4b) Stres / sağlık — yalnız gelir cezası doğuran stres düzeyinde. Yalnız Kariyer > Sağlık
+  //     sayfasında GERÇEKTEN satın alınabilen seçenekler (terapi, meditasyon) ve zaten etkin
+  //     olanlar hariç; öneri, harcamadan ÖNCE gelir ki para onu karşılayabilsin.
+  const stress = Math.max(s.lifestyle?.stress ?? 0, career.stress ?? 0)
+  const health = s.health?.health ?? 100
+  const penalised = stressIncomePenalty(stress, s.lifestyle?.burnoutDays ?? 0) <= 0.88
+  if (penalised || health < 40) {
+    const today = gameDay(s.gameTimeMs)
+    const costOf = (id: string): number =>
+      typeof s.wellbeingCost === 'function' ? s.wellbeingCost(id as never) : (WELLBEING_ACTIVITIES.find((a) => a.id === id)?.cost ?? 0)
+    const activeUntil = (id: string): number =>
+      id === 'terapi' ? (s.lifestyle?.therapyActiveUntilDay ?? 0) : (s.lifestyle?.vacationActiveUntilDay ?? 0)
+    const opts = WELLBEING_ACTIVITIES
+      .filter((a) => (a.id === 'terapi' || a.id === 'meditasyon') && a.stressReduction >= 10 && activeUntil(a.id) <= today)
+      .map((a) => ({ a, cost: costOf(a.id) }))
+    const can = opts.filter((o) => o.cost <= money)
+    const rank = (list: typeof opts) =>
+      [...list].sort((x, y) => y.a.stressReduction / Math.max(1, y.cost) - x.a.stressReduction / Math.max(1, x.cost))
+    const pick = rank(can)[0] ?? [...opts].sort((x, y) => x.cost - y.cost)[0]
+    if (pick) {
+      const ok = pick.cost <= money
+      if (ok) reserve += pick.cost
+      const lowHealth = health < 40 && !penalised
+      out.push(make({
+        id: 'rest', priority: ok ? 44 : 85, emoji: pick.a.emoji,
+        titleKey: 'ref_dash_nba_rest_t',
+        descKey: lowHealth ? 'ref_dash_nba_rest_health_d' : 'ref_dash_nba_rest_stress_d',
+        ctaKey: 'ref_dash_nba_cta_open',
+        params: { stress: Math.round(stress), health: Math.round(health), option: wellbeingName(pick.a) },
+        money: { cost: pick.cost },
+        target: tab('career', 'health'), ready: ok,
+        missing: ok ? undefined : moneyMissing(pick.cost, money, perDay),
+      }))
+    }
+  }
+  /** Harcama sonrası acil işlerin parası kalıyor mu? */
+  const keepsReserve = (cost: number): boolean => money - cost >= reserve
+
   // 5) İlk firma
   const unlocked = unlockedProducers(s)
   const buyable = lock.locked ? [] : unlocked
@@ -191,11 +234,11 @@ export function computeNextActions(s: GameState): NextAction[] {
     const delta = Math.max(0, s.producerIncomeBuyDelta(p, 1))
     return { p, cost, delta, payback: delta > 0 ? cost / delta : Infinity }
   })
-  const affordable = evalBuy.filter((e) => e.cost <= money && !(p0(e.p, s)))
   function p0(def: ProducerDef, st: GameState): boolean {
     // Siyasi işletme itibar kilidi — alımı engelleyen durumları öneriye sokma.
     return def.category === 'politics' && (st.producers[def.id] ?? 0) === 0 && st.reputation < 30
   }
+  const affordable = evalBuy.filter((e) => e.cost <= money && keepsReserve(e.cost) && !p0(e.p, s))
 
   if (ownedFirms.length === 0 && !lock.locked && evalBuy.length > 0) {
     const cheapest = [...evalBuy].filter((e) => !p0(e.p, s)).sort((a, b) => a.cost - b.cost)[0]
@@ -213,9 +256,9 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 6) En hızlı geri dönen alım / seviye yükseltme (firma sahibi oyuncu)
+  // 6) Kalıcı faydalı hamle: en hızlı geri dönen alım / seviye / yönetici (firma sahibi oyuncu)
   if (ownedFirms.length > 0) {
-    const bestBuy = affordable.filter((e) => e.delta > 0).sort((a, b) => a.payback - b.payback)[0]
+    let bestBuy: (typeof evalBuy)[number] | undefined = affordable.filter((e) => e.delta > 0).sort((a, b) => a.payback - b.payback)[0]
     interface LevelOpt { p: ProducerDef; cost: number; gain: number; payback: number }
     const levelOpts: LevelOpt[] = []
     for (const p of ownedFirms) {
@@ -223,17 +266,65 @@ export function computeNextActions(s: GameState): NextAction[] {
       if (lv >= FIRM_MAX_LEVEL) continue
       const cost = s.firmLevelUpCostFor(p)
       if (!isFinite(cost) || cost <= 0) continue
-      const cur = s.producerIncome(p)
-      const gain = cur * (firmLevelIncomeMult(lv + 1) / firmLevelIncomeMult(lv) - 1)
+      let gain: number
+      if (typeof s.firmLevelUpStatus === 'function') {
+        const st = s.firmLevelUpStatus(p)
+        gain = st.nextIncome - st.currentIncome
+      } else {
+        gain = s.producerIncome(p) * (firmLevelIncomeMult(lv + 1) / firmLevelIncomeMult(lv) - 1)
+      }
       levelOpts.push({ p, cost, gain, payback: gain > 0 ? cost / gain : Infinity })
     }
-    const bestLevel = levelOpts.filter((o) => o.cost <= money && o.gain > 0).sort((a, b) => a.payback - b.payback)[0]
+    let bestLevel: LevelOpt | undefined = levelOpts.filter((o) => o.cost <= money && keepsReserve(o.cost) && o.gain > 0).sort((a, b) => a.payback - b.payback)[0]
+
+    // Bütün (alınamayanlar dahil) en iyi geri dönüşlü hedef: yakınsa (≤6 gün birikim) ve eldeki alım
+    // belirgin biçimde kötüyse (12+ gün ve hedefin %75'inden fazla), kötü alımı tekrar önermek yerine biriktirt.
+    const bestTarget = [...evalBuy].filter((e) => e.delta > 0 && !p0(e.p, s)).sort((a, b) => a.payback - b.payback)[0]
+    if (bestBuy && bestTarget && bestTarget.p.id !== bestBuy.p.id && bestBuy.payback > 12 && bestTarget.payback < bestBuy.payback * 0.75) {
+      const eta = etaDays(Math.max(0, bestTarget.cost - money), perDay)
+      if (eta != null && eta <= 6) bestBuy = undefined
+    }
+    if (bestLevel && bestTarget && bestLevel.payback > 12 && bestTarget.payback < bestLevel.payback * 0.75) {
+      const eta = etaDays(Math.max(0, bestTarget.cost - money), perDay)
+      if (eta != null && eta <= 6) bestLevel = undefined
+    }
+
+    // Yönetici: yalnız CANLI arayüzün yapabildiği şey — Firma ayrıntısı > Yönetici Seç ile ATANAN isimli yönetici.
+    // Fiyat/etki motorun managerHireStatus önizlemesinden (oyuncunun gerçekten ödeyeceği tutar); firmada zaten
+    // yönetici varsa bir daha önerilmez.
+    interface MgrOpt { p: ProducerDef; mgr: NamedManagerId; cost: number; net: number; payback: number }
+    let bestMgr: MgrOpt | undefined
+    if (typeof s.firmAssignedManager === 'function' && typeof s.managerHireStatus === 'function') {
+      for (const p of ownedFirms) {
+        if (s.firmAssignedManager(p.id)) continue
+        for (const m of NAMED_MANAGERS) {
+          if (m.role !== 'economic') continue
+          const st = s.managerHireStatus(p.id, m.id)
+          if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(st.hireCost)) continue
+          if (st.hireCost / st.netDailyDelta > LONG_TERM_PAYBACK_DAYS) continue // çok uzun geri dönüş: önerme
+          const payback = st.hireCost > 0 ? st.hireCost / st.netDailyDelta : 0
+          if (!bestMgr || payback < bestMgr.payback) bestMgr = { p, mgr: m.id, cost: st.hireCost, net: st.netDailyDelta, payback }
+        }
+      }
+    }
 
     const buyDays = bestBuy ? bestBuy.payback : Infinity
     const lvlDays = bestLevel ? bestLevel.payback : Infinity
+    const mgrDays = bestMgr ? bestMgr.payback : Infinity
+    const bestDays = Math.min(buyDays, lvlDays, mgrDays)
+    if (bestMgr) {
+      const m = NAMED_MANAGERS.find((x) => x.id === bestMgr!.mgr)!
+      out.push(make({
+        id: 'hire_manager', priority: mgrDays <= bestDays ? 48 : 54, emoji: m.emoji,
+        titleKey: 'ref_dash_nba_manager_t', descKey: 'ref_dash_nba_manager_d2', ctaKey: 'ref_dash_nba_cta_open',
+        params: { name: producerName(bestMgr.p), manager: managerDisplayName(m), days: Math.max(1, Math.round(bestMgr.payback)) },
+        money: { cost: bestMgr.cost, income: bestMgr.net },
+        target: tab('firms', 'normal'), ready: true,
+      }))
+    }
     if (bestBuy && buyDays <= lvlDays) {
       out.push(make({
-        id: 'buy_firm', priority: 50, emoji: bestBuy.p.emoji,
+        id: 'buy_firm', priority: buyDays <= bestDays ? 50 : 53, emoji: bestBuy.p.emoji,
         titleKey: 'ref_dash_nba_buy_firm_t', descKey: 'ref_dash_nba_buy_firm_d', ctaKey: 'ref_dash_nba_cta_buy',
         params: { name: producerName(bestBuy.p), days: Math.max(1, Math.round(bestBuy.payback)) },
         money: { cost: bestBuy.cost, income: bestBuy.delta },
@@ -241,7 +332,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       }))
     } else if (bestLevel) {
       out.push(make({
-        id: 'level_firm', priority: 50, emoji: '⬆️',
+        id: 'level_firm', priority: lvlDays <= bestDays ? 50 : 53, emoji: '⬆️',
         titleKey: 'ref_dash_nba_level_t', descKey: 'ref_dash_nba_level_d', ctaKey: 'ref_dash_nba_cta_buy',
         params: { name: producerName(bestLevel.p), days: Math.max(1, Math.round(bestLevel.payback)) },
         money: { cost: bestLevel.cost, income: bestLevel.gain },
@@ -249,24 +340,13 @@ export function computeNextActions(s: GameState): NextAction[] {
       }))
     }
 
-    // Yönetici
-    const mgr = ownedFirms
-      .filter((p) => !hasManager(s.managers, p.id))
-      .map((p) => ({ p, cost: s.managerCostFor(p) }))
-      .filter((e) => e.cost <= money && isFinite(e.cost))
-      .sort((a, b) => a.cost - b.cost)[0]
-    if (mgr) {
-      out.push(make({
-        id: 'hire_manager', priority: 45, emoji: '🧑‍✈️',
-        titleKey: 'ref_dash_nba_manager_t', descKey: 'ref_dash_nba_manager_d', ctaKey: 'ref_dash_nba_cta_buy',
-        params: { name: producerName(mgr.p) }, money: { cost: mgr.cost },
-        target: tab('firms', 'normal'), ready: true,
-      }))
-    }
-
-    // Hiçbir şey alınamıyorsa: en iyi geri dönüşlü alım için biriktir
+    // Hiçbir şey alınamıyorsa: en iyi geri dönüşlü, yakın hedef için biriktir
     if (!bestBuy && !bestLevel) {
-      const target = [...evalBuy].filter((e) => e.delta > 0 && !p0(e.p, s)).sort((a, b) => a.payback - b.payback)[0]
+      const cands = [...evalBuy].filter((e) => e.delta > 0 && !p0(e.p, s))
+      const near = cands.filter((e) => (etaDays(Math.max(0, e.cost - money), perDay) ?? Infinity) <= 40)
+      const target = near.length > 0
+        ? near.sort((a, b) => a.payback - b.payback)[0]
+        : cands.sort((a, b) => a.cost - b.cost)[0]
       if (target) {
         out.push(make({
           id: 'save_firm', priority: 80, emoji: target.p.emoji,
@@ -322,43 +402,9 @@ export function computeNextActions(s: GameState): NextAction[] {
     }))
   }
 
-  // 8) Stres / sağlık — yalnız gelir cezası doğuran stres düzeyinde; oyuncunun gücünün yettiği
-  //    ve gerçekten rahatlatan seçeneği adıyla öner.
-  const stress = Math.max(s.lifestyle?.stress ?? 0, career.stress ?? 0)
-  const health = s.health?.health ?? 100
-  const penalised = stressIncomePenalty(stress, s.lifestyle?.burnoutDays ?? 0) <= 0.88
-  if (penalised || health < 40) {
-    const today = gameDay(s.gameTimeMs)
-    const costOf = (id: string): number =>
-      typeof s.wellbeingCost === 'function' ? s.wellbeingCost(id as never) : (WELLBEING_ACTIVITIES.find((a) => a.id === id)?.cost ?? 0)
-    const opts = WELLBEING_ACTIVITIES
-      .filter((a) => a.stressReduction >= 10 && !(a.id === 'terapi' && (s.lifestyle?.therapyActiveUntilDay ?? 0) > today))
-      .map((a) => ({ a, cost: costOf(a.id) }))
-    const can = opts.filter((o) => o.cost <= money)
-    // Önce gelir cezası olmayanlar, içlerinde stres/₺ en iyi olan; hiçbiri yoksa cezalılar.
-    const rank = (list: typeof opts) =>
-      [...list].sort((x, y) => (x.a.incomePenaltyDays > 0 ? 1 : 0) - (y.a.incomePenaltyDays > 0 ? 1 : 0)
-        || y.a.stressReduction / Math.max(1, y.cost) - x.a.stressReduction / Math.max(1, x.cost))
-    const pick = rank(can)[0] ?? [...opts].sort((x, y) => x.cost - y.cost)[0]
-    if (pick) {
-      const ok = pick.cost <= money
-      const lowHealth = health < 40 && !penalised
-      out.push(make({
-        id: 'rest', priority: ok ? 55 : 85, emoji: pick.a.emoji,
-        titleKey: 'ref_dash_nba_rest_t',
-        descKey: lowHealth ? 'ref_dash_nba_rest_health_d' : 'ref_dash_nba_rest_stress_d',
-        ctaKey: 'ref_dash_nba_cta_open',
-        params: { stress: Math.round(stress), health: Math.round(health), option: wellbeingName(pick.a) },
-        money: { cost: pick.cost },
-        target: tab('career', 'health'), ready: ok,
-        missing: ok ? undefined : moneyMissing(pick.cost, money, perDay),
-      }))
-    }
-  }
-
-  // 9) Borç
+  // 9) Borç — yalnız tamamını ödedikten sonra da elde pay kalıyorsa (nakdi sıfırlayıp oyuncuyu çaresiz bırakma).
   const loan = s.bank?.loan ?? 0
-  if (loan > 0 && money >= loan) {
+  if (loan > 0 && money >= loan * 1.2 && keepsReserve(loan)) {
     out.push(make({
       id: 'repay_debt', priority: 60, emoji: '💳',
       titleKey: 'ref_dash_nba_debt_t', descKey: 'ref_dash_nba_debt_d', ctaKey: 'ref_dash_nba_cta_open',
@@ -367,12 +413,16 @@ export function computeNextActions(s: GameState): NextAction[] {
     }))
   }
 
-  // 10) Kariyer aksiyonları (kilit açıldıktan sonra: maaş + XP için)
+  // 10) Kariyer aksiyonları (kilit açıldıktan sonra): TEK, düşük öncelikli "tekrar eden iş" satırı.
+  //     Her oyun günü yenilendiği için ana öneri değildir; Kariyer sayfasındaki "kalanları yap" düğmesi tek dokunuş.
   if (hasJob && !lock.locked && free > 0) {
+    const used = career.lastActionDay === gameDay(s.gameTimeMs) ? career.actionsUsedToday : []
+    let pay = 0
+    for (const id of BINDABLE_CAREER_ACTION_IDS) if (!used.includes(id)) pay += careerActionPreview(career, id).pay
     out.push(make({
-      id: 'career_actions', priority: 70, emoji: '🔨',
-      titleKey: 'ref_dash_nba_career_go_t', descKey: 'ref_dash_nba_career_go_d', ctaKey: 'ref_dash_nba_cta_career',
-      params: { free },
+      id: 'career_actions', priority: 88, emoji: '🔨',
+      titleKey: 'ref_dash_nba_career_go_t', descKey: 'ref_dash_nba_career_go_d2', ctaKey: 'ref_dash_nba_cta_career_all',
+      params: { free }, money: { pay },
       target: tab('career', 'job'), ready: true,
     }))
   }
@@ -384,7 +434,7 @@ export function computeNextActions(s: GameState): NextAction[] {
     .filter((e) => isFinite(e.cost))
     .sort((a, b) => a.cost - b.cost)[0]
   if (dept) {
-    const ok = money >= dept.cost
+    const ok = money >= dept.cost && keepsReserve(dept.cost)
     if (ok) {
       out.push(make({
         id: 'department', priority: 65, emoji: dept.d.emoji,
@@ -401,7 +451,7 @@ export function computeNextActions(s: GameState): NextAction[] {
   if (nextCity && ownedFirms.length > 0) {
     const chk = canUnlockCity(nextCity.id, s.cities, money, s.reputation, s.ipoCount)
     const gatesOk = s.reputation >= nextCity.repReq && s.ipoCount >= nextCity.ipoReq
-    if (chk.ok) {
+    if (chk.ok && keepsReserve(nextCity.unlockCost)) {
       out.push(make({
         id: 'city', priority: 66, emoji: nextCity.emoji,
         titleKey: 'ref_dash_nba_city_t', descKey: 'ref_dash_nba_city_d', ctaKey: 'ref_dash_nba_cta_open',
@@ -428,6 +478,7 @@ export function computeNextActions(s: GameState): NextAction[] {
     }))
   }
 
-  out.sort((a, b) => a.priority - b.priority)
+  // Yapılabilir olanlar önce (öncelik sırasıyla), sonra bekleyen "biriktir" hedefleri.
+  out.sort((a, b) => (a.ready === b.ready ? 0 : a.ready ? -1 : 1) || a.priority - b.priority)
   return out.slice(0, MAX_LIST)
 }

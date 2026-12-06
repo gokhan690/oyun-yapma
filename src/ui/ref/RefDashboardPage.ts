@@ -1,6 +1,6 @@
 import './pages/dashboard.css'
 import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
-import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney } from './refShared'
+import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney, fmtMoneyTrim } from './refShared'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
@@ -22,16 +22,79 @@ import {
 /** Yan ayrıntılar (donut/risk/KPI/grafik) ve hedefler için VM yeniden kurma aralığı. */
 const VM_REFRESH_MS = 1500
 
-const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, RefNavTab> = {
-  pick_job: 'career', career_action: 'career',
-  buy_firm: 'firms',  upgrade_firm: 'firms',
-  visit_career: 'career',
-  visit_firms: 'firms', visit_market: 'market',
-  visit_empire: 'empire', visit_life: 'life',
-  unlock_city: 'empire', upgrade_department: 'empire',
-  wellbeing: 'life', life_item: 'life',
-  market_action: 'market',
-  hire_manager: 'firms',
+/** Günlük görev → gidilecek sekme (+ doğru alt sekme: görevin yapıldığı yer). */
+const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, { tab: RefNavTab; sub?: string }> = {
+  pick_job: { tab: 'career', sub: 'job' }, career_action: { tab: 'career', sub: 'job' },
+  buy_firm: { tab: 'firms', sub: 'normal' }, upgrade_firm: { tab: 'firms', sub: 'normal' },
+  visit_career: { tab: 'career' },
+  visit_firms: { tab: 'firms' }, visit_market: { tab: 'market' },
+  visit_empire: { tab: 'empire' }, visit_life: { tab: 'life' },
+  unlock_city: { tab: 'empire', sub: 'world' }, upgrade_department: { tab: 'empire', sub: 'manage' },
+  wellbeing: { tab: 'career', sub: 'health' }, life_item: { tab: 'life', sub: 'property' },
+  market_action: { tab: 'market', sub: 'stocks' },
+  hire_manager: { tab: 'firms', sub: 'normal' },
+}
+
+/** Aynı düğmeye 300 ms içinde ikinci dokunuş yok sayılır (çift dokunuş koruması). */
+const TAP_GUARD_MS = 300
+
+/**
+ * Gerçek servet (motorun tanımı): nakit + hisse + banka − borç (`financeNetWorth`) + firmaların
+ * alış bedeli. Firma alımı nakitten düşeni firma kalemine ekler → yatırım yapınca değer DÜŞMEZ.
+ * (Seviye/yükseltme harcamaları gider sayılır.) Motor ileride tek fonksiyon sunarsa o kullanılır.
+ */
+function wealthOf(state: GameState): number {
+  const eng = (state as unknown as { empireNetWorth?: () => number }).empireNetWorth
+  if (typeof eng === 'function') return Math.round(eng.call(state))
+  let firms = 0
+  for (const p of PRODUCERS) {
+    const owned = state.producers[p.id] ?? 0
+    if (owned > 0) firms += state.producerCostFor(p, 0, owned)
+  }
+  return Math.round(state.financeNetWorth() + firms)
+}
+
+const WEALTH_MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000, 100_000_000_000, 1_000_000_000_000]
+
+/** Ana sayfa hedefleri: gerçek servetten, kullanıcıya görünen biçimle (adaptör hedeflerinin yerine). */
+function buildGoals(state: GameState, wealth: number): RefDashboardVM['goals'] {
+  const goals: RefDashboardVM['goals'] = []
+  const nextMs = WEALTH_MILESTONES.find((m) => wealth < m)
+  if (nextMs) {
+    goals.push({
+      ico: '💎',
+      name: fmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
+      pct: Math.min(100, Math.round((wealth / nextMs) * 100)),
+      metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(nextMs)}`,
+    })
+  }
+  const cities = state.cities?.unlocked.length ?? 1
+  if (cities < 5) {
+    goals.push({
+      ico: '🏙️', name: i18n.t('ref_goal_city_unlock'),
+      pct: Math.min(100, Math.round((cities / 5) * 100)),
+      metaA: (i18n.tRaw('ref_goal_cities_meta') ?? '{count} / 5').replace('{count}', String(cities)),
+    })
+  }
+  // Kariyer / ilk firma hedefi: yalnız kilit hâlâ kapalıysa (zengin oyuncu işten ayrılınca çıkmaz).
+  if (!state.career.isEntrepreneur) {
+    const lock = state.firmsPurchaseLockStatus()
+    if (lock.locked) {
+      if (!lock.jobSelected) {
+        goals.push({ ico: '💼', name: i18n.t('ref_goal_pick_job'), pct: 0, metaA: i18n.t('ref_goal_pick_job_meta') })
+      } else {
+        const a = Math.min(100, Math.round((lock.actions / lock.actionsNeeded) * 100))
+        const i = Math.min(100, Math.round((lock.income / lock.incomeNeeded) * 100))
+        goals.push({
+          ico: '🏢', name: i18n.t('ref_goal_first_firm'), pct: Math.max(a, i),
+          metaA: a >= i
+            ? `${lock.actions} / ${lock.actionsNeeded} ${i18n.t('ref_goal_first_firm_actions_unit')}`
+            : `${fmtMoneyTrim(lock.income)} / ${fmtMoneyTrim(lock.incomeNeeded)}`,
+        })
+      }
+    }
+  }
+  return goals
 }
 
 /** Gerçek veri yoksa kullanılan fallback (mock) dashboard. */
@@ -157,6 +220,9 @@ export class RefDashboardPage implements RefPage {
   private detailsBody!: HTMLElement
   private lastVmAt = 0
   private lastGoalSig = ''
+  private vmTimer = 0
+  private lastTapKey = ''
+  private lastTapAt = 0
 
   constructor(vm?: RefDashboardVM, state?: GameState) {
     this.state = state
@@ -173,15 +239,16 @@ export class RefDashboardPage implements RefPage {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-nba]')
       if (!btn) return
       const a = this.coachActions[Number(btn.dataset.nba)]
-      if (a) this.performAction(a)
+      if (a && this.tapOk('nba:' + a.id)) this.performAction(a)
     })
 
     // Kompakt hero: servet + günlük gelir + nakit
     const hero = document.createElement('div')
     hero.className = 'ref-dash-hero'
     hero.innerHTML = `
-      <div class="ref-dash-hero__lbl">${i18n.t('ref_dash_total_empire_value')}</div>
-      <div class="ref-dash-hero__val">${fmtMoney(d.netWorth)}</div>
+      <div class="ref-dash-hero__lbl">${i18n.t('ref_dash_wealth_lbl')}</div>
+      <div class="ref-dash-hero__val">${fmtMoney(state ? wealthOf(state) : d.netWorth)}</div>
+      <div class="ref-dash-hero__sub">${i18n.t('ref_dash_wealth_sub')}</div>
       <div class="ref-dash-hero__row">
         <span class="ref-dash-hero__chip ref-dash-hero__chip--rep">⭐ ${d.reputation}</span>
         <span class="ref-dash-hero__chip ref-dash-hero__chip--meta">${fmt('ref_dash_firms_cities_fmt', { firms: String(d.firmCount), cities: String(d.cityCount) })}</span>
@@ -210,6 +277,7 @@ export class RefDashboardPage implements RefPage {
       tile.setAttribute('aria-label', q.label)
       tile.innerHTML = `<img src="${ua(q.asset)}" alt="" class="ref-quick-tile__img"><span>${q.label}</span>`
       tile.addEventListener('click', () => {
+        if (!this.tapOk('quick:' + q.act)) return
         // Gerçek navigasyon — RefApp callback'leri üzerinden (sahte DOM click yok).
         switch (q.act) {
           case 'new_firm':     if (this.onQuickNewFirm) this.onQuickNewFirm(); else this.navigate('firms'); break
@@ -226,7 +294,7 @@ export class RefDashboardPage implements RefPage {
     this.goalEl = document.createElement('div')
     this.goalEl.className = 'ref-card-soft ref-dash-goal'
     this.el.appendChild(this.goalEl)
-    this.renderGoals(d.goals)
+    this.renderGoals(state ? buildGoals(state, wealthOf(state)) : d.goals)
 
     // Aktivite akışı (canlı para hareketi geçmişi)
     this.el.appendChild(sectionTitle(i18n.t('ref_dash_recent_activities_title')))
@@ -258,6 +326,15 @@ export class RefDashboardPage implements RefPage {
   }
 
   // ── Koç kartı ──────────────────────────────────────────────────────────────
+
+  /** false → aynı eylem 300 ms içinde zaten işlendi. */
+  private tapOk(key: string): boolean {
+    const now = Date.now()
+    if (key === this.lastTapKey && now - this.lastTapAt < TAP_GUARD_MS) return false
+    this.lastTapKey = key
+    this.lastTapAt = now
+    return true
+  }
 
   private navigate(tab: RefNavTab, sub?: string): void {
     // Alt sekme isteniyorsa sözleşme yolu (ref-nav + sub); aksi halde RefApp callback'i.
@@ -333,7 +410,9 @@ export class RefDashboardPage implements RefPage {
             <div class="ref-dash-coach__need" data-f="need0"></div>
           </div>
         </div>
-        <button type="button" class="ref-btn ref-dash-coach__cta" data-nba="0">${esc(i18n.t(p.ctaKey))}</button>
+        ${p.ready
+          ? `<button type="button" class="ref-btn ref-dash-coach__cta" data-nba="0">${esc(i18n.t(p.ctaKey))}</button>`
+          : `<div class="ref-dash-coach__wait" role="status">⏳ ${esc(i18n.t('ref_dash_nba_waiting'))}</div>`}
         ${rest.length ? `<div class="ref-dash-coach__then">${i18n.t('ref_dash_nba_next_up')}</div>` : ''}
         ${rest.map((a, i) => `
           <button type="button" class="ref-dash-coach__row" data-nba="${i + 1}">
@@ -450,12 +529,18 @@ export class RefDashboardPage implements RefPage {
   /** Hedefler (+ açıksa detaylar) için VM'i throttle ederek yeniden kurar. */
   private refreshVm(state: GameState, force = false): void {
     const now = Date.now()
-    if (!force && now - this.lastVmAt < VM_REFRESH_MS) return
+    // Hedefler ucuz ve her zaman günceldir (eskiden ~10 sn gecikiyordu).
+    this.renderGoals(buildGoals(state, wealthOf(state)))
+    if (!this.detailsEl.open) return
+    if (!force && now - this.lastVmAt < VM_REFRESH_MS) {
+      // Atlanan tazeleme kaybolmasın: son durum için bir kez daha dene.
+      if (!this.vmTimer) this.vmTimer = window.setTimeout(() => { this.vmTimer = 0; if (this.state) this.refreshVm(this.state, true) }, VM_REFRESH_MS)
+      return
+    }
     this.lastVmAt = now
     let d: RefDashboardVM
     try { d = buildRefViewModel(state).dashboard } catch { return }
-    this.renderGoals(d.goals)
-    if (this.detailsEl.open) this.renderDetails(d)
+    this.renderDetails(d)
   }
 
   /** Para hareketi feed'ini canlı state'ten yeniden kurar (DOM içeriği yenilenir). */
@@ -484,7 +569,7 @@ export class RefDashboardPage implements RefPage {
 
   private kpiItems(d: RefDashboardVM): KpiItem[] {
     return [
-      { icon: '💎', label: i18n.t('ref_dash_net_worth_label'), value: fmtMoney(d.netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
+      { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: fmtMoney(this.state ? wealthOf(this.state) : d.netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '💵', label: i18n.t('ref_dash_cash_label'),      value: fmtMoney(d.cash),     sub: i18n.t('ref_dash_cash_sub'),      subDir: 'muted' },
       { icon: '📈', label: i18n.t('ref_dash_total_daily_income_label'), value: fmtMoney(d.dailyIncome), sub: i18n.t('ref_dash_income_sub'), subDir: 'up' },
       { icon: '⭐', label: i18n.t('ref_dash_reputation_label'), value: String(d.reputation), sub: d.reputationLabel, subDir: 'muted' },
@@ -494,7 +579,7 @@ export class RefDashboardPage implements RefPage {
   /** Canlı GameState'ten para/servet/gelir/itibar değerlerini DOM kurmadan tazeler. */
   refresh(state: GameState): void {
     this.state = state
-    const netWorth   = Math.round(state.financeNetWorth())
+    const netWorth   = wealthOf(state)
     const cash       = Math.round(state.money)
     const income     = Math.round(state.incomePerDay())
     const reputation = Math.round(state.reputation)
@@ -502,7 +587,7 @@ export class RefDashboardPage implements RefPage {
     const cityCount  = state.cities?.unlocked.length ?? 0
 
     this.kpi.update([
-      { icon: '💎', label: i18n.t('ref_dash_net_worth_label'), value: fmtMoney(netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
+      { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: fmtMoney(netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '💵', label: i18n.t('ref_dash_cash_label'),      value: fmtMoney(cash),     sub: i18n.t('ref_dash_cash_sub'),      subDir: 'muted' },
       { icon: '📈', label: i18n.t('ref_dash_total_daily_income_label'), value: fmtMoney(income), sub: i18n.t('ref_dash_income_sub'), subDir: 'up' },
       { icon: '⭐', label: i18n.t('ref_dash_reputation_label'), value: String(reputation), sub: reputationLabel(reputation), subDir: 'muted' },
@@ -568,8 +653,8 @@ export class RefDashboardPage implements RefPage {
       } else if (uiState === 'ready_to_claim') {
         btnHtml = `<button class="ref-btn ref-daily-btn ref-daily-btn--claim" data-action="daily-claim:${taskId}">${fmt('ref_daily_claim_reward_fmt', { reward: String(def.reward) })}</button>`
       } else {
-        const navTarget = DAILY_TASK_NAV_TARGETS[taskId]
-        btnHtml = `<button class="ref-btn ref-daily-btn ref-daily-btn--go" data-action="daily-go:${navTarget}">${i18n.t('ref_daily_go_button')}</button>`
+        const nt = DAILY_TASK_NAV_TARGETS[taskId]
+        btnHtml = `<button class="ref-btn ref-daily-btn ref-daily-btn--go" data-action="daily-go:${nt.tab}:${nt.sub ?? ''}">${i18n.t('ref_daily_go_button')}</button>`
       }
 
       const prereqDef = TASK_DEFS.find(d => d.id === TASK_SEQUENTIAL_DEPS[taskId])
@@ -616,14 +701,15 @@ export class RefDashboardPage implements RefPage {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')
     if (!target || !this.state) return
     const action = target.dataset.action ?? ''
+    if (!this.tapOk('daily:' + action)) return
     if (action === 'daily-bonus') {
       this.state.claimDailyCompletionBonus()
     } else if (action.startsWith('daily-claim:')) {
       const taskId = action.slice('daily-claim:'.length) as DailyTaskId
       this.state.claimDailyTask(taskId)
     } else if (action.startsWith('daily-go:')) {
-      const tab = action.slice('daily-go:'.length) as RefNavTab
-      this.navigate(tab)
+      const [tab, sub] = action.slice('daily-go:'.length).split(':') as [RefNavTab, string | undefined]
+      this.navigate(tab, sub || undefined)
     }
   }
 }
