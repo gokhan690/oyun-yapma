@@ -11,13 +11,64 @@ import {
   STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker,
 } from '../../game/StockMarket'
 import {
-  interestTickCountdownMs,
+  interestTickCountdownMs, tickBankInterest, INTEREST_TICK_MS, calcIpoStartingCash,
   depositRate, bondRate, loanRate,
   perTickDepositRate, perTickBondRate, perTickLoanRate,
+  type BankState,
 } from '../../game/FinanceBank'
 import { insuranceDailyCost, type InsuranceState } from '../../game/Insurance'
 import { reputationLoanBlocked } from '../../game/Reputation'
 import { PRODUCERS } from '../../game/Economy'
+import { PRESTIGE_SHOP_ITEMS } from '../../game/PrestigeShop'
+import { PRESTIGE_TREE_NODES, hasNode } from '../../game/PrestigeTree'
+import { calcPrestigePoints, prestigeMultiplier } from '../../game/Prestige'
+import { legacyWealthBonus } from '../../game/Dynasty'
+
+/* ── Kredi güvenliği: motorun KENDİ iflas kuralı, saf fonksiyon olarak sorgulanır ──
+ * tickBankInterest(bank, rate, now, otherLiquid?) iflas kararını verir. Aynı fonksiyonu kopya bir
+ * bankayla çağırıp "bu bakiyeyle faiz gününde iflas var mı?" diye soruyoruz; böylece motor kuralı
+ * değiştiğinde (ör. nakdin de sayılması) arayüz kendiliğinden doğru kalır, sayı kopyalamayız. */
+type TickProbe = (b: BankState, central: number, now: number, otherLiquid?: number) => { bankrupt: boolean } | null
+const probeTick = tickBankInterest as unknown as TickProbe
+function wouldBankrupt(loan: number, deposit: number, bonds: number, other: number, central: number, score: number): boolean {
+  const b: BankState = { deposit, bonds, loan, creditScore: score, lastInterestTick: 1000, bankruptcyCooldownUntil: 0 }
+  return probeTick(b, central, 1000 + INTEREST_TICK_MS, other)?.bankrupt === true
+}
+/** Motor eldeki nakdi (+portföyü) borcu karşılayan likit varlık sayıyor mu? */
+function cashCountsAsCover(central: number, score: number): boolean {
+  return !wouldBankrupt(1_000_000, 0, 0, 1e12, central, score)
+}
+/** Bu borçla faiz gününde iflas olmaması için gereken asgari likit tutar (ikili arama). */
+function reserveNeeded(loan: number, central: number, score: number, counts: boolean): number {
+  if (loan <= 0) return 0
+  const safe = (x: number) => !wouldBankrupt(loan, counts ? 0 : x, 0, counts ? x : 0, central, score)
+  if (safe(0)) return 0
+  let lo = 0
+  let hi = Math.ceil(loan)
+  for (let i = 0; i < 40 && hi - lo > 1; i++) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (safe(mid)) hi = mid; else lo = mid
+  }
+  return hi
+}
+interface LoanSafety { counts: boolean; reserve: number; coverNow: number; autoDeposit: number; risk: boolean; pct: number }
+function loanSafety(s: GameState, amount: number): LoanSafety {
+  const central = s.stock.centralBankRate
+  const score = s.bank.creditScore
+  const loanAfter = s.bank.loan + amount
+  const counts = cashCountsAsCover(central, score)
+  // Faiz borca eklenir: rezerv, borcun bir saatlik (60 faiz ucu) büyümesini de karşılasın; sınırda kalıp bir sonraki ucta düşmesin.
+  const reserve = reserveNeeded(Math.ceil(loanAfter * Math.pow(1 + perTickLoanRate(central, score), 60)), central, score, counts)
+  const banked = s.bank.deposit + s.bank.bonds
+  const other = counts ? s.money + amount + portfolioValue(s.stock) : 0
+  let autoDeposit = counts ? 0 : Math.min(amount, Math.max(0, Math.ceil(reserve - banked)))
+  if (autoDeposit < 0) autoDeposit = 0
+  const coverNow = banked + autoDeposit + (counts ? Math.max(0, other - autoDeposit) : 0)
+  return { counts, reserve, coverNow, autoDeposit, risk: reserve > 0 && coverNow < reserve, pct: loanAfter > 0 ? Math.round((reserve / loanAfter) * 100) : 0 }
+}
+/** Dokunma geliri yok, kodda okunmayan veya canlı arayüzde etkisiz prestij kalemleri (UI sınıflaması). */
+const PRESTIGE_INERT = new Set(['click_bonus_50', 'manager_discount', 'manager_25', 'autobuy', 'stock_free', 'day_10'])
+const PRESTIGE_BRIDGE = new Set(['click_10', 'night_10'])
 
 /* ── Mock (state yokken saf önizleme) ──────────────────────────────────── */
 function buildMockKpi(): KpiItem[] {
@@ -103,7 +154,16 @@ export class RefMarketPage implements RefPage {
   private lastIpoSig = ''
   private ipoConfirming = false
   private bkMode: Record<BankCard, BankMode> = { save: 'in', bond: 'buy', loan: 'borrow' }
-  private bkPct: Record<BankMode, number> = { in: 25, out: 100, buy: 25, sell: 100, borrow: 50, repay: 100 }
+  // Güvenli varsayılanlar: tek dokunuşla büyük tutar hareket etmez (COMFORT-17).
+  private bkPct: Record<BankMode, number> = { in: 10, out: 100, buy: 10, sell: 100, borrow: 10, repay: 100 }
+  private bkConfirm: { card: BankCard; mode: BankMode; pct: number } | null = null
+  private bkConfirmTimer: number | null = null
+  private lastBankActAt = 0
+  private ipoCountEl: HTMLElement | null = null
+  private presGrid?: HTMLElement
+  private lastPresSig = ''
+  private presOpen: Record<'shop' | 'tree', boolean | null> = { shop: null, tree: null }
+  private presBusy = false
   private pressing = false
   private deferredRefresh: number | null = null
   private timer: number | null = null
@@ -142,6 +202,7 @@ export class RefMarketPage implements RefPage {
     if (this.timer !== null) { window.clearInterval(this.timer); this.timer = null }
     if (this.deferredRefresh !== null) { window.clearTimeout(this.deferredRefresh); this.deferredRefresh = null }
     this.unsub?.(); this.unsub = null
+    if (this.bkConfirmTimer !== null) { window.clearTimeout(this.bkConfirmTimer); this.bkConfirmTimer = null }
     document.removeEventListener('pointerdown', this.onPointerDown, true)
     document.removeEventListener('pointerup', this.onPointerUp, true)
     document.removeEventListener('pointercancel', this.onPointerUp, true)
@@ -219,11 +280,20 @@ export class RefMarketPage implements RefPage {
     this.insGrid.innerHTML = this.insHtml(s)
     secIns.appendChild(this.insGrid)
 
-    secIns.appendChild(sectionTitle(i18n.t('ref_market_ipo_title'), `${s.ipoCount} IPO`))
+    const ipoTitle = sectionTitle(i18n.t('ref_market_ipo_title'), `${s.ipoCount} IPO`)
+    this.ipoCountEl = ipoTitle.querySelector<HTMLElement>('.ref-sec-action')
+    secIns.appendChild(ipoTitle)
     this.ipoCard = document.createElement('div')
     this.ipoCard.className = 'mk-ipo'
     this.ipoCard.innerHTML = this.ipoHtml(s)
     secIns.appendChild(this.ipoCard)
+
+    secIns.appendChild(sectionTitle(i18n.t('ref_mkx_pp_title')))
+    this.presGrid = document.createElement('div')
+    this.presGrid.className = 'mk-pres'
+    this.presGrid.innerHTML = this.presHtml(s)
+    secIns.appendChild(this.presGrid)
+    this.lastPresSig = this.presSig(s)
 
     this.lastPulseSig = this.pulseSig(s)
     this.lastPortfolioSig = this.portfolioSig(s)
@@ -237,9 +307,9 @@ export class RefMarketPage implements RefPage {
     const portfolio = Math.round(portfolioValue(s.stock))
     const loan = Math.round(s.bank.loan)
     return [
-      { icon: '💼', label: i18n.t('ref_market_kpi_portfolio'), value: fmtMoney(portfolio), sub: i18n.t('ref_market_kpi_shares_sub'), subDir: portfolio > 0 ? 'up' : 'muted' },
-      { icon: '💎', label: i18n.t('ref_market_kpi_net_worth'), value: fmtMoney(Math.round(s.financeNetWorth())), sub: i18n.t('ref_market_kpi_total_sub'), subDir: 'muted' },
-      { icon: '🏦', label: i18n.t('ref_market_kpi_loan'),      value: loan > 0 ? fmtMoney(loan) : i18n.t('ref_market_kpi_no_loan'), sub: i18n.t('ref_market_kpi_credit_sub'), subDir: loan > 0 ? 'down' : 'muted' },
+      { icon: '💼', label: i18n.t('ref_market_kpi_portfolio'), value: m(portfolio), sub: i18n.t('ref_market_kpi_shares_sub'), subDir: portfolio > 0 ? 'up' : 'muted' },
+      { icon: '💎', label: i18n.t('ref_market_kpi_net_worth'), value: m(Math.round(s.financeNetWorth())), sub: i18n.t('ref_market_kpi_total_sub'), subDir: 'muted' },
+      { icon: '🏦', label: i18n.t('ref_market_kpi_loan'),      value: loan > 0 ? m(loan) : i18n.t('ref_market_kpi_no_loan'), sub: i18n.t('ref_market_kpi_credit_sub'), subDir: loan > 0 ? 'down' : 'muted' },
     ]
   }
 
@@ -355,7 +425,8 @@ export class RefMarketPage implements RefPage {
     return [
       Math.round(s.bank.deposit), Math.round(s.bank.bonds), Math.round(s.bank.loan), Math.round(s.bank.creditScore),
       Math.round(s.maxAvailableLoan()), Math.floor(s.money), (s.stock.centralBankRate * 1000).toFixed(0),
-      JSON.stringify(this.bkMode), JSON.stringify(this.bkPct),
+      JSON.stringify(this.bkMode), JSON.stringify(this.bkPct), JSON.stringify(this.bkConfirm),
+      Math.round(s.stock.centralBankRate * 1000), Math.round(portfolioValue(s.stock)),
     ].join('|')
   }
 
@@ -370,6 +441,7 @@ export class RefMarketPage implements RefPage {
     let amount = 0
     let why = ''
     let label = ''
+    let safety: LoanSafety | null = null
     const perMin = (bal: number, perTick: number) => Math.floor(bal * perTick)
     const dep = Math.floor(s.bank.deposit)
     const bnd = Math.floor(s.bank.bonds)
@@ -420,10 +492,17 @@ export class RefMarketPage implements RefPage {
         if (reputationLoanBlocked(s.reputation) && maxAvail <= 0) why = i18n.t('ref_mk_why_rep')
         else if (amount < MIN_LOAN) why = fmt('ref_mk_why_limit_fmt', { max: m(maxAvail), min: m(MIN_LOAN) })
         const after = loan + amount
+        safety = loanSafety(s, Math.max(0, amount))
+        const pt = perTickLoanRate(central, s.bank.creditScore)
+        const reserveTxt = safety.reserve <= 0 ? m(0)
+          : safety.autoDeposit > 0 ? fmt('ref_mkx_reserve_dep_fmt', { amount: m(safety.autoDeposit) })
+          : fmt('ref_mkx_reserve_keep_fmt', { amount: m(safety.reserve) })
         rows.push({ label: i18n.t('ref_mk_pv_amount'), value: m(amount), strong: true },
-          { label: i18n.t('ref_mk_pv_debt_after'), value: m(after) },
-          { label: i18n.t('ref_mk_pv_cost'), value: fmt('ref_mk_pv_per_min_fmt', { amount: m(perMin(after, perTickLoanRate(central, s.bank.creditScore))) }) },
-          { label: i18n.t('ref_trade_after_cash'), value: m(cash + amount) })
+          { label: i18n.t('ref_mkx_pv_repay_total'), value: m(after) },
+          { label: i18n.t('ref_mk_pv_cost'), value: fmt('ref_mk_pv_per_min_fmt', { amount: m(perMin(after, pt)) }) },
+          { label: i18n.t('ref_mkx_pv_debt_10m'), value: m(Math.floor(after * Math.pow(1 + pt, 10))) },
+          { label: i18n.t('ref_mkx_pv_reserve'), value: reserveTxt },
+          { label: i18n.t('ref_trade_after_cash'), value: m(cash + amount - safety.autoDeposit) })
         label = i18n.t('ref_market_take_loan_button'); break
       }
       case 'repay': {
@@ -439,7 +518,17 @@ export class RefMarketPage implements RefPage {
         label = i18n.t('ref_market_repay_loan_button'); break
       }
     }
-    return { amount, rows, why, label }
+    return { amount, rows, why, label, safety }
+  }
+
+  /** Büyük/geri alınması zahmetli işlem: ikinci dokunuşla onay (COMFORT-17). */
+  private needsConfirm(s: GameState, mode: BankMode, plan: { amount: number; safety: LoanSafety | null }): boolean {
+    if (mode === 'borrow') {
+      const avail = Math.floor(s.maxAvailableLoan())
+      return plan.amount >= avail * 0.25 || !!plan.safety?.risk
+    }
+    if (mode === 'in' || mode === 'buy') return this.bkPct[mode] >= 50
+    return false
   }
 
   private bankCardHtml(s: GameState, card: BankCard): string {
@@ -447,6 +536,8 @@ export class RefMarketPage implements RefPage {
     const mode = this.bkMode[card]
     const [m1, m2] = BANK_MODES[card]
     const plan = this.bankPlan(s, mode)
+    const confirming = !!this.bkConfirm && this.bkConfirm.card === card && this.bkConfirm.mode === mode && this.bkConfirm.pct === this.bkPct[mode]
+    const needConfirm = !confirming && plan.why === '' && this.needsConfirm(s, mode, plan)
     const icon = card === 'save' ? '💰' : card === 'bond' ? '📜' : '🏦'
     const title = card === 'save' ? i18n.t('ref_mk_save_title') : card === 'bond' ? i18n.t('ref_market_bonds_label') : i18n.t('ref_market_kpi_loan')
     const modeLbl = (id: BankMode) => id === 'in' ? i18n.t('ref_market_deposit_button') : id === 'out' ? i18n.t('ref_market_withdraw_button')
@@ -467,7 +558,7 @@ export class RefMarketPage implements RefPage {
       const avail = Math.floor(s.maxAvailableLoan())
       extra = `<div class="mk-card__limit">${fmt('ref_mk_loan_limit_fmt', { max: m(avail), cap: m(avail + bal), debt: m(bal) })}</div>`
     }
-    const chips = [25, 50, 100].map((p) =>
+    const chips = [10, 25, 50, 100].map((p) =>
       `<button class="mk-chip${this.bkPct[mode] === p ? ' on' : ''}" type="button" data-bk-pct="${p}" data-bk-card="${card}">${p === 100 ? i18n.t('ref_trade_max') : `${p}%`}</button>`).join('')
     const pv = plan.rows.map((r) => `<div class="mk-pv__row${r.strong ? ' strong' : ''}"><span>${r.label}</span><b>${r.value}</b></div>`).join('')
     const disabled = plan.why !== ''
@@ -485,7 +576,14 @@ export class RefMarketPage implements RefPage {
         </div>
         <div class="mk-chips">${chips}</div>
         <div class="mk-pv">${pv}</div>
-        <button class="mk-act ${mode}" type="button" data-bank="${BANK_DATA_KEY[mode]}" data-amount="${plan.amount}"${mode === 'borrow' ? ` data-loan-amount="${plan.amount}"` : ''} ${disabled ? 'disabled' : ''}>${plan.label} · ${m(plan.amount)}</button>
+        ${plan.safety && plan.why === '' ? (plan.safety.risk
+          ? `<div class="mk-warn danger" role="alert">${fmt('ref_mkx_risk_fmt', { cover: m(plan.safety.coverNow), need: m(plan.safety.reserve) })}</div>`
+          : `<div class="mk-warn">${fmt('ref_mkx_loan_note_fmt', { pct: String(plan.safety.pct) })}</div>`) : ''}
+        ${confirming ? `<div class="mk-warn confirm" role="note">${i18n.t('ref_mkx_confirm_hint')}</div>` : ''}
+        <div class="mk-act-row${confirming ? ' two' : ''}">
+          ${confirming ? `<button class="mk-cancel" type="button" data-bk-cancel>${i18n.t('ref_mk_ipo_cancel')}</button>` : ''}
+          <button class="mk-act ${mode}${confirming ? ' confirming' : ''}" type="button" data-bank="${BANK_DATA_KEY[mode]}" data-card="${card}" data-amount="${plan.amount}" data-confirm="${needConfirm ? '1' : '0'}" data-reserve="${plan.safety?.autoDeposit ?? 0}" ${disabled ? 'disabled' : ''}>${confirming ? fmt('ref_mkx_confirm_btn_fmt', { label: plan.label, amount: m(plan.amount) }) : `${plan.label} · ${m(plan.amount)}`}</button>
+        </div>
         ${disabled ? `<div class="mk-why" role="note">${plan.why}</div>` : ''}
       </section>`
   }
@@ -496,10 +594,16 @@ export class RefMarketPage implements RefPage {
     let banner = ''
     if (loan > 0) {
       const cost = Math.floor(loan * perTickLoanRate(central, s.bank.creditScore))
-      const risk = s.bank.deposit + s.bank.bonds < loan * 0.08
+      const counts = cashCountsAsCover(central, s.bank.creditScore)
+      const other = counts ? s.money + portfolioValue(s.stock) : 0
+      const risk = wouldBankrupt(s.bank.loan, s.bank.deposit, s.bank.bonds, other, central, s.bank.creditScore)
+      const need = reserveNeeded(s.bank.loan, central, s.bank.creditScore, counts)
+      const have = s.bank.deposit + s.bank.bonds + other
+      const fixAmt = !counts ? Math.min(Math.floor(s.money), Math.max(0, Math.ceil(need - s.bank.deposit - s.bank.bonds))) : 0
       banner = `<div class="mk-debt${risk ? ' risk' : ''}">
         <b>${fmt('ref_mk_debt_banner_fmt', { debt: m(loan), cost: m(cost) })}</b>
-        ${risk ? `<span>${i18n.t('ref_mk_debt_risk')}</span>` : ''}</div>`
+        ${risk ? `<span>${fmt('ref_mkx_risk_fmt', { cover: m(have), need: m(need) })}</span>` : ''}
+        ${risk && fixAmt > 0 ? `<button class="mk-act mk-fix" type="button" data-bank-fix="${fixAmt}">${fmt('ref_mkx_fix_btn_fmt', { amount: m(fixAmt) })}</button>` : ''}</div>`
     }
     const order: BankCard[] = loan > 0 ? ['loan', 'save', 'bond'] : ['save', 'bond', 'loan']
     return `
@@ -522,7 +626,7 @@ export class RefMarketPage implements RefPage {
   }
 
   private insSig(s: GameState): string {
-    return `${s.insurance.business}|${s.insurance.illegal}|${s.insurance.dynasty}|${this.insCostFor(s, 'business')}|${this.insCostFor(s, 'illegal')}|${this.insCostFor(s, 'dynasty')}|${Math.floor(s.money)}|${s.heirlessDeathPenalty()}`
+    return `${s.insurance.business}|${s.insurance.illegal}|${s.insurance.dynasty}|${this.insCostFor(s, 'business')}|${this.insCostFor(s, 'illegal')}|${this.insCostFor(s, 'dynasty')}|${Math.floor(s.money)}|${Math.round(s.incomePerDay())}|${s.heirlessDeathPenalty()}`
   }
 
   private insHtml(s: GameState): string {
@@ -539,28 +643,35 @@ export class RefMarketPage implements RefPage {
       { kind: 'illegal',  ico: '🕶️', name: i18n.t('ref_market_insurance_illegal'),  prot: i18n.t('ref_mk_ins_protects_illegal') },
       { kind: 'dynasty',  ico: '👨‍👩‍👧', name: i18n.t('ref_market_insurance_dynasty'),  prot: fmt('ref_mk_ins_protects_dynasty', { insured: m(dyn.insured), uninsured: m(dyn.uninsured) }) },
     ]
+    const income = s.incomePerDay()
+    const totalActive = insuranceDailyCost(s.insurance, totalBiz, s.ipoCount, income)
+    const unpaid = totalActive > 0 && s.money < totalActive
     return defs.map((d) => {
       const on = s.insurance[d.kind]
       const cost = this.insCostFor(s, d.kind)
-      const ratio = s.money > 0 ? cost / s.money : Infinity
-      const pct = Number.isFinite(ratio) ? (ratio > 9.99 ? '>999%' : ratio < 0.01 ? '<1%' : `${Math.round(ratio * 100)}%`) : '—'
+      const share = income > 0 ? cost / income : Infinity
+      const pct = Number.isFinite(share) ? (share > 9.99 ? '>999' : share < 0.01 ? '<1' : String(Math.round(share * 100))) : '—'
       let verdict: string
       let tone: 'good' | 'warn' | 'muted'
       if (d.kind === 'dynasty' && dyn.uninsured <= 0) { verdict = i18n.t('ref_mk_ins_v_none'); tone = 'muted' }
       else if (d.kind === 'business' && totalBiz === 0) { verdict = i18n.t('ref_mk_ins_v_no_firms'); tone = 'muted' }
       else if (d.kind === 'illegal' && !illegalOwned) { verdict = i18n.t('ref_mk_ins_v_no_illegal'); tone = 'muted' }
-      else if (ratio > 0.5) { verdict = i18n.t('ref_mk_ins_v_pricey'); tone = 'warn' }
+      else if (share > 0.10) { verdict = i18n.t('ref_mkx_ins_v_notyet'); tone = 'warn' }
+      else if (share > 0.05) { verdict = i18n.t('ref_mkx_ins_v_pricey'); tone = 'warn' }
       else { verdict = i18n.t('ref_mk_ins_v_worth'); tone = 'good' }
+      const broke = !on && cost > s.money
+      const stateTxt = on ? (unpaid ? i18n.t('ref_mkx_ins_unpaid') : i18n.t('ref_market_ins_active_label')) : i18n.t('ref_market_ins_inactive_label')
       return `
-        <div class="mk-ins__card${on ? ' on' : ''}">
+        <div class="mk-ins__card${on ? ' on' : ''}${on && unpaid ? ' unpaid' : ''}">
           <div class="mk-ins__head">
             <span class="mk-ins__name">${d.ico} ${d.name}</span>
-            <span class="mk-ins__state${on ? ' on' : ''}">${on ? i18n.t('ref_market_ins_active_label') : i18n.t('ref_market_ins_inactive_label')}</span>
+            <span class="mk-ins__state${on && !unpaid ? ' on' : ''}${on && unpaid ? ' bad' : ''}">${stateTxt}</span>
           </div>
           <div class="mk-ins__prot">${d.prot}</div>
-          <div class="mk-ins__cost">${fmt('ref_mk_ins_cost_fmt', { cost: m(cost), pct })}</div>
+          <div class="mk-ins__cost">${fmt('ref_mkx_ins_cost_fmt', { cost: m(cost), pct })}</div>
           <div class="mk-ins__verdict ${tone}">${verdict}</div>
-          <button class="mk-ins__btn${on ? ' off' : ''}" type="button" data-ins-toggle="${d.kind}">${on ? i18n.t('ref_market_ins_toggle_off') : i18n.t('ref_market_ins_toggle_on')}</button>
+          ${broke ? `<div class="mk-why" role="note">${fmt('ref_mkx_ins_cant_afford_fmt', { cost: m(cost) })}</div>` : ''}
+          <button class="mk-ins__btn${on ? ' off' : ''}" type="button" data-ins-toggle="${d.kind}" ${broke ? 'disabled' : ''}>${on ? i18n.t('ref_market_ins_toggle_off') : i18n.t('ref_market_ins_toggle_on')}</button>
         </div>`
     }).join('')
   }
@@ -581,10 +692,20 @@ export class RefMarketPage implements RefPage {
         <button class="ref-ipo-confirm-btn" type="button" data-ipo-action="confirm1" disabled>${i18n.t('ref_market_ipo_start_btn')}</button>`
     } else {
       const pv = s.ipoPreview()
+      // Başlangıç nakdi: motor önizlemesi mağaza (×2) ve miras bonuslarını katmıyorsa gerçek formülle tamamla.
+      const raw = calcIpoStartingCash(pv.pointsToEarn, s.prestigePoints, pv.liquidationNet)
+      const startCash = pv.startingCash !== raw ? pv.startingCash
+        : (s.prestigeShopPurchased.includes('start_cash_2x') ? raw * 2 : raw) + legacyWealthBonus(s.dynasty)
+      const nowMult = prestigeMultiplier(s.prestigePoints)
+      const gainPct = nowMult > 0 ? Math.round((pv.newMultiplier / nowMult - 1) * 100) : 0
+      const base = calcPrestigePoints(s.totalEarned, s.ipoCount)
+      const waitPts = base > 0 ? Math.floor(calcPrestigePoints(s.totalEarned * 2, s.ipoCount) * (pv.pointsToEarn / base)) : 0
       const summary = `
         <div class="mk-ipo__list">
           <div class="lose"><b>−</b><span>${fmt('ref_mk_ipo_lose_fmt', { firms: String(pv.businessesOwned), upgrades: String(pv.upgradesOwned), managers: String(pv.managersOwned) })}</span></div>
-          <div class="gain"><b>+</b><span>${fmt('ref_mk_ipo_gain_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(pv.startingCash) })}</span></div>
+          <div class="gain"><b>+</b><span>${fmt('ref_mk_ipo_gain_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(startCash) })}</span></div>
+          <div class="info"><b>≈</b><span>${fmt('ref_mkx_ipo_mult_fmt', { from: nowMult.toFixed(2), to: pv.newMultiplier.toFixed(2), gain: String(gainPct) })}${gainPct < 10 ? ` ${fmt('ref_mkx_ipo_small_fmt', { gain: String(gainPct) })}` : ''}</span></div>
+          ${waitPts > pv.pointsToEarn ? `<div class="info"><b>⏳</b><span>${fmt('ref_mkx_ipo_wait_fmt', { pts: String(waitPts), now: String(pv.pointsToEarn) })}</span></div>` : ''}
           <div class="keep"><b>=</b><span>${i18n.t('ref_mk_ipo_keep')}</span></div>
         </div>`
       body = this.ipoConfirming
@@ -603,6 +724,52 @@ export class RefMarketPage implements RefPage {
       <div class="ref-perf-track"><div class="ref-perf-fill ${ipo.ready ? 'high' : 'medium'}" style="width:${Math.round(ipo.pct)}%"></div></div>
       <div class="ref-ipo-card__meta">${fmt('ref_market_ipo_total_earnings_fmt', { current: fmtMoney(Math.round(ipo.current)), target: fmtMoney(Math.round(ipo.target)) })}</div>
       ${body}`
+  }
+
+  /* ── Prestij mağazası + ağaç (motor: buyPrestigeShopItem / buyPrestigeTreeNode) ── */
+  private presNote = ''
+  private presName(_kind: 'shop' | 'tree', id: string): string { return i18n.t(`ref_pres_${id}_name` as never) }
+  private presSig(s: GameState): string {
+    return `${s.prestigePoints}|${s.prestigeShopPurchased.join(',')}|${Object.keys(s.prestigeTree).filter((k) => s.prestigeTree[k]).join(',')}|${JSON.stringify(this.presOpen)}|${this.presNote}|${s.ipoCount}`
+  }
+
+  private presRow(s: GameState, kind: 'shop' | 'tree', id: string, emoji: string, cost: number, requires?: string): string {
+    const owned = kind === 'shop' ? s.prestigeShopPurchased.includes(id) : hasNode(s.prestigeTree, id)
+    const bridge = PRESTIGE_BRIDGE.has(id)
+    const reqMissing = !!requires && !hasNode(s.prestigeTree, requires)
+    const pts = s.prestigePoints
+    const afford = pts >= cost
+    let action: string
+    if (owned) action = `<span class="mk-pres__owned">${i18n.t('ref_mkx_pp_owned')}</span>`
+    else if (reqMissing) action = `<span class="mk-pres__why">🔒 ${fmt('ref_mkx_pp_need_req_fmt', { name: this.presName('tree', requires!) })}</span>`
+    else if (!afford) action = `<span class="mk-pres__why">🔒 ${fmt('ref_mkx_pp_need_pts_fmt', { n: String(cost - pts) })}</span>`
+    else action = `<button class="mk-pres__buy" type="button" data-pres-buy="${id}" data-pres-kind="${kind}">${i18n.t('ref_mkx_pp_buy')} · ${fmt('ref_mkx_pp_cost_fmt', { n: String(cost) })}</button>`
+    const desc = bridge ? i18n.t('ref_mkx_pp_bridge') : i18n.t(`ref_pres_${id}_desc` as never)
+    return `<div class="mk-pres__row${owned ? ' owned' : ''}">
+      <div class="mk-pres__head"><span class="mk-pres__name">${emoji} ${this.presName(kind, id)}</span><b class="mk-pres__cost">${fmt('ref_mkx_pp_cost_fmt', { n: String(cost) })}</b></div>
+      <div class="mk-pres__desc">${desc}</div>
+      <div class="mk-pres__act">${action}</div></div>`
+  }
+
+  private presHtml(s: GameState): string {
+    const pts = s.prestigePoints
+    const shop = PRESTIGE_SHOP_ITEMS.filter((i) => !PRESTIGE_INERT.has(i.id))
+    const tree = PRESTIGE_TREE_NODES.filter((n) => !PRESTIGE_INERT.has(n.id))
+    const hidden = PRESTIGE_SHOP_ITEMS.length + PRESTIGE_TREE_NODES.length - shop.length - tree.length
+    const anyOwned = s.prestigeShopPurchased.length > 0 || Object.values(s.prestigeTree).some(Boolean)
+    const open = (k: 'shop' | 'tree') => this.presOpen[k] ?? (pts > 0 || anyOwned)
+    const group = (k: 'shop' | 'tree', title: string, rows: string) => `
+      <div class="mk-pres__group">
+        <button class="mk-pres__toggle" type="button" data-pres-toggle="${k}" aria-expanded="${open(k)}"><span>${title}</span><span>${open(k) ? '▾' : '▸'}</span></button>
+        ${open(k) ? `<div class="mk-pres__list">${rows}</div>` : ''}
+      </div>`
+    return `
+      <div class="mk-pres__bal"><span>⭐ ${fmt('ref_mkx_pp_balance_fmt', { n: String(pts) })}</span><b>${fmt('ref_mkx_pp_mult_fmt', { m: prestigeMultiplier(pts).toFixed(2) })}</b></div>
+      ${pts <= 0 && s.ipoCount === 0 ? `<div class="mk-why" role="note">${i18n.t('ref_mkx_pp_none')}</div>` : ''}
+      ${this.presNote ? `<div class="mk-pres__note" role="status">${this.presNote}</div>` : ''}
+      ${group('shop', i18n.t('ref_mkx_pp_shop'), shop.map((i) => this.presRow(s, 'shop', i.id, i.emoji, i.cost)).join(''))}
+      ${group('tree', i18n.t('ref_mkx_pp_tree'), tree.map((n) => this.presRow(s, 'tree', n.id, '🌳', n.cost, n.requires)).join(''))}
+      ${hidden > 0 ? `<div class="mk-note">${fmt('ref_mkx_pp_hidden_fmt', { n: String(hidden) })}</div>` : ''}`
   }
 
   /* ── Canlı tazeleme: yerinde güncelleme; yalnız imzası değişen blok yeniden kurulur ── */
@@ -641,7 +808,15 @@ export class RefMarketPage implements RefPage {
       if (insSig !== this.lastInsSig && this.insGrid) { this.lastInsSig = insSig; this.insGrid.innerHTML = this.insHtml(state) }
       const iSig = this.ipoSig(state)
       if (iSig !== this.lastIpoSig && this.ipoCard) { this.lastIpoSig = iSig; this.ipoCard.innerHTML = this.ipoHtml(state) }
+      const pSig2 = this.presSig(state)
+      if (pSig2 !== this.lastPresSig && this.presGrid) { this.lastPresSig = pSig2; this.presGrid.innerHTML = this.presHtml(state) }
     }
+    if (this.ipoCountEl) { const t = `${state.ipoCount} IPO`; if (this.ipoCountEl.textContent !== t) this.ipoCountEl.textContent = t }
+  }
+
+  private clearBankConfirm(): void {
+    this.bkConfirm = null
+    if (this.bkConfirmTimer !== null) { window.clearTimeout(this.bkConfirmTimer); this.bkConfirmTimer = null }
   }
 
   private rerenderBank(s: GameState): void {
@@ -680,6 +855,34 @@ export class RefMarketPage implements RefPage {
       return
     }
 
+    // ── Prestij mağazası / ağaç ──
+    const presToggle = el.closest<HTMLElement>('[data-pres-toggle]')
+    if (presToggle) {
+      const k = presToggle.dataset.presToggle as 'shop' | 'tree'
+      const cur = this.presOpen[k] ?? (s.prestigePoints > 0 || s.prestigeShopPurchased.length > 0 || Object.values(s.prestigeTree).some(Boolean))
+      this.presOpen[k] = !cur
+      if (this.presGrid) { this.lastPresSig = this.presSig(s); this.presGrid.innerHTML = this.presHtml(s) }
+      return
+    }
+    const presBuy = el.closest<HTMLButtonElement>('[data-pres-buy]')
+    if (presBuy && !presBuy.disabled) {
+      if (this.presBusy) return
+      this.presBusy = true
+      window.setTimeout(() => { this.presBusy = false }, 600)
+      const id = presBuy.dataset.presBuy!
+      const before = s.incomePerDay()
+      const ok = presBuy.dataset.presKind === 'shop' ? s.buyPrestigeShopItem(id) : s.buyPrestigeTreeNode(id)
+      if (ok) {
+        const after = s.incomePerDay()
+        const delta = Math.abs(after - before) >= 1 ? fmt('ref_mkx_pp_income_fmt', { from: m(before), to: m(after) }) : ''
+        this.presNote = `${fmt('ref_mkx_pp_bought_fmt', { name: this.presName('tree', id) })}${delta}`
+        refToast(this.presNote, 'ok')
+      } else refToast(i18n.t('ref_market_toast_action_failed'), 'err')
+      if (this.presGrid) { this.lastPresSig = this.presSig(s); this.presGrid.innerHTML = this.presHtml(s) }
+      this.refresh(s)
+      return
+    }
+
     // ── IPO: özet + açık onay (vazgeç / evet) ──
     const ipoBtn = el.closest<HTMLButtonElement>('[data-ipo-action]')
     if (ipoBtn && !ipoBtn.disabled) {
@@ -692,19 +895,32 @@ export class RefMarketPage implements RefPage {
         refToast(pts > 0 ? fmt('ref_market_toast_ipo_done_fmt', { pts: String(pts) }) : i18n.t('ref_market_toast_ipo_failed'), pts > 0 ? 'ok' : 'err')
       }
       if (this.ipoCard) { this.lastIpoSig = this.ipoSig(s); this.ipoCard.innerHTML = this.ipoHtml(s) }
-      if (a === 'confirm2') this.refresh(s)
+      if (a === 'confirm2') { this.lastPresSig = ''; this.refresh(s); if (this.presGrid) { this.lastPresSig = this.presSig(s); this.presGrid.innerHTML = this.presHtml(s) } }
       return
     }
 
     // ── Banka: mod / yüzde seçimi ──
+    if (el.closest('[data-bk-cancel]')) { this.clearBankConfirm(); this.rerenderBank(s); return }
+    const fixBtn = el.closest<HTMLButtonElement>('[data-bank-fix]')
+    if (fixBtn) {
+      if (Date.now() - this.lastBankActAt < 700) return
+      this.lastBankActAt = Date.now()
+      const amt = Number(fixBtn.dataset.bankFix)
+      const ok = amt > 0 && s.bankDeposit(amt)
+      refToast(ok ? fmt('ref_market_toast_deposited_fmt', { amount: m(amt) }) : i18n.t('ref_market_toast_action_failed'), ok ? 'ok' : 'err')
+      this.refresh(s); this.rerenderBank(s)
+      return
+    }
     const modeBtn = el.closest<HTMLElement>('[data-bk-mode]')
     if (modeBtn) {
+      this.clearBankConfirm()
       this.bkMode[modeBtn.dataset.bkCard as BankCard] = modeBtn.dataset.bkMode as BankMode
       this.rerenderBank(s)
       return
     }
     const pctBtn = el.closest<HTMLElement>('[data-bk-pct]')
     if (pctBtn) {
+      this.clearBankConfirm()
       const card = pctBtn.dataset.bkCard as BankCard
       this.bkPct[this.bkMode[card]] = Number(pctBtn.dataset.bkPct)
       this.rerenderBank(s)
@@ -714,8 +930,22 @@ export class RefMarketPage implements RefPage {
     // ── Banka: işlem (butonda yazan tutar == işlenen tutar) ──
     const bankBtn = el.closest<HTMLButtonElement>('[data-bank]')
     if (!bankBtn || bankBtn.disabled) return
-    const amount = Number(bankBtn.dataset.amount ?? bankBtn.dataset.loanAmount ?? '')
+    const amount = Number(bankBtn.dataset.amount ?? '')
     if (!Number.isFinite(amount) || amount <= 0) return
+    // Çift dokunma koruması: art arda ikinci dokunuş aynı işlemi tekrar yapmasın.
+    if (Date.now() - this.lastBankActAt < 700) return
+    const card = bankBtn.dataset.card as BankCard
+    if (bankBtn.dataset.confirm === '1') {
+      // Büyük işlem: ilk dokunuş yalnız onay ister.
+      this.bkConfirm = { card, mode: this.bkMode[card], pct: this.bkPct[this.bkMode[card]] }
+      if (this.bkConfirmTimer !== null) window.clearTimeout(this.bkConfirmTimer)
+      this.bkConfirmTimer = window.setTimeout(() => { this.bkConfirmTimer = null; if (this.bkConfirm && this.state) { this.bkConfirm = null; this.rerenderBank(this.state) } }, 6000)
+      this.lastBankActAt = Date.now() - 400
+      this.rerenderBank(s)
+      return
+    }
+    this.clearBankConfirm()
+    this.lastBankActAt = Date.now()
     const fail = i18n.t('ref_market_toast_action_failed')
     let ok = false
     let msg = fail
@@ -726,7 +956,13 @@ export class RefMarketPage implements RefPage {
       case 'bond_sell': ok = s.bankSellBonds(amount); msg = ok ? fmt('ref_mk_toast_bond_sell_fmt', { amount: m(amount) }) : fail; break
       case 'loan_take':
         if (amount < MIN_LOAN) { refToast(i18n.t('ref_market_toast_no_credit'), 'err'); return }
-        ok = s.bankTakeLoan(amount); msg = ok ? fmt('ref_market_toast_loan_taken_fmt', { amount: m(amount) }) : i18n.t('ref_market_toast_bank_rejected'); break
+        ok = s.bankTakeLoan(amount); msg = ok ? fmt('ref_market_toast_loan_taken_fmt', { amount: m(amount) }) : i18n.t('ref_market_toast_bank_rejected')
+        {
+          // Motor henüz nakdi kapsama saymıyorsa güvenlik rezervi (borcun küçük bir payı) mevduata ayrılır.
+          const rs = Number(bankBtn.dataset.reserve ?? '0')
+          if (ok && rs > 0 && s.bankDeposit(rs)) msg += ` · ${fmt('ref_mkx_reserve_dep_fmt', { amount: m(rs) })}`
+        }
+        break
       case 'loan_repay': ok = s.bankRepayLoan(amount); msg = ok ? fmt('ref_market_toast_repaid_fmt', { amount: m(amount) }) : fail; break
       default: return
     }
@@ -785,7 +1021,7 @@ export class RefMarketPage implements RefPage {
     // Panelin gösterdiği durum imzası: fiyat, pozisyon, nakit.
     let renderedPrice = ticker.price
     let renderedSig = ''
-    const sigOf = () => { const t = s.stock.tickers[tickerId]!; return `${t.price}|${t.shares}|${Math.floor(s.money)}|${t.history.length}` }
+    const sigOf = () => { const t = s.stock.tickers[tickerId]!; return `${t.price}|${t.shares}|${Math.floor(s.money)}|${t.history.length}|${isBankruptTicker(s.stock, tickerId)}` }
     const render = () => {
       renderedPrice = s.stock.tickers[tickerId]?.price ?? renderedPrice
       renderedSig = sigOf()
@@ -910,6 +1146,7 @@ export class RefMarketPage implements RefPage {
         ${sparkSvg(t.history, 110, 34, 'mk-spark mk-spark--lg')}
       </div>
       <div class="mk-tr-meta"><span>${holdLine}</span><span>${fmt('ref_mk_tr_cash_fmt', { cash: m(s.money) })}</span></div>
+      ${isBankruptTicker(s.stock, tickerId) ? `<div class="mk-why danger" role="alert">${i18n.t('ref_mkx_crash_note')}</div>` : ''}
       <div class="mk-tr-lbl buy">${i18n.t('ref_trade_buy')}<small>${fmt('ref_mk_tr_cover_fmt', { count: String(maxAff) })}</small></div>
       <div class="ref-trade-qtyrow">${buyChips}</div>
       <div class="mk-tr-lbl sell">${i18n.t('ref_trade_sell')}</div>
