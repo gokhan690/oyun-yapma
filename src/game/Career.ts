@@ -218,23 +218,23 @@ export const CHARACTER_BACKGROUNDS: CharacterBackgroundDef[] = [
     name: 'Sıfırdan Gelen',
     emoji: '💪',
     description: 'Hiçbir servetin yok ama kararlısın. İtibar kazanımı daha hızlı.',
-    bonusLabel: 'İtibar kazanımı +%10',
+    bonusLabel: 'İtibar kazanımı +%10, başlangıç itibarı +10',
     startingReputationBonus: 10,
   },
   {
     id: 'universiteli',
     name: 'Üniversiteli',
     emoji: '🎓',
-    description: 'Eğitimli geçmişin tech ve araştırma bonusu sağlar.',
-    bonusLabel: 'Teknoloji/Araştırma +%8',
+    description: 'Eğitimli geçmişin sana araştırma bonusu sağlar.',
+    bonusLabel: 'Araştırma bonusu +%8',
     researchBonus: 0.08,
   },
   {
     id: 'satisci',
     name: 'Satışçı',
     emoji: '🤝',
-    description: 'Doğal satış yeteneğin var. Aktif gelir daha yüksek ama stres de.',
-    bonusLabel: 'Aktif gelir +%12, Stres +%5',
+    description: 'Doğal bir satış yeteneğin var. Kariyer aksiyonları daha çok kazandırır ama yasa dışı heat daha hızlı birikir.',
+    bonusLabel: 'Kariyer aksiyonu geliri +%12, Heat +5',
     clickBonus: 0.12,
     heatBonus: 5,
   },
@@ -242,16 +242,16 @@ export const CHARACTER_BACKGROUNDS: CharacterBackgroundDef[] = [
     id: 'finansci',
     name: 'Finansçı',
     emoji: '📊',
-    description: 'Piyasaları iyi tanırsın. Borsa erken açılır ama kriz etkisi fazla.',
-    bonusLabel: 'Borsa erken açılır, Kriz etkisi +%5',
+    description: 'Piyasaları iyi tanırsın. Borsa erken açılır.',
+    bonusLabel: 'Borsa erken açılır',
     unlockFinanceEarly: true,
   },
   {
     id: 'aile_sirketi',
     name: 'Aile Şirketi',
     emoji: '👨‍👩‍👦',
-    description: 'Ailenin küçük bir işletmesi var. İlk işletme daha ucuz.',
-    bonusLabel: 'İlk işletme maliyeti -%8',
+    description: 'Ailenin küçük bir işletmesi var. Tüm işletmeleri satın almak daha ucuz.',
+    bonusLabel: 'İşletme maliyeti -%8',
     costDiscount: 0.08,
   },
   {
@@ -259,7 +259,7 @@ export const CHARACTER_BACKGROUNDS: CharacterBackgroundDef[] = [
     name: 'Karanlık Çevre',
     emoji: '🌑',
     description: 'Yeraltı bağlantıların işe yarar. Illegal gelir yüksek ama heat riski de.',
-    bonusLabel: 'Illegal gelir +%12, Heat +%12',
+    bonusLabel: 'Yasa dışı gelir +%12, Heat +12',
     illegalBonus: 0.12,
     heatBonus: 12,
   },
@@ -432,6 +432,23 @@ const ACTION_WAGE_MULT: Record<CareerActionId, number> = {
   isten_ayril: 0,
 }
 
+/**
+ * ENG2-11 — Kariyer seviyesine bağlı OTOMATİK ÇALIŞMA: seviye eşiğine ulaşan hafif aksiyonlar her oyun günü
+ * dokunmadan yapılır (tam ücret/XP/stres). Ağır aksiyonlar (ek mesai, müşteri bul, satış kapat) elle kalır;
+ * böylece koçu izleyen oyuncunun günlük dokunuşu 4'ten ~1-2'ye iner, ama anlamlı kararlar sende kalır.
+ */
+export const AUTO_WORK_BY_LEVEL: readonly { level: number; action: CareerActionId }[] = [
+  { level: 2, action: 'mesai' },
+  { level: 3, action: 'networking' },
+  { level: 4, action: 'egitim_al' },
+]
+
+/** Bu kariyer durumunda her gün otomatik yapılan aksiyonlar (iş yoksa/girişimciyse boş). */
+export function autoWorkActions(career: CareerState): CareerActionId[] {
+  if (!career.jobId || career.isEntrepreneur) return []
+  return AUTO_WORK_BY_LEVEL.filter((a) => career.level >= a.level).map((a) => a.action)
+}
+
 /** UI tahmini — mesai/ek mesai gelir önizlemesi (prim hariç). */
 export function estimatedCareerActionPay(career: CareerState, actionId: CareerActionId): number {
   if (!career.jobId || career.isEntrepreneur) return 0
@@ -548,10 +565,14 @@ export const JOB_DAILY_STRESS_SCALE = 0.15
 /** Doğal günlük toparlanma: sabit + stresle orantılı (yüksek stres daha hızlı düşer). */
 export function dailyStressRecovery(stress: number): number {
   const s = Math.max(0, stress)
-  // ENG-02: 80'in üstünde ek toparlanma (stres 90'da +3, 100'de +6) — bakım yapmayan oyuncu da
-  // sonunda dinlenir, stres 100'de kilitli kalmaz.
-  return 1.5 + 0.05 * s + (s > 80 ? (s - 80) * 0.3 : 0)
+  // ENG2-11: gevşeme 35'in üstünde güçlenir. Dört günlük aksiyonu yapıp hiç dinlenmeyen oyuncunun stresi ~50 civarında
+  // dengelenir (küçük ama fark edilen ceza); 100'e kilitlenmek ancak gerçekten pervasız oyunla (yüksek heat vb.) olur.
+  // 80'in üstünde ek toparlanma (90'da +3, 100'de +6) — tükenmişlik bölgesinden çıkış her zaman var.
+  return 1.5 + 0.05 * s + Math.max(0, s - STRESS_RELAX_KNEE) * 0.3 + (s > 80 ? (s - 80) * 0.3 : 0)
 }
+
+/** Doğal gevşemenin güçlendiği stres eşiği (ENG2-11). */
+export const STRESS_RELAX_KNEE = 35
 
 /**
  * Günlük doğal toparlanma — işi olsun olmasın (işsiz/girişimci dahil) her oyun

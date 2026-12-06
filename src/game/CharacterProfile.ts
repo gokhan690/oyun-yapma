@@ -55,16 +55,16 @@ export const JOB_DEFS: Record<JobId, { label: string; emoji: string; startingMon
   calisan:     { label: 'Çalışan',      emoji: '👔', startingMoneyMult: 1.0, incomeDailyBonus: 50,    desc: 'Düzenli maaş, güvenli başlangıç' },
   serbest:     { label: 'Serbest',      emoji: '💼', startingMoneyMult: 1.2, incomeDailyBonus: 120,   desc: 'Esnek çalışma, değişken gelir' },
   girisimci:   { label: 'Girişimci',    emoji: '🚀', startingMoneyMult: 1.5, incomeDailyBonus: 0,     desc: 'Yüksek risk, yüksek ödül' },
-  sanatci:     { label: 'Sanatçı',      emoji: '🎨', startingMoneyMult: 0.8, incomeDailyBonus: 200,   desc: 'Fame bonusu, düşük başlangıç' },
+  sanatci:     { label: 'Sanatçı',      emoji: '🎨', startingMoneyMult: 0.8, incomeDailyBonus: 200,   desc: 'Düzenli yaratıcı gelir, düşük başlangıç' },
   akademisyen: { label: 'Akademisyen',  emoji: '🎓', startingMoneyMult: 1.1, incomeDailyBonus: 80,    desc: 'Araştırma bonusu, sabit gelir' },
-  sporcu:      { label: 'Sporcu',       emoji: '⚽', startingMoneyMult: 2.0, incomeDailyBonus: 300,   desc: 'Şöhret ve sponsor geliri' },
+  sporcu:      { label: 'Sporcu',       emoji: '⚽', startingMoneyMult: 2.0, incomeDailyBonus: 300,   desc: 'Sponsor geliri, yüksek başlangıç parası' },
 }
 
 export const EDUCATION_DEFS: Record<EducationLevel, { label: string; emoji: string; moneyMult: number; researchBonus: number; desc: string }> = {
   ilkokul:      { label: 'İlkokul',       emoji: '📚', moneyMult: 0.5,  researchBonus: 0,    desc: '₺ az ama işe girişebilirsin' },
   lise:         { label: 'Lise',          emoji: '🏫', moneyMult: 1.0,  researchBonus: 0,    desc: 'Standart başlangıç' },
   universite:   { label: 'Üniversite',    emoji: '🎓', moneyMult: 1.5,  researchBonus: 1,    desc: 'İyi başlangıç, araştırma bonusu' },
-  yukseklisans: { label: 'Yüksek Lisans', emoji: '📖', moneyMult: 2.0,  researchBonus: 2,    desc: 'Güçlü ağ, araştırma avantajı' },
+  yukseklisans: { label: 'Yüksek Lisans', emoji: '📖', moneyMult: 2.0,  researchBonus: 2,    desc: 'İyi başlangıç, araştırma avantajı' },
   doktora:      { label: 'Doktora',       emoji: '🔬', moneyMult: 3.0,  researchBonus: 3,    desc: 'Maksimum araştırma ve başlangıç' },
 }
 

@@ -7,6 +7,13 @@ export interface PrestigeShopItem {
   repeatable?: boolean
 }
 
+/**
+ * Canlı oyunda HİÇBİR şeyi tetiklemeyen prestij kalemleri (shop + ağaç kimlikleri). Canlı arayüzde dokunma geliri
+ * ve borsa ipucu ekranı yoktur; bu yüzden tıklama/gündüz-tıklama bonusları ve ücretsiz borsa ipucu etkisizdir.
+ * (manager_discount / manager_25: isimli menajer işe alma bedelinde; autobuy: menajerli firmada otomatik alımda CANLI.)
+ */
+export const PRESTIGE_INERT_IDS: readonly string[] = ['click_bonus_50', 'click_10', 'day_10', 'stock_free']
+
 export const PRESTIGE_SHOP_ITEMS: PrestigeShopItem[] = [
   { id: 'start_stajyer_10', name: '10 Tezgah Başlangıcı', description: 'Her IPO başında 10 adet Limonata Tezgahı otomatik açılır.', emoji: '🍋', cost: 5 },
   { id: 'click_bonus_50', name: 'Tıklama Ustası', description: 'Tıklama geliri kalıcı olarak +%50 artar.', emoji: '👆', cost: 8 },

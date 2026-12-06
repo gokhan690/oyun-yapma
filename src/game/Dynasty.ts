@@ -221,6 +221,8 @@ export interface ChildRecord {
   heirRole?: HeirRoleId
   /** Varis olarak seçildi mi? */
   isHeirCandidate?: boolean
+  /** 'free' ebeveynlik tek seferlik mutluluk bonusu verildi mi (tekrar seçimle çiftlenmez). */
+  freeStyleBonusGiven?: boolean
 }
 
 export const PLAYER_START_AGE = 18
@@ -374,16 +376,51 @@ export function childCareerDef(id: ChildCareer | undefined) {
   return CHILD_CAREERS.find((c) => c.id === id) ?? null
 }
 
+/**
+ * Bir çocuğun GEÇERLİ varis rolü: açıkça seçilen rol, yoksa eğitim yolunun `leadsToRole` rolü (ENG2-05:
+ * eğitim yolu seçiminin tek etkisi budur — yol seçmek, rol seçilmediyse o rolü verir).
+ */
+export function effectiveHeirRoleId(child: { heirRole?: HeirRoleId; educationPath?: ChildEducationPath } | null | undefined): HeirRoleId | undefined {
+  if (!child) return undefined
+  if (child.heirRole) return child.heirRole
+  const path = child.educationPath ? CHILD_EDUCATION_PATHS.find((p) => p.id === child.educationPath) : undefined
+  return path?.leadsToRole
+}
+
+/** Çocuk mesleği etkileri (aktif varis için). Oranlar 0.15 = %15. */
+export interface ChildCareerEffects { passive: number; reputationGain: number; research: number; footballIncome: number }
+export const CHILD_CAREER_EFFECTS: Record<ChildCareer, ChildCareerEffects> = {
+  businessperson: { passive: 0.08, reputationGain: 0, research: 0, footballIncome: 0 },
+  politician: { passive: 0, reputationGain: 0.15, research: 0, footballIncome: 0 },
+  artist: { passive: 0, reputationGain: 0.20, research: 0, footballIncome: 0 },
+  scientist: { passive: 0, reputationGain: 0, research: 0.15, footballIncome: 0 },
+  athlete: { passive: 0, reputationGain: 0, research: 0, footballIncome: 0.20 },
+}
+const NO_CAREER_EFFECTS: ChildCareerEffects = { passive: 0, reputationGain: 0, research: 0, footballIncome: 0 }
+export function childCareerEffects(career: ChildCareer | undefined | null): ChildCareerEffects {
+  return career ? CHILD_CAREER_EFFECTS[career] ?? NO_CAREER_EFFECTS : NO_CAREER_EFFECTS
+}
+
+/**
+ * Motorda HİÇBİR etkisi olmayan çocuk/varis ayarları (UI "etkisi yok" diye gösterebilir ya da gizleyebilir).
+ * Ebeveynlik 'strict' kasıtlı olarak ek etkisiz; 'free' tek seferlik mutluluk verir.
+ */
+export const INERT_CHILD_SETTINGS: { parentingStyle: ParentingStyle[]; careers: ChildCareer[]; educationPaths: ChildEducationPath[]; heirRoles: HeirRoleId[] } = {
+  parentingStyle: ['strict'],
+  careers: [],
+  educationPaths: [],
+  heirRoles: [],
+}
+
 /** Aktif varisin kariyerine göre pasif gelir bonusu */
 export function heirCareerPassiveBonus(d: DynastyState): number {
   const heir = d.dynastyBonusId ? d.children.find((c) => c.id === d.dynastyBonusId) : null
   if (!heir) return 0
   // Varis rolüne göre bonus (Aşama 14)
-  const role = heirRoleDef(heir.heirRole)
+  const role = heirRoleDef(effectiveHeirRoleId(heir))
   if (role?.passiveBonus) return role.passiveBonus
   // Geriye dönük uyumluluk
-  if (heir.career === 'businessperson') return 0.08
-  return 0
+  return childCareerEffects(heir.career).passive
 }
 
 /** Nesil bonusu (Aşama 19 — hanedan) */
