@@ -1,19 +1,25 @@
-import { sectionTitle, ua, fmtMoney, demoBanner, refToast } from './refShared'
+import { sectionTitle, fmtMoney, demoBanner, refToast } from './refShared'
 import { i18n, fmt } from '../../i18n'
-import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
 import { PRODUCERS, UPGRADES, type UpgradeDef } from '../../game/Economy'
 import { politicsLevelLabel } from '../../game/Empire'
-import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId } from '../../game/ExpansionMap'
+import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId, type CityDef } from '../../game/ExpansionMap'
 import { TORPIL_CONTACTS, torpilName, torpilRole, torpilDesc, type TorpilId } from '../../game/TorpilNetwork'
-import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, researchNodeName, researchNodeDesc, type ResearchNode } from '../../game/Research'
+import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, researchNodeName, researchNodeDesc } from '../../game/Research'
 import {
   RIVAL_FAMILY_DEFS, isRivalUnlocked, nextLockedRivalDef,
   attitudeLabel, mergeRivalCost, rivalFamilyName, rivalStageLabel, rivalPersonalityLabel,
+  lobbyAgainstRival, cooperateWithRival,
+  type RivalFamilyState, type RivalEvent,
 } from '../../game/Rivals'
-import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentUpgradeCost, departmentName, departmentBonus, type DepartmentId } from '../../game/EmpireDepartments'
+import {
+  DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentUpgradeCost, departmentName, departmentBonus,
+  guvenlikRivalReduction, type DepartmentId,
+} from '../../game/EmpireDepartments'
+import { hasMechanic } from '../../game/VictoryUnlocks'
+import { REAL_SECONDS_PER_GAME_DAY, MS_PER_GAME_DAY } from '../../game/GameClock'
 import { producerName, upgradeName, upgradeDesc } from '../../game/Economy'
 
 const REGIONAL_BONUSES = [
@@ -23,60 +29,45 @@ const REGIONAL_BONUSES = [
   { id: 'london', categoryKey: 'ref_empire_regional_london_cat' as const, bonusKey: 'ref_empire_regional_london_bonus' as const },
 ]
 
-interface Dept { asset: string; lvl: number }
-const DEPTS: Dept[] = [
-  { asset: REF_ASSETS_V2_GENERIC.departments.operations,   lvl: 5 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.finance,      lvl: 6 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.marketing,    lvl: 4 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.legal,        lvl: 3 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.rnd,          lvl: 5 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.logistics,    lvl: 4 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.security,     lvl: 2 },
-  { asset: REF_ASSETS_V2_GENERIC.departments.familyOffice, lvl: 4 },
-]
-
-/** Eşik dizisinde değerin kaçıncı basamağı geçtiğini döndürür (0 = henüz yok). */
-function lvlFrom(value: number, thresholds: number[]): number {
-  let lvl = 0
-  for (const t of thresholds) if (value >= t) lvl++
-  return lvl
+/** Şehir bonus kategorisi → mevcut çeviri anahtarı (yoksa ham id gösterilir). */
+const CATEGORY_KEYS: Record<string, 'firms_cat_turizm' | 'ref_empire_cat_football' | 'ref_empire_cat_politics' | 'ref_empire_cat_underground' | 'ref_empire_cat_luxury' | 'ref_empire_cat_science' | 'ref_empire_cat_finance'> = {
+  sport: 'ref_empire_cat_football', politics: 'ref_empire_cat_politics', dark: 'ref_empire_cat_underground',
+  hospitality: 'firms_cat_turizm', luxury: 'ref_empire_cat_luxury', science: 'ref_empire_cat_science', finance: 'ref_empire_cat_finance',
+}
+function categoryLabel(cat: string): string {
+  const k = CATEGORY_KEYS[cat]
+  return k ? i18n.t(k) : cat
 }
 
-const POLITICS_LVL: Record<string, number> = { none: 0, belediye: 3, milletvekili: 5, bakan: 8, cumhurbaskan: 10 }
+type RowKind = 'dept' | 'res' | 'upg'
+type PogKind = 'm' | 'p' | 'r' | 'i' | 'e'
 
-/** Departman seviyeleri — tamamı mevcut state alanlarından SALT OKUNUR türetilir. */
-function deptLevelsFromState(s: GameState): Dept[] {
-  const ownedTypes  = Object.values(s.producers).filter(c => c > 0).length
-  const totalUnits  = Object.values(s.producers).reduce((a, b) => a + b, 0)
-  const managerCnt  = Object.values(s.managers).filter(Boolean).length
-  const researchSum = Object.values(s.research).reduce((a, b) => a + b, 0)
-  const insuranceCnt = (s.insurance.business ? 1 : 0) + (s.insurance.illegal ? 1 : 0) + (s.insurance.dynasty ? 1 : 0)
-  const bankUsage   = s.bank.deposit + s.bank.bonds
-  // 'media' ayrı kategori değil — medya/yayın işleri id üzerinden sayılır
-  const mediaOwned  = PRODUCERS.filter(p => (p.id === 'medya' || p.id === 'streaming') && (s.producers[p.id] ?? 0) > 0).length
-  const famSize     = (s.dynasty.spouseId ? 1 : 0) + s.dynasty.children.length
-
-  return [
-    { asset: REF_ASSETS_V2_GENERIC.departments.operations,     lvl: lvlFrom(ownedTypes, [1, 3, 6, 10, 15, 22, 30, 45, 65, 90]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.finance,        lvl: lvlFrom(bankUsage, [1_000, 10_000, 50_000, 200_000, 1e6, 5e6, 2e7, 1e8, 5e8, 1e9]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.marketing,      lvl: lvlFrom(s.reputation, [5, 15, 25, 35, 45, 55, 65, 75, 85, 95]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.hr,             lvl: lvlFrom(managerCnt, [1, 3, 6, 10, 15, 22, 30, 40, 55, 70]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.legal,          lvl: insuranceCnt * 3 + (s.bank.creditScore >= 80 ? 1 : 0) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.rnd,            lvl: lvlFrom(researchSum, [1, 3, 6, 10, 15, 21, 28, 36, 45, 55]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.logistics,      lvl: lvlFrom(totalUnits, [5, 20, 60, 150, 350, 700, 1500, 3000, 6000, 12000]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.security,       lvl: lvlFrom(100 - s.illegalHeat * 100, [10, 25, 40, 55, 70, 80, 88, 93, 97, 99]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.prMedia,        lvl: mediaOwned * 2 + lvlFrom(s.reputation, [30, 50, 70, 90]) },
-    { asset: REF_ASSETS_V2_GENERIC.departments.familyOffice,   lvl: famSize * 2 + s.dynasty.generation },
-    { asset: REF_ASSETS_V2_GENERIC.departments.politics,       lvl: POLITICS_LVL[s.empire.politics.level] ?? 0 },
-    { asset: REF_ASSETS_V2_GENERIC.departments.globalStrategy, lvl: Math.min(10, s.ipoCount + s.cities.unlocked.length) },
-  ].map(d => ({ ...d, lvl: Math.max(0, Math.min(10, d.lvl)) }))
+/** Satın alınabilir bir satırın (departman / Ar-Ge / yükseltme) ortak görünümü. */
+interface Row {
+  kind: RowKind
+  id: string
+  icon: string
+  name: string
+  fx: string            // oyuncu dilinde etki
+  cost: number
+  cur: 'm' | 'p'        // ödeme birimi: para / prestij
+  level: number
+  max: number           // 0 = tek seferlik
+  maxed: boolean
+  block?: string        // kilit nedeni (önkoşul)
+  blockProg?: { kind: PogKind; need: number }
+  afford: boolean
+  delta: number         // ≈ gelir artışı (₺/gün), simülasyondan
+  tapFrom: number
+  tapTo: number
+  payback: number       // gün (cost/delta), delta yoksa Infinity
 }
 
 /**
  * İmparatorluk sayfası — 3 alt sekme:
- *  🏗️ Yönet: özet + kategori kartları + departmanlar + Ar-Ge + şehirler
- *  🌍 Dünya: şehir saygınlığı + dünya itibarı + torpil & rüşvet panelleri
- *  ⚔️ Rakipler: rakip aileler, teklifler, lobi/işbirliği/satın alma
+ *  Yönet: öneri + departmanlar + Ar-Ge + yükseltmeler + yatırımlar
+ *  Şehir: sıradaki şehir hedefi, açık şehirler, torpil & rüşvet
+ *  Rakipler: bekleyen olaylar (canlı sayaç), rakip aileler
  */
 export class RefEmpirePage implements RefPage {
   readonly el: HTMLElement
@@ -86,6 +77,11 @@ export class RefEmpirePage implements RefPage {
   private lastManageSig = ''
   private lastWorldSig = ''
   private lastRivalsSig = ''
+  /** Kullanıcının bölüm aç/kapa tercihi (sayfa ömrü boyunca). */
+  private secOpen = new Map<string, boolean>()
+  private rivalOpen = new Map<string, boolean>()
+  /** Son satın alma onayı — birkaç saniye üstte kalır. */
+  private lastResult: { text: string; until: number } | null = null
 
   constructor(state?: GameState) {
     this.state = state
@@ -110,43 +106,182 @@ export class RefEmpirePage implements RefPage {
       this.lastWorldSig = this.worldSig(state)
       this.lastRivalsSig = this.rivalsSig(state)
     }
+    this.updateLive()
 
     this.el.addEventListener('click', (e) => this.handleClick(e))
+    // Canlı sayaçlar (olay son tarihi, sonuç bandı) — sayfa görünürken saniyede bir.
+    window.setInterval(() => {
+      if (!this.el.isConnected) return
+      this.updateLive()
+    }, 1000)
+  }
+
+  /* ── Yardımcılar ──────────────────────────────────────────────────── */
+
+  private isOpen(key: string, dflt: boolean): boolean {
+    const v = this.secOpen.get(key)
+    return v === undefined ? dflt : v
+  }
+
+  private realTime(sec: number): string {
+    if (sec < 90) return fmt('ref_empire_real_sec_fmt', { n: Math.max(1, Math.round(sec)) })
+    if (sec < 5400) return fmt('ref_empire_real_min_fmt', { n: Math.round(sec / 60) })
+    return fmt('ref_empire_real_hour_fmt', { n: Math.round(sec / 3600) })
+  }
+
+  private paybackText(days: number): string {
+    return days < 1 ? i18n.t('ref_empire_payback_lt_day') : fmt('ref_empire_payback_fmt', { days: Math.ceil(days) })
+  }
+
+  /** Eksik tutarı günlük gelirle kapatma süresi (oyun günü + gerçek süre). */
+  private etaText(missing: number, income: number): string {
+    if (income <= 0) return i18n.t('ref_empire_eta_no_income')
+    const days = missing / income
+    const real = this.realTime(days * REAL_SECONDS_PER_GAME_DAY)
+    return days < 1
+      ? fmt('ref_empire_eta_lt_day_fmt', { real })
+      : fmt('ref_empire_eta_fmt', { days: days > 999 ? '999+' : Math.ceil(days), real })
+  }
+
+  private countdownText(msLeft: number): string {
+    const sec = Math.max(0, Math.ceil(msLeft / 1000))
+    const m = Math.floor(sec / 60)
+    const r = sec % 60
+    return `${m}:${String(r).padStart(2, '0')}`
+  }
+
+  /** Gelir/tıklama üzerindeki gerçek etkiyi, durumu geçici değiştirip motordan ölçerek bulur (sonra geri alır). */
+  private measure(s: GameState, apply: () => () => void): { dI: number; t0: number; t1: number } {
+    const i0 = s.incomePerDay()
+    const t0 = s.clickIncomePerTap()
+    const undo = apply()
+    let i1 = i0
+    let t1 = t0
+    try {
+      i1 = s.incomePerDay()
+      t1 = s.clickIncomePerTap()
+    } finally {
+      undo()
+    }
+    return { dI: i1 - i0, t0, t1 }
+  }
+
+  private fxText(base: string, r: { delta: number; tapFrom: number; tapTo: number }): string {
+    if (r.delta > 0.5) return fmt('ref_empire_fx_income_fmt', { fx: base, amount: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.delta))}</span>` })
+    if (r.tapTo > r.tapFrom * 1.0001) return fmt('ref_empire_fx_tap_fmt', { fx: base, from: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.tapFrom))}</span>`, to: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.tapTo))}</span>` })
+    return base
+  }
+
+  /** İlerleme çubuğu iskeleti; metni/genişliği updateLive() doldurur. */
+  private progHtml(kind: PogKind, need: number): string {
+    return `<div class="ref-emp-prog" data-pk="${kind}" data-need="${need}">
+      <div class="ref-emp-prog__bar"><i></i></div><div class="ref-emp-prog__txt"></div></div>`
+  }
+
+  private curOf(kind: PogKind, s: GameState): number {
+    switch (kind) {
+      case 'm': return s.money
+      case 'p': return s.prestigePoints
+      case 'r': return s.reputation
+      case 'i': return s.ipoCount
+      case 'e': return s.totalEarned
+    }
+  }
+
+  /** Bütün canlı öğeleri (ilerleme çubukları, sayaçlar, sonuç bandı) state'ten tazeler — DOM'u yeniden kurmaz. */
+  private updateLive(): void {
+    const s = this.state
+    if (!s) return
+    const income = s.incomePerDay()
+    this.el.querySelectorAll<HTMLElement>('.ref-emp-prog').forEach((el) => {
+      const kind = el.dataset.pk as PogKind
+      const need = Number(el.dataset.need)
+      const cur = this.curOf(kind, s)
+      const pct = need <= 0 ? 100 : Math.max(0, Math.min(100, (cur / need) * 100))
+      const bar = el.querySelector<HTMLElement>('.ref-emp-prog__bar > i')
+      if (bar) bar.style.width = `${pct}%`
+      const txt = el.querySelector<HTMLElement>('.ref-emp-prog__txt')
+      const done = cur >= need
+      el.classList.toggle('met', done)
+      if (!txt) return
+      if (kind === 'm' || kind === 'e') {
+        const base = `${cur < 1 ? '₺0' : fmtMoney(Math.floor(cur))} / ${fmtMoney(need)}`
+        txt.textContent = done ? `✓ ${base}` : `${base} · ${this.etaText(need - cur, income)}`
+      } else if (kind === 'p') {
+        txt.textContent = fmt('ref_empire_prestige_need_fmt', { have: Math.floor(cur), need })
+      } else {
+        txt.textContent = `${done ? '✓ ' : ''}${Math.floor(cur)} / ${need}`
+      }
+    })
+    const now = Date.now()
+    this.el.querySelectorAll<HTMLElement>('.ref-emp-cd').forEach((el) => {
+      const expDay = el.dataset.expDay
+      const expAt = el.dataset.expAt
+      let ms = 0
+      let days = 0
+      if (expDay) {
+        ms = (Number(expDay) - 1) * MS_PER_GAME_DAY - s.gameTimeMs
+        days = Math.max(0, Math.ceil(ms / MS_PER_GAME_DAY))
+      } else if (expAt) {
+        ms = Number(expAt) - now
+      }
+      el.classList.toggle('urgent', ms < 30_000)
+      const key = el.dataset.fmt === 'offer' ? 'ref_empire_offer_expires_fmt' : 'ref_empire_ev_deadline_fmt'
+      el.textContent = fmt(key, { time: this.countdownText(ms), days })
+    })
+    const banner = this.el.querySelector<HTMLElement>('.ref-emp-result')
+    if (banner && this.lastResult && now > this.lastResult.until) {
+      this.lastResult = null
+      banner.remove()
+    }
   }
 
   /* ── İmza tabanlı refresh — yalnız değişen sekme içeriği yeniden kurulur ── */
 
   private manageSig(s: GameState): string {
     const owned = Object.entries(s.producers).filter(([, c]) => c > 0).map(([id, c]) => `${id}:${c}`).join(',')
-    const depts = deptLevelsFromState(s).map(d => d.lvl).join('')
-    const research = Object.values(s.research).reduce((a, b) => a + b, 0)
-    const upgrades = s.purchasedUpgrades.size
-    return `${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat * 100)}|${s.empire.politics.level}|${s.ipoCount}|${depts}|${research}|${upgrades}`
+    const depts = DEPARTMENTS.map(d => {
+      const lvl = s.departments[d.id] ?? 0
+      return `${lvl}${s.money >= departmentUpgradeCost(d.id, lvl) ? 1 : 0}`
+    }).join('')
+    const avail = new Set(s.availableUpgrades().map(u => u.id))
+    const research = RESEARCH_NODES.map(n => {
+      const lvl = s.research[n.id] ?? 0
+      const cost = s.researchCostWithWeekly(researchCost(n, lvl))
+      const ok = n.currency === 'prestige' ? s.prestigePoints >= cost : s.money >= cost
+      return `${lvl}${ok ? 1 : 0}${researchIsUnlocked(n.id, s.research) ? 1 : 0}`
+    }).join('')
+    const upgrades = UPGRADES.map(u =>
+      `${s.purchasedUpgrades.has(u.id) ? 2 : avail.has(u.id) ? 1 : 0}${s.money >= s.upgradeCostFor(u) ? 1 : 0}`).join('')
+    const inc = Math.round(Math.log2(s.incomePerDay() + 1) * 4)
+    const rs = this.lastResult ? this.lastResult.until : 0
+    return `${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat * 100)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}`
   }
 
   private worldSig(s: GameState): string {
-    const cityRep = EXPANSION_CITIES.map(c => `${c.id}:${s.cities.unlocked.includes(c.id) ? 1 : 0}:${Math.round(s.cities.cityReputation[c.id] ?? 0)}`).join(',')
-    const torpil = s.torpil.map(t => `${t.id}:${t.active ? 1 : 0}:${t.giftDue ? 1 : 0}`).join(',')
+    const cityRep = EXPANSION_CITIES.map(c => {
+      const ok = canUnlockCity(c.id, s.cities, s.money, s.reputation, s.ipoCount).ok
+      return `${c.id}:${s.cities.unlocked.includes(c.id) ? 1 : 0}:${ok ? 1 : 0}:${Math.round(s.cities.cityReputation[c.id] ?? 0)}`
+    }).join(',')
+    const torpil = s.torpil.map(t => {
+      const def = TORPIL_CONTACTS.find(d => d.id === t.id)
+      return `${t.id}:${t.active ? 1 : 0}:${t.giftDue ? 1 : 0}:${def && s.money >= def.hireCost ? 1 : 0}`
+    }).join(',')
     const cooldowns = (['lawyer', 'bribe'] as const).map(a => s.undergroundCooldownRemaining(a) > 0 ? 1 : 0).join('')
-    return `${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.reputation)}|${s.empire.politics.influence}|${Math.round(s.illegalHeat * 100)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
+    return `${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat * 100)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
   }
 
   private rivalsSig(s: GameState): string {
-    // s.money hiç yoktu: oyuncu kazanıp/harcadıkça (netWorth bucket veya
-    // totalEarned/1000 tesadüfen değişmedikçe) bu imza sabit kalıyor, yani
-    // buildRivals() yeniden kurulmuyordu. 'rival_merge' butonunun
-    // karşılanabilirliği ve 'Önde/Geride' rozeti hep s.money'e bağlı olduğu
-    // için buton bayat kalıyor ya da tıklanınca "Satın alma başarısız" diye
-    // tutarsız bir hata veriyordu.
     const nw = s.financeNetWorth()
-    const rivals = s.rivals.map(r => {
-      const base = `${r.id}:${Math.round(r.netWorth / 1000)}:${r.attitude}:${r.relation}:${s.money >= mergeRivalCost(r) ? 1 : 0}:${r.netWorth > nw ? 1 : 0}`
-      // For bankrupt rivals include exact canAcquire so button enables immediately when affordable
+    const lobby = this.lobbyCost(s)
+    const coop = this.coopCost(s)
+    const rivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned)).map(r => {
+      const base = `${r.id}:${Math.round(r.netWorth / 1000)}:${r.attitude}:${r.relation}:${s.money >= lobby ? 1 : 0}${s.money >= coop ? 1 : 0}${s.money >= mergeRivalCost(r) ? 1 : 0}:${r.netWorth > nw ? 1 : 0}`
       return r.relation === 'bankrupt' ? `${base}:${s.canAcquireBankruptRival(r.id) ? 1 : 0}` : base
     }).join(',')
     const offer = s.pendingRivalOffer ? s.pendingRivalOffer.rivalId : '-'
-    const events = s.activeRivalEvents.map(e => e.id).join(',')
-    return `${rivals}|${offer}|${events}|${Math.floor(s.totalEarned / 1000)}`
+    const events = s.activeRivalEvents.map(e => `${e.id}:${e.responses.map(r => (s.money >= r.cost ? 1 : 0)).join('')}`).join(',')
+    return `${rivals}|${offer}|${events}`
   }
 
   refresh(state: GameState): void {
@@ -157,69 +292,120 @@ export class RefEmpirePage implements RefPage {
     if (wSig !== this.lastWorldSig) { this.lastWorldSig = wSig; this.buildWorld() }
     const rSig = this.rivalsSig(state)
     if (rSig !== this.lastRivalsSig) { this.lastRivalsSig = rSig; this.buildRivals() }
+    this.updateLive()
   }
 
   /* ── Aksiyonlar (tek delege dinleyici) ──────────────────────────────── */
 
+  private navTo(tab: string): void {
+    this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab } }))
+  }
+
+  private confirmPurchase(name: string, cost: number, i0: number, icon: string): void {
+    const s = this.state
+    if (!s) return
+    const dI = s.incomePerDay() - i0
+    const text = dI > 0.5
+      ? fmt('ref_empire_bought_income_fmt', { name, cost: fmtMoney(cost), amount: fmtMoney(Math.round(dI)) })
+      : fmt('ref_empire_bought_fmt', { name, cost: fmtMoney(cost) })
+    this.lastResult = { text: `${icon} ${text}`, until: Date.now() + 9000 }
+    refToast(`${icon} ${text}`, 'ok')
+  }
+
   private handleClick(e: Event): void {
-    const deptBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-upgrade-dept]')
-    if (deptBtn && !deptBtn.disabled && this.state) {
-      const id = deptBtn.dataset.upgradeDept as DepartmentId
-      const ok = this.state.upgradeDepartment(id)
-      if (ok) {
-        const def = DEPARTMENTS.find(d => d.id === id)
-        refToast(`${def?.emoji ?? '🏛️'} ${def ? departmentName(def) : id} Lv.${this.state.departments[id]}`, 'ok')
-        this.buildManage()
-      } else {
-        refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
+    const target = e.target as HTMLElement
+    const s = this.state
+
+    const secBtn = target.closest<HTMLElement>('[data-sec-toggle]')
+    if (secBtn) {
+      const key = secBtn.dataset.secToggle!
+      const wrap = secBtn.closest<HTMLElement>('.ref-emp-sec')
+      if (wrap) {
+        const open = !wrap.classList.contains('open')
+        wrap.classList.toggle('open', open)
+        secBtn.setAttribute('aria-expanded', String(open))
+        this.secOpen.set(key, open)
       }
       return
     }
-    const resBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-buy-research]')
-    if (resBtn && !resBtn.disabled && this.state) {
+    const rvBtn = target.closest<HTMLElement>('[data-rival-toggle]')
+    if (rvBtn) {
+      const id = rvBtn.dataset.rivalToggle!
+      const card = rvBtn.closest<HTMLElement>('.ref-rival-card')
+      if (card) {
+        const open = !card.classList.contains('open')
+        card.classList.toggle('open', open)
+        rvBtn.setAttribute('aria-expanded', String(open))
+        this.rivalOpen.set(id, open)
+      }
+      return
+    }
+    const navBtn = target.closest<HTMLElement>('[data-nav]')
+    if (navBtn) { this.navTo(navBtn.dataset.nav!); return }
+    if (!s) return
+
+    const deptBtn = target.closest<HTMLButtonElement>('[data-upgrade-dept]')
+    if (deptBtn && !deptBtn.disabled) {
+      const id = deptBtn.dataset.upgradeDept as DepartmentId
+      const def = DEPARTMENTS.find(d => d.id === id)
+      const cost = s.departmentUpgradeCostFor(id)
+      const i0 = s.incomePerDay()
+      if (s.upgradeDepartment(id)) {
+        this.confirmPurchase(`${def ? departmentName(def) : id} ${fmt('ref_empire_research_level_fmt', { level: s.departments[id], max: DEPARTMENT_MAX_LEVEL })}`, cost, i0, def?.emoji ?? '🏛️')
+      } else {
+        refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
+      }
+      this.refresh(s)
+      return
+    }
+    const resBtn = target.closest<HTMLButtonElement>('[data-buy-research]')
+    if (resBtn && !resBtn.disabled) {
       const id = resBtn.dataset.buyResearch!
       const node = RESEARCH_NODES.find(n => n.id === id)
-      const ok = this.state.buyResearch(id)
-      if (ok) {
-        refToast(`🔬 ${node ? researchNodeName(node) : id} Lv.${this.state.research[id] ?? 1}`, 'ok')
-        this.buildManage()
+      const lvl0 = s.research[id] ?? 0
+      const cost = node ? s.researchCostWithWeekly(researchCost(node, lvl0)) : 0
+      const i0 = s.incomePerDay()
+      if (s.buyResearch(id)) {
+        this.confirmPurchase(`${node ? researchNodeName(node) : id} ${fmt('ref_empire_research_level_fmt', { level: s.research[id] ?? 1, max: node?.maxLevel ?? 1 })}`, cost, i0, '🔬')
       } else {
         refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
       }
+      this.refresh(s)
       return
     }
-    const upgBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-buy-upgrade]')
-    if (upgBtn && !upgBtn.disabled && this.state) {
+    const upgBtn = target.closest<HTMLButtonElement>('[data-buy-upgrade]')
+    if (upgBtn && !upgBtn.disabled) {
       const id = upgBtn.dataset.buyUpgrade!
       const def = UPGRADES.find(u => u.id === id)
-      const ok = this.state.buyUpgrade(id)
-      if (ok) {
-        refToast(`⬆️ ${def ? upgradeName(def) : id}`, 'ok')
-        this.buildManage()
+      const cost = def ? s.upgradeCostFor(def) : 0
+      const i0 = s.incomePerDay()
+      if (s.buyUpgrade(id)) {
+        this.confirmPurchase(def ? upgradeName(def) : id, cost, i0, '⬆️')
       } else {
         refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
       }
+      this.refresh(s)
       return
     }
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')
-    if (!btn || !this.state) return
+
+    const btn = target.closest<HTMLElement>('[data-action]')
+    if (!btn) return
+    if ((btn as HTMLButtonElement).disabled) return
     const action = btn.dataset.action ?? ''
     const sep = action.indexOf(':')
     const kind = sep === -1 ? action : action.slice(0, sep)
     const id = sep === -1 ? '' : action.slice(sep + 1)
-    const s = this.state
 
     switch (kind) {
       case 'unlock_city': {
+        const def = EXPANSION_CITIES.find(c => c.id === id)
         const ok = s.unlockCity(id as CityId)
-        refToast(ok ? i18n.t('ref_empire_city_unlocked') : i18n.t('ref_empire_city_failed'), ok ? 'ok' : 'err')
+        refToast(ok && def ? fmt('ref_empire_city_unlocked_fmt', { city: cityLabel(def.id), cost: fmtMoney(def.unlockCost) }) : i18n.t('ref_empire_city_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'set_active': {
-        if (s.cities.unlocked.includes(id as CityId)) {
-          s.cities.activeCity = id as CityId
-          refToast(i18n.t('ref_empire_active_city_updated'), 'ok')
-        }
+        const ok = s.setActiveCity(id as CityId)
+        refToast(ok ? i18n.t('ref_empire_active_city_updated') : i18n.t('ref_empire_city_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'torpil_hire': {
@@ -243,18 +429,22 @@ export class RefEmpirePage implements RefPage {
         break
       }
       case 'rival_lobby': {
+        const cost = this.lobbyCost(s)
         const ok = s.rivalLobby(id)
-        refToast(ok ? i18n.t('ref_empire_lobby_success') : i18n.t('ref_empire_lobby_failed'), ok ? 'ok' : 'err')
+        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_lobby_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_lobby_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'rival_coop': {
+        const cost = this.coopCost(s)
         const ok = s.rivalCooperate(id)
-        refToast(ok ? i18n.t('ref_empire_cooperation_success') : i18n.t('ref_empire_cooperation_failed'), ok ? 'ok' : 'err')
+        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_cooperation_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_cooperation_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'rival_merge': {
+        const rv = s.rivals.find(r => r.id === id)
+        const cost = rv ? mergeRivalCost(rv) : 0
         const ok = s.rivalMerge(id)
-        refToast(ok ? i18n.t('ref_empire_rival_acquired') : i18n.t('ref_empire_acquisition_failed'), ok ? 'ok' : 'err')
+        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_rival_acquired'), cost: fmtMoney(cost) }) : i18n.t('ref_empire_acquisition_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'rival_acquire': {
@@ -275,10 +465,19 @@ export class RefEmpirePage implements RefPage {
       case 'rival_event': {
         const [eventId, responseId] = id.split('@')
         if (eventId && responseId) {
-          // Sonucu kullan: eskiden başarısızlıkta bile yeşil "çözüldü" toast'ı
-          // çıkıyordu (parası yetmeyen oyuncu bunu başarı sanıyordu).
+          const m0 = s.money
+          const r0 = s.reputation
           const ok = s.resolveRivalEvent(eventId, responseId)
-          refToast(ok ? i18n.t('ref_empire_rival_event_resolved') : i18n.t('ref_action_failed'), ok ? 'ok' : 'err')
+          if (ok) {
+            const dm = m0 - s.money
+            const dr = s.reputation - r0
+            refToast(fmt('ref_empire_ev_result_fmt', {
+              cost: fmtMoney(Math.max(0, Math.round(dm))),
+              rep: `${dr >= 0 ? '+' : '−'}${Math.abs(Math.round(dr * 10) / 10)}`,
+            }), 'ok')
+          } else {
+            refToast(i18n.t('ref_action_failed'), 'err')
+          }
         }
         break
       }
@@ -287,42 +486,279 @@ export class RefEmpirePage implements RefPage {
     this.refresh(s)
   }
 
+  /* ── Bölüm iskeleti (aç/kapa + sayı) ───────────────────────────────── */
+
+  private section(key: string, title: string, count: string, bodyHtml: string, dflt: boolean, hot = false): HTMLElement {
+    const open = this.isOpen(key, dflt)
+    const sec = document.createElement('div')
+    sec.className = `ref-emp-sec${open ? ' open' : ''}${hot ? ' hot' : ''}`
+    sec.innerHTML = `
+      <button type="button" class="ref-emp-sec__hd" data-sec-toggle="${key}" aria-expanded="${open}">
+        <span class="ref-emp-sec__title">${title}</span>
+        <span class="ref-emp-sec__count">${count}</span>
+        <span class="ref-emp-sec__chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="ref-emp-sec__body">${bodyHtml}</div>`
+    return sec
+  }
+
   /* ── 🏗️ YÖNET ─────────────────────────────────────────────────────── */
+
+  private collectRows(s: GameState): { depts: Row[]; res: Row[]; upg: Row[] } {
+    const depts: Row[] = DEPARTMENTS.map((d) => {
+      const level = s.departments[d.id] ?? 0
+      const maxed = level >= DEPARTMENT_MAX_LEVEL
+      const cost = departmentUpgradeCost(d.id, level)
+      const row: Row = {
+        kind: 'dept', id: d.id, icon: d.emoji, name: departmentName(d), fx: departmentBonus(d),
+        cost, cur: 'm', level, max: DEPARTMENT_MAX_LEVEL, maxed, afford: !maxed && s.money >= cost,
+        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+      }
+      if (!maxed) {
+        const m = this.measure(s, () => {
+          const prev = s.departments[d.id]
+          s.departments[d.id] = (prev ?? 0) + 1
+          return () => { s.departments[d.id] = prev as number }
+        })
+        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
+        row.fx = this.fxText(row.fx, row)
+      }
+      return row
+    })
+
+    const res: Row[] = RESEARCH_NODES.map((n) => {
+      const level = s.research[n.id] ?? 0
+      const maxed = level >= n.maxLevel
+      const cost = s.researchCostWithWeekly(researchCost(n, level))
+      const prestige = n.currency === 'prestige'
+      const unlocked = researchIsUnlocked(n.id, s.research)
+      const row: Row = {
+        kind: 'res', id: n.id, icon: '🔬', name: researchNodeName(n), fx: researchNodeDesc(n),
+        cost, cur: prestige ? 'p' : 'm', level, max: n.maxLevel, maxed,
+        afford: !maxed && unlocked && (prestige ? s.prestigePoints >= cost : s.money >= cost),
+        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+      }
+      if (!unlocked && !maxed) row.block = fmt('ref_empire_req_prereq_fmt', { name: researchPrereqName(n.id) ?? '?' })
+      if (!maxed && unlocked) {
+        const m = this.measure(s, () => {
+          const prev = s.research[n.id]
+          s.research[n.id] = level + 1
+          return () => { if (prev === undefined) delete s.research[n.id]; else s.research[n.id] = prev }
+        })
+        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
+        row.fx = this.fxText(row.fx, row)
+      }
+      return row
+    })
+
+    const available = new Set(s.availableUpgrades().map(u => u.id))
+    const upg: Row[] = UPGRADES.map((u: UpgradeDef) => {
+      const owned = s.purchasedUpgrades.has(u.id)
+      const cost = s.upgradeCostFor(u)
+      const avail = available.has(u.id)
+      const row: Row = {
+        kind: 'upg', id: u.id, icon: '⬆️', name: upgradeName(u), fx: upgradeDesc(u),
+        cost, cur: 'm', level: owned ? 1 : 0, max: 0, maxed: owned,
+        afford: !owned && avail && s.money >= cost,
+        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+      }
+      if (!owned && !avail) {
+        if (u.requiresUpgrade && !s.purchasedUpgrades.has(u.requiresUpgrade)) {
+          const pre = UPGRADES.find(x => x.id === u.requiresUpgrade)
+          row.block = fmt('ref_empire_req_prereq_fmt', { name: pre ? upgradeName(pre) : u.requiresUpgrade })
+        } else if (u.requiresProducer && (s.producers[u.requiresProducer] ?? 0) <= 0) {
+          const p = PRODUCERS.find(x => x.id === u.requiresProducer)
+          row.block = fmt('ref_empire_req_producer_fmt', { name: p ? producerName(p) : u.requiresProducer })
+        } else if (u.requiresTotalEarned != null) {
+          row.block = fmt('ref_empire_req_earned_fmt', { amount: fmtMoney(u.requiresTotalEarned) })
+          row.blockProg = { kind: 'e', need: u.requiresTotalEarned }
+        }
+      }
+      if (!owned && avail) {
+        const m = this.measure(s, () => {
+          s.purchasedUpgrades.add(u.id)
+          return () => { s.purchasedUpgrades.delete(u.id) }
+        })
+        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
+        row.fx = this.fxText(row.fx, row)
+      }
+      return row
+    })
+
+    for (const r of [...depts, ...res, ...upg]) {
+      r.payback = r.delta > 0.5 && r.cur === 'm' ? r.cost / r.delta : Infinity
+    }
+    return { depts, res, upg }
+  }
+
+  private static sortRows(rows: Row[]): Row[] {
+    const grp = (r: Row) => (r.maxed ? 4 : r.block ? 3 : r.afford ? 0 : 2)
+    return [...rows].sort((a, b) => {
+      const ga = grp(a); const gb = grp(b)
+      if (ga !== gb) return ga - gb
+      if (ga === 0) {
+        if (a.payback !== b.payback) return a.payback - b.payback
+      }
+      return a.cost - b.cost
+    })
+  }
+
+  private rowHtml(r: Row): string {
+    const attr = r.kind === 'dept' ? `data-upgrade-dept="${r.id}"` : r.kind === 'res' ? `data-buy-research="${r.id}"` : `data-buy-upgrade="${r.id}"`
+    const costTxt = r.cur === 'p' ? `${r.cost} ⭐` : fmtMoney(r.cost)
+    const lvl = r.max > 0 ? `<small>${fmt('ref_empire_research_level_fmt', { level: r.level, max: r.max })}</small>` : ''
+    const pips = r.max > 0 && r.max <= 10
+      ? `<span class="ref-emp-pips" aria-hidden="true">${Array.from({ length: r.max }, (_, i) => `<i class="${i < r.level ? 'on' : ''}"></i>`).join('')}</span>` : ''
+    let right: string
+    let below = ''
+    let cls: string
+    if (r.maxed) {
+      cls = 'is-max'
+      right = `<span class="ref-emp-tag max">${r.kind === 'upg' ? i18n.t('ref_empire_upgrade_owned') : i18n.t('ref_empire_dept_badge_max')}</span>`
+    } else if (r.block) {
+      cls = 'is-blocked'
+      right = `<span class="ref-emp-tag lock">🔒</span>`
+      below = `<div class="ref-emp-block">${r.block}</div>${r.blockProg ? this.progHtml(r.blockProg.kind, r.blockProg.need) : ''}`
+    } else if (r.afford) {
+      cls = 'is-buy'
+      right = `<button type="button" class="ref-emp-buy" ${attr}>${costTxt}</button>`
+      if (r.payback < Infinity) below = `<div class="ref-emp-payback">${this.paybackText(r.payback)}</div>`
+    } else {
+      cls = 'is-wait'
+      right = `<button type="button" class="ref-emp-buy" ${attr} disabled aria-label="${i18n.t('ref_empire_insufficient_funds')}">🔒 ${costTxt}</button>`
+      below = this.progHtml(r.cur === 'p' ? 'p' : 'm', r.cost)
+    }
+    return `
+      <div class="ref-emp-row ${cls}">
+        <div class="ref-emp-row__ico">${r.icon}</div>
+        <div class="ref-emp-row__main">
+          <div class="ref-emp-row__name">${r.name} ${lvl}${pips}</div>
+          <div class="ref-emp-row__fx">${r.fx}</div>
+          ${below}
+        </div>
+        <div class="ref-emp-row__act">${right}</div>
+      </div>`
+  }
+
+  private rowsBody(rows: Row[], hideMaxedRows: boolean): string {
+    const sorted = RefEmpirePage.sortRows(rows)
+    const maxed = sorted.filter(r => r.maxed)
+    const rest = sorted.filter(r => !r.maxed)
+    let html = rest.map(r => this.rowHtml(r)).join('')
+    if (maxed.length) {
+      html += hideMaxedRows
+        ? `<div class="ref-emp-done">✓ ${fmt('ref_empire_sec_maxed_fmt', { n: maxed.length })}</div>`
+        : maxed.map(r => this.rowHtml(r)).join('')
+    }
+    return html
+  }
 
   private buildManage(): void {
     const wrap = this.tabs.section('manage')
     wrap.innerHTML = ''
     const s = this.state
+    if (!s) { wrap.appendChild(demoBanner(i18n.t('ref_empire_rnd_preview_note'))); return }
 
-    // ── Özet şerit ──
-    const cityCount = s ? s.cities.unlocked.length : 3
-    const firmCount = s ? Object.values(s.producers).filter(c => c > 0).length : 12
+    const { depts, res, upg } = this.collectRows(s)
+    const income = s.incomePerDay()
 
-    const sportOwned    = s ? PRODUCERS.filter(p => p.category === 'sport'    && (s.producers[p.id] ?? 0) > 0) : []
-    const politicsOwned = s ? PRODUCERS.filter(p => p.category === 'politics' && (s.producers[p.id] ?? 0) > 0) : []
-    const darkOwned     = s ? PRODUCERS.filter(p => (p.category === 'dark' || p.illegal) && (s.producers[p.id] ?? 0) > 0) : []
-    const luxOwned      = s ? PRODUCERS.filter(p => p.category === 'luxury'   && (s.producers[p.id] ?? 0) > 0) : []
-    const sciOwned      = s ? PRODUCERS.filter(p => p.category === 'science'  && (s.producers[p.id] ?? 0) > 0) : []
-    const finOwned      = s ? PRODUCERS.filter(p => p.category === 'finance'  && (s.producers[p.id] ?? 0) > 0) : []
+    // ── Son satın alma onayı ──
+    if (this.lastResult && Date.now() < this.lastResult.until) {
+      const b = document.createElement('div')
+      b.className = 'ref-emp-result'
+      b.setAttribute('role', 'status')
+      b.textContent = this.lastResult.text
+      wrap.appendChild(b)
+    }
 
-    const empireIncome = s
-      ? [...sportOwned, ...politicsOwned, ...darkOwned, ...luxOwned, ...sciOwned, ...finOwned].reduce((sum, p) => sum + s.producerIncome(p), 0)
-      : 0
+    // ── Sıradaki öneri / hedef ──
+    wrap.appendChild(this.buildRecommendation(s, [...depts, ...res, ...upg], income))
 
-    const nwDisplay = s ? fmtMoney(Math.round(s.financeNetWorth())) : '—'
-    const deptCount = s ? DEPARTMENTS.filter(d => (s.departments[d.id] ?? 0) > 0).length : DEPARTMENTS.length
-    const summary = document.createElement('div')
-    summary.className = 'ref-empire-summary'
-    summary.innerHTML = `
-      <div class="ref-empire-summary__item"><span>🏙️</span><b>${cityCount}</b><small>${i18n.t('ref_empire_summary_cities_label')}</small></div>
-      <div class="ref-empire-summary__item"><span>🏢</span><b>${firmCount}</b><small>${i18n.t('ref_empire_summary_firms_label')}</small></div>
-      <div class="ref-empire-summary__item"><span>🏛️</span><b>${deptCount}/${DEPARTMENTS.length}</b><small>${i18n.t('ref_empire_summary_departments_label')}</small></div>
-      <div class="ref-empire-summary__item"><span>💰</span><b>${empireIncome > 0 ? fmtMoney(Math.round(empireIncome)) : nwDisplay}</b><small>${empireIncome > 0 ? i18n.t('ref_empire_summary_empire_income') : i18n.t('ref_empire_summary_net_worth')}</small></div>
-    `
-    wrap.appendChild(summary)
+    // ── Özet satırı (tek satır) ──
+    const firmCount = Object.values(s.producers).filter(c => c > 0).length
+    const deptCount = DEPARTMENTS.filter(d => (s.departments[d.id] ?? 0) > 0).length
+    const sum = document.createElement('div')
+    sum.className = 'ref-emp-chips'
+    sum.innerHTML = `
+      <span>💰 <b>${fmtMoney(Math.round(income))}</b>${i18n.t('ref_empire_per_day_suffix')}</span>
+      <span>🏢 <b>${firmCount}</b></span>
+      <span>🏛️ <b>${deptCount}/${DEPARTMENTS.length}</b></span>
+      <span>🏙️ <b>${s.cities.unlocked.length}/${EXPANSION_CITIES.length}</b></span>`
+    wrap.appendChild(sum)
 
-    // ── 6 kategori mini kartları ──
-    const cats: { icon: string; name: string; owned: typeof sportOwned }[] = [
+    // ── Departmanlar ──
+    const buyableD = depts.filter(r => r.afford).length
+    wrap.appendChild(this.section('dept', i18n.t('ref_empire_departments_title'),
+      buyableD > 0 ? fmt('ref_empire_sec_affordable_fmt', { n: buyableD, total: depts.length }) : `${depts.length}`,
+      this.rowsBody(depts, false), true, buyableD > 0))
+
+    // ── Ar-Ge ──
+    const buyableR = res.filter(r => r.afford).length
+    wrap.appendChild(this.section('res', i18n.t('ref_empire_research_tree_title'),
+      buyableR > 0 ? fmt('ref_empire_sec_affordable_fmt', { n: buyableR, total: res.length }) : `${res.length}`,
+      this.rowsBody(res, false), buyableR > 0, buyableR > 0))
+
+    // ── Yükseltmeler ──
+    const buyableU = upg.filter(r => r.afford).length
+    wrap.appendChild(this.section('upg', i18n.t('ref_empire_upgrades_title'),
+      buyableU > 0 ? fmt('ref_empire_sec_affordable_fmt', { n: buyableU, total: upg.length }) : `${upg.length}`,
+      this.rowsBody(upg, true), buyableU > 0, buyableU > 0))
+
+    // ── Yatırımlar (Firmalar sayfasındaki "İmparatorluk yatırımları"na yönlendirir) ──
+    wrap.appendChild(this.buildInvestments(s))
+  }
+
+  private buildRecommendation(s: GameState, rows: Row[], income: number): HTMLElement {
+    const card = document.createElement('div')
+    card.className = 'ref-emp-rec'
+    const live = rows.filter(r => !r.maxed && !r.block && r.cur === 'm')
+    const pickable = live.filter(r => r.afford && r.delta > 0.5)
+    pickable.sort((a, b) => a.payback - b.payback)
+    const best = pickable[0]
+
+    if (best) {
+      const attr = best.kind === 'dept' ? `data-upgrade-dept="${best.id}"` : best.kind === 'res' ? `data-buy-research="${best.id}"` : `data-buy-upgrade="${best.id}"`
+      card.classList.add('buy')
+      card.innerHTML = `
+        <div class="ref-emp-rec__tag">⭐ ${i18n.t('ref_empire_next_pick_title')}</div>
+        <div class="ref-emp-rec__name">${best.icon} ${best.name}</div>
+        <div class="ref-emp-rec__fx">${best.fx}</div>
+        <div class="ref-emp-rec__meta">${this.paybackText(best.payback)}</div>
+        <button type="button" class="ref-emp-buy ref-emp-buy--lg" ${attr}>${i18n.t('ref_empire_buy_now')} · ${fmtMoney(best.cost)}</button>`
+      return card
+    }
+    // Karşılanabilir bir öneri yok → en yakın hedef (gelir artıran, en erken alınabilir)
+    const goals = live.filter(r => !r.afford && r.delta > 0.5).sort((a, b) => a.cost - b.cost)
+    const goal = goals[0]
+    if (goal && income > 0) {
+      card.classList.add('goal')
+      card.innerHTML = `
+        <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
+        <div class="ref-emp-rec__name">${goal.icon} ${goal.name}</div>
+        <div class="ref-emp-rec__fx">${goal.fx}</div>
+        ${this.progHtml('m', goal.cost)}`
+      return card
+    }
+    // Hiç gelir yok: yeni oyuncu — gelir kaynağına yönlendir
+    const hasJob = s.career.jobId != null || s.career.isEntrepreneur
+    card.classList.add('start')
+    card.innerHTML = `
+      <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
+      <div class="ref-emp-rec__name">${i18n.t(hasJob ? 'ref_empire_goal_firms_title' : 'ref_empire_goal_job_title')}</div>
+      <div class="ref-emp-rec__fx">${i18n.t('ref_empire_no_income_goal')}</div>
+      <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="${hasJob ? 'firms' : 'career'}">${i18n.t(hasJob ? 'ref_empire_go_firms' : 'ref_empire_go_career')}</button>`
+    return card
+  }
+
+  private buildInvestments(s: GameState): HTMLElement {
+    const owned = (pred: (p: typeof PRODUCERS[number]) => boolean) => PRODUCERS.filter(p => pred(p) && (s.producers[p.id] ?? 0) > 0)
+    const sportOwned    = owned(p => p.category === 'sport')
+    const politicsOwned = owned(p => p.category === 'politics')
+    const darkOwned     = owned(p => p.category === 'dark' || !!p.illegal)
+    const luxOwned      = owned(p => p.category === 'luxury')
+    const sciOwned      = owned(p => p.category === 'science')
+    const finOwned      = owned(p => p.category === 'finance')
+    const cats = [
       { icon: '⚽', name: i18n.t('ref_empire_cat_football'),    owned: sportOwned },
       { icon: '🏛️', name: i18n.t('ref_empire_cat_politics'),    owned: politicsOwned },
       { icon: '🔥', name: i18n.t('ref_empire_cat_underground'), owned: darkOwned },
@@ -330,175 +766,99 @@ export class RefEmpirePage implements RefPage {
       { icon: '🔬', name: i18n.t('ref_empire_cat_science'),     owned: sciOwned },
       { icon: '📊', name: i18n.t('ref_empire_cat_finance'),     owned: finOwned },
     ]
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_investments_title'), i18n.t('ref_empire_investments_subtitle')))
-    const catGrid = document.createElement('div')
-    catGrid.className = 'ref-empire-cat-grid'
-    catGrid.innerHTML = cats.map(c => {
-      const income = s ? Math.round(c.owned.reduce((sum, p) => sum + s.producerIncome(p), 0)) : 0
-      const active = c.owned.length > 0
-      return `
-        <div class="ref-empire-cat-card ${active ? '' : 'inactive'}">
+    const active = cats.filter(c => c.owned.length > 0)
+    let body = ''
+    if (active.length === 0) {
+      body = `<div class="ref-emp-empty">
+        <div class="ref-emp-empty__txt">${i18n.t('ref_empire_invest_empty_cta')}</div>
+        <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="firms">${i18n.t('ref_empire_invest_go')}</button>
+      </div>`
+    } else {
+      body = `<div class="ref-empire-cat-grid">${active.map(c => {
+        const income = Math.round(c.owned.reduce((sum, p) => sum + s.producerIncome(p), 0))
+        return `<div class="ref-empire-cat-card">
           <span class="ref-empire-cat-card__ico">${c.icon}</span>
           <div class="ref-empire-cat-card__name">${c.name}</div>
-          <div class="ref-empire-cat-card__meta">${active ? `${c.owned.length} ${i18n.t('ref_empire_assets_label')} · ${fmtMoney(income)}${i18n.t('ref_empire_per_day_suffix')}` : i18n.t('ref_empire_no_investments')}</div>
+          <div class="ref-empire-cat-card__meta">${c.owned.length} ${i18n.t('ref_empire_assets_label')} · ${fmtMoney(income)}${i18n.t('ref_empire_per_day_suffix')}</div>
         </div>`
-    }).join('')
-    wrap.appendChild(catGrid)
-
-    // ── Siyasi makam + polis ısısı (varsa) ──
-    if (s && politicsOwned.length > 0) {
-      const polCard = document.createElement('div')
-      polCard.className = 'ref-politics-card'
-      polCard.innerHTML = `
-        <div class="ref-politics-card__level"><span>🏛️</span><b>${politicsLevelLabel(s.empire.politics.level)}</b></div>
-        <div class="ref-politics-card__offices">
-          ${politicsOwned.map(p => `<span class="ref-politics-tag">${p.emoji} ${producerName(p)} (${s.producers[p.id]})</span>`).join('')}
+      }).join('')}</div>`
+      if (politicsOwned.length > 0) {
+        body += `<div class="ref-politics-card">
+          <div class="ref-politics-card__level"><span>🏛️</span><b>${politicsLevelLabel(s.empire.politics.level)}</b></div>
+          <div class="ref-politics-card__offices">${politicsOwned.map(p => `<span class="ref-politics-tag">${p.emoji} ${producerName(p)} (${s.producers[p.id]})</span>`).join('')}</div>
         </div>`
-      wrap.appendChild(polCard)
-    }
-    if (s && darkOwned.length > 0) {
-      const heat = Math.round(s.illegalHeat * 100)
-      const heatFill = heat < 30 ? 'high' : heat < 60 ? 'medium' : 'low'
-      const heatCard = document.createElement('div')
-      heatCard.className = 'ref-dark-card'
-      heatCard.innerHTML = `
-        <div class="ref-dark-card__row"><span>${i18n.t('ref_empire_police_heat_label')}</span><span>${heat}%</span></div>
-        <div class="ref-perf-track"><div class="ref-perf-fill ${heatFill}" style="width:${heat}%"></div></div>
-        <div class="ref-dark-card__ops">
-          ${darkOwned.map(p => `<span class="ref-dark-tag">${p.emoji} ${producerName(p)} (${s.producers[p.id]})</span>`).join('')}
+      }
+      if (darkOwned.length > 0) {
+        const heat = Math.round(s.illegalHeat * 100)
+        const heatFill = heat < 30 ? 'high' : heat < 60 ? 'medium' : 'low'
+        body += `<div class="ref-dark-card">
+          <div class="ref-dark-card__row"><span>${i18n.t('ref_empire_police_heat_label')}</span><span>${heat}%</span></div>
+          <div class="ref-perf-track"><div class="ref-perf-fill ${heatFill}" style="width:${heat}%"></div></div>
+          <div class="ref-dark-card__ops">${darkOwned.map(p => `<span class="ref-dark-tag">${p.emoji} ${producerName(p)} (${s.producers[p.id]})</span>`).join('')}</div>
         </div>`
-      wrap.appendChild(heatCard)
+      }
+      if (active.length < cats.length) {
+        body += `<button type="button" class="ref-emp-link" data-nav="firms">${i18n.t('ref_empire_invest_more_cta')} →</button>`
+      }
     }
-
-    // ── Departmanlar (yükseltme butonlu gerçek kartlar) ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_departments_title'), `${DEPARTMENTS.length}`))
-    const deptGrid = document.createElement('div')
-    deptGrid.className = 'ref-dept-grid2'
-    if (s) {
-      deptGrid.innerHTML = DEPARTMENTS.map(d => {
-        const level = s.departments[d.id] ?? 0
-        const maxed = level >= DEPARTMENT_MAX_LEVEL
-        const cost  = departmentUpgradeCost(d.id, level)
-        const canUp = !maxed && s.money >= cost
-        const isMaxed    = maxed
-        const isStrong   = level >= 5
-        const isMid      = level >= 3
-        const isLow      = level >= 1
-        const isCritical = level === 0
-        const badgeCls   = isStrong ? 'ref-dept-badge2--strong' : isMid ? 'ref-dept-badge2--mid' : isLow ? 'ref-dept-badge2--low' : isCritical ? 'ref-dept-badge2--critical' : ''
-        const badgeTxt   = isMaxed ? i18n.t('ref_empire_dept_badge_max') : isStrong ? i18n.t('ref_empire_dept_badge_strong') : isMid ? `Lv.${level}` : isLow ? i18n.t('ref_empire_dept_badge_weak') : i18n.t('ref_empire_dept_badge_critical')
-        const btnTxt     = maxed ? `✓ ${i18n.t('ref_empire_dept_max_level_button')}` : canUp ? `${i18n.t('ref_empire_dept_upgrade_prefix')} · ${fmtMoney(cost)}` : `🔒 ${fmtMoney(cost)}`
-        return `
-          <div class="ref-dept-card2 ${isCritical ? 'critical' : isStrong ? 'strong' : ''}${canUp ? ' can-buy' : ''}${maxed ? ' is-max' : ''}">
-            <div class="ref-dept-card2__head">
-              <span class="ref-dept-card2__icon">${d.emoji}</span>
-              <div class="ref-dept-card2__info">
-                <span class="ref-dept-card2__name">${departmentName(d)}</span>
-                <span class="ref-dept-card2__bonus">${departmentBonus(d)}</span>
-              </div>
-              <span class="ref-dept-badge2 ${badgeCls}">${badgeTxt}</span>
-            </div>
-            <div class="ref-dept-lvl-bar">
-              ${Array.from({ length: DEPARTMENT_MAX_LEVEL }, (_, i) =>
-                `<span class="ref-dept-lvl-pip${i < level ? ' on' : ''}"></span>`).join('')}
-            </div>
-            <button type="button" class="ref-dept-upgrade-btn${canUp ? '' : ' ref-dept-upgrade-btn--off'}"
-              data-upgrade-dept="${d.id}" ${canUp ? '' : 'disabled'}${!canUp && !maxed ? ` title="${i18n.t('ref_empire_insufficient_funds')}"` : ''}>
-              ${btnTxt}
-            </button>
-          </div>`
-      }).join('')
-    } else {
-      deptGrid.innerHTML = DEPARTMENTS.map((dept, i) => {
-        const lvl = DEPTS[i]?.lvl ?? 0
-        return `
-        <div class="ref-dept-card2">
-          <div class="ref-dept-card2__head">
-            <span class="ref-dept-card2__icon"><img src="${ua(DEPTS[i]?.asset ?? '')}" style="width:28px;height:28px;object-fit:cover;border-radius:6px" alt=""></span>
-            <div class="ref-dept-card2__info">
-              <span class="ref-dept-card2__name">${departmentName(dept)}</span>
-            </div>
-            <span class="ref-dept-badge2">${lvl === 0 ? '—' : `Lv.${lvl}`}</span>
-          </div>
-          <div class="ref-dept-lvl-bar">
-            ${Array.from({ length: 10 }, (_, j) =>
-              `<span class="ref-dept-lvl-pip${j < lvl ? ' on' : ''}"></span>`).join('')}
-          </div>
-        </div>`
-      }).join('')
-    }
-    wrap.appendChild(deptGrid)
-
-    // ── Ar-Ge & Yükseltmeler ──
-    if (!s) {
-      const rndNote = document.createElement('div')
-      rndNote.className = 'ref-preview-note'
-      rndNote.textContent = i18n.t('ref_empire_rnd_preview_note')
-      wrap.appendChild(rndNote)
-    }
-
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_research_tree_title'), `${RESEARCH_NODES.length}`))
-    const resList = document.createElement('div')
-    resList.className = 'ref-rnd-list'
-    for (const node of RESEARCH_NODES) {
-      resList.appendChild(this.buildResearchRow(node, s))
-    }
-    wrap.appendChild(resList)
-
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_upgrades_title'), `${UPGRADES.length}`))
-    const upgList = document.createElement('div')
-    upgList.className = 'ref-rnd-list'
-    for (const upg of [...UPGRADES].sort((a, b) => a.cost - b.cost)) {
-      upgList.appendChild(this.buildUpgradeRow(upg, s))
-    }
-    wrap.appendChild(upgList)
-
-    // ── Şehirler özet notu → Şehir sekmesine yönlendirme ──
-    const unlockedCnt = s ? s.cities.unlocked.length : 3
-    const citiesNote = document.createElement('div')
-    citiesNote.className = 'ref-cities-manage-note'
-    citiesNote.textContent = `🏙️ ${fmt('ref_empire_cities_manage_note_fmt', { count: String(unlockedCnt), total: String(EXPANSION_CITIES.length) })}`
-    wrap.appendChild(citiesNote)
+    return this.section('inv', i18n.t('ref_empire_investments_title'), `${active.length}/${cats.length}`, body, active.length > 0)
   }
 
   /* ── 🏙️ ŞEHİR ──────────────────────────────────────────────────────── */
+
+  private gainChips(c: CityDef): string {
+    if (!c.categoryBonuses) return `<span class="ref-city-bonus-chip">${i18n.t('ref_empire_city_no_bonuses_label')}</span>`
+    return Object.entries(c.categoryBonuses).map(([cat, val]) =>
+      `<span class="ref-city-bonus-chip">+%${Math.round(val * 100)} ${categoryLabel(cat)}</span>`).join('')
+  }
+
+  private cityReqs(c: CityDef, s: GameState): string {
+    const reqRow = (label: string, kind: PogKind, need: number) =>
+      `<div class="ref-emp-req"><span class="ref-emp-req__lbl">${label}</span>${this.progHtml(kind, need)}</div>`
+    let html = reqRow(i18n.t('ref_empire_city_req_cost'), 'm', c.unlockCost)
+    html += reqRow(i18n.t('ref_empire_city_kpi_reputation'), 'r', c.repReq)
+    if (c.ipoReq > 0) html += reqRow(i18n.t('ref_empire_city_req_ipo'), 'i', c.ipoReq)
+    void s
+    return html
+  }
+
+  private missingList(c: CityDef, s: GameState): string {
+    const parts: string[] = []
+    if (s.money < c.unlockCost) parts.push(fmtMoney(Math.ceil(c.unlockCost - s.money)))
+    if (s.reputation < c.repReq) parts.push(`${Math.ceil(c.repReq - s.reputation)} ${i18n.t('ref_empire_city_kpi_reputation')}`)
+    if (s.ipoCount < c.ipoReq) parts.push(`${i18n.t('ref_empire_city_req_ipo')} ${c.ipoReq}`)
+    return parts.join(' · ')
+  }
+
+  private unlockBtn(c: CityDef, s: GameState): string {
+    const ok = canUnlockCity(c.id, s.cities, s.money, s.reputation, s.ipoCount).ok
+    return `<button class="ref-city-mgmt-btn${ok ? ' ref-city-mgmt-btn--unlock' : ' ref-city-mgmt-btn--off'}" type="button"
+        data-action="unlock_city:${c.id}" ${ok ? '' : 'disabled'}>${fmt('ref_empire_city_unlock_button_fmt', { cost: fmtMoney(c.unlockCost) })}</button>
+      ${ok ? '' : `<div class="ref-emp-missing">${fmt('ref_empire_city_unlock_blocked_fmt', { list: this.missingList(c, s) })}</div>`}`
+  }
 
   private buildWorld(): void {
     const wrap = this.tabs.section('world')
     wrap.innerHTML = ''
     const s = this.state
-
-    if (!s) {
-      wrap.appendChild(demoBanner(i18n.t('ref_empire_demo_city_panel')))
-      return
-    }
+    if (!s) { wrap.appendChild(demoBanner(i18n.t('ref_empire_demo_city_panel'))); return }
 
     const unlocked = s.cities.unlocked
     const activeCity = s.cities.activeCity
-    const financeBonus = Math.round(cityProducerBonus(s.cities, 'finance') * 100)
+    const next = EXPANSION_CITIES.find(c => !unlocked.includes(c.id))
 
-    // ── KPI şerit ──
-    const kpi = document.createElement('div')
-    kpi.className = 'ref-cities-kpi'
-    kpi.innerHTML = `
-      <div class="ref-cities-kpi__item"><span>🌍</span><b>${unlocked.length}/${EXPANSION_CITIES.length}</b><small>${i18n.t('ref_empire_city_kpi_cities')}</small></div>
-      <div class="ref-cities-kpi__item"><span>💰</span><b>${fmtMoney(Math.round(s.incomePerDay()))}</b><small>${i18n.t('ref_empire_city_kpi_daily')}</small></div>
-      <div class="ref-cities-kpi__item"><span>⭐</span><b>${Math.round(s.reputation)}</b><small>${i18n.t('ref_empire_city_kpi_reputation')}</small></div>
-      <div class="ref-cities-kpi__item"><span>📊</span><b>${financeBonus > 0 ? `+%${financeBonus}` : '—'}</b><small>${i18n.t('ref_empire_city_kpi_finance_bonus')}</small></div>
-    `
-    wrap.appendChild(kpi)
-
-    // ── Yolculuk zinciri ──
+    // ── Yolculuk ──
     wrap.appendChild(sectionTitle(i18n.t('ref_empire_city_journey_title'), fmt('ref_empire_city_journey_subtitle_fmt', { count: String(unlocked.length) })))
     const journey = document.createElement('div')
     journey.className = 'ref-cities-journey'
     journey.innerHTML = `<div class="ref-cities-journey__inner">${
       EXPANSION_CITIES.map((c, i) => {
         const isUnlocked = unlocked.includes(c.id)
+        const isNext = next?.id === c.id
         const isLast = i === EXPANSION_CITIES.length - 1
         return `
-          <div class="ref-journey-stop${isUnlocked ? ' ref-journey-stop--unlocked' : ''}">
-            <div class="ref-journey-node">${isUnlocked ? c.emoji : '🔒'}</div>
+          <div class="ref-journey-stop${isUnlocked ? ' ref-journey-stop--unlocked' : ''}${isNext ? ' ref-journey-stop--next' : ''}">
+            <div class="ref-journey-node">${isUnlocked ? c.emoji : isNext ? '🎯' : '🔒'}</div>
             <div class="ref-journey-label">${cityLabel(c.id)}</div>
           </div>
           ${!isLast ? `<div class="ref-journey-connector${isUnlocked ? ' on' : ''}"></div>` : ''}`
@@ -506,59 +866,69 @@ export class RefEmpirePage implements RefPage {
     }</div>`
     wrap.appendChild(journey)
 
-    // ── Şehir yönetim kartları ──
-    const activeLabel = cityLabel(activeCity)
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_city_mgmt_title'), fmt('ref_empire_city_mgmt_subtitle_fmt', { city: activeLabel })))
-    const mgmtList = document.createElement('div')
-    mgmtList.className = 'ref-city-mgmt-list'
-    mgmtList.innerHTML = EXPANSION_CITIES.map(c => {
-      const isUnlocked = unlocked.includes(c.id)
-      const isActive = c.id === activeCity
-      const bonusHtml = c.categoryBonuses
-        ? Object.entries(c.categoryBonuses).map(([cat, val]) =>
-            `<span class="ref-city-bonus-chip">+%${Math.round((val as number) * 100)} ${cat}</span>`
-          ).join('')
-        : `<span class="ref-city-bonus-chip">${i18n.t('ref_empire_city_no_bonuses_label')}</span>`
-      const check = canUnlockCity(c.id, s.cities, s.money, s.reputation, s.ipoCount)
+    // ── Sıradaki şehir ──
+    const nextCard = document.createElement('div')
+    nextCard.className = 'ref-emp-nextcity'
+    if (next) {
+      nextCard.innerHTML = `
+        <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_city_next_title')}</div>
+        <div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">${next.emoji}</span><b>${cityLabel(next.id)}</b></div>
+        <div class="ref-emp-nextcity__gain"><span>${i18n.t('ref_empire_city_gain_title')}</span>${this.gainChips(next)}</div>
+        <div class="ref-emp-nextcity__reqs">${this.cityReqs(next, s)}</div>
+        ${this.unlockBtn(next, s)}`
+    } else {
+      nextCard.classList.add('done')
+      nextCard.innerHTML = `<div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">🏆</span><b>${i18n.t('ref_empire_city_all_done')}</b></div>`
+    }
+    wrap.appendChild(nextCard)
 
-      if (isUnlocked) {
-        return `
-          <div class="ref-city-mgmt-card ref-city-mgmt-card--unlocked">
-            <div class="ref-city-mgmt-card__head">
-              <span class="ref-city-mgmt-card__emoji">${c.emoji}</span>
-              <div class="ref-city-mgmt-card__info">
-                <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
-                <div class="ref-city-mgmt-card__bonuses">${bonusHtml}</div>
-              </div>
-              ${isActive ? `<span class="ref-city-active-badge">${i18n.t('ref_empire_city_active_badge')}</span>` : ''}
-            </div>
-            ${isActive ? '' : `<button class="ref-city-mgmt-btn" type="button" data-action="set_active:${c.id}">${i18n.t('ref_empire_city_set_active_button')}</button>`}
-          </div>`
-      }
+    // ── Açık şehirler + aktif şehir ──
+    wrap.appendChild(sectionTitle(i18n.t('ref_empire_city_mgmt_title'), fmt('ref_empire_city_mgmt_subtitle_fmt', { city: cityLabel(activeCity) })))
+    const note = document.createElement('div')
+    note.className = 'ref-emp-note'
+    const financeBonus = Math.round(cityProducerBonus(s.cities, 'finance') * 100)
+    note.textContent = i18n.t('ref_empire_city_active_explain') + (financeBonus > 0 ? ` (${i18n.t('ref_empire_city_kpi_finance_bonus')} +%${financeBonus})` : '')
+    wrap.appendChild(note)
+    const mgmt = document.createElement('div')
+    mgmt.className = 'ref-city-mgmt-list'
+    mgmt.innerHTML = EXPANSION_CITIES.filter(c => unlocked.includes(c.id)).map(c => {
+      const isActive = c.id === activeCity
       return `
+        <div class="ref-city-mgmt-card ref-city-mgmt-card--unlocked${isActive ? ' is-active' : ''}">
+          <div class="ref-city-mgmt-card__head">
+            <span class="ref-city-mgmt-card__emoji">${c.emoji}</span>
+            <div class="ref-city-mgmt-card__info">
+              <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
+              <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
+            </div>
+            ${isActive
+              ? `<span class="ref-city-active-badge">${i18n.t('ref_empire_city_active_badge')}</span>`
+              : `<button class="ref-city-mgmt-btn" type="button" data-action="set_active:${c.id}">${i18n.t('ref_empire_city_set_active_button')}</button>`}
+          </div>
+        </div>`
+    }).join('')
+    wrap.appendChild(mgmt)
+
+    // ── Diğer kilitli şehirler ──
+    const others = EXPANSION_CITIES.filter(c => !unlocked.includes(c.id) && c.id !== next?.id)
+    if (others.length > 0) {
+      const body = others.map(c => `
         <div class="ref-city-mgmt-card ref-city-mgmt-card--locked">
           <div class="ref-city-mgmt-card__head">
             <span class="ref-city-mgmt-card__emoji">🔒</span>
             <div class="ref-city-mgmt-card__info">
               <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
-              <div class="ref-city-mgmt-card__req">${fmtMoney(c.unlockCost)} · ${i18n.t('ref_empire_city_rep_req_label')} ${c.repReq}${c.ipoReq ? ` · ${c.ipoReq} IPO` : ''}</div>
-              ${!check.ok ? `<div class="ref-city-mgmt-card__reason">${check.reason ?? ''}</div>` : ''}
+              <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
             </div>
-            <span class="ref-city-locked-cost">${fmtMoney(c.unlockCost)}</span>
           </div>
-          <button class="ref-city-mgmt-btn${check.ok ? ' ref-city-mgmt-btn--unlock' : ' ref-city-mgmt-btn--off'}"
-            type="button" data-action="unlock_city:${c.id}" ${check.ok ? '' : `disabled title="${check.reason ?? ''}"`}>
-            ${fmt('ref_empire_city_unlock_button_fmt', { cost: fmtMoney(c.unlockCost) })}
-          </button>
-        </div>`
-    }).join('')
-    wrap.appendChild(mgmtList)
+          <div class="ref-emp-nextcity__reqs">${this.cityReqs(c, s)}</div>
+          ${this.unlockBtn(c, s)}
+        </div>`).join('')
+      wrap.appendChild(this.section('others', i18n.t('ref_empire_city_other_title'), `${others.length}`, `<div class="ref-city-mgmt-list">${body}</div>`, false))
+    }
 
-    // ── Bölgesel Bonuslar ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_regional_bonuses_title'), i18n.t('ref_empire_regional_bonuses_subtitle')))
-    const bonusTable = document.createElement('div')
-    bonusTable.className = 'ref-city-bonus-table'
-    bonusTable.innerHTML = REGIONAL_BONUSES.map(b => {
+    // ── Bölgesel bonuslar ──
+    const regional = REGIONAL_BONUSES.map(b => {
       const cityDef = EXPANSION_CITIES.find(c => c.id === b.id)
       const isOwned = unlocked.includes(b.id as CityId)
       return `
@@ -571,13 +941,10 @@ export class RefEmpirePage implements RefPage {
           <span class="ref-city-bonus-row__val">${i18n.t(b.bonusKey)}</span>
         </div>`
     }).join('')
-    wrap.appendChild(bonusTable)
+    wrap.appendChild(this.section('regional', i18n.t('ref_empire_regional_bonuses_title'), `${REGIONAL_BONUSES.length}`, `<div class="ref-city-bonus-table">${regional}</div>`, false))
 
     // ── Torpil Ağı ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_torpil_section_title'), i18n.t('ref_empire_torpil_section_subtitle')))
-    const torpilList = document.createElement('div')
-    torpilList.className = 'ref-torpil-panel'
-    torpilList.innerHTML = TORPIL_CONTACTS.map(def => {
+    const torpil = TORPIL_CONTACTS.map(def => {
       const st = s.torpil.find(t => t.id === def.id)
       const active = !!st?.active
       const giftDue = !!st?.giftDue
@@ -585,7 +952,7 @@ export class RefEmpirePage implements RefPage {
       if (!active) {
         right = s.money >= def.hireCost
           ? `<button class="ref-world-btn" type="button" data-action="torpil_hire:${def.id}">${fmt('ref_empire_torpil_meet_fmt', { cost: fmtMoney(def.hireCost) })}</button>`
-          : `<span class="ref-world-city-row__reason">${fmtMoney(def.hireCost)}</span>`
+          : `<span class="ref-world-city-row__reason">🔒 ${fmtMoney(def.hireCost)}</span>`
       } else if (giftDue) {
         right = `<button class="ref-world-btn warn" type="button" data-action="torpil_gift:${def.id}">${fmt('ref_empire_torpil_gift_fmt', { cost: fmtMoney(def.giftCost) })}</button>`
       } else {
@@ -601,51 +968,143 @@ export class RefEmpirePage implements RefPage {
           ${right}
         </div>`
     }).join('')
-    wrap.appendChild(torpilList)
+    const activeTorpil = s.torpil.filter(t => t.active).length
+    wrap.appendChild(this.section('torpil', i18n.t('ref_empire_torpil_section_title'), `${activeTorpil}/${TORPIL_CONTACTS.length}`, `<div class="ref-torpil-panel">${torpil}</div>`, false))
 
     // ── Rüşvet & Koruma ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_bribe_section_title'), i18n.t('ref_empire_bribe_section_subtitle')))
     const heat = Math.round(s.illegalHeat * 100)
     const bribeCooldown = s.undergroundCooldownRemaining('bribe') > 0
     const lawyerCooldown = s.undergroundCooldownRemaining('lawyer') > 0
     const bribeCost = Math.floor(s.money * 0.05)
-    const rushvet = document.createElement('div')
-    rushvet.className = 'ref-rushvet-panel'
-    rushvet.innerHTML = `
-      <div class="ref-dark-card__row"><span>${i18n.t('ref_empire_police_heat_label')}</span><span>${heat}%</span></div>
-      <div class="ref-perf-track"><div class="ref-perf-fill ${heat < 30 ? 'high' : heat < 60 ? 'medium' : 'low'}" style="width:${heat}%"></div></div>
-      <div class="ref-rushvet-actions">
-        <button class="ref-world-btn danger" type="button" data-action="bribe" ${bribeCooldown || bribeCost <= 0 ? 'disabled' : ''}>
-          ${fmt('ref_empire_bribe_button_fmt', { cost: bribeCost > 0 ? fmtMoney(bribeCost) : '—' })}${bribeCooldown ? ` (${i18n.t('ref_empire_action_cooldown_label')})` : ''}
-        </button>
-        <button class="ref-world-btn" type="button" data-action="lawyer" ${lawyerCooldown ? 'disabled' : ''}>
-          ${fmt('ref_empire_lawyer_button_fmt', { cost: fmtMoney(Math.round(s.incomePerDay() * 0.5)) })}${lawyerCooldown ? ` (${i18n.t('ref_empire_action_cooldown_label')})` : ''}
-        </button>
-      </div>
-      <div class="ref-rushvet-note">${i18n.t('ref_empire_bribe_note')}</div>
-    `
-    wrap.appendChild(rushvet)
+    const rushvet = `
+      <div class="ref-rushvet-panel">
+        <div class="ref-dark-card__row"><span>${i18n.t('ref_empire_police_heat_label')}</span><span>${heat}%</span></div>
+        <div class="ref-perf-track"><div class="ref-perf-fill ${heat < 30 ? 'high' : heat < 60 ? 'medium' : 'low'}" style="width:${heat}%"></div></div>
+        <div class="ref-rushvet-actions">
+          <button class="ref-world-btn danger" type="button" data-action="bribe" ${bribeCooldown || bribeCost <= 0 ? 'disabled' : ''}>
+            ${fmt('ref_empire_bribe_button_fmt', { cost: bribeCost > 0 ? fmtMoney(bribeCost) : '—' })}${bribeCooldown ? ` (${i18n.t('ref_empire_action_cooldown_label')})` : ''}
+          </button>
+          <button class="ref-world-btn" type="button" data-action="lawyer" ${lawyerCooldown ? 'disabled' : ''}>
+            ${fmt('ref_empire_lawyer_button_fmt', { cost: fmtMoney(Math.round(s.incomePerDay() * 0.5)) })}${lawyerCooldown ? ` (${i18n.t('ref_empire_action_cooldown_label')})` : ''}
+          </button>
+        </div>
+        <div class="ref-rushvet-note">${i18n.t('ref_empire_bribe_note')}</div>
+      </div>`
+    wrap.appendChild(this.section('bribe', i18n.t('ref_empire_bribe_section_title'), `${heat}%`, rushvet, false))
   }
 
   /* ── ⚔️ RAKİPLER ──────────────────────────────────────────────────── */
+
+  private lobbyCost(s: GameState): number {
+    return Math.max(5000, s.incomePerDay() * (hasMechanic(s.victoryMechanics, 'global_lobby') ? 0.14 : 0.2))
+  }
+
+  private coopCost(s: GameState): number {
+    return Math.max(3000, s.incomePerDay() * 0.1)
+  }
+
+  private missing(s: GameState, cost: number): string {
+    return fmt('ref_empire_missing_fmt', { amount: fmtMoney(Math.ceil(cost - s.money)) })
+  }
+
+  private eventHtml(s: GameState, ev: RivalEvent): string {
+    const red = guvenlikRivalReduction(s.departments['guvenlik'] ?? 0)
+    const dmg: string[] = []
+    if (ev.reputationDamage > 0) dmg.push(`${i18n.t('ref_empire_city_kpi_reputation')} −${Math.round(ev.reputationDamage * (1 - red) * 10) / 10}`)
+    if (ev.moneyDamage > 0) dmg.push(`${i18n.t('ref_empire_city_req_cost')} −${fmtMoney(Math.floor(ev.moneyDamage * (1 - red)))}`)
+    const responses = ev.responses.map(r => {
+      const can = r.cost <= 0 || s.money >= r.cost
+      const bits: string[] = []
+      bits.push(r.cost > 0 ? fmt('ref_empire_ev_cost_fmt', { cost: fmtMoney(r.cost) }) : i18n.t('ref_empire_ev_free'))
+      if (r.reputationDelta !== 0) bits.push(`${i18n.t('ref_empire_city_kpi_reputation')} ${r.reputationDelta > 0 ? '+' : '−'}${Math.abs(r.reputationDelta)}`)
+      if (r.id === 'buy_out') bits.push(i18n.t('ref_empire_ev_resp_buy_out'))
+      else if (r.id === 'alliance') bits.push(i18n.t('ref_empire_ev_resp_alliance'))
+      else if (r.id === 'price_war' || r.id === 'legal') bits.push(i18n.t('ref_empire_ev_resp_hit'))
+      return `
+        <div class="ref-emp-resp${can ? '' : ' off'}">
+          <button class="ref-world-btn" type="button" data-action="rival_event:${ev.id}@${r.id}" ${can ? '' : 'disabled'}>${r.emoji} ${r.label}</button>
+          <div class="ref-emp-resp__txt">${bits.join(' · ')}${can ? '' : `<br><b>${this.missing(s, r.cost)}</b>`}</div>
+        </div>`
+    }).join('')
+    return `
+      <div class="ref-rival-offer-banner attack">
+        <div class="ref-rival-offer-banner__head">⚔️ ${ev.headline}</div>
+        <div class="ref-emp-cd" data-exp-day="${ev.expiresAtDay}"></div>
+        <div class="ref-rival-offer-banner__msg">${ev.description}</div>
+        ${dmg.length ? `<div class="ref-emp-damage">${i18n.t('ref_empire_ev_damage_title')}: ${dmg.join(' · ')}</div>` : ''}
+        <div class="ref-emp-resps">${responses}</div>
+      </div>`
+  }
+
+  private rivalCard(s: GameState, rival: RivalFamilyState, playerNW: number, lobby: number, coop: number, count: number): string {
+    const def = RIVAL_FAMILY_DEFS.find(d => d.id === rival.id)
+    const att = rival.attitude
+    const attPct = Math.max(0, Math.min(100, Math.round((att + 100) / 2)))
+    const ahead = rival.netWorth > playerNW
+    const gone = rival.relation === 'merged' || rival.relation === 'bankrupt'
+    const hostile = !gone && att < 0
+    const open = this.rivalOpen.get(rival.id) ?? (!gone && (hostile || count <= 2))
+    const globalLobby = hasMechanic(s.victoryMechanics, 'global_lobby')
+
+    const head = `
+      <button type="button" class="ref-rival-card__head" data-rival-toggle="${rival.id}" aria-expanded="${open}">
+        <span class="ref-rival-card__emoji">${rival.emoji}</span>
+        <div class="ref-rival-card__info">
+          <div class="ref-rival-card__name">${def ? rivalFamilyName(def) : rival.name}</div>
+          <div class="ref-rival-card__meta">${gone ? (rival.relation === 'merged' ? i18n.t('rival_card_acquired') : i18n.t('rival_card_bankrupt')) : `${attitudeLabel(att)} · ${hostile ? i18n.t('ref_empire_rel_attack_risk') : i18n.t('ref_empire_rel_no_attack')}`}</div>
+        </div>
+        <div class="ref-rival-card__worth ${ahead && !gone ? 'ahead' : ''}">
+          ${fmtMoney(Math.round(rival.netWorth))}
+          <small>${gone ? '' : ahead ? i18n.t('rival_ahead') : i18n.t('rival_behind')}</small>
+        </div>
+      </button>`
+
+    let body = ''
+    if (rival.relation === 'bankrupt') {
+      const acquireCost = s.bankruptRivalAcquireCost(rival.id)
+      const can = s.canAcquireBankruptRival(rival.id)
+      body = `<div class="ref-emp-act">
+        <button class="ref-world-btn sm acquire" type="button" data-action="rival_acquire:${rival.id}" ${can ? '' : 'disabled'}>${can ? fmt('rival_action_acquire', { cost: fmtMoney(acquireCost) }) : fmt('rival_action_no_funds', { cost: fmtMoney(acquireCost) })}</button>
+        <div class="ref-emp-act__txt">${can ? '' : this.missing(s, acquireCost)}</div></div>`
+    } else if (!gone) {
+      const lobbySim = { ...rival }; lobbyAgainstRival(lobbySim, lobby, globalLobby)
+      const coopSim = { ...rival }; cooperateWithRival(coopSim)
+      const mergeCost = mergeRivalCost(rival)
+      const act = (action: string, cls: string, label: string, cost: number, desc: string) => {
+        const can = s.money >= cost
+        return `<div class="ref-emp-act${can ? '' : ' off'}">
+          <button class="ref-world-btn sm ${cls}" type="button" data-action="${action}:${rival.id}" ${can ? '' : 'disabled'}>${label}</button>
+          <div class="ref-emp-act__txt">${desc}${can ? '' : `<br><b>${this.missing(s, cost)}</b>`}</div></div>`
+      }
+      body = `
+        <div class="ref-rival-relation">
+          <span class="ref-rival-relation__lbl">${attitudeLabel(att)}</span>
+          <div class="ref-perf-track sm"><div class="ref-perf-fill ${att >= 20 ? 'high' : att >= -20 ? 'medium' : 'low'}" style="width:${attPct}%"></div></div>
+        </div>
+        <div class="ref-emp-meta">${def ? `${rivalStageLabel(def)} · ${rivalPersonalityLabel(def)}` : ''}</div>
+        ${act('rival_lobby', 'danger', fmt('rival_action_lobby', { cost: fmtMoney(Math.round(lobby)) }), lobby,
+          fmt('ref_empire_act_lobby_fmt', { from: fmtMoney(Math.round(rival.netWorth)), to: fmtMoney(Math.round(lobbySim.netWorth)), att: attitudeLabel(lobbySim.attitude) }))}
+        ${act('rival_coop', '', fmt('rival_action_cooperate', { cost: fmtMoney(Math.round(coop)) }), coop,
+          fmt('ref_empire_act_coop_fmt', { att: attitudeLabel(coopSim.attitude) }) + (coopSim.relation === 'allied' && rival.relation !== 'allied' ? ` ${i18n.t('ref_empire_act_coop_ally')}` : ''))}
+        ${act('rival_merge', 'gold', fmt('rival_action_buy', { cost: fmtMoney(mergeCost) }), mergeCost, i18n.t('ref_empire_act_buy_desc'))}`
+    }
+    return `<div class="ref-rival-card ${gone ? 'gone' : ''} ${rival.relation}${open ? ' open' : ''}">${head}<div class="ref-rival-card__body">${body}</div></div>`
+  }
 
   private buildRivals(): void {
     const wrap = this.tabs.section('rivals')
     wrap.innerHTML = ''
     const s = this.state
+    if (!s) { wrap.appendChild(demoBanner(i18n.t('ref_empire_demo_rivals_panel'))); return }
 
-    if (!s) {
-      wrap.appendChild(demoBanner(i18n.t('ref_empire_demo_rivals_panel')))
-      return
-    }
-
-    // ── Bekleyen ittifak teklifi ──
+    // ── Bekleyen ittifak teklifi (üstte, sayaçla) ──
     if (s.pendingRivalOffer) {
       const offer = s.pendingRivalOffer
       const banner = document.createElement('div')
       banner.className = 'ref-rival-offer-banner'
       banner.innerHTML = `
         <div class="ref-rival-offer-banner__head">🤝 ${offer.rivalName} — ${i18n.t('rival_offer_title')}</div>
+        <div class="ref-emp-cd" data-exp-at="${offer.expiresAt}" data-fmt="offer"></div>
         <div class="ref-rival-offer-banner__msg">${offer.message}</div>
         <div class="ref-rival-offer-banner__actions">
           <button class="ref-world-btn" type="button" data-action="offer_accept">${i18n.t('rival_offer_accept')}</button>
@@ -654,177 +1113,57 @@ export class RefEmpirePage implements RefPage {
       wrap.appendChild(banner)
     }
 
-    // ── Aktif rakip olayları (saldırılar) ──
+    // ── Bekleyen rakip olayları ──
     for (const ev of s.activeRivalEvents) {
-      const evCard = document.createElement('div')
-      evCard.className = 'ref-rival-offer-banner attack'
-      evCard.innerHTML = `
-        <div class="ref-rival-offer-banner__head">⚔️ ${ev.headline}</div>
-        <div class="ref-rival-offer-banner__msg">${ev.description}</div>
-        <div class="ref-rival-offer-banner__actions">
-          ${ev.responses.map(r => `
-            <button class="ref-world-btn" type="button" data-action="rival_event:${ev.id}@${r.id}">
-              ${r.emoji} ${r.label}${r.cost > 0 ? ' · ' + fmtMoney(r.cost) : ''}
-            </button>`).join('')}
-        </div>`
-      wrap.appendChild(evCard)
+      const holder = document.createElement('div')
+      holder.innerHTML = this.eventHtml(s, ev)
+      wrap.appendChild(holder.firstElementChild!)
     }
 
-    // ── Rakip kartları ──
+    // ── Rakip aileler ──
     const activeRivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned))
     wrap.appendChild(sectionTitle(i18n.t('ref_empire_rival_families'), `${activeRivals.length} ${i18n.t('ref_empire_rival_active_suffix')}`))
-    const list = document.createElement('div')
-    list.className = 'ref-rival-list'
-
-    const playerNW = s.financeNetWorth()
-    for (const rival of activeRivals) {
-      const def = RIVAL_FAMILY_DEFS.find(d => d.id === rival.id)
-      const att = rival.attitude
-      const attPct = Math.max(0, Math.min(100, Math.round((att + 100) / 2)))
-      const ahead = rival.netWorth > playerNW
-      const gone = rival.relation === 'merged' || rival.relation === 'bankrupt'
-
-      const card = document.createElement('div')
-      card.className = `ref-rival-card ${gone ? 'gone' : ''} ${rival.relation}`
-      card.innerHTML = `
-        <div class="ref-rival-card__head">
-          <span class="ref-rival-card__emoji">${rival.emoji}</span>
-          <div class="ref-rival-card__info">
-            <div class="ref-rival-card__name">${def ? rivalFamilyName(def) : rival.name}</div>
-            <div class="ref-rival-card__meta">${def ? rivalStageLabel(def) : ''} · ${def ? rivalPersonalityLabel(def) : ''}</div>
-          </div>
-          <div class="ref-rival-card__worth ${ahead ? 'ahead' : ''}">
-            ${fmtMoney(Math.round(rival.netWorth))}
-            <small>${gone ? (rival.relation === 'merged' ? i18n.t('rival_card_acquired') : i18n.t('rival_card_bankrupt')) : ahead ? i18n.t('rival_ahead') : i18n.t('rival_behind')}</small>
-          </div>
-        </div>
-        ${gone
-          ? rival.relation === 'bankrupt'
-            ? (() => {
-                const acquireCost = s.bankruptRivalAcquireCost(rival.id)
-                const canAcquire = s.canAcquireBankruptRival(rival.id)
-                return `<div class="ref-rival-card__actions">
-                  <button class="ref-world-btn sm acquire" type="button" data-action="rival_acquire:${rival.id}" ${canAcquire ? '' : `disabled title="${i18n.t('ref_empire_insufficient_funds')}"`}>
-                    ${canAcquire
-                      ? fmt('rival_action_acquire', { cost: fmtMoney(acquireCost) })
-                      : fmt('rival_action_no_funds', { cost: fmtMoney(acquireCost) })}
-                  </button>
-                </div>`
-              })()
-            : ''
-          : `
-          <div class="ref-rival-relation">
-            <span class="ref-rival-relation__lbl">${attitudeLabel(att)}</span>
-            <div class="ref-perf-track sm"><div class="ref-perf-fill ${att >= 20 ? 'high' : att >= -20 ? 'medium' : 'low'}" style="width:${attPct}%"></div></div>
-          </div>
-          <div class="ref-rival-card__actions">
-            <button class="ref-world-btn sm danger" type="button" data-action="rival_lobby:${rival.id}">${fmt('rival_action_lobby', { cost: fmtMoney(Math.round(Math.max(5000, s.incomePerDay() * 0.2))) })}</button>
-            <button class="ref-world-btn sm" type="button" data-action="rival_coop:${rival.id}">${fmt('rival_action_cooperate', { cost: fmtMoney(Math.round(Math.max(3000, s.incomePerDay() * 0.1))) })}</button>
-            <button class="ref-world-btn sm gold" type="button" data-action="rival_merge:${rival.id}" ${s.money >= mergeRivalCost(rival) ? '' : `disabled title="${i18n.t('ref_empire_insufficient_funds')}"`}>${fmt('rival_action_buy', { cost: fmtMoney(mergeRivalCost(rival)) })}</button>
-          </div>`}
-      `
-      list.appendChild(card)
-    }
-    wrap.appendChild(list)
+    const nextDef = nextLockedRivalDef(s.totalEarned)
 
     if (activeRivals.length === 0) {
       const empty = document.createElement('div')
       empty.className = 'ref-empire-empty-state'
       empty.innerHTML = `
         <div class="ref-empire-empty-state__ico">⚔️</div>
-        <div class="ref-empire-empty-state__title">${i18n.t('rival_empty_title')}</div>
-        <div class="ref-empire-empty-state__desc">${i18n.t('rival_empty_desc')}</div>`
+        <div class="ref-empire-empty-state__title">${i18n.t('ref_empire_rivals_locked_title')}</div>
+        <div class="ref-empire-empty-state__desc">${i18n.t('ref_empire_rivals_locked_desc')}</div>
+        ${nextDef ? `<div class="ref-emp-req ref-emp-req--stack"><span class="ref-emp-req__lbl">${rivalFamilyName(nextDef)} · ${fmt('ref_empire_rivals_progress_lbl', { goal: fmtMoney(nextDef.minPlayerEarned) })}</span>${this.progHtml('e', nextDef.minPlayerEarned)}</div>` : ''}`
       wrap.appendChild(empty)
+      return
     }
 
+    const list = document.createElement('div')
+    list.className = 'ref-rival-list'
+    const playerNW = s.financeNetWorth()
+    const lobby = this.lobbyCost(s)
+    const coop = this.coopCost(s)
+    const sorted = [...activeRivals].sort((a, b) => {
+      const ga = a.relation === 'merged' ? 2 : a.relation === 'bankrupt' ? 1 : 0
+      const gb = b.relation === 'merged' ? 2 : b.relation === 'bankrupt' ? 1 : 0
+      return ga - gb || a.attitude - b.attitude
+    })
+    list.innerHTML = sorted.map(r => this.rivalCard(s, r, playerNW, lobby, coop, activeRivals.length)).join('')
+    wrap.appendChild(list)
+
     // ── Kilitli sonraki rakip ──
-    const nextDef = nextLockedRivalDef(s.totalEarned)
     if (nextDef) {
       const lockedCard = document.createElement('div')
       lockedCard.className = 'ref-rival-card locked-next'
       lockedCard.innerHTML = `
-        <div class="ref-rival-card__head">
+        <div class="ref-rival-card__head ref-rival-card__head--static">
           <span class="ref-rival-card__emoji">🔒</span>
           <div class="ref-rival-card__info">
             <div class="ref-rival-card__name">${rivalFamilyName(nextDef)}</div>
             <div class="ref-rival-card__meta">${fmt('rival_locked_unlock_hint', { cost: fmtMoney(nextDef.minPlayerEarned) })}</div>
           </div>
-        </div>`
+        </div>
+        <div class="ref-rival-card__body" style="display:block">${this.progHtml('e', nextDef.minPlayerEarned)}</div>`
       wrap.appendChild(lockedCard)
     }
-  }
-
-  /* ── Ar-Ge yardımcıları ─────────────────────────────────────────────── */
-
-  private buildRndBranchLabel(branch: ResearchNode['branch']): string {
-    if (branch === 'operasyon') return i18n.t('ref_empire_rnd_branch_operasyon')
-    if (branch === 'finans') return i18n.t('ref_empire_rnd_branch_finans')
-    return i18n.t('ref_empire_rnd_branch_empire')
-  }
-
-  private buildResearchRow(node: ResearchNode, s?: GameState): HTMLElement {
-    const level    = s ? (s.research[node.id] ?? 0) : 0
-    const maxed    = level >= node.maxLevel
-    const unlocked = s ? researchIsUnlocked(node.id, s.research) : true
-    // Haftalık "araştırma indirimi" buyResearch içinde uygulanıyordu ama satır
-    // indirimsiz fiyatı yazıyordu → gösterilen tutar gerçekte ödenenden farklıydı.
-    const cost     = s ? s.researchCostWithWeekly(researchCost(node, level)) : researchCost(node, level)
-    const prereq   = researchPrereqName(node.id)
-    const curr     = node.currency === 'prestige' ? 'Prestij' : '₺'
-    const isPrestige = node.currency === 'prestige'
-    const affordable = s ? (isPrestige ? s.prestigePoints >= cost : s.money >= cost) : false
-    const canBuy   = !!s && !maxed && unlocked && affordable
-
-    const row = document.createElement('div')
-    row.className = 'ref-rnd-row' + (maxed ? ' maxed' : !unlocked ? ' locked' : level > 0 ? ' active' : '') + (canBuy ? ' can-buy' : '')
-    const statusRight = maxed
-      ? `<span class="ref-rnd-status max">${i18n.t('ref_empire_research_status_max')}</span>`
-      : !unlocked
-        ? `<span class="ref-rnd-status lock">🔒 ${prereq ?? '?'}</span>`
-        // Eskiden burada yalnız fiyat YAZIYORDU: satır tıklanabilir değildi,
-        // buton da yoktu. Ar-Ge ağacı fiyat gösteren tamamen dekoratif bir
-        // listeydi — oyuncu basıyor, hiçbir şey olmuyordu.
-        : `<button type="button" class="ref-dept-upgrade-btn${canBuy ? '' : ' ref-dept-upgrade-btn--off'}"
-             data-buy-research="${node.id}" ${canBuy ? '' : `disabled title="${i18n.t('ref_empire_insufficient_funds')}"`}>${isPrestige ? cost + ' ⭐' : fmtMoney(cost)}</button>`
-
-    row.innerHTML = `
-      <div class="ref-rnd-row__main">
-        <div class="ref-rnd-row__head">
-          <span class="ref-rnd-row__name">${researchNodeName(node)}</span>
-          <span class="ref-rnd-branch">${this.buildRndBranchLabel(node.branch)}</span>
-        </div>
-        <div class="ref-rnd-row__desc">${researchNodeDesc(node)}</div>
-        <div class="ref-rnd-levels">
-          ${Array.from({ length: node.maxLevel }, (_, i) =>
-            `<span class="ref-rnd-pip ${i < level ? 'on' : ''}"></span>`).join('')}
-          <span class="ref-rnd-lvl-txt">${fmt('ref_empire_research_level_fmt', { level: String(level), max: String(node.maxLevel) })}</span>
-        </div>
-      </div>
-      <div class="ref-rnd-row__right" title="${curr}">${statusRight}</div>`
-    return row
-  }
-
-  private buildUpgradeRow(upg: UpgradeDef, s?: GameState): HTMLElement {
-    const owned  = s ? s.purchasedUpgrades.has(upg.id) : false
-    const cost   = s ? s.upgradeCostFor(upg) : upg.cost
-    const afford = s ? s.money >= cost : false
-
-    const row = document.createElement('div')
-    row.className = 'ref-rnd-row upg' + (owned ? ' maxed' : afford ? ' active can-buy' : '')
-    const right = owned
-      ? `<span class="ref-rnd-status max">${i18n.t('ref_empire_upgrade_owned')}</span>`
-      // Ar-Ge ile aynı sorun: yükseltmeler de yalnızca fiyat gösteren ölü
-      // satırlardı, satın alma yolu yoktu.
-      : `<button type="button" class="ref-dept-upgrade-btn${afford ? '' : ' ref-dept-upgrade-btn--off'}"
-           data-buy-upgrade="${upg.id}" ${afford ? '' : `disabled title="${i18n.t('ref_empire_insufficient_funds')}"`}>${fmtMoney(cost)}</button>`
-    row.innerHTML = `
-      <div class="ref-rnd-row__main">
-        <div class="ref-rnd-row__head">
-          <span class="ref-rnd-row__name">${upgradeName(upg)}</span>
-        </div>
-        <div class="ref-rnd-row__desc">${upgradeDesc(upg)}</div>
-      </div>
-      <div class="ref-rnd-row__right">${right}</div>`
-    return row
   }
 }
