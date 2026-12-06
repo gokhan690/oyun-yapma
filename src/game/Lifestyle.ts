@@ -280,13 +280,29 @@ export const PETS: PetDef[] = [
   },
 ]
 
+/**
+ * Wellbeing maliyetlerinin TEK KAYNAĞI. Maliyet oyuncunun ekonomisiyle ölçeklenir:
+ * `min(sabitTavan, taban + çarpan × günlükGelir)`. UI `act.cost` okur, motor
+ * `buyWellbeing` aynı getter'ı harcar — ikisi hiçbir zaman ayrışmaz. GameState,
+ * kurulurken günlük gelir sağlayıcısını kaydeder.
+ */
+let wellbeingIncomeProvider: () => number = () => 0
+export function setWellbeingIncomeProvider(fn: () => number): void {
+  wellbeingIncomeProvider = fn
+}
+export function scaledWellbeingCost(cap: number, floor: number, incomeMult: number): number {
+  const income = Math.max(0, wellbeingIncomeProvider())
+  const raw = floor + incomeMult * income
+  return Math.max(1, Math.min(cap, Math.round(raw / 10) * 10))
+}
+
 export const WELLBEING_ACTIVITIES: WellbeingActivityDef[] = [
   {
     id: 'terapi',
     name: 'Psikoloji Terapisi',
     emoji: '🛋️',
     description: 'Aylık düzenli seans. Stres birikimini engeller.',
-    cost: 25_000,
+    get cost() { return scaledWellbeingCost(25_000, 375, 3) },
     stressReduction: 30,
     durationDays: 30,
     incomePenaltyDays: 0,
@@ -296,7 +312,7 @@ export const WELLBEING_ACTIVITIES: WellbeingActivityDef[] = [
     name: 'Meditasyon Kursu',
     emoji: '🧘',
     description: 'Tek seferlik kurs. Stres toleransını artırır.',
-    cost: 12_000,
+    get cost() { return scaledWellbeingCost(12_000, 180, 1.2) },
     stressReduction: 20,
     durationDays: 7,
     incomePenaltyDays: 0,
@@ -306,7 +322,7 @@ export const WELLBEING_ACTIVITIES: WellbeingActivityDef[] = [
     name: 'Kısa Tatil (3 Gün)',
     emoji: '🏖️',
     description: 'Antalya, Bodrum. Stres eriyip gider ama 3 gün işletmeler yavaş.',
-    cost: 50_000,
+    get cost() { return scaledWellbeingCost(50_000, 750, 6) },
     stressReduction: 45,
     durationDays: 3,
     incomePenaltyDays: 3,
@@ -316,7 +332,7 @@ export const WELLBEING_ACTIVITIES: WellbeingActivityDef[] = [
     name: 'Lüks Yurt Dışı Tatil',
     emoji: '🌍',
     description: 'Maldivler, Paris, Dubai. Stres sıfırlanır. 7 gün tam huzur.',
-    cost: 200_000,
+    get cost() { return scaledWellbeingCost(200_000, 3000, 20) },
     stressReduction: 100,
     durationDays: 7,
     incomePenaltyDays: 7,

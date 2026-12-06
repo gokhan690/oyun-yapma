@@ -111,6 +111,7 @@ export function applyProfileToState(profile: CharacterProfile, state: GameState)
   state.characterIncomeDailyBonus = job.incomeDailyBonus
   state.health.health = life.startHealth
   state.lifestyle.stress = life.startStress
+  state.career.stress = life.startStress // tek sayı: Kariyer ve Yaşam sayfaları aynı değeri gösterir
 
   // Kimlik kuruldu. tutorial/pause/tick akışı main.ts'e bırakılır (integration
   // startTutorial + master isTicking guard) — burada tutorialDone'a dokunma.

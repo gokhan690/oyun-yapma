@@ -104,7 +104,7 @@ import {
 } from './PrestigeTree'
 import { localDayKey, yesterdayLocalKey, calendarWeekKey } from './dateUtils'
 import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
-import { createCareerState, applyCareerAction, applyDailyWage, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
+import { createCareerState, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL } from './FirmLevels'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
 import { createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
@@ -360,6 +360,7 @@ import {
   VEHICLES,
   PETS,
   WELLBEING_ACTIVITIES,
+  setWellbeingIncomeProvider,
   randomPetName,
   petLifespanDays,
   expirePets,
@@ -1077,6 +1078,7 @@ export class GameState {
   private ownerFlags: OwnerFlags = {}
 
   constructor() {
+    setWellbeingIncomeProvider(() => this.wellbeingEconomyIncome())
     for (const p of PRODUCERS) this.producers[p.id] = 0
     for (const r of RESEARCH_NODES) this.research[r.id] = 0
     for (const p of PRODUCERS) this.managers[p.id] = false
@@ -1216,6 +1218,13 @@ export class GameState {
           // Maaş günde yalnız bir kez (applyDailyWage lastWageDay ile korur);
           // çok günlü yakalamada bile maaş tekrar tekrar ödenmez.
           const wage = applyDailyWage(this.career, currentPassiveGameDay)
+          this.setStress(this.career.stress)
+          // Doğal toparlanma: işi olmayan/girişimci oyuncu dahil her gün (çok günlü
+          // yakalamada gün başına, en çok 60 gün).
+          for (let d = 0; d < Math.min(passiveDays, 60); d++) {
+            applyDailyStressRecovery(this.career)
+            this.setStress(this.career.stress)
+          }
           if (wage > 0) {
             this.creditMoney(wage, { source: 'career_salary', countsAsEarned: true })
             this.emit({ type: 'career_wage', amount: wage })
@@ -2382,6 +2391,20 @@ export class GameState {
 
   dynastyCostMult(): number {
     return traitCostMult(activeDynastyTrait(this.dynasty)) * (1 - empirePoliticsCostDiscount(this.empire.politics))
+  }
+
+  /**
+   * Stres/wellbeing fiyatlarının dayandığı "ekonomi ölçüsü": pasif gelir + işin
+   * günlük kazancı (maaş + aksiyonlar ≈ 1.5× maaş). Salt-okunur.
+   */
+  wellbeingEconomyIncome(): number {
+    const wage = this.career.isEntrepreneur ? 0 : dailyCareerWage(this.career)
+    return this.incomePerDay() + wage * 1.5
+  }
+
+  /** Bir wellbeing aktivitesinin güncel fiyatı (UI `act.cost` ile aynı sayı). */
+  wellbeingCost(id: WellbeingActivityId): number {
+    return WELLBEING_ACTIVITIES.find((a) => a.id === id)?.cost ?? 0
   }
 
   incomePerDay(): number {
@@ -4863,7 +4886,7 @@ export class GameState {
     const activeBiz = Object.values(this.producers).filter((c) => c > 0).length
     const delta = dailyStressDelta(ls, activeBiz, this.illegalHeat, day)
     const roomStressReduction = homeRoomDailyStressReduction(ls)
-    ls.stress = Math.max(0, Math.min(100, ls.stress + delta - roomStressReduction))
+    this.addStress(delta - roomStressReduction)
     if (ls.stress >= 80) {
       ls.burnoutDays += 1
     } else {
@@ -5110,7 +5133,7 @@ export class GameState {
     // Daily stress reduction from school friend
     const stressDelta = friendshipStressDaily(this.friendships)
     if (stressDelta !== 0) {
-      this.lifestyle.stress = Math.max(0, Math.min(100, this.lifestyle.stress + stressDelta))
+      this.addStress(stressDelta)
     }
   }
 
@@ -5299,7 +5322,7 @@ export class GameState {
       const stressDelta = choice.stressDelta > 0
         ? choice.stressDelta * skillEventStressMult(this.playerSkills)
         : choice.stressDelta
-      this.lifestyle.stress = Math.max(0, Math.min(100, this.lifestyle.stress + stressDelta))
+      this.addStress(stressDelta)
     }
     if (choice.healthDelta) {
       this.health.health = Math.max(0, Math.min(100, this.health.health + choice.healthDelta))
@@ -5383,7 +5406,7 @@ export class GameState {
       this.money -= result.cost
       this.emit({ type: 'money_changed' })
     }
-    this.lifestyle.stress = Math.min(100, this.lifestyle.stress + result.stressDelta)
+    this.addStress(result.stressDelta)
     this.emit({ type: 'fame_action', careerName: this.fameState.careerType ?? '', fameDelta: this.fameState.fameLevel - prevLevel, newLevel: Math.floor(this.fameState.fameLevel) })
     return true
   }
@@ -5463,7 +5486,7 @@ export class GameState {
     switch (action) {
       case 'exercise':
         this.health.health = Math.min(100, this.health.health + 5)
-        this.relieveStress(5)
+        this.relieveStress(1)
         this.health.exerciseDaysActive = Math.max(this.health.exerciseDaysActive, 2)
         break
       case 'read':
@@ -5479,10 +5502,10 @@ export class GameState {
         for (const c of this.dynasty.children) {
           c.happiness = Math.min(100, (c.happiness ?? 60) + 10)
         }
-        this.relieveStress(3)
+        this.relieveStress(1)
         break
       case 'meditate':
-        this.relieveStress(10)
+        this.relieveStress(2)
         break
     }
     this.emit({ type: 'money_changed' })
@@ -5760,8 +5783,9 @@ export class GameState {
     this.ensureDailyPlan()
     const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
     if (!act) return false
-    if (!this.canAfford(act.cost)) return false
-    this.money -= act.cost
+    const cost = act.cost // getter: ekonomiyle ölçeklenir; tek okuma → tutarlı
+    if (!this.canAfford(cost)) return false
+    this.money -= cost
     this.emit({ type: 'money_changed' })
     this.relieveStress(act.stressReduction)
     const currentDay = gameDay(this.gameTimeMs)
@@ -5807,8 +5831,29 @@ export class GameState {
    */
   private relieveStress(amount: number): void {
     if (!(amount > 0)) return
-    this.lifestyle.stress = Math.max(0, this.lifestyle.stress - amount)
-    this.career.stress = Math.max(0, this.career.stress - amount)
+    this.addStress(-amount)
+  }
+
+  /**
+   * TEK YAZMA NOKTASI — stres. `career.stress` ve `lifestyle.stress` kayıt
+   * formatında iki alan olarak kalır ama her yazma buradan geçer; böylece
+   * Kariyer ve Yaşam sayfaları her zaman aynı sayıyı gösterir.
+   */
+  private setStress(value: number): void {
+    const v = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0
+    this.lifestyle.stress = v
+    this.career.stress = v
+  }
+
+  private addStress(delta: number): void {
+    this.setStress(this.lifestyle.stress + delta)
+  }
+
+  /** Yükleme: iki alan ayrışmışsa (eski kayıt) düşük olanı al — 100'e kilitli eski kayıt cezalandırılmaz. */
+  private reconcileStress(): void {
+    const a = Number.isFinite(this.career.stress) ? this.career.stress : 0
+    const b = Number.isFinite(this.lifestyle.stress) ? this.lifestyle.stress : 0
+    this.setStress(Math.min(a, b))
   }
 
   private tickCommodities(): void {
@@ -6690,6 +6735,7 @@ export class GameState {
     this.ensureDailyPlan()
     const currentDay = gameDay(this.gameTimeMs)
     const result = applyCareerAction(this.career, actionId, currentDay)
+    this.setStress(this.career.stress)
     if (result.money > 0) this.creditMoney(result.money, { source: 'career_action', countsAsEarned: true, metadata: { action: actionId } })
     if (!this.career.firstGoalComplete && this.totalEarned >= FIRST_GOAL_TARGET) {
       this.career.firstGoalComplete = true
@@ -7422,6 +7468,7 @@ export class GameState {
     // immediately reset daily action/wage counters so the screen shows a fresh day
     // without the player needing to press anything.
     ensureCareerDay(this.career, gameDay(this.gameTimeMs))
+    this.reconcileStress()
     this.producerLevels = data.producerLevels ? { ...data.producerLevels } : {}
     this.producerUpgrades = data.producerUpgrades
       ? Object.fromEntries(Object.entries(data.producerUpgrades).map(([k, v]) => [k, [...(v as string[])]]))
