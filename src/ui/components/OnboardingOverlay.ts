@@ -41,6 +41,32 @@ export function applyOnboardingToState(state: GameState, country: CountryId, pro
   }
 }
 
+/**
+ * Kartlardaki vaatlerin TEK kaynağı: motorun kendi `applyProfileToState` fonksiyonunu düz bir yer tutucu nesne
+ * üzerinde çalıştırıp uygulanacak sayıları okur (GameState kurulmaz: yapıcısı genel bir sağlayıcıyı değiştirir).
+ * Motor bu fonksiyona yeni bir alan/etki eklerse chip otomatik doğru olur; fonksiyon beklenmedik bir alana
+ * dokunup hata verirse null döner ve ilgili chip GÖSTERİLMEZ (yanlış vaat yok).
+ */
+interface ProfileEffects { research: number; expenseMult: number; money: number }
+const effectsCache = new Map<string, ProfileEffects | null>()
+function engineProfileEffects(p: CharacterProfile): ProfileEffects | null {
+  const key = [p.jobId, p.educationLevel, p.lifestyleType, p.backgroundId, p.difficulty].join('|')
+  if (effectsCache.has(key)) return effectsCache.get(key)!
+  let out: ProfileEffects | null = null
+  try {
+    const fake = {
+      career: { stress: 0, backgroundId: null }, health: { health: 0 }, lifestyle: { stress: 0 },
+      money: 0, totalEarned: 0, reputation: 0, profileResearchBonus: 0, profileExpenseMult: 1,
+    } as Record<string, unknown>
+    applyProfileToState(p, fake as unknown as GameState)
+    const r = Number(fake.profileResearchBonus)
+    const e = Number(fake.profileExpenseMult)
+    if (Number.isFinite(r) && Number.isFinite(e)) out = { research: r, expenseMult: e, money: Number(fake.money) }
+  } catch { out = null }
+  effectsCache.set(key, out)
+  return out
+}
+
 const DRAFT_KEY = 'baron_onb_draft'
 const CLICK_GUARD_MS = 350
 
@@ -62,6 +88,8 @@ export class OnboardingOverlay {
   private selectedLifestyle: LifestyleType = 'orta'
   private summaryHost?: HTMLElement
   private nameTouched = false
+  private currentStep = 1
+  private resumeStep = 1
   private renderedAt = 0
   private readonly onComplete: (country: CountryId, profile: CharacterProfile) => void
 
@@ -77,7 +105,7 @@ export class OnboardingOverlay {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         c: this.selectedCountry, n: this.selectedName, nt: this.nameTouched, g: this.selectedGender,
         b: this.selectedBackground, d: this.selectedDifficulty, j: this.selectedJob,
-        e: this.selectedEducation, l: this.selectedLifestyle,
+        e: this.selectedEducation, l: this.selectedLifestyle, s: this.currentStep,
       }))
     } catch { /* gizli mod */ }
   }
@@ -94,6 +122,7 @@ export class OnboardingOverlay {
       if (d.j in JOB_DEFS) this.selectedJob = d.j
       if (d.e in EDUCATION_DEFS) this.selectedEducation = d.e
       if (d.l in LIFESTYLE_DEFS) this.selectedLifestyle = d.l
+      if (Number.isInteger(d.s) && d.s >= 1 && d.s <= 8) this.resumeStep = d.s
     } catch { /* bozuk taslak yok sayilir */ }
   }
 
@@ -105,8 +134,14 @@ export class OnboardingOverlay {
   show(): void {
     this.root = document.createElement('div')
     this.root.className = 'onboarding-overlay'
-    this.renderLangStep()
     document.body.appendChild(this.root)
+    // Yenileme ortasında kalan kurulum: seçimler VE adım geri gelir (eskiden 1. adımdan başlıyordu).
+    const resume: Record<number, () => void> = {
+      2: () => this.renderCountryStep(), 3: () => this.renderNameGenderStep(), 4: () => this.renderBackgroundStep(),
+      5: () => this.renderEducationStep(), 6: () => this.renderJobStep(), 7: () => this.renderLifestyleStep(),
+      8: () => this.renderDifficultyStep(),
+    }
+    ;(resume[this.resumeStep] ?? (() => this.renderLangStep()))()
   }
 
   private clear(): void {
@@ -132,6 +167,8 @@ export class OnboardingOverlay {
   }
 
   private mkTopRow(step: number, onBack?: () => void): HTMLElement {
+    this.currentStep = step
+    this.saveDraft()
     const row = document.createElement('div')
     row.className = 'ob-top-row'
     if (onBack) {
@@ -226,6 +263,7 @@ export class OnboardingOverlay {
         `<span class="ob-country-capital">${c.cities[0].emoji} ${countryCityDisplayName(c.id, 0)}</span>`
       btn.addEventListener('click', () => {
         this.selectedCountry = c.id
+        this.saveDraft()
         grid.querySelectorAll('.onboarding-country-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
       })
@@ -296,6 +334,7 @@ export class OnboardingOverlay {
       btn.innerHTML = `<span class="ob-gender-emoji">${g.emoji}</span>${i18n.t(g.labelKey)}`
       btn.addEventListener('click', () => {
         this.selectedGender = g.id
+        this.saveDraft()
         genderRow.querySelectorAll('.ob-gender-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
       })
@@ -432,17 +471,30 @@ export class OnboardingOverlay {
 
   private jobChips(id: JobId): string[] {
     const def = JOB_DEFS[id]
-    const c = this.moneyChipsFor('job', id)
+    const c = [...this.moneyChipsFor('job', id), ...this.researchChipsFor('job', id)]
     if (def.incomeDailyBonus > 0) c.push(fmt('ob_chip_daily_fmt', { n: String(def.incomeDailyBonus) }))
     const cj = careerJobDef(ONBOARDING_JOB_TO_CAREER[id])
     if (cj) c.push(fmt('ob_chip_job_fmt', { job: careerJobName(cj) }))
     return c
   }
 
-  // Yalniz motorun gercekten uyguladigi etkiler listelenir: egitim sadece baslangic parasini,
-  // yasam tarzi sadece saglik/stresi degistirir (arastirma/gider vaatleri kaldirildi).
+  /** Araştırma etkisi: seçenek ile nötr seçenek arasındaki fark, motorun uyguladığı sayıdan (ör. %3). */
+  private researchChipsFor(axis: 'job' | 'edu', id: JobId | EducationLevel): string[] {
+    const cur = this.currentProfile()
+    const withOpt: CharacterProfile = axis === 'job' ? { ...cur, jobId: id as JobId } : { ...cur, educationLevel: id as EducationLevel }
+    const neutral: CharacterProfile = axis === 'job' ? { ...cur, jobId: 'calisan' } : { ...cur, educationLevel: 'lise' }
+    const a = engineProfileEffects(withOpt)
+    const b = engineProfileEffects(neutral)
+    if (!a || !b) return []
+    const pct = Math.round((a.research - b.research) * 100)
+    return pct > 0 ? [fmt('ob_chip_research_pct_fmt', { n: String(pct) })] : []
+  }
+
+  // Yalniz motorun gercekten uyguladigi etkiler listelenir: egitim baslangic parasi + arastirma,
+  // yasam tarzi saglik/stres + aylik yasam gideri, is baslangic parasi + gunluk gelir (+ akademisyende arastirma).
+  // Hala uygulanmayanlar (sanatci Fame, sporcu sponsor, aktif/illegal gelir, heat) GOSTERILMEZ.
   private eduChips(id: EducationLevel): string[] {
-    return this.moneyChipsFor('edu', id)
+    return [...this.moneyChipsFor('edu', id), ...this.researchChipsFor('edu', id)]
   }
 
   private lifestyleChips(id: LifestyleType): string[] {
@@ -450,6 +502,13 @@ export class OnboardingOverlay {
     const c: string[] = []
     c.push(fmt('ob_chip_health_fmt', { n: String(def.startHealth) }))
     c.push(fmt('ob_chip_stress_fmt', { n: String(def.startStress) }))
+    const e = engineProfileEffects({ ...this.currentProfile(), lifestyleType: id })
+    if (e) {
+      const pct = Math.round((e.expenseMult - 1) * 100)
+      if (pct < 0) c.push(fmt('ob_chip_expense_down_fmt', { n: String(-pct) }))
+      else if (pct > 0) c.push(fmt('ob_chip_expense_up_fmt', { n: String(pct) }))
+      else c.push(i18n.t('ob_chip_expense_std'))
+    }
     return c
   }
 
@@ -487,12 +546,19 @@ export class OnboardingOverlay {
       fmt('ob_summary_stress_fmt', { n: String(life.startStress) }),
       fmt('ob_summary_rep_fmt', { n: String(rep) }),
     ]
-    if ((bg?.researchBonus ?? 0) > 0) rows.push(fmt('ob_summary_research_fmt', { n: `%${this.pct(bg!.researchBonus!)}` }))
+    const fx = engineProfileEffects(p)
+    const research = (bg?.researchBonus ?? 0) + (fx?.research ?? 0)
+    if (research > 0) rows.push(fmt('ob_summary_research_fmt', { n: `%${this.pct(research)}` }))
+    if (fx && fx.expenseMult !== 1) {
+      const ep = Math.round((fx.expenseMult - 1) * 100)
+      rows.push(ep < 0 ? fmt('ob_chip_expense_down_fmt', { n: String(-ep) }) : fmt('ob_chip_expense_up_fmt', { n: String(ep) }))
+    }
     if (firmDiscount > 0) rows.push(fmt('ob_summary_cost_fmt', { n: String(firmDiscount) }))
     const wrap = document.createElement('div')
     wrap.className = 'ob-summary'
     wrap.innerHTML = `<div class="ob-summary__title">${i18n.t('ob_summary_title')}</div>` +
-      rows.map(r => `<div class="ob-summary__row">${escapeHtml(r)}</div>`).join('')
+      rows.map(r => `<div class="ob-summary__row">${escapeHtml(r).replace(/([+−-])(₺)/g, '$1\u2060$2')}</div>`).join('') +
+      `<div class="ob-summary__hint">${escapeHtml(i18n.t('ob_summary_hint'))}</div>`
     return wrap
   }
 
@@ -542,6 +608,7 @@ export class OnboardingOverlay {
         chipsHtml
       btn.addEventListener('click', () => {
         opts.onSelect(id)
+        this.saveDraft()
         grid.querySelectorAll('.onboarding-country-btn').forEach((b) => b.classList.remove('active'))
         btn.classList.add('active')
         if (this.summaryHost) { this.summaryHost.replaceChildren(this.buildStartingSummary()) }

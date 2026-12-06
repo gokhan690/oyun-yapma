@@ -135,13 +135,13 @@ function showRecoveryScreen(
   const retryBtn = document.createElement('button')
   retryBtn.textContent = i18n.t('ref_recovery_retry')
   retryBtn.style.cssText =
-    'padding:10px 18px;border:none;border-radius:10px;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer'
+    'padding:10px 18px;min-height:44px;border:none;border-radius:10px;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer'
   retryBtn.addEventListener('click', () => location.reload())
 
   const restoreBtn = document.createElement('button')
   restoreBtn.textContent = i18n.t('ref_recovery_restore')
   restoreBtn.style.cssText =
-    'padding:10px 18px;border:none;border-radius:10px;background:#10b981;color:#fff;font-weight:700;cursor:pointer'
+    'padding:10px 18px;min-height:44px;border:none;border-radius:10px;background:#10b981;color:#fff;font-weight:700;cursor:pointer'
   restoreBtn.addEventListener('click', () => {
     saveManager.setSaveEnabled(true)
     const ok = saveManager.tryRestoreBackup(state)
@@ -157,7 +157,7 @@ function showRecoveryScreen(
   const resetBtn = document.createElement('button')
   resetBtn.textContent = i18n.t('ref_recovery_reset')
   resetBtn.style.cssText =
-    'padding:10px 18px;border:1px solid #64748b;border-radius:10px;background:transparent;color:#e2e8f0;font-weight:600;cursor:pointer'
+    'padding:10px 18px;min-height:44px;border:1px solid #64748b;border-radius:10px;background:transparent;color:#e2e8f0;font-weight:600;cursor:pointer'
 
   let resetStep = 0
   resetBtn.addEventListener('click', () => {

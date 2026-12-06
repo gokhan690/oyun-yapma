@@ -37,7 +37,7 @@ import type { SaveManager } from '../../security/SaveManager'
 import type { DailyEvent } from '../../game/DailyPlan'
 import { RefRewardQueue } from './RefRewardQueue'
 import { RefNotificationBridge } from './RefNotificationBridge'
-import { refToast, fmtMoney } from './refShared'
+import { refToast, fmtMoney, dailyNetIncomeOf } from './refShared'
 import { fmt } from '../../i18n'
 
 // Tab → DailyEvent map (here so DailyPlan.ts stays UI-free)
@@ -230,7 +230,8 @@ export class RefApp {
     st.applyOfflineEarnings(Date.now() - uncredited)
     if (st.pendingOfflineEarnings > before) {
       this.onPersist?.()
-      if (!document.querySelector('.ref-decision-overlay')) this.rewardQueue?.start()
+      // Açık bir karar modalı varsa kuyruk kendisi bekler (mustWait + yeniden deneme); burada atlanırsa ödül yalnız sonraki açılışta gelirdi.
+      this.rewardQueue?.start()
     }
   }
 
@@ -329,7 +330,7 @@ export class RefApp {
         if (ev.type === 'purchase' || ev.type === 'career_day_reset' || ev.type === 'day_settled' || ev.type === 'daily_plan_updated') this.scheduleBadges(st, 0)
         else if (ev.type === 'game_time' || ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleBadges(st, 900)
         if (ev.type === 'purchase') this.refreshActive(st)
-        else if (ev.type === 'health_changed' || ev.type === 'fame_changed') this.refreshActive(st)
+        else if (ev.type === 'health_changed' || ev.type === 'fame_changed' || ev.type === 'dynasty_update') this.refreshActive(st)
         else if (ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleRefresh(st)
         else if (ev.type === 'career_day_reset') this.refreshActive(st)
         else if (ev.type === 'day_settled') {
@@ -386,12 +387,8 @@ export class RefApp {
     const now = performance.now()
     if (!force && now - this.lastCashAt < 250) return
     this.lastCashAt = now
-    // COMFORT-15/16: başlıktaki "/gün" motorun GERÇEKTEN yatırdığı net tutardır (iş geliri + maaş − menajer maaşı).
-    let perDay = st.incomePerDay()
-    if (typeof st.dailySettlementBreakdown === 'function') {
-      try { perDay = st.dailySettlementBreakdown().total } catch { /* eski yol */ }
-    }
-    this.header.setCash(st.money, perDay)
+    // COMFORT-15/16: başlıktaki "/gün" = "Günlük net gelir" (motorun GERÇEKTEN yatırdığı: işletmeler + maaş − yönetici maaşları).
+    this.header.setCash(st.money, dailyNetIncomeOf(st))
   }
 
   /** Alt nav rozetleri: ≤ ~1/sn hesaplanır; delay=0 hemen (bir sonraki mikro-turda). */
@@ -581,6 +578,7 @@ export class RefApp {
     // Utility ekranlarda (Profil/Başarımlar/Bildirimler) bottom nav gizlenir.
     const isUtility = page === this.profile || page === this.achievements || page === this.notifs || page === this.settings
     this.el.classList.toggle('ref-shell--utility', isUtility)
+    this.nav.setActive(isUtility ? null : this.active)
     // Sayfa değişiminde açık firma detay overlay'ini kapat
     if (this.layers[this.layers.length - 1] !== 'detail') this.detail.hide()
     // Görseller tembel yüklensin (aynı anda onlarca asset decode etmesin)

@@ -525,6 +525,12 @@ export class RefSettingsPage implements RefPage {
     btn.className = 'ref-settings-toggle' + (initial ? ' on' : '')
     btn.setAttribute('role', 'switch')
     btn.setAttribute('aria-checked', String(initial))
+    btn.setAttribute('aria-label', label)
+    // Dokunma alanı 44px yükseklikte; görünen hap içteki iz öğesidir.
+    const track = document.createElement('span')
+    track.className = 'ref-settings-toggle__track'
+    track.setAttribute('aria-hidden', 'true')
+    btn.appendChild(track)
     let state = initial
     btn.addEventListener('click', () => {
       state = !state

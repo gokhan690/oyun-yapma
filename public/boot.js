@@ -105,15 +105,26 @@
     },
   }
 
+  // Kayıtlı dil → yoksa tarayıcı dili (ilk açılışta İngilizce kullanıcı Türkçe "Yükleniyor…" / hata görmesin) → tr.
   var BOOT_LANG = (function () {
     try {
       var l = localStorage.getItem('baron_lang')
-      return l && BOOT_I18N[l] ? l : 'tr'
-    } catch (e) {
-      return 'tr'
-    }
+      if (l && BOOT_I18N[l]) return l
+    } catch (e) { /* gizli mod */ }
+    try {
+      var nav = ((navigator.languages && navigator.languages[0]) || navigator.language || '').slice(0, 2).toLowerCase()
+      if (nav && BOOT_I18N[nav]) return nav
+    } catch (e) { /* noop */ }
+    return 'tr'
   })()
   var T = BOOT_I18N[BOOT_LANG] || BOOT_I18N.tr
+
+  // Yükleme metni (index.html #app:empty::after, CSS attr(data-loading)) etkin dilde.
+  var LOADING = { tr: 'Yükleniyor…', en: 'Loading…', de: 'Wird geladen…', zh: '加载中…', es: 'Cargando…', ru: 'Загрузка…', pt: 'Carregando…', ja: '読み込み中…', ar: 'جارٍ التحميل…', fr: 'Chargement…' }
+  try {
+    var appEl = document.getElementById('app')
+    if (appEl) { appEl.setAttribute('data-loading', LOADING[BOOT_LANG] || LOADING.tr); if (BOOT_LANG === 'ar') appEl.setAttribute('dir', 'rtl') }
+  } catch (e) { /* noop */ }
 
   function appEmpty() {
     var app = document.getElementById('app')
@@ -158,7 +169,7 @@
     reloadBtn.type = 'button'
     reloadBtn.textContent = T.reload
     reloadBtn.style.cssText =
-      'padding:10px 16px;border:none;border-radius:10px;background:#fbbf24;color:#0a1628;font-weight:700;cursor:pointer'
+      'padding:10px 16px;border:none;border-radius:10px;background:#fbbf24;color:#0a1628;font-weight:700;cursor:pointer;min-height:44px'
     reloadBtn.addEventListener('click', function () {
       location.reload()
     })
@@ -169,7 +180,7 @@
       resetBtn.type = 'button'
       resetBtn.textContent = T.reset
       resetBtn.style.cssText =
-        'padding:10px 16px;border:1px solid #64748b;border-radius:10px;background:transparent;color:#e2e8f0;font-weight:600;cursor:pointer'
+        'padding:10px 16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font-weight:600;cursor:pointer;min-height:44px'
       resetBtn.addEventListener('click', function () {
         clearSaves()
         location.reload()

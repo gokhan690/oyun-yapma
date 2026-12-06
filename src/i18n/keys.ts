@@ -1229,6 +1229,15 @@ export interface Translations {
   ref_time_next_day: string
   ref_time_resume: string
   ref_time_pause: string
+  ob_summary_hint: string
+  ref_dec_rival_paid: string
+  ref_dec_rival_free_damage: string
+  ref_notice_child_resolve: string
+  ref_notice_child_need: string
+  ref_notice_child_resolved: string
+  ref_notice_insurance_lapsed_title: string
+  ref_notice_insurance_lapsed_body: string
+  ref_notice_open_insurance: string
   ref_hdr_income_day: string
   ref_tab_conflict_title: string
   ref_tab_conflict_body: string

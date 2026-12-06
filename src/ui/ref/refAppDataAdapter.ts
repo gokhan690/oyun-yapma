@@ -9,6 +9,7 @@ import { diseaseDef, diseaseName } from '../../game/Diseases'
 import { PLAYER_RANKS, rankProgress, rankName } from '../../game/PlayerRank'
 import { dailyCareerWage } from '../../game/Career'
 import { i18n, fmt as i18nFmt } from '../../i18n'
+import { fmtMoneyTrim, netWorthOf, dailyNetIncomeOf } from './refShared'
 
 /*
  * RefAppDataAdapter — SALT OKUNUR. GÜVENLİK DENETİMİ:
@@ -116,13 +117,13 @@ function hash(s: string): number {
 
 // Katman 1: bilinen producer ID → asset kategori
 const ID_CATEGORY: Record<string, string> = {
-  stajyer: 'barber',      robot: 'software',    kafe: 'coffee',
-  ofis: 'ecommerce',      fabrika: 'factory',   mobil_app: 'software',
-  holding: 'finance',     uzay: 'software',     enerji: 'energy',
-  ai: 'software',         tuzaq: 'illegal',     uydu: 'software',
+  stajyer: 'coffee',      robot: 'ecommerce',   kafe: 'coffee',
+  ofis: 'restaurant',     fabrika: 'logistics', mobil_app: 'software',
+  holding: 'software',    uzay: 'real_estate', enerji: 'energy',
+  ai: 'finance',          tuzaq: 'finance',     uydu: 'software',
   merkezbankasi: 'finance', galaksiyum: 'software', kripto: 'finance',
   nano: 'software',       bahis: 'illegal',     piramit: 'illegal',
-  offshore: 'illegal',    data_center: 'software', drone: 'software',
+  offshore: 'illegal',    data_center: 'software', drone: 'logistics',
   otel: 'hotel',          medya: 'media',       streaming: 'media',
   ilac: 'health',         sigorta: 'finance',   ev_araba: 'factory',
   restoran: 'coffee',     guzellik: 'barber',   spor_okulu: 'media',
@@ -308,7 +309,7 @@ function rankFor(netWorth: number): { idx: number; title: string; next: string; 
 
 /** Hafif: yalnızca header player alanını hesaplar (firma/kariyer build'i yok). */
 export function playerVMFromState(state: GameState): RefPlayerVM {
-  const netWorth = Math.round(state.financeNetWorth())
+  const netWorth = netWorthOf(state)
   const rank = rankFor(netWorth)
   return {
     name: state.playerName || 'Baron',
@@ -321,8 +322,8 @@ export function playerVMFromState(state: GameState): RefPlayerVM {
 
 /* ── Ana giriş ── */
 export function buildRefViewModel(state: GameState): RefViewModel {
-  const netWorth = Math.round(state.financeNetWorth())
-  const dailyIncome = Math.round(state.incomePerDay())
+  const netWorth = netWorthOf(state)
+  const dailyIncome = Math.round(dailyNetIncomeOf(state))
   const ownedCities = state.cities.unlocked
   const rank = rankFor(netWorth)
   const age = state.playerAge()
@@ -353,9 +354,9 @@ export function buildRefViewModel(state: GameState): RefViewModel {
   if (nextMs) {
     goals.push({
       ico: '💎',
-      name: i18nFmt('ref_goal_wealth_fmt', { amount: `₺${fmt(nextMs)}` }),
+      name: i18nFmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
       pct: Math.min(100, Math.round((netWorth / nextMs) * 100)),
-      metaA: `₺${fmt(netWorth)} / ₺${fmt(nextMs)}`,
+      metaA: `${fmtMoneyTrim(netWorth)} / ${fmtMoneyTrim(nextMs)}`,
     })
   }
   if (ownedCities.length < 5) {
@@ -366,12 +367,12 @@ export function buildRefViewModel(state: GameState): RefViewModel {
     })
   }
 
-  // TUR15-C1 — Kariyer/ilk-firma hedefi. Yalnız işsiz veya kilitli çalışan için;
-  // firma sahibi/girişimci bu hedefi geçmiş sayılır, dashboard'a eklenmez.
+  // Kariyer/ilk-firma hedefi: YALNIZ firma alımı hâlâ kilitliyse. Kilit açıksa (işi seçmiş ve eşiği geçmiş, ya da
+  // zaten firması olan / girişimci) bu hedef oyuncuya gereksiz yük olur; "iş seç" de yalnız kilit varken sorulur.
   // Veri kaynağı: state.firmsPurchaseLockStatus() (formül burada tekrarlanmaz).
   if (!state.career.isEntrepreneur) {
     const lockStatus = state.firmsPurchaseLockStatus()
-    if (!lockStatus.jobSelected) {
+    if (lockStatus.locked && !lockStatus.jobSelected) {
       goals.push({
         ico: '💼',
         name: i18n.t('ref_goal_pick_job'),
@@ -383,7 +384,7 @@ export function buildRefViewModel(state: GameState): RefViewModel {
       const incomePct = Math.min(100, Math.round((lockStatus.income / lockStatus.incomeNeeded) * 100))
       const metaA = actionsPct >= incomePct
         ? `${lockStatus.actions} / ${lockStatus.actionsNeeded} ${i18n.t('ref_goal_first_firm_actions_unit')}`
-        : `₺${fmt(lockStatus.income)} / ₺${fmt(lockStatus.incomeNeeded)}`
+        : `${fmtMoneyTrim(lockStatus.income)} / ${fmtMoneyTrim(lockStatus.incomeNeeded)}`
       goals.push({
         ico: '🏢',
         name: i18n.t('ref_goal_first_firm'),
@@ -436,7 +437,7 @@ export function buildRefViewModel(state: GameState): RefViewModel {
     salaryDaily: careerWage,
     stress: Math.round(state.career.stress),
     xpPct: Math.round(rp.pct),
-    xpText: `₺${fmt(Math.round(state.totalEarned))} / ${rp.next ? '₺' + fmt(rp.next.minEarned) : i18n.t('ref_rank_at_apex')}`,
+    xpText: `${fmtMoneyTrim(Math.round(state.totalEarned))} / ${rp.next ? fmtMoneyTrim(rp.next.minEarned) : i18n.t('ref_rank_at_apex')}`,
     nextRank: rp.next ? `${rp.next.emoji} ${rankName(rp.next)}` : i18n.t('ref_rank_at_apex'),
     seniorityYears: Math.max(0, age - 18),
     health,
@@ -460,11 +461,4 @@ export function buildRefViewModel(state: GameState): RefViewModel {
   }
 
   return { source: 'real', player, dashboard, firms, career }
-}
-
-function fmt(n: number): string {
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B'
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M'
-  if (n >= 1e3) return (n / 1e3).toFixed(0) + 'K'
-  return String(Math.round(n))
 }
