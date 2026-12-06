@@ -3558,6 +3558,7 @@ export interface Translations {
   rival_resp_counter_pr: string
   rival_resp_legal: string
   rival_resp_ignore: string
+  gz_insurance_lapsed: string
   camp_chapter_fmt: string
   camp_ch1_name: string
   camp_ch2_name: string

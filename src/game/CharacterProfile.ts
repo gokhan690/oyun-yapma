@@ -74,6 +74,9 @@ export const LIFESTYLE_DEFS: Record<LifestyleType, { label: string; emoji: strin
   luks:     { label: 'Lüks',     emoji: '💎', monthlyExpenseMult: 2.5, startHealth: 75, startStress: 45, desc: 'Yüksek harcama, yüksek statü' },
 }
 
+/** Eğitim kartındaki 'Araştırma +N' her puanı pasif araştırma çarpanına bu kadar ekler. */
+export const PROFILE_RESEARCH_PER_POINT = 0.03
+
 /**
  * Karakteri state'e uygulayan TEK nokta. Master'ın applyCharacterCreation
  * davranışı (kimlik + background bazlı başlangıç parası + itibar) ile
@@ -109,6 +112,10 @@ export function applyProfileToState(profile: CharacterProfile, state: GameState)
 
   // ── Profil (integration) ──
   state.characterIncomeDailyBonus = job.incomeDailyBonus
+  // SHELL-05: kartlarda vaat edilen etkiler motora bağlandı (idempotent: mutlak atama).
+  state.profileExpenseMult = life.monthlyExpenseMult
+  state.profileResearchBonus = EDUCATION_DEFS[profile.educationLevel].researchBonus * PROFILE_RESEARCH_PER_POINT
+    + (profile.jobId === 'akademisyen' ? PROFILE_RESEARCH_PER_POINT * 2 : 0)
   state.health.health = life.startHealth
   state.lifestyle.stress = life.startStress
   state.career.stress = life.startStress // tek sayı: Kariyer ve Yaşam sayfaları aynı değeri gösterir

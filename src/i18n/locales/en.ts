@@ -3223,6 +3223,7 @@ export const en: Translations = {
   rival_resp_counter_pr: 'Hold a press conference',
   rival_resp_legal: 'File a lawsuit',
   rival_resp_ignore: 'Ignore it',
+  gz_insurance_lapsed: '🛡️ Insurance premium could not be paid — your policies lapsed, you can switch them back on',
   camp_chapter_fmt: 'Chapter {n} — {name}',
   camp_ch1_name: 'First Step',
   camp_ch2_name: 'Growth',

@@ -3210,6 +3210,7 @@ export const fr: Translations = {
   rival_resp_counter_pr: 'Tenir une conférence de presse',
   rival_resp_legal: 'Intenter une action en justice',
   rival_resp_ignore: 'Ignorer',
+  gz_insurance_lapsed: '🛡️ Prime d\'assurance impayée — tes polices ont expiré, tu peux les réactiver',
   camp_chapter_fmt: 'Chapitre {n} — {name}',
   camp_ch1_name: 'Premier pas',
   camp_ch2_name: 'Croissance',

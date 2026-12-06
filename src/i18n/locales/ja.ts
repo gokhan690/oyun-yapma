@@ -3203,6 +3203,7 @@ export const ja: Translations = {
   rival_resp_counter_pr: '記者会見を開く',
   rival_resp_legal: '訴訟を起こす',
   rival_resp_ignore: '無視する',
+  gz_insurance_lapsed: '🛡️ 保険料を支払えず、契約が失効しました。再度オンにできます',
   camp_chapter_fmt: '第{n}章 — {name}',
   camp_ch1_name: '最初の一歩',
   camp_ch2_name: '成長',
