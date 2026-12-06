@@ -8,8 +8,7 @@ import { SoundManager } from './audio/SoundManager'
 import { scheduleDailyReminder, registerServiceWorker } from './notifications/NotificationManager'
 import { applyDocumentTheme } from './utils/themeApply'
 import { applyCountry } from './game/Countries'
-import { OnboardingOverlay } from './ui/components/OnboardingOverlay'
-import { applyProfileToState } from './game/CharacterProfile'
+import { OnboardingOverlay, applyOnboardingToState } from './ui/components/OnboardingOverlay'
 import { i18n, normalizeToProductionLang } from './i18n'
 import { installGlobalCrashHandlers, reportCrash } from './utils/crashReport'
 import { RefApp } from './ui/ref/RefApp'
@@ -35,6 +34,62 @@ function showBootFailure(message: string, resetSave = true): void {
     bootErr.style.display = 'block'
     bootErr.textContent = message
   }
+}
+
+/** Oyuncunun düz ayna anahtarı (varsa tema/hareket seçimi zaten yapılmıştır). */
+function hasThemeMirror(): boolean {
+  try { return !!localStorage.getItem('ii_active_theme') } catch { return false }
+}
+
+/**
+ * İlk açılış varsayılanları (COMFORT-08/09): kayıtlı hiçbir tercih yokken işletim sistemi koyu temadaysa
+ * motorun kendi ayarlayıcısıyla koyu temayı SEÇ (kayda gider); OS "hareketi azalt" diyorsa oyun içi
+ * ayarı da aç. Oyuncunun seçtiği tema (kayıt ya da ayna anahtarı) asla ezilmez.
+ */
+function applyFirstRunDefaults(s: GameState, mirrorBefore: boolean): void {
+  try {
+    if (!mirrorBefore && window.matchMedia('(prefers-color-scheme: dark)').matches) s.setActiveTheme('dark')
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) s.reducedMotion = true
+  } catch { /* matchMedia yok */ }
+  applyDocumentTheme(s.activeTheme)
+  applyReducedMotion(s)
+}
+
+/** Azaltılmış hareket ayarını açılışta uygula (SHELL-06/COMFORT-09: sınıf yalnız ayar tıklanınca ekleniyordu). */
+function applyReducedMotion(s: GameState): void {
+  document.documentElement.classList.toggle('reduced-motion', !!s.reducedMotion)
+}
+
+/** SHELL-10: başka sekme kaydı değiştirdi → bu sekmeyi dondur, açık bir seçenek sun. */
+function showTabConflict(saveManager: SaveManager, getState: () => GameState | null): void {
+  getState()?.stopTick()
+  const ov = document.createElement('div')
+  ov.className = 'ref-tabconflict'
+  ov.setAttribute('role', 'alertdialog')
+  ov.setAttribute('aria-modal', 'true')
+  const card = document.createElement('div')
+  card.className = 'ref-tabconflict__card'
+  const h = document.createElement('h2')
+  h.textContent = i18n.t('ref_tab_conflict_title')
+  const p = document.createElement('p')
+  p.textContent = i18n.t('ref_tab_conflict_body')
+  const reload = document.createElement('button')
+  reload.type = 'button'
+  reload.className = 'ref-tabconflict__primary'
+  reload.textContent = i18n.t('ref_tab_conflict_reload')
+  reload.addEventListener('click', () => location.reload())
+  const keep = document.createElement('button')
+  keep.type = 'button'
+  keep.className = 'ref-tabconflict__secondary'
+  keep.textContent = i18n.t('ref_tab_conflict_keep')
+  keep.addEventListener('click', () => {
+    const s = getState()
+    if (s) { saveManager.takeOver(s); if (s.isIntroFlowReady()) s.startTick() }
+    ov.remove()
+  })
+  card.append(h, p, reload, keep)
+  ov.appendChild(card)
+  document.body.appendChild(ov)
 }
 
 function hasMeaningfulProgress(state: GameState): boolean {
@@ -162,6 +217,8 @@ function installRefExtras(ctx: RefExtrasContext): void {
   }
 }
 
+let liveState: GameState | null = null
+
 function mountProductionShell(
   app: HTMLElement,
   state: GameState,
@@ -169,6 +226,7 @@ function mountProductionShell(
   saveManager: SaveManager,
   sound: SoundManager | null = null,
 ): RefApp {
+  liveState = state
   if (state.isIntroFlowReady() && !state.isTicking()) {
     state.startTick()
   }
@@ -218,6 +276,8 @@ async function bootstrap(): Promise<void> {
   try {
     const state = new GameState()
     const saveManager = new SaveManager()
+    const mirrorBefore = hasThemeMirror()
+    saveManager.onConflict(() => showTabConflict(saveManager, () => liveState))
     const ads = new AdManager()
     const sound = new SoundManager()
 
@@ -239,8 +299,13 @@ async function bootstrap(): Promise<void> {
     const lastSaveTime = loaded.lastSaveTime
 
     ads.syncRewardedCount(state.rewardedAdsToday, state.rewardedAdsDay)
-    applyDocumentTheme(state.activeTheme)
     applyCountry(state.country)
+    if (loaded.ok) {
+      applyDocumentTheme(state.activeTheme)
+      applyReducedMotion(state)
+    } else {
+      applyFirstRunDefaults(state, mirrorBefore)
+    }
 
     if (saveLoaded) {
       // CASE 1: save loaded successfully
@@ -252,12 +317,10 @@ async function bootstrap(): Promise<void> {
         saveManager.stopAutoSave()
         localStorage.removeItem('baron_setup_done')
         const freshState = new GameState()
-        applyDocumentTheme(freshState.activeTheme)
+        liveState = freshState
+        applyFirstRunDefaults(freshState, mirrorBefore)
         const onboarding = new OnboardingOverlay((country, profile) => {
-          freshState.country = country
-          applyCountry(country)
-          freshState.setCharacterProfile(profile)
-          applyProfileToState(profile, freshState)
+          applyOnboardingToState(freshState, country, profile)
           localStorage.setItem('baron_setup_done', '1')
           saveManager.setSaveEnabled(true)
           saveManager.save(freshState)
@@ -302,11 +365,9 @@ async function bootstrap(): Promise<void> {
     } else if (!saveManager.hasAnySaveSlot()) {
       // CASE 2: no save slots at all — fresh start
       localStorage.removeItem('baron_setup_done')
+      liveState = state
       const onboarding = new OnboardingOverlay((country, profile) => {
-        state.country = country
-        applyCountry(country)
-        state.setCharacterProfile(profile)
-        applyProfileToState(profile, state)
+        applyOnboardingToState(state, country, profile)
         localStorage.setItem('baron_setup_done', '1')
         saveManager.save(state)
         if (!state.isTicking()) state.startTick()

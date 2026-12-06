@@ -1229,6 +1229,46 @@ export interface Translations {
   ref_time_next_day: string
   ref_time_resume: string
   ref_time_pause: string
+  ref_hdr_income_day: string
+  ref_tab_conflict_title: string
+  ref_tab_conflict_body: string
+  ref_tab_conflict_reload: string
+  ref_tab_conflict_keep: string
+  ob_quick_start: string
+  ob_chip_job_fmt: string
+  ob_summary_job_fmt: string
+  ob_summary_cost_fmt: string
+  ob_job_desc_calisan: string
+  ob_job_desc_serbest: string
+  ob_job_desc_girisimci: string
+  ob_job_desc_sanatci: string
+  ob_job_desc_akademisyen: string
+  ob_job_desc_sporcu: string
+  ref_settings_confirm_yes: string
+  ref_settings_import_confirm: string
+  ref_settings_restore_confirm: string
+  ref_settings_help_title: string
+  ref_help_intro: string
+  ref_help_step1: string
+  ref_help_step2: string
+  ref_help_step3: string
+  ref_help_step4: string
+  ref_gl_income: string
+  ref_gl_networth: string
+  ref_gl_payback: string
+  ref_gl_level: string
+  ref_gl_xp: string
+  ref_gl_tier: string
+  ref_gl_heat: string
+  ref_gl_ipo: string
+  ref_gl_torpil: string
+  ref_gl_prim: string
+  ref_gl_franchise: string
+  ref_gl_synergy: string
+  ref_gl_finance: string
+  ref_gl_dynasty: string
+  ref_gl_reputation: string
+  ref_gl_stress: string
   ref_time_no_state: string
 
   // RefApp profile

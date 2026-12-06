@@ -278,3 +278,10 @@ html .onboarding-overlay .onboarding-start-btn:active { filter: var(--r-pressed)
 .onboarding-overlay .onboarding-next-btn:focus-visible,
 .onboarding-overlay .onboarding-start-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .onboarding-overlay button[disabled] { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
+
+/* Hızlı başla: varsayılanlarla son adıma atla (tüm seçimlere hâlâ geri dönülebilir) */
+.onboarding-overlay .onboarding-quick-btn {
+  width: 100%; min-height: 44px; margin-top: var(--r-sp-3); padding: var(--r-sp-2) var(--r-sp-4);
+  background: transparent; color: var(--r-text2); border: 1px solid var(--r-border);
+  border-radius: var(--r-md); font: inherit; font-size: var(--r-fs-md); font-weight: 700; cursor: pointer;
+}

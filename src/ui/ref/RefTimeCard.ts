@@ -24,6 +24,7 @@ export class RefTimeCard {
   private nextDayEl!: HTMLElement
   private btnEl!: HTMLButtonElement
 
+  private pollTimer = 0
   private lastClock = ''
   private lastStatus = ''
   private lastAge = -1
@@ -41,6 +42,9 @@ export class RefTimeCard {
           this.update()
         }
       })
+      // SHELL-21: stopTick() olay yayınlamaz → durmuş motor "Akıyor" görünürdü. Hafif yoklama durumu tazeler
+      // (⏸/▶ düğmesi zaten yeniden başlatır).
+      this.pollTimer = window.setInterval(() => this.update(), 1000)
     }
   }
 
@@ -170,5 +174,7 @@ export class RefTimeCard {
   destroy(): void {
     this.unsub?.()
     this.unsub = undefined
+    if (this.pollTimer) window.clearInterval(this.pollTimer)
+    this.pollTimer = 0
   }
 }

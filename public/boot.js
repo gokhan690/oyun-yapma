@@ -8,6 +8,13 @@
       root.classList.remove('theme-light')
       root.classList.add('theme-' + savedTheme)
     }
+    // COMFORT-08: kayıtlı/yansıtılmış tema YOKSA (ilk açılış) işletim sistemi koyu temadaysa ilk boyamadan önce koyu başla.
+    // Oyuncunun kendi seçtiği tema (ayna anahtarı) asla ezilmez; kalıcı yazım main.ts'te motorun kendi ayarlayıcısıyla yapılır.
+    if (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      var r2 = document.documentElement
+      r2.classList.remove('theme-light')
+      r2.classList.add('theme-dark')
+    }
   } catch (e) { /* gizli mod: açık tema kalır */ }
 
   var BOOT_MS = 18000

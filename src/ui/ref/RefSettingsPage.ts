@@ -60,6 +60,9 @@ export class RefSettingsPage implements RefPage {
     title.innerHTML = `<h2 class="ref-settings-title">${i18n.t('ref_settings_title')}</h2><p class="ref-settings-subtitle">${i18n.t('ref_settings_subtitle')}</p>`
     this.el.appendChild(title)
 
+    // ── Nasıl oynanır / sözlük (COMFORT-17/20) ──
+    this.el.appendChild(this.buildHelp())
+
     // ── Section 1: Language ──
     this.el.appendChild(this.buildSection(i18n.t('ref_settings_lang_title'), this.buildLangSection(), '🌐'))
 
@@ -83,6 +86,73 @@ export class RefSettingsPage implements RefPage {
     const pkg = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : ''
     ver.textContent = pkg ? `${i18n.t('ref_settings_version')}: ${pkg}` : ''
     this.el.appendChild(ver)
+  }
+
+  /** Oyunun terimlerini sade dille açıklayan, her zaman erişilebilir yardım bölümü. Metinler i18n'den. */
+  private buildHelp(): HTMLElement {
+    const det = document.createElement('details')
+    det.className = 'ref-settings-section ref-help'
+    const sum = document.createElement('summary')
+    sum.className = 'ref-settings-section-title ref-help__sum'
+    sum.textContent = `❓  ${i18n.t('ref_settings_help_title')}`
+    det.appendChild(sum)
+    const intro = document.createElement('p')
+    intro.className = 'ref-help__intro'
+    intro.textContent = i18n.t('ref_help_intro')
+    det.appendChild(intro)
+    const ol = document.createElement('ol')
+    ol.className = 'ref-help__steps'
+    for (const k of ['ref_help_step1', 'ref_help_step2', 'ref_help_step3', 'ref_help_step4'] as const) {
+      const li = document.createElement('li')
+      li.textContent = i18n.t(k)
+      ol.appendChild(li)
+    }
+    det.appendChild(ol)
+    const dl = document.createElement('dl')
+    dl.className = 'ref-help__terms'
+    const terms = [
+      'ref_gl_income', 'ref_gl_networth', 'ref_gl_payback', 'ref_gl_level', 'ref_gl_xp', 'ref_gl_tier',
+      'ref_gl_heat', 'ref_gl_ipo', 'ref_gl_torpil', 'ref_gl_prim', 'ref_gl_franchise', 'ref_gl_synergy',
+      'ref_gl_finance', 'ref_gl_dynasty', 'ref_gl_reputation', 'ref_gl_stress',
+    ] as const
+    for (const k of terms) {
+      const raw = i18n.t(k)
+      const i = raw.indexOf('|')
+      const dt = document.createElement('dt')
+      dt.textContent = i < 0 ? raw : raw.slice(0, i).trim()
+      const dd = document.createElement('dd')
+      dd.textContent = i < 0 ? '' : raw.slice(i + 1).trim()
+      dl.append(dt, dd)
+    }
+    det.appendChild(dl)
+    return det
+  }
+
+  /** Yıkıcı ayar eylemleri için ortak onay penceresi (sıfırlama modalıyla aynı görünüm). */
+  private confirmAction(body: string, onYes: () => void): void {
+    const ov = document.createElement('div')
+    ov.className = 'ref-reset-modal-overlay'
+    ov.style.display = 'flex'
+    ov.setAttribute('role', 'alertdialog')
+    const card = document.createElement('div')
+    card.className = 'ref-reset-modal-card'
+    const p = document.createElement('p')
+    p.className = 'ref-reset-modal-body'
+    p.textContent = body
+    const acts = document.createElement('div')
+    acts.className = 'ref-reset-modal-actions'
+    const yes = document.createElement('button')
+    yes.type = 'button'; yes.className = 'ref-reset-modal-confirm'
+    yes.textContent = i18n.t('ref_settings_confirm_yes')
+    const no = document.createElement('button')
+    no.type = 'button'; no.className = 'ref-reset-modal-cancel'
+    no.textContent = i18n.t('ref_settings_reset_cancel')
+    no.addEventListener('click', () => ov.remove())
+    yes.addEventListener('click', () => { yes.disabled = true; ov.remove(); onYes() })
+    acts.append(no, yes)
+    card.append(p, acts)
+    ov.appendChild(card)
+    this.el.appendChild(ov)
   }
 
   private buildSection(heading: string, content: HTMLElement, icon = ''): HTMLElement {
@@ -327,17 +397,19 @@ export class RefSettingsPage implements RefPage {
     importBtn.addEventListener('click', () => {
       const code = importTa.value.trim()
       if (!code) return
-      const result = saveManager.importLegacyCode(state, code)
-      if (result.ok) {
-        importMsg.textContent = i18n.t('ref_settings_import_ok')
-        importMsg.className = 'ref-settings-import-msg ok'
-        importMsg.style.display = 'block'
-        setTimeout(() => location.reload(), 800)
-      } else {
-        importMsg.textContent = result.reason ?? i18n.t('ref_settings_restore_fail')
-        importMsg.className = 'ref-settings-import-msg err'
-        importMsg.style.display = 'block'
-      }
+      this.confirmAction(i18n.t('ref_settings_import_confirm'), () => {
+        const result = saveManager.importLegacyCode(state, code)
+        if (result.ok) {
+          importMsg.textContent = i18n.t('ref_settings_import_ok')
+          importMsg.className = 'ref-settings-import-msg ok'
+          importMsg.style.display = 'block'
+          setTimeout(() => location.reload(), 800)
+        } else {
+          importMsg.textContent = result.reason ?? i18n.t('ref_settings_restore_fail')
+          importMsg.className = 'ref-settings-import-msg err'
+          importMsg.style.display = 'block'
+        }
+      })
     })
     importWrap.appendChild(importBtn)
     wrap.appendChild(importWrap)
@@ -358,7 +430,7 @@ export class RefSettingsPage implements RefPage {
       const restoreMsg = document.createElement('div')
       restoreMsg.className = 'ref-settings-import-msg'
       restoreMsg.style.display = 'none'
-      restoreBtn.addEventListener('click', () => {
+      restoreBtn.addEventListener('click', () => this.confirmAction(i18n.t('ref_settings_restore_confirm'), () => {
         saveManager.setSaveEnabled(true)
         const ok = saveManager.tryRestoreBackup(state)
         if (ok) {
@@ -369,7 +441,7 @@ export class RefSettingsPage implements RefPage {
           restoreMsg.className = 'ref-settings-import-msg err'
           restoreMsg.style.display = 'block'
         }
-      })
+      }))
       restoreWrap.appendChild(restoreBtn)
       restoreWrap.appendChild(restoreMsg)
     } else {

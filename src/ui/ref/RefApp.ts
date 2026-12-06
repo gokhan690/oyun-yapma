@@ -72,6 +72,9 @@ export interface RefPage {
   destroy?(): void
 }
 
+/** Arka planda en az bu kadar (ms) kalındıysa geri dönüşte çevrimdışı kazanç hesaplanır. */
+const AWAY_CREDIT_MIN_MS = 30_000
+
 const PLAYER: HeaderData = {
   name: 'Mert Karahan',
   title: 'Holding YK Başkanı',
@@ -79,7 +82,7 @@ const PLAYER: HeaderData = {
   city: 'İstanbul',
   avatarEmoji: '👤',
   avatarAsset: '/assets/ref-v2/avatars/avatar_main_businessman.png',
-  notifCount: 1,
+  notifCount: 0,
 }
 
 export interface RefAppOptions {
@@ -133,13 +136,101 @@ export class RefApp {
   private badgeTimer: number | null = null
   private lastBadgeAt = 0
   private lastCashAt = 0
+  /**
+   * SHELL-18: üst katman yığını (firma detayı, profil, başarımlar, bildirimler, ayarlar). Her katman bir tarayıcı
+   * geçmişi girdisi açar → cihaz/tarayıcı "geri" jesti uygulamadan çıkmak yerine EN ÜSTTEKİ katmanı kapatır.
+   */
+  private layers: Array<'detail' | 'profile' | 'achievements' | 'notifs' | 'settings'> = []
+  private suppressPops = 0
+  private readonly handlePopState = (): void => {
+    if (this.suppressPops > 0) { this.suppressPops--; return }
+    if (this.layers.length === 0) return
+    this.layers.pop()
+    this.renderTopLayer()
+  }
+
+  private pushLayer(name: 'detail' | 'profile' | 'achievements' | 'notifs' | 'settings'): void {
+    const top = this.layers[this.layers.length - 1]
+    if (top === name) return
+    if (top === 'detail') {
+      // Detay üzerine başka sayfa açılırsa detay girdisi o sayfayla değiştirilir (geri → liste).
+      this.layers[this.layers.length - 1] = name
+      try { history.replaceState({ refLayer: name }, '') } catch { /* noop */ }
+      return
+    }
+    this.layers.push(name)
+    try { history.pushState({ refLayer: name }, '') } catch { /* noop */ }
+  }
+
+  /** Arayüzdeki "‹ Geri" düğmeleri de aynı yoldan gider (geçmiş ile katman yığını senkron kalır). */
+  private goBack(): void {
+    if (this.layers.length > 0) { try { history.back(); return } catch { /* aşağı düş */ } }
+    this.layers = []
+    this.renderTopLayer()
+  }
+
+  /** Tüm katmanları kapat (sekme değişimi): geçmiş girdilerini sessizce geri sar. */
+  private collapseLayers(): void {
+    const n = this.layers.length
+    if (n === 0) return
+    this.layers = []
+    this.suppressPops++
+    try { history.go(-n) } catch { this.suppressPops-- }
+  }
+
+  private renderTopLayer(): void {
+    const top = this.layers[this.layers.length - 1]
+    if (top === 'detail') return
+    if (!top) {
+      if (this.mounted === this.getPage(this.active)) this.detail.hide()
+      else this.mountBody(this.getPage(this.active))
+      this.syncNavActive(); return
+    }
+    if (top === 'profile') this.mountProfile()
+    else if (top === 'achievements') this.mountAchievements()
+    else if (top === 'notifs') this.mountNotifs()
+    else if (top === 'settings') this.mountSettings()
+  }
+
+  private syncNavActive(): void { this.nav.setActive(this.active) }
+
+  /** SHELL-20: sekme gizlendiği an (duvar saati + oyun saati). */
+  private hiddenAt: { wall: number; game: number } | null = null
   private readonly handleVisibilityChange = (): void => {
-    if (document.hidden || !this.gameState) return
-    this.gameState.ensureDailyPlan()
+    const st = this.gameState
+    if (document.hidden) {
+      if (st && !this.hiddenAt) this.hiddenAt = { wall: Date.now(), game: st.gameTimeMs }
+      return
+    }
+    if (!st) return
+    this.creditAwayTime(st)
+    st.ensureDailyPlan()
     // daily_plan_updated emitted → subscription calls refreshActive automatically
     // Self-heal: if tick stopped (e.g. after long background) restart it
-    if (this.gameState.isIntroFlowReady() && !this.gameState.isTicking() && !this.gameState.isPaused()) {
-      this.gameState.startTick()
+    if (st.isIntroFlowReady() && !st.isTicking() && !st.isPaused()) {
+      st.startTick()
+    }
+  }
+
+  /**
+   * SHELL-20: sekme arka plandayken oyun saati ilerlemez (kare aralığı ≥ 2 sn → gameDt 0) ve eskiden yalnız
+   * sayfa yenilemesi çevrimdışı kazanç verirdi. Geri dönünce motorun KENDİ offline mantığı (applyOfflineEarnings →
+   * bekleyen ödül penceresi) çalışır. Arka planda yine de oyun saati ilerlediyse (kısıtlı ama çalışan kare) o süre
+   * düşülür → çift ödeme yok. Bekleyen ödül kayda yazılır; yenilemede applyOfflineEarnings bekleyeni tekrar hesaplamaz.
+   */
+  private creditAwayTime(st: GameState): void {
+    const h = this.hiddenAt
+    this.hiddenAt = null
+    if (!h || !st.isIntroFlowReady() || st.isPaused() || !st.isTicking()) return
+    const away = Date.now() - h.wall
+    const ticked = Math.max(0, st.gameTimeMs - h.game)
+    const uncredited = away - ticked
+    if (uncredited < AWAY_CREDIT_MIN_MS) return
+    const before = st.pendingOfflineEarnings
+    st.applyOfflineEarnings(Date.now() - uncredited)
+    if (st.pendingOfflineEarnings > before) {
+      this.onPersist?.()
+      if (!document.querySelector('.ref-decision-overlay')) this.rewardQueue?.start()
     }
   }
 
@@ -204,7 +295,7 @@ export class RefApp {
 
     // ── Firma detay overlay (boş; yalnızca firma açılınca render eder) ──
     this.detail = new RefFirmDetailPage()
-    this.detail.onBack = () => this.detail.hide()
+    this.detail.onBack = () => this.goBack()
     this.el.appendChild(this.detail.el)
 
     // Yalnızca açılış sekmesi kurulur; diğerleri ilk tıklamada (perf).
@@ -244,13 +335,19 @@ export class RefApp {
         else if (ev.type === 'day_settled') {
           // Gün değişimi bildirimi: gerçekten ödenen toplamı (çok günlü yakalamada
           // kaç gün için ödendiğini) göster.
-          const amount = fmtMoney(ev.total)
-          refToast(
-            ev.days > 1
-              ? fmt('ref_day_settled_multi', { amount, days: String(ev.days) })
-              : fmt('ref_day_settled', { amount }),
-            'ok',
-          )
+          // COMFORT-12: sıradan günlük yerleşim toast ile BÖLÜNMEZ (her 12 sn'de bir sayfanın altını örtüyordu);
+          // header gelir satırı sessizce vurgulanır. Toast yalnız olağandışı: çok günlü yakalama veya net zarar.
+          if (ev.days > 1 || ev.total < 0) {
+            const amount = fmtMoney(ev.total)
+            refToast(
+              ev.days > 1
+                ? fmt('ref_day_settled_multi', { amount, days: String(ev.days) })
+                : fmt('ref_day_settled', { amount }),
+              ev.total < 0 ? 'err' : 'ok',
+            )
+          } else {
+            this.header.pulseIncome()
+          }
         }
         else if (ev.type === 'daily_plan_updated') this.refreshActive(st)
         else if (ev.type === 'gazette_headline') {
@@ -261,6 +358,7 @@ export class RefApp {
       })
       document.addEventListener('visibilitychange', this.handleVisibilityChange)
     }
+    window.addEventListener('popstate', this.handlePopState)
 
     // ── Reward kuyruğu: pending offline/comeback/daily/bankruptcy ödülleri ──
     // Canlı state + AdManager varsa kur. Shell mount edildikten sonra (ilk
@@ -288,7 +386,12 @@ export class RefApp {
     const now = performance.now()
     if (!force && now - this.lastCashAt < 250) return
     this.lastCashAt = now
-    this.header.setCash(st.money, st.incomePerDay())
+    // COMFORT-15/16: başlıktaki "/gün" motorun GERÇEKTEN yatırdığı net tutardır (iş geliri + maaş − menajer maaşı).
+    let perDay = st.incomePerDay()
+    if (typeof st.dailySettlementBreakdown === 'function') {
+      try { perDay = st.dailySettlementBreakdown().total } catch { /* eski yol */ }
+    }
+    this.header.setCash(st.money, perDay)
   }
 
   /** Alt nav rozetleri: ≤ ~1/sn hesaplanır; delay=0 hemen (bir sonraki mikro-turda). */
@@ -371,7 +474,13 @@ export class RefApp {
         // hasRealData=!!vm: gerçek (ama boş) GameState'i saf-önizleme mock'undan
         // ayır → 0 firmalı oyuncuda dashboard ₺0 ile firmalar listesi çelişmez.
         const firms = new RefFirmsPage(vm?.firms, !!vm, st)
-        firms.onOpenFirm = (f: FirmData, live) => this.detail.show(f, live ? { ...live, onPersist: this.onPersist } : live)
+        firms.onOpenFirm = (f: FirmData, live) => {
+          this.detail.show(f, live ? { ...live, onPersist: this.onPersist } : live)
+          if (this.layers[this.layers.length - 1] !== 'detail') {
+            this.layers.push('detail')
+            try { history.pushState({ refLayer: 'detail' }, '') } catch { /* noop */ }
+          }
+        }
         return firms
       }
       case 'career': return new RefCareerPage(vm?.career, st, this.onPersist)
@@ -393,6 +502,7 @@ export class RefApp {
   /** Aktif nav sekmesini değiştir. */
   show(tab: RefNavTab): void {
     const previousTab = this.currentTab
+    this.collapseLayers()
     // Mount first — if it throws, active/currentTab stay unchanged and no visit event fires.
     this.mountBody(this.getPage(tab))
     this.active = tab
@@ -404,26 +514,34 @@ export class RefApp {
     }
   }
 
-  private showAchievements(): void {
+  private showAchievements(): void { this.pushLayer('achievements'); this.mountAchievements() }
+  private showProfile(): void { this.pushLayer('profile'); this.mountProfile() }
+  private showSettings(): void {
+    if (!this.gameState || !this.saveManager) return
+    this.pushLayer('settings'); this.mountSettings()
+  }
+  private showNotifs(): void { this.pushLayer('notifs'); this.mountNotifs() }
+
+  private mountAchievements(): void {
     if (!this.achievements) {
       this.achievements = new RefAchievementsPage(this.gameState)
       this.achievements.onPersist = this.onPersist
-      this.achievements.onBack = () => this.show(this.active)
+      this.achievements.onBack = () => this.goBack()
     }
     this.mountBody(this.achievements)
   }
 
-  private showProfile(): void {
+  private mountProfile(): void {
     if (!this.profile) {
       this.profile = new RefProfilePage(this.vm, this.gameState)
-      this.profile.onBack = () => this.show(this.active)
+      this.profile.onBack = () => this.goBack()
       this.profile.onOpenAchievements = () => this.showAchievements()
       this.profile.onSettings = () => this.showSettings()
     }
     this.mountBody(this.profile)
   }
 
-  private showSettings(): void {
+  private mountSettings(): void {
     if (!this.settings) {
       const st = this.gameState
       const sm = this.saveManager
@@ -431,16 +549,12 @@ export class RefApp {
       this.settings = new RefSettingsPage({
         state: st,
         saveManager: sm,
-        onBack: () => {
-          this.settings?.destroy()
-          this.settings = undefined
-          this.showProfile()
-        },
+        onBack: () => this.goBack(),
         onPersist: () => sm.save(st),
         onResetConfirmed: this.onResetConfirmed,
       })
     }
-    this.mountBody(this.settings)
+    if (this.settings) this.mountBody(this.settings)
   }
 
   /** Toast mesajı göster. */
@@ -448,10 +562,10 @@ export class RefApp {
     refToast(message, kind)
   }
 
-  private showNotifs(): void {
+  private mountNotifs(): void {
     if (!this.notifs) {
       this.notifs = new RefNotifsPage(this.gameState)
-      this.notifs.onBack = () => this.show(this.active)
+      this.notifs.onBack = () => this.goBack()
     }
     this.mountBody(this.notifs)
     // Görüldü → rozet söner
@@ -459,12 +573,16 @@ export class RefApp {
   }
 
   private mountBody(page: RefPage): void {
+    if (this.settings && page !== this.settings && this.mounted === this.settings) {
+      this.settings.destroy()
+      this.settings = undefined
+    }
     this.mounted = page
     // Utility ekranlarda (Profil/Başarımlar/Bildirimler) bottom nav gizlenir.
     const isUtility = page === this.profile || page === this.achievements || page === this.notifs || page === this.settings
     this.el.classList.toggle('ref-shell--utility', isUtility)
     // Sayfa değişiminde açık firma detay overlay'ini kapat
-    this.detail.hide()
+    if (this.layers[this.layers.length - 1] !== 'detail') this.detail.hide()
     // Görseller tembel yüklensin (aynı anda onlarca asset decode etmesin)
     page.el.querySelectorAll<HTMLImageElement>('img:not([loading])').forEach((img) => {
       img.loading = 'lazy'
@@ -486,6 +604,7 @@ export class RefApp {
   /** Overlay kapanınca çağrılır: tüm GameState aboneliklerini bırak (sızıntı önleme). */
   destroy(): void {
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    window.removeEventListener('popstate', this.handlePopState)
     this.rewardQueue?.destroy()
     this.rewardQueue = undefined
     this.notifBridge?.destroy()
