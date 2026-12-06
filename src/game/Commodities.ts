@@ -34,10 +34,21 @@ export function createCommodityMarket(): CommodityMarketState {
   return { prices, holdings, avgBuy, lastTick: Date.now() }
 }
 
+/** Fiyat bandı: temel fiyatın bu çarpanları arasında kalır (ENG2-06: eskiden yukarı yönlü sapma sınırsızdı). */
+export const COMMODITY_MIN_MULT = 0.5
+export const COMMODITY_MAX_MULT = 2
+
+/**
+ * Ortalamaya dönen (log-OU) fiyat yürüyüşü: gürültü ±%5 civarı, taban fiyata geri çekim %3/tick,
+ * ve sert bant [0.5×, 2×]. Beklenen sapma 0 — uzun vadede kâr/zarar yönü yok.
+ */
 export function tickCommodityPrices(state: CommodityMarketState): void {
   for (const c of COMMODITIES) {
-    const drift = (Math.random() - 0.48) * 0.06
-    state.prices[c.id] = Math.max(1, Math.floor(state.prices[c.id]! * (1 + drift)))
+    const cur = Math.max(1, state.prices[c.id] ?? c.basePrice)
+    let lp = Math.log(cur / c.basePrice)
+    lp += -0.03 * lp + (Math.random() - 0.5) * 0.1
+    lp = Math.max(Math.log(COMMODITY_MIN_MULT), Math.min(Math.log(COMMODITY_MAX_MULT), lp))
+    state.prices[c.id] = Math.max(1, Math.round(c.basePrice * Math.exp(lp)))
   }
   state.lastTick = Date.now()
 }
