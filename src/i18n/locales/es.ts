@@ -3534,6 +3534,7 @@ export const es: Translations = {
   rival_resp_counter_pr: 'Dar una rueda de prensa',
   rival_resp_legal: 'Presentar una demanda',
   rival_resp_ignore: 'Ignorarlo',
+  settle_underground_market: 'Costes del mercado negro',
   gz_insurance_lapsed: '🛡️ No se pudo pagar la prima del seguro — tus pólizas caducaron, puedes reactivarlas',
   camp_chapter_fmt: 'Capítulo {n} — {name}',
   camp_ch1_name: 'Primer paso',

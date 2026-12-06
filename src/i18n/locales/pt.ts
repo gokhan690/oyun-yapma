@@ -3534,6 +3534,7 @@ export const pt: Translations = {
   rival_resp_counter_pr: 'Realizar coletiva de imprensa',
   rival_resp_legal: 'Entrar com ação judicial',
   rival_resp_ignore: 'Ignorar',
+  settle_underground_market: 'Custos do mercado clandestino',
   gz_insurance_lapsed: '🛡️ Não foi possível pagar o prêmio do seguro — suas apólices caducaram, você pode reativá-las',
   camp_chapter_fmt: 'Capítulo {n} — {name}',
   camp_ch1_name: 'Primeiro passo',

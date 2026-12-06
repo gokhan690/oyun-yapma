@@ -3613,6 +3613,7 @@ export const tr: Translations = {
   rival_resp_counter_pr: 'Basın toplantısı yap',
   rival_resp_legal: 'Dava aç',
   rival_resp_ignore: 'Görmezden gel',
+  settle_underground_market: 'Yeraltı pazarı gideri',
   gz_insurance_lapsed: '🛡️ Sigorta primi ödenemedi — poliçelerin iptal edildi, yeniden açabilirsin',
   camp_chapter_fmt: 'Bölüm {n} — {name}',
   camp_ch1_name: 'İlk Adım',

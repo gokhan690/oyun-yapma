@@ -762,6 +762,7 @@ export type GameEvent =
   | { type: 'achievement'; def: AchievementDef }
   | { type: 'mission_complete'; mission: MissionProgress }
   | { type: 'insurance_lapsed'; kinds: string[]; cost: number }
+  | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
   | { type: 'manager_hired'; producerId: string }
@@ -866,6 +867,9 @@ const DAILY_REWARD_MIN_PLAY_MS = 90_000
 /** Hanedan: en çok çocuk sayısı. */
 export const MAX_CHILDREN = 3
 const SPOUSE_GIFT_COST = 50_000
+/** Isı kalkanı: en düşük bedel ve etkinleştirmeden itibaren bekleme (ENG2-07). */
+export const HEAT_SHIELD_MIN_COST = 2000
+export const HEAT_SHIELD_COOLDOWN_MS = 30 * 60_000
 export type DailyRoutineId = 'exercise' | 'read' | 'network' | 'family' | 'meditate'
 /** Günlük rutin etkileri — TEK TABLO (önizleme ve uygulama aynı değerleri kullanır). */
 export const DAILY_ROUTINE_EFFECTS: Record<DailyRoutineId, { stress: number; health: number; exerciseDays: number; nextDayIncomeBoost: number; networkIncomeShare: number; spouseSatisfaction: number; childHappiness: number }> = {
@@ -1294,7 +1298,21 @@ export class GameState {
           if (managerSalary > 0) {
             this.debitMoney(managerSalary, { source: 'manager_salary', metadata: { days: passiveDays } })
           }
-          const settledTotal = income + wage - managerSalary
+          // ENG2-07: açık yeraltı pazarı eylemlerinin günlük bedeli; ödenemeyen eylem kapanır (heat'i zaten eklenmiştir).
+          let marketPaid = 0
+          const lapsedMarket: string[] = []
+          for (const act of [...this.undergroundMarketActive]) {
+            const dayCost = undergroundActionDef(act).dailyCost * passiveDays
+            if (this.money >= dayCost) {
+              this.debitMoney(dayCost, { source: 'expense', metadata: { kind: 'underground_market', action: act, days: passiveDays } })
+              marketPaid += dayCost
+            } else {
+              this.undergroundMarketActive.splice(this.undergroundMarketActive.indexOf(act), 1)
+              lapsedMarket.push(act)
+            }
+          }
+          if (lapsedMarket.length > 0) this.emit({ type: 'underground_market_lapsed', actions: lapsedMarket, cost: marketPaid })
+          const settledTotal = income + wage - managerSalary - marketPaid
           if (settledTotal !== 0) {
             this.emit({ type: 'day_settled', days: passiveDays, total: settledTotal, businessIncome: income, wage })
           }
@@ -3805,8 +3823,33 @@ export class GameState {
     return true
   }
 
-  activateHeatShield(): void {
-    this.heatShieldUntil = Date.now() + HEAT_SHIELD_DURATION_MS
+  /**
+   * Salt-okunur (ENG2-07): ısı kalkanı durumu. Bedel günlük gelire bağlıdır (en az ₺2.000); kalkan bitince
+   * bile 30 dk bekleme vardır. Reklamla etkinleştirmede (viaAd) para alınmaz, bekleme yine geçerlidir.
+   */
+  heatShieldStatus(): { active: boolean; remainingMs: number; cooldownMs: number; cost: number; canActivate: boolean; reason: 'active' | 'cooldown' | 'no_illegal' | 'insufficient' | null } {
+    const now = Date.now()
+    const cost = Math.max(HEAT_SHIELD_MIN_COST, Math.floor(this.incomePerDay() * 0.3))
+    const active = now < this.heatShieldUntil
+    const cooldownMs = Math.max(0, (this.undergroundCooldowns['heat_shield'] ?? 0) - now)
+    let reason: 'active' | 'cooldown' | 'no_illegal' | 'insufficient' | null = null
+    if (active) reason = 'active'
+    else if (cooldownMs > 0) reason = 'cooldown'
+    else if (this.illegalIncomePerDay() <= 0 && this.illegalHeat <= 0) reason = 'no_illegal'
+    else if (!this.canAfford(cost)) reason = 'insufficient'
+    return { active, remainingMs: active ? this.heatShieldUntil - now : 0, cooldownMs, cost, canActivate: reason === null, reason }
+  }
+
+  activateHeatShield(viaAd = false): boolean {
+    const st = this.heatShieldStatus()
+    if (!st.canActivate) return false
+    if (!viaAd) this.debitMoney(st.cost, { source: 'expense', metadata: { kind: 'heat_shield' } })
+    const now = Date.now()
+    this.heatShieldUntil = now + HEAT_SHIELD_DURATION_MS
+    this.undergroundCooldowns['heat_shield'] = now + HEAT_SHIELD_COOLDOWN_MS
+    this.emit({ type: 'illegal_heat', heat: this.illegalHeat })
+    this.emit({ type: 'money_changed' })
+    return true
   }
 
   isHeatShieldActive(): boolean {
@@ -4619,6 +4662,7 @@ export class GameState {
     const character = this.characterIncomeDailyBonus
     const careerWage = this.career.isEntrepreneur ? 0 : dailyCareerWage(this.career)
     const managerSalary = this.assignedManagerDailySalary()
+    const marketCost = this.undergroundMarketDailyCost()
     const businessIncome = firms + dynasty + character // == incomePerDay()
     const lines: { source: MoneySource; labelKey: string; value: number }[] = []
     if (firms > 0) lines.push({ source: 'daily_business_income', labelKey: 'settle_firms', value: firms })
@@ -4626,7 +4670,8 @@ export class GameState {
     if (character > 0) lines.push({ source: 'misc', labelKey: 'settle_character_bonus', value: character })
     if (careerWage > 0) lines.push({ source: 'career_salary', labelKey: 'settle_career', value: careerWage })
     if (managerSalary > 0) lines.push({ source: 'manager_salary', labelKey: 'settle_manager_salary', value: -managerSalary })
-    return { lines, businessIncome, careerWage, managerSalary, total: businessIncome + careerWage - managerSalary }
+    if (marketCost > 0) lines.push({ source: 'expense', labelKey: 'settle_underground_market', value: -marketCost })
+    return { lines, businessIncome, careerWage, managerSalary, total: businessIncome + careerWage - managerSalary - marketCost }
   }
 
   /**
@@ -6987,6 +7032,22 @@ export class GameState {
 
   declineRivalAlliance(): void {
     this.pendingRivalOffer = null
+  }
+
+  /** Salt-okunur (ENG2-07): yeraltı pazarı eyleminin günlük bedeli ve neden açılamadığı. */
+  undergroundMarketStatus(action: UndergroundMarketAction): { active: boolean; dailyCost: number; heatGain: number; canToggleOn: boolean; reason: 'active' | 'locked' | 'insufficient' | null } {
+    const def = undergroundActionDef(action)
+    const active = this.undergroundMarketActive.includes(action)
+    let reason: 'active' | 'locked' | 'insufficient' | null = null
+    if (active) reason = 'active'
+    else if (!hasMechanic(this.victoryMechanics, 'shadow_network') && action === 'intel_leak') reason = 'locked'
+    else if (!this.canAfford(def.dailyCost)) reason = 'insufficient'
+    return { active, dailyCost: def.dailyCost, heatGain: def.heatGain, canToggleOn: reason === null, reason }
+  }
+
+  /** Açık yeraltı pazarı eylemlerinin toplam GÜNLÜK bedeli (her oyun günü hesaptan kesilir). */
+  undergroundMarketDailyCost(): number {
+    return this.undergroundMarketActive.reduce((sum, a) => sum + undergroundActionDef(a).dailyCost, 0)
   }
 
   toggleUndergroundMarket(action: UndergroundMarketAction): boolean {

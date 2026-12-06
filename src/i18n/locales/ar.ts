@@ -3542,6 +3542,7 @@ export const ar: Translations = {
   rival_resp_counter_pr: 'عقد مؤتمر صحفي',
   rival_resp_legal: 'رفع دعوى قضائية',
   rival_resp_ignore: 'تجاهله',
+  settle_underground_market: 'تكاليف السوق السوداء',
   gz_insurance_lapsed: '🛡️ تعذّر دفع قسط التأمين — انتهت وثائقك ويمكنك تفعيلها من جديد',
   camp_chapter_fmt: 'الفصل {n} — {name}',
   camp_ch1_name: 'الخطوة الأولى',

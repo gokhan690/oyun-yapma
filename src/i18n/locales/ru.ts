@@ -3534,6 +3534,7 @@ export const ru: Translations = {
   rival_resp_counter_pr: 'Провести пресс-конференцию',
   rival_resp_legal: 'Подать иск',
   rival_resp_ignore: 'Игнорировать',
+  settle_underground_market: 'Расходы подпольного рынка',
   gz_insurance_lapsed: '🛡️ Страховой взнос не оплачен — полисы аннулированы, их можно включить снова',
   camp_chapter_fmt: 'Глава {n} — {name}',
   camp_ch1_name: 'Первый шаг',
