@@ -11,8 +11,9 @@ export interface ThemeDef {
   colors?: [string, string, string]
 }
 
+/** Seçicide listelenen temalar. 'default' kimliği eski kayıtlar için ThemeId'de durur ama 'light' ile aynı
+ *  görünümdür; ayrı bir düğme olarak listelenmez (themeDef('default') → ilk girdi = light). */
 export const THEMES: ThemeDef[] = [
-  { id: 'default', name: 'Açık Beyaz', unlockTier: 0, cssClass: 'theme-light', emoji: '☀️', hint: 'Varsayılan açık tema', colors: ['#f0f4f8', '#ffffff', '#d08800'] },
   { id: 'light', name: 'Açık Beyaz', unlockTier: 0, cssClass: 'theme-light', emoji: '☀️', hint: 'Açık tema', colors: ['#f0f4f8', '#ffffff', '#d08800'] },
   { id: 'dark', name: 'Koyu Klasik', unlockTier: 0, cssClass: 'theme-dark', emoji: '🌑', hint: 'Koyu tema', colors: ['#121417', '#1b2227', '#f8b84e'] },
   { id: 'gold', name: 'Altın Çağ', unlockTier: 10, cssClass: 'theme-gold', emoji: '✨', hint: 'Sezon 10\'da açılır', colors: ['#1a1400', '#2a2000', '#f8b84e'] },
