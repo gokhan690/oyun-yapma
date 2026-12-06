@@ -56,6 +56,9 @@ import {
 import {
   BANKRUPTCY_CASH_GRACE_MS,
   BANKRUPTCY_COOLDOWN_MS,
+  BANKRUPTCY_LOAN_NETWORTH_RATIO,
+  BANKRUPTCY_DEBT_SERVICE_RATIO,
+  BANKRUPTCY_FULL_NETWORTH_FLOOR,
   BANKRUPTCY_RECOVERY_BASE_RATE,
   restoreSeizedBusinesses,
   seizeBusinesses,
@@ -714,6 +717,8 @@ export interface SerializableState {
   career?: CareerState
   producerLevels?: Record<string, number>
   producerUpgrades?: Record<string, string[]>
+  /** ENG2-04: varlık alımlarında GERÇEKTE ödenen tutarlar (servet değerlemesi). Eski kayıtlarda yok → türetilir. */
+  assetPaid?: Record<string, number>
   departments?: Record<string, number>
   dailyPlan?: DailyPlanState | null
   characterBackground?: CharacterBackgroundId | null
@@ -958,6 +963,7 @@ export class GameState {
   career: CareerState = createCareerState()
   producerLevels: Record<string, number> = {}
   producerUpgrades: Record<string, string[]> = {}
+  private assetPaid: Record<string, number> = {}
   departments: Record<DepartmentId, number> = createDepartmentState()
   dailyPlan: DailyPlanState | null = null
   characterBackground: CharacterBackgroundId | null = null
@@ -1582,7 +1588,7 @@ export class GameState {
     }
     if (
       this.bank.loan > 0
-      && netWorth(this.money, portfolioValue(this.stock), this.bank) < this.bank.loan * 0.35
+      && this.financeNetWorth() < this.bank.loan * BANKRUPTCY_LOAN_NETWORTH_RATIO
       && !this.bankruptcyBlocked(now)
       && now - this.lastBankruptcyCheck > 30_000
     ) {
@@ -1609,7 +1615,7 @@ export class GameState {
   private checkBankruptcyTriggers(now: number): void {
     if (this.bankruptcyBlocked(now)) return
 
-    if (this.financeNetWorth() < 0 && now - this.lastBankruptcyCheck > 30_000) {
+    if (this.financeNetWorth() < BANKRUPTCY_FULL_NETWORTH_FLOOR && now - this.lastBankruptcyCheck > 30_000) {
       this.lastBankruptcyCheck = now
       this.resolveBankruptcy('Net değer sıfırın altına düştü — tam iflas')
       return
@@ -1619,7 +1625,7 @@ export class GameState {
       if (this.bankruptcyCashGraceSince === 0) this.bankruptcyCashGraceSince = now
       const graceElapsed = now - this.bankruptcyCashGraceSince
       const passive = this.incomePerDay()
-      const canServiceDebt = passive >= this.bank.loan * 0.002
+      const canServiceDebt = passive >= this.bank.loan * BANKRUPTCY_DEBT_SERVICE_RATIO
       if (graceElapsed >= BANKRUPTCY_CASH_GRACE_MS && !canServiceDebt) {
         this.resolveBankruptcy('Nakit tükendi — borç ödenemiyor')
       }
@@ -1632,7 +1638,7 @@ export class GameState {
     const now = Date.now()
     if (now <= this.bank.bankruptcyCooldownUntil) return
     if (now - this.lastBankruptcyAt < BANKRUPTCY_COOLDOWN_MS) return
-    if (this.financeNetWorth() <= 0) {
+    if (this.financeNetWorth() <= BANKRUPTCY_FULL_NETWORTH_FLOOR) {
       this.resolveBankruptcy(reason)
     }
   }
@@ -2907,12 +2913,12 @@ export class GameState {
     this.debitMoney(cost, { source: 'expense', metadata: { kind } })
   }
 
-  producerCostFor(def: ProducerDef, owned: number, count = 1): number {
-    const raw = producerCost(def, owned, count)
+  /** Firma maliyetine uygulanan çarpan zinciri (indirim/itibar/kişilik...). producerCostFor ve servet değerlemesi AYNI zinciri kullanır. */
+  private applyProducerCostChain(raw: number): number {
     const efficiencyDiscount = researchEfficiencyBonus(this.research)
     const bgCostDiscount = backgroundDef(this.characterBackground)?.costDiscount ?? 0
     const lojistikDiscount = lojistikCostReduction(this.departments['lojistik'] ?? 0)
-    let cost = Math.floor(
+    return Math.floor(
       raw
         * (1 - producerCostDiscount(this.prestigeTree))
         * (1 - efficiencyDiscount)
@@ -2925,6 +2931,11 @@ export class GameState {
         * friendshipCostMult(this.friendships)
         * mentorCostMult(this.mentorEnemy),
     )
+  }
+
+  producerCostFor(def: ProducerDef, owned: number, count = 1): number {
+    const raw = producerCost(def, owned, count)
+    let cost = this.applyProducerCostChain(raw)
     const cal = activeCalendarEvents()
     const monday = cal.find((e) => e.id === 'monday_market')
     const dayKey = localDayKey()
@@ -2963,6 +2974,7 @@ export class GameState {
     }
     this.money -= cost
     this.recordMoneyTx(cost, 'debit', 'firm_buy', false, { firm: id, count })
+    this.recordUnitPurchase(def, owned, count, cost)
     this.producers[id] = owned + count
     if (!hadAnyBusiness) this.firstBusinessPlayTimeMs = this.playTimeMs
     this.businessesBoughtSession += count
@@ -3018,6 +3030,7 @@ export class GameState {
     const cost = this.upgradeCostFor(def)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'upgrade', id } })
+    this.assetPaid[`g:${id}`] = cost
     this.purchasedUpgrades.add(id)
     this.upgradeDiscountActive = false
     this.upgradesBoughtSession++
@@ -3166,6 +3179,7 @@ export class GameState {
       if (firstTier4) this.producers[firstTier4.id] = Math.max(this.producers[firstTier4.id] ?? 0, 1)
     }
     this.purchasedUpgrades.clear()
+    this.assetPaid = {}
     this.luckyChestReady = false
     this.comboCount = 0
     this.comboMultiplier = 1
@@ -3320,7 +3334,7 @@ export class GameState {
       this.emit({ type: 'loan_denied', reason: 'Banka kredi başvurunu reddetti — itibarın çok düşük' })
       return false
     }
-    const nw = netWorth(this.money, portfolioValue(this.stock), this.bank)
+    const nw = this.financeNetWorth()
     const cap = maxLoan(this.totalEarned, nw)
     if (this.bank.loan + n > cap) return false
     if (this.bank.loan <= 0) this.bank.loanTakenDay = gameDay(this.gameTimeMs)
@@ -3365,8 +3379,69 @@ export class GameState {
     return true
   }
 
-  financeNetWorth(): number {
+  /** Yalnız likit kısım: nakit + hisse + tahvil + mevduat − borç (eski financeNetWorth tanımı). */
+  liquidNetWorth(): number {
     return netWorth(this.money, portfolioValue(this.stock), this.bank)
+  }
+
+  /**
+   * Varlık alımını kaydet (ENG2-04): ödenen gerçek bedel tutulur; adet satılırsa orantılı küçülür.
+   * Kayıtsız (serbest verilen / eski kayıttan gelen) adetler bugünkü yeniden-alış bedeliyle değerlenir.
+   */
+  private recordUnitPurchase(def: ProducerDef, ownedBefore: number, count: number, cost: number): void {
+    const kp = `u:${def.id}`
+    const kc = `un:${def.id}`
+    const covered = Math.min(this.assetPaid[kc] ?? 0, ownedBefore)
+    let paid = (this.assetPaid[kp] ?? 0) * (this.assetPaid[kc] ? covered / this.assetPaid[kc]! : 0)
+    if (ownedBefore > covered) paid += this.applyProducerCostChain(producerCost(def, covered, ownedBefore - covered))
+    this.assetPaid[kp] = paid + cost
+    this.assetPaid[kc] = ownedBefore + count
+  }
+
+  private unitsValue(def: ProducerDef, owned: number): number {
+    const covered = this.assetPaid[`un:${def.id}`] ?? 0
+    if (covered <= 0) return this.applyProducerCostChain(producerCost(def, 0, owned))
+    const eff = Math.min(covered, owned)
+    let v = (this.assetPaid[`u:${def.id}`] ?? 0) * (eff / covered)
+    if (owned > eff) v += this.applyProducerCostChain(producerCost(def, eff, owned - eff))
+    return v
+  }
+
+  /**
+   * Firmaların (adet + seviye + firma geliştirmeleri) ve genel yükseltmelerin DEĞERİ: ödenen gerçek bedel
+   * (kayıt yoksa bugünkü yeniden-alış bedeli). Nakit eşit değerli varlığa çevrilince servet AZALMAZ.
+   */
+  empireAssetValue(): number {
+    let total = 0
+    for (const def of PRODUCERS) {
+      const owned = this.producers[def.id] ?? 0
+      if (owned <= 0) continue
+      total += this.unitsValue(def, owned)
+      const level = this.producerLevel(def.id)
+      for (let l = 1; l < level; l++) {
+        const c = this.assetPaid[`l:${def.id}:${l}`] ?? firmLevelUpCost(def, l, owned)
+        if (Number.isFinite(c)) total += c
+      }
+      for (const upId of this.producerUpgrades[def.id] ?? []) {
+        const c = this.assetPaid[`f:${def.id}:${upId}`] ?? this.firmUpgradeCostFor(def, upId)
+        if (Number.isFinite(c)) total += c
+      }
+    }
+    for (const id of this.purchasedUpgrades) {
+      const u = UPGRADES.find((x) => x.id === id)
+      if (u) total += this.assetPaid[`g:${id}`] ?? Math.floor(u.cost * ECONOMY_UPGRADE_COST_SCALE * (1 - upgradeCostDiscount(this.prestigeTree)))
+    }
+    return total
+  }
+
+  /** TEK servet tanımı ("Net servet"): likit + firma/yükseltme değeri − borç. */
+  empireNetWorth(): number {
+    return this.liquidNetWorth() + this.empireAssetValue()
+  }
+
+  /** Geriye dönük ad: artık empireNetWorth ile AYNI sayı (tüm tüketiciler tek tanım kullanır). */
+  financeNetWorth(): number {
+    return this.empireNetWorth()
   }
 
   maxAvailableLoan(): number {
@@ -4242,6 +4317,7 @@ export class GameState {
       this.managers[p.id] = false
     }
     this.purchasedUpgrades.clear()
+    this.assetPaid = {}
     this.prestigePoints = 0
     this.lifetimePrestige = 0
     this.ipoCount = 0
@@ -7248,6 +7324,7 @@ export class GameState {
     const cost = this.firmLevelUpCostFor(def)
     if (this.money < cost) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'firm_level', firm: producerId } })
+    this.assetPaid[`l:${producerId}:${level}`] = cost
     this.producerLevels[producerId] = level + 1
     this.addGazette(fmt('gz_firm_upgraded', { firm: producerName(def), level: String(level + 1) }), 'player')
     this.emit({ type: 'purchase' })
@@ -7407,6 +7484,7 @@ export class GameState {
     const cost = firmUpgradeCost(def, up, owned)
     if (!isFinite(cost) || this.money < cost) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'firm_upgrade', firm: producerId, upgrade: upgradeId } })
+    this.assetPaid[`f:${producerId}:${upgradeId}`] = cost
     this.producerUpgrades[producerId] = [...purchased, upgradeId]
     this.addGazette(fmt('gz_firm_improvement', { emoji: up.emoji, firm: producerName(def), upgrade: up.name }), 'player')
     this.emit({ type: 'purchase' })
@@ -7638,6 +7716,7 @@ export class GameState {
       characterBackground: this.characterBackground,
       career: { ...this.career, actionsUsedToday: [...this.career.actionsUsedToday] },
       producerLevels: { ...this.producerLevels },
+      assetPaid: { ...this.assetPaid },
       producerUpgrades: Object.fromEntries(
         Object.entries(this.producerUpgrades).map(([k, v]) => [k, [...v]])
       ),
@@ -7947,6 +8026,7 @@ export class GameState {
     ensureCareerDay(this.career, gameDay(this.gameTimeMs))
     this.reconcileStress()
     this.producerLevels = data.producerLevels ? { ...data.producerLevels } : {}
+    this.assetPaid = { ...(data.assetPaid ?? {}) }
     this.producerUpgrades = data.producerUpgrades
       ? Object.fromEntries(Object.entries(data.producerUpgrades).map(([k, v]) => [k, [...(v as string[])]]))
       : {}

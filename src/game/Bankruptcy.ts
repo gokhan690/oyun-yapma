@@ -3,6 +3,12 @@ import { PRODUCERS, producerCost, type ProducerDef } from './Economy'
 export const BANKRUPTCY_COOLDOWN_MS = 120_000
 export const BANKRUPTCY_CASH_GRACE_MS = 180_000
 export const BANKRUPTCY_RECOVERY_BASE_RATE = 0.4
+/** Borçlu oyuncuda iflas: net servet < borç × bu oran (net servet = empireNetWorth). */
+export const BANKRUPTCY_LOAN_NETWORTH_RATIO = 0.35
+/** Tam iflas: net servet bu değerin altına düşerse. */
+export const BANKRUPTCY_FULL_NETWORTH_FLOOR = 0
+/** Nakit bitmişken pasif günlük gelir ≥ borç × bu oran ise borç ödenebilir sayılır. */
+export const BANKRUPTCY_DEBT_SERVICE_RATIO = 0.002
 
 export interface SeizedBusiness {
   id: string
