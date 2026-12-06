@@ -446,6 +446,7 @@ import {
   checkMentorQuests,
   completeMentorQuest,
   enemyIncomePenalty,
+  enemyDef,
   mentorIncomeMult,
   mentorCostMult,
   mentorClickMult,
@@ -5535,16 +5536,18 @@ export class GameState {
    * `active` = çözülmemiş bir düşman var.
    */
   enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean }[] } {
-    const fixed: Record<string, number> = { money: 500_000, law: 200_000, politics: 350_000, diplomacy: 100_000 }
-    const rep: Record<string, number> = { money: -20, law: 15, politics: 5, diplomacy: 10 }
+    // TEK KAYNAK (ENG2-01): her düşmanın kendi çözüm tablosu (MentorEnemy.ts) — UI'nın gösterdiği ile
+    // resolveEnemy'nin tahsil ettiği aynı sayıdır. Bedel günlük gelirle ölçeklenir, tanım bedelini aşmaz.
     const ipd = this.incomePerDay()
-    const active = !!this.mentorEnemy.enemyId && !this.mentorEnemy.enemyResolved
-    const options = Object.keys(fixed).map((method) => {
-      const f = fixed[method]!
+    const id = this.mentorEnemy.enemyId
+    const active = !!id && !this.mentorEnemy.enemyResolved
+    const methods = id ? enemyDef(id).resolveMethods : []
+    const options = methods.map((o) => {
+      const f = o.moneyCost
       const cost = Math.max(500, Math.min(f, Math.floor(ipd * (f / 100_000) * 8)))
-      return { method, cost, reputationDelta: rep[method]!, affordable: this.money >= cost }
+      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost }
     })
-    return { active, enemyId: this.mentorEnemy.enemyId ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, options }
+    return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, options }
   }
 
   resolveEnemy(method: string): boolean {
@@ -5552,12 +5555,10 @@ export class GameState {
     const opt = this.enemyResolveOptions().options.find((o) => o.method === method)
     if (!opt) return false
     const cost = opt.cost
-    const repMap: Record<string, number> = { money: -20, law: 15, politics: 5, diplomacy: 10 }
     if (this.money < cost) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'resolve_enemy' } })
     this.mentorEnemy.enemyResolved = true
-    const repDelta = repMap[method] ?? 0
-    this.addReputation(repDelta)
+    this.addReputation(opt.reputationDelta)
     this.emit({ type: 'money_changed' })
     this.addGazette(fmt('gz_enemy_defeated', { method }), 'player')
     return true
