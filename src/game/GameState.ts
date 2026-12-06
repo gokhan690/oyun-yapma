@@ -1127,6 +1127,7 @@ export class GameState {
     for (const p of PRODUCERS) this.managers[p.id] = false
     for (const p of PRODUCERS) this.managerAutoBuy[p.id] = false
     this.ensureMissions()
+    this.linkStress()
     this.applyOwnerFlags(loadOwnerFlags())
   }
 
@@ -6293,20 +6294,37 @@ export class GameState {
    * Kariyer ve Yaşam sayfaları her zaman aynı sayıyı gösterir.
    */
   private setStress(value: number): void {
-    const v = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0
-    this.lifestyle.stress = v
-    this.career.stress = v
+    this.stressValue = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0
+  }
+
+  /** Tek stres deposu (ENG2-10): career.stress ve lifestyle.stress aynı sayıyı okur/yazar; ayrışmaları imkânsızdır. */
+  private stressValue = 15
+  private linkStress(): void {
+    for (const holder of [this.career, this.lifestyle] as { stress: number }[]) {
+      Object.defineProperty(holder, 'stress', {
+        configurable: true,
+        enumerable: true,
+        get: () => this.stressValue,
+        set: (v: number) => { this.setStress(v) },
+      })
+    }
   }
 
   private addStress(delta: number): void {
-    this.setStress(this.lifestyle.stress + delta)
+    this.setStress(this.stressValue + delta)
   }
 
   /** Yükleme: iki alan ayrışmışsa (eski kayıt) düşük olanı al — 100'e kilitli eski kayıt cezalandırılmaz. */
   private reconcileStress(): void {
-    const a = Number.isFinite(this.career.stress) ? this.career.stress : 0
-    const b = Number.isFinite(this.lifestyle.stress) ? this.lifestyle.stress : 0
-    this.setStress(Math.min(a, b))
+    // Yükleme sırasında iki nesne yeni oluşturulur: ham (kayıtlı) değerler okunur, sonra tek depoya bağlanır.
+    const raw = (o: { stress: number }): number => {
+      const d = Object.getOwnPropertyDescriptor(o, 'stress')
+      const v = d && 'value' in d ? d.value as number : o.stress
+      return Number.isFinite(v) ? v : 0
+    }
+    const m = Math.min(raw(this.career), raw(this.lifestyle))
+    this.linkStress()
+    this.setStress(m)
   }
 
   private tickCommodities(): void {
