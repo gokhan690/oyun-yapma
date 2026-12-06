@@ -1529,6 +1529,66 @@ export interface Translations {
 
   // RefApp Market
   ref_market_title: string
+  ref_mk_next_update_fmt: string
+  ref_mk_updating: string
+  ref_mk_cb_rate_fmt: string
+  ref_mk_no_change_title: string
+  ref_mk_spark_title_fmt: string
+  ref_mk_buy_from_fmt: string
+  ref_mk_need_fmt: string
+  ref_mk_crashing: string
+  ref_mk_empty_portfolio: string
+  ref_mk_empty_poor_fmt: string
+  ref_mk_go_career: string
+  ref_mk_tr_hold_none: string
+  ref_mk_tr_hold_fmt: string
+  ref_mk_tr_cash_fmt: string
+  ref_mk_tr_cover_fmt: string
+  ref_mk_all: string
+  ref_mk_why_short_fmt: string
+  ref_mk_why_no_shares: string
+  ref_mk_why_pick_qty: string
+  ref_mk_price_updated: string
+  ref_mk_confirm_buy_fmt: string
+  ref_mk_confirm_sell_fmt: string
+  ref_mk_toast_bought_fmt: string
+  ref_mk_toast_sold_fmt: string
+  ref_mk_save_title: string
+  ref_mk_rate_earn_fmt: string
+  ref_mk_rate_cost_fmt: string
+  ref_mk_balance_fmt: string
+  ref_mk_pv_amount: string
+  ref_mk_pv_balance_after: string
+  ref_mk_pv_debt_after: string
+  ref_mk_pv_earn: string
+  ref_mk_pv_cost: string
+  ref_mk_pv_per_min_fmt: string
+  ref_mk_loan_limit_fmt: string
+  ref_mk_why_no_cash: string
+  ref_mk_why_no_balance: string
+  ref_mk_why_no_loan: string
+  ref_mk_why_limit_fmt: string
+  ref_mk_why_rep: string
+  ref_mk_debt_banner_fmt: string
+  ref_mk_debt_risk: string
+  ref_mk_toast_bond_buy_fmt: string
+  ref_mk_toast_bond_sell_fmt: string
+  ref_mk_interest_note: string
+  ref_mk_ins_protects_business: string
+  ref_mk_ins_protects_illegal: string
+  ref_mk_ins_protects_dynasty: string
+  ref_mk_ins_cost_fmt: string
+  ref_mk_ins_v_worth: string
+  ref_mk_ins_v_no_firms: string
+  ref_mk_ins_v_no_illegal: string
+  ref_mk_ins_v_pricey: string
+  ref_mk_ins_v_none: string
+  ref_mk_ipo_lose_fmt: string
+  ref_mk_ipo_gain_fmt: string
+  ref_mk_ipo_keep: string
+  ref_mk_ipo_need_fmt: string
+  ref_mk_ipo_cancel: string
+  ref_mk_ipo_final_btn: string
   ref_market_tab_stocks: string
   ref_market_tab_bank: string
   ref_market_tab_insurance: string

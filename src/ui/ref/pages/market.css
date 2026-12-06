@@ -14,272 +14,355 @@
 }
 
 /* ── Ortak kart yüzeyi ── */
-.ref-market-page .ref-pulse-strip,
-.ref-market-page .ref-portfolio-card,
-.ref-market-page .ref-fin-cell,
-.ref-market-page .ref-ipo-card,
-.ref-market-page .ref-stock-row {
+.ref-market-page .mk-status,
+.ref-market-page .mk-pf,
+.ref-market-page .mk-row,
+.ref-market-page .mk-card,
+.ref-market-page .mk-ins__card,
+.ref-market-page .mk-ipo,
+.ref-market-page .mk-debt {
   background: var(--r-card-soft);
   border: 1px solid var(--r-border-lt);
   border-radius: var(--r-lg);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
 }
 
-/* ── Piyasa nabzı ── */
-.ref-market-page .ref-pulse-strip {
-  margin: var(--r-sp-3) var(--r-page-x) 0;
-  padding: var(--r-card-pad);
-  gap: var(--r-sp-3) var(--r-sp-5);
-}
-.ref-market-page .ref-pulse-item { gap: var(--r-sp-1); }
-.ref-market-page .ref-pulse-lbl {
-  font-size: var(--r-fs-xs);
-  font-weight: 700;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-}
-.ref-market-page .ref-pulse-val {
-  font-size: var(--r-fs-xl);
-  font-weight: 800;
-  gap: var(--r-sp-2);
-  color: var(--r-text);
-}
-.ref-market-page .ref-pulse-val.up   { color: var(--r-success); }
-.ref-market-page .ref-pulse-val.mid  { color: var(--r-gold-dk); }
-.ref-market-page .ref-pulse-val.down { color: var(--r-danger); }
-.ref-market-page .ref-pulse-dot { width: 10px; height: 10px; background: var(--r-muted-lt); }
-.ref-market-page .ref-pulse-dot.up   { background: var(--r-success); }
-.ref-market-page .ref-pulse-dot.mid  { background: var(--r-warning); }
-.ref-market-page .ref-pulse-dot.down { background: var(--r-danger); }
-.ref-market-page .ref-pulse-sub { font-size: var(--r-fs-sm); color: var(--r-muted); }
-.ref-market-page .ref-pulse-news {
-  font-size: var(--r-fs-md);
-  font-weight: 600;
-  color: var(--r-text2);
-  padding-top: var(--r-sp-3);
-}
-
-/* ── Portföy özeti ── */
-.ref-market-page .ref-portfolio-card {
-  margin: var(--r-sp-3) var(--r-page-x) 0;
-  padding: var(--r-card-pad);
-}
-.ref-market-page .ref-portfolio-card__head { margin-bottom: var(--r-sp-3); }
-.ref-market-page .ref-portfolio-card__title {
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-  color: var(--r-text);
-}
-.ref-market-page .ref-portfolio-card__assets {
-  font-size: var(--r-fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-}
-.ref-market-page .ref-portfolio-grid { gap: var(--r-sp-3) var(--r-sp-4); }
-.ref-market-page .ref-portfolio-cell { gap: var(--r-sp-1); min-width: 0; }
-.ref-market-page .ref-portfolio-cell span {
-  font-size: var(--r-fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-}
-.ref-market-page .ref-portfolio-cell b {
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-  color: var(--r-text);
-  overflow-wrap: anywhere;
-}
-/* Ana değer (portföy değeri) en ağır */
-.ref-market-page .ref-portfolio-cell:first-child b {
-  font-size: var(--r-fs-2xl);
-  font-weight: 800;
-}
-.ref-market-page .ref-portfolio-cell b.ref-pl-up   { color: var(--r-success); }
-.ref-market-page .ref-portfolio-cell b.ref-pl-down { color: var(--r-danger); }
-
-/* ── Hisse listesi ── */
-.ref-market-page .ref-stock-list {
-  padding: 0 var(--r-page-x);
-  gap: var(--r-sp-2);
-}
-.ref-market-page .ref-stock-row {
-  gap: var(--r-sp-3);
-  padding: var(--r-sp-3) var(--r-card-pad);
-  min-height: 56px;
-  transition: transform var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
-}
-.ref-market-page button.ref-stock-row:active { transform: none; filter: var(--r-pressed); }
-.ref-market-page button.ref-stock-row:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-market-page .ref-stock-ticker {
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-  color: var(--r-text);
-}
-.ref-market-page .ref-stock-name {
-  font-size: var(--r-fs-sm);
-  font-weight: 600;
-  color: var(--r-muted);
-}
-.ref-market-page .ref-stock-owned {
-  font-size: var(--r-fs-sm);
-  font-weight: 700;
-  color: var(--r-accent-dk);
-  white-space: normal;
-}
-.ref-market-page .ref-spark { width: 44px; height: 24px; }
-.ref-market-page .ref-stock-num { gap: var(--r-sp-1); }
-.ref-market-page .ref-stock-price {
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-  color: var(--r-text);
-}
-/* Yön rozeti: yeşil/kırmızı zemin + metin (renk tek başına taşımaz, ok işareti de var) */
-.ref-market-page .ref-stock-chg {
+/* Yön rozeti (renk tek başına taşımaz: ok işareti de var) */
+.ref-market-page .mk-chg,
+.ref-trade-sheet .mk-chg {
   font-size: var(--r-fs-sm);
   font-weight: 800;
   padding: 1px var(--r-sp-2);
   border-radius: var(--r-pill);
+  white-space: nowrap;
 }
-.ref-market-page .ref-stock-chg.up   { color: var(--r-success); background: var(--r-success-bg); }
-.ref-market-page .ref-stock-chg.down { color: var(--r-danger);  background: var(--r-danger-bg); }
-.ref-market-page .ref-stock-chevron { color: var(--r-muted); }
+.ref-market-page .mk-chg.up,   .ref-trade-sheet .mk-chg.up   { color: var(--r-success); background: var(--r-success-bg); }
+.ref-market-page .mk-chg.down, .ref-trade-sheet .mk-chg.down { color: var(--r-danger);  background: var(--r-danger-bg); }
+.ref-market-page .mk-chg.flat, .ref-trade-sheet .mk-chg.flat { color: var(--r-muted);   background: var(--r-border-lt); }
+.ref-market-page .ref-pl-up,   .ref-trade-sheet .ref-pl-up   { color: var(--r-success); }
+.ref-market-page .ref-pl-down, .ref-trade-sheet .ref-pl-down { color: var(--r-danger); }
+.ref-market-page .ref-pl-muted { color: var(--r-muted); }
 
-/* ── Banka: bilgi hücreleri ── */
-.ref-market-page .ref-fin-grid {
-  padding: 0 var(--r-page-x);
-  gap: var(--r-sp-2);
+/* Pasif nedeni (kontrast: koyu metin üstünde uyarı çizgisi) */
+.ref-market-page .mk-why,
+.ref-trade-sheet .mk-why {
+  margin-top: var(--r-sp-2);
+  padding: var(--r-sp-2) var(--r-sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-gold-brd);
+  background: var(--r-card);
+  color: var(--r-text);
+  font-size: var(--r-fs-sm);
+  font-weight: 700;
+  line-height: 1.35;
 }
-.ref-market-page .ref-fin-cell {
-  padding: var(--r-card-pad);
+
+/* ── 📈 Durum kartı: nabız + sayaç + tek satır haber ── */
+.ref-market-page .mk-status {
+  margin: var(--r-sp-3) var(--r-page-x) 0;
+  padding: var(--r-sp-2) var(--r-card-pad);
+}
+.ref-market-page .mk-status__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--r-sp-1) var(--r-sp-3);
+  min-height: 28px;
+}
+.ref-market-page .mk-mood {
+  display: inline-flex;
+  align-items: center;
   gap: var(--r-sp-1);
-  min-width: 0;
+  font-size: var(--r-fs-md);
+  font-weight: 800;
+  color: var(--r-text);
 }
-.ref-market-page .ref-fin-cell__ico { font-size: var(--r-fs-xl); }
-.ref-market-page .ref-fin-cell__lbl {
+.ref-market-page .mk-mood.up   { color: var(--r-success); }
+.ref-market-page .mk-mood.mid  { color: var(--r-gold-dk); }
+.ref-market-page .mk-mood.down { color: var(--r-danger); }
+.ref-market-page .mk-mood__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--r-muted-lt); display: inline-block; }
+.ref-market-page .mk-mood.up   .mk-mood__dot { background: var(--r-success); }
+.ref-market-page .mk-mood.mid  .mk-mood__dot { background: var(--r-warning); }
+.ref-market-page .mk-mood.down .mk-mood__dot { background: var(--r-danger); }
+.ref-market-page .mk-count {
+  margin-inline-start: auto;
+  font-size: var(--r-fs-sm);
+  font-weight: 800;
+  color: var(--r-accent-dk);
+  font-variant-numeric: tabular-nums;
+}
+.ref-market-page .mk-news {
+  margin-top: var(--r-sp-1);
+  padding-top: var(--r-sp-1);
+  border-top: 1px solid var(--r-border-lt);
+  font-size: var(--r-fs-sm);
+  font-weight: 600;
+  color: var(--r-text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Portföy özeti / boş durum ── */
+.ref-market-page .mk-pf {
+  margin: var(--r-sp-2) var(--r-page-x) 0;
+  padding: var(--r-sp-2) var(--r-card-pad);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--r-sp-3);
+}
+.ref-market-page .mk-pf__cell { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.ref-market-page .mk-pf__cell.end { align-items: flex-end; text-align: end; }
+.ref-market-page .mk-pf__cell span {
   font-size: var(--r-fs-xs);
   font-weight: 700;
   letter-spacing: var(--r-ls-label);
   color: var(--r-muted);
 }
-.ref-market-page .ref-fin-cell__val {
-  font-size: var(--r-fs-2xl);
-  font-weight: 800;
-  color: var(--r-text);
-  overflow-wrap: anywhere;
-}
-.ref-market-page .ref-fin-grid.ins .ref-fin-cell__val { font-size: var(--r-fs-lg); }
-
-/* ── Banka: işlem butonları (tutar daima görünür) ── */
-.ref-market-page .ref-bank-actions {
-  padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-1);
-  gap: var(--r-sp-2);
-}
-.ref-market-page .ref-bank-btn {
+.ref-market-page .mk-pf__cell b { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); overflow-wrap: anywhere; }
+.ref-market-page .mk-pf__empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--r-sp-1);
-  min-height: 56px;
-  padding: var(--r-sp-3) var(--r-sp-2);
-  border-radius: var(--r-md);
-  border: 1px solid var(--r-border-lt);
-  font-size: var(--r-fs-md);
-  font-weight: 800;
-  line-height: 1.2;
-  text-align: center;
-  color: var(--r-on-dark);
-  box-shadow: var(--r-elev-1), var(--r-card-inset);
-  transition: transform var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
-}
-.ref-market-page .ref-bank-btn__amt {
+  align-items: flex-start;
+  gap: var(--r-sp-2);
   font-size: var(--r-fs-sm);
   font-weight: 700;
-  opacity: 1;
-  color: var(--r-on-dark-muted);
+  color: var(--r-text2);
+  line-height: 1.35;
 }
-.ref-market-page .ref-bank-btn.deposit  { background: var(--r-accent); border-color: var(--r-accent-dk); }
-.ref-market-page .ref-bank-btn.withdraw { background: var(--r-text2); border-color: var(--r-text); }
-.ref-market-page .ref-bank-btn.loan     { background: var(--r-gold-dk); border-color: var(--r-orange-dk); }
-.ref-market-page .ref-bank-btn.repay    { background: var(--r-success); border-color: var(--r-accent-dk); }
-.ref-market-page .ref-bank-btn:active:not(:disabled) { opacity: 1; filter: var(--r-pressed); transform: none; }
-.ref-market-page .ref-bank-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-market-page .ref-bank-btn:disabled {
-  opacity: var(--r-disabled-opacity);
-  cursor: not-allowed;
-}
-
-/* ── Sigorta ── */
-.ref-market-page .ref-fin-grid.ins { gap: var(--r-sp-2); }
-.ref-market-page .ref-fin-cell.ins { padding: var(--r-sp-3) var(--r-sp-2); }
-.ref-market-page .ref-fin-cell.ins.on  { border-color: var(--r-success-brd); background: var(--r-card-soft); }
-.ref-market-page .ref-fin-cell.ins.off { opacity: 1; }
-.ref-market-page .ref-fin-cell.ins.on  .ref-fin-cell__val { color: var(--r-success); }
-.ref-market-page .ref-fin-cell.ins.off .ref-fin-cell__val { color: var(--r-muted); }
-.ref-market-page .ref-ins-toggle-btn {
-  min-height: 40px;
-  margin-top: var(--r-sp-2);
-  padding: var(--r-sp-2);
-  border: 1px solid var(--r-border-lt);
+.ref-market-page .mk-pf__go {
+  min-height: 44px;
+  padding: 0 var(--r-card-pad);
   border-radius: var(--r-md);
-  font-size: var(--r-fs-sm);
-  font-weight: 800;
-  transition: transform var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
-}
-/* Kapalıyken "aç" eylemi dolu vurgu rengi; açıkken kontur */
-.ref-market-page .ref-fin-cell.ins.off .ref-ins-toggle-btn {
   background: var(--r-accent);
-  border-color: var(--r-accent-dk);
+  border: 1px solid var(--r-accent-dk);
   color: var(--r-on-dark);
+  font-size: var(--r-fs-md);
+  font-weight: 800;
 }
-.ref-market-page .ref-fin-cell.ins.on .ref-ins-toggle-btn {
-  background: var(--r-danger-bg);
+.ref-market-page .mk-pf__go:active { filter: var(--r-pressed); }
+.ref-market-page .mk-pf__go:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+
+/* ── Enstrüman satırları ── */
+.ref-market-page .mk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-sp-2);
+  padding: var(--r-sp-2) var(--r-page-x) 0;
+}
+.ref-market-page .mk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px auto;
+  align-items: center;
+  gap: var(--r-sp-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--r-sp-2) var(--r-card-pad);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  transition: filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
+}
+.ref-market-page .mk-row:active { filter: var(--r-pressed); }
+.ref-market-page .mk-row:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-market-page .mk-row__id { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ref-market-page .mk-row__name {
+  font-size: var(--r-fs-lg);
+  font-weight: 800;
+  color: var(--r-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ref-market-page .mk-row__tag { font-style: normal; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-danger); margin-inline-start: var(--r-sp-2); }
+.ref-market-page .mk-row__tag:empty { display: none; }
+.ref-market-page .mk-row__sub {
+  font-size: var(--r-fs-sm);
+  font-weight: 700;
+  color: var(--r-accent-dk);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ref-market-page .mk-need { color: var(--r-muted); }
+.ref-market-page .mk-row__spark { display: block; width: 56px; height: 26px; }
+.ref-market-page .mk-spark { width: 56px; height: 26px; display: block; }
+.ref-trade-sheet .mk-spark--lg { width: 110px; height: 34px; flex: 0 0 auto; }
+.ref-market-page .mk-row__num { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.ref-market-page .mk-row__price { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); font-variant-numeric: tabular-nums; }
+@keyframes mk-flash { from { background: var(--r-blue-bg); } to { background: var(--r-card-soft); } }
+.ref-market-page .mk-row.mk-flash { animation: mk-flash 900ms var(--r-ease); }
+@media (prefers-reduced-motion: reduce) { .ref-market-page .mk-row.mk-flash { animation: none; } }
+
+/* ── 🏦 Banka ── */
+.ref-market-page .mk-bank { padding: var(--r-sp-3) var(--r-page-x) 0; display: flex; flex-direction: column; gap: var(--r-sp-3); }
+.ref-market-page .mk-bank__top {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--r-fs-sm);
+  font-weight: 700;
+  color: var(--r-on-sky-muted);
+}
+.ref-market-page .mk-bank__top b { color: var(--r-on-sky); }
+.ref-market-page .mk-debt {
+  padding: var(--r-sp-3) var(--r-card-pad);
   border-color: var(--r-danger-brd);
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-sp-1);
+  font-size: var(--r-fs-md);
   color: var(--r-danger);
 }
-.ref-market-page .ref-ins-toggle-btn:active { filter: var(--r-pressed); }
-.ref-market-page .ref-ins-toggle-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-market-page .ref-ins-toggle-btn:disabled { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
+.ref-market-page .mk-debt.risk { background: var(--r-danger-bg); }
+.ref-market-page .mk-debt span { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text); }
+.ref-market-page .mk-card { padding: var(--r-card-pad); display: flex; flex-direction: column; gap: var(--r-sp-2); }
+.ref-market-page .mk-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--r-sp-3); }
+.ref-market-page .mk-card__title { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); }
+.ref-market-page .mk-card__bal { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); overflow-wrap: anywhere; }
+.ref-market-page .mk-card__bal.debt { color: var(--r-danger); }
+.ref-market-page .mk-card__rate,
+.ref-market-page .mk-card__limit { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); line-height: 1.35; }
+.ref-market-page .mk-seg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--r-sp-1); }
+.ref-market-page .mk-seg__btn,
+.ref-market-page .mk-chip {
+  min-height: 44px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-border);
+  background: var(--r-surface);
+  font-size: var(--r-fs-md);
+  font-weight: 800;
+  color: var(--r-text);
+  transition: filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
+}
+.ref-market-page .mk-seg__btn.on,
+.ref-market-page .mk-chip.on { background: var(--r-accent); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
+.ref-market-page .mk-seg__btn:active,
+.ref-market-page .mk-chip:active { filter: var(--r-pressed); }
+.ref-market-page .mk-seg__btn:focus-visible,
+.ref-market-page .mk-chip:focus-visible,
+.ref-market-page .mk-act:focus-visible,
+.ref-market-page .mk-ins__btn:focus-visible,
+.ref-market-page .mk-ipo__cancel:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-market-page .mk-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--r-sp-1); }
+.ref-market-page .mk-pv {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--r-sp-1) var(--r-sp-3);
+  background: var(--r-card);
+  border: 1px solid var(--r-border-lt);
+  border-radius: var(--r-md);
+  padding: var(--r-sp-2) var(--r-sp-3);
+}
+.ref-market-page .mk-pv__row { display: flex; flex-direction: column; min-width: 0; font-size: var(--r-fs-sm); }
+.ref-market-page .mk-pv__row span { font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); }
+.ref-market-page .mk-pv__row b { font-weight: 800; color: var(--r-text); font-size: var(--r-fs-md); overflow-wrap: anywhere; }
+.ref-market-page .mk-pv__row.strong b { font-size: var(--r-fs-lg); }
+.ref-market-page .mk-act {
+  min-height: 48px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-accent-dk);
+  background: var(--r-accent);
+  color: var(--r-on-dark);
+  font-size: var(--r-fs-lg);
+  font-weight: 800;
+  box-shadow: var(--r-elev-1), var(--r-card-inset);
+  transition: filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
+}
+.ref-market-page .mk-act.out,
+.ref-market-page .mk-act.sell { background: var(--r-text2); border-color: var(--r-text); }
+.ref-market-page .mk-act.borrow { background: var(--r-gold-dk); border-color: var(--r-orange-dk); }
+.ref-market-page .mk-act.repay { background: var(--r-success); border-color: var(--r-accent-dk); }
+.ref-market-page .mk-act:active:not(:disabled) { filter: var(--r-pressed); }
+.ref-market-page .mk-act:disabled { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
+.ref-market-page .mk-note { font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-sky-muted); padding: 0 var(--r-sp-1) var(--r-sp-3); }
+
+/* ── 🛡️ Sigorta ── */
+.ref-market-page .mk-ins { padding: 0 var(--r-page-x); display: flex; flex-direction: column; gap: var(--r-sp-2); }
+.ref-market-page .mk-ins__card { padding: var(--r-card-pad); display: flex; flex-direction: column; gap: var(--r-sp-1); }
+.ref-market-page .mk-ins__card.on { border-color: var(--r-success-brd); }
+.ref-market-page .mk-ins__head { display: flex; justify-content: space-between; align-items: center; gap: var(--r-sp-3); }
+.ref-market-page .mk-ins__name { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); }
+.ref-market-page .mk-ins__state { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-muted); white-space: nowrap; }
+.ref-market-page .mk-ins__state.on { color: var(--r-success); }
+.ref-market-page .mk-ins__prot { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.35; }
+.ref-market-page .mk-ins__cost { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); }
+.ref-market-page .mk-ins__verdict { font-size: var(--r-fs-sm); font-weight: 800; }
+.ref-market-page .mk-ins__verdict.good { color: var(--r-success); }
+.ref-market-page .mk-ins__verdict.warn { color: var(--r-danger); }
+.ref-market-page .mk-ins__verdict.muted { color: var(--r-muted); }
+.ref-market-page .mk-ins__btn {
+  min-height: 44px;
+  margin-top: var(--r-sp-1);
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-accent-dk);
+  background: var(--r-accent);
+  color: var(--r-on-dark);
+  font-size: var(--r-fs-md);
+  font-weight: 800;
+  transition: filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
+}
+.ref-market-page .mk-ins__btn.off { background: var(--r-danger-bg); border-color: var(--r-danger-brd); color: var(--r-danger); }
+.ref-market-page .mk-ins__btn:active { filter: var(--r-pressed); }
 
 /* ── IPO ── */
-.ref-market-page .ref-ipo-card {
-  margin: 0 var(--r-page-x);
+.ref-market-page .mk-ipo {
+  margin: 0 var(--r-page-x) var(--r-sp-3);
   padding: var(--r-card-pad);
   background: var(--r-card);
-  border: 1px solid var(--r-border-gold);
+  border-color: var(--r-border-gold);
 }
-.ref-market-page .ref-ipo-card__row {
+.ref-market-page .mk-ipo .ref-ipo-card__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: var(--r-fs-md);
   font-weight: 700;
   color: var(--r-text2);
   margin-bottom: var(--r-sp-2);
   gap: var(--r-sp-3);
 }
-.ref-market-page .ref-ipo-card__row b {
-  font-size: var(--r-fs-xl);
-  font-weight: 800;
+.ref-market-page .mk-ipo .ref-ipo-card__row b { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); }
+.ref-market-page .mk-ipo .ref-ipo-card__row b.ready { color: var(--r-success); }
+.ref-market-page .mk-ipo .ref-perf-track { height: 10px; margin: var(--r-sp-1) 0 var(--r-sp-2); }
+.ref-market-page .mk-ipo .ref-perf-fill { transition: width var(--r-dur) var(--r-ease); }
+.ref-market-page .mk-ipo .ref-ipo-card__meta { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); }
+.ref-market-page .mk-ipo__list { display: flex; flex-direction: column; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
+.ref-market-page .mk-ipo__list > div { display: flex; gap: var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text); line-height: 1.35; }
+.ref-market-page .mk-ipo__list b {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--r-fs-md);
+  color: var(--r-on-dark);
+}
+.ref-market-page .mk-ipo__list .lose b { background: var(--r-danger); }
+.ref-market-page .mk-ipo__list .gain b { background: var(--r-success); }
+.ref-market-page .mk-ipo__list .keep b { background: var(--r-muted); }
+.ref-market-page .mk-ipo__btns { display: grid; grid-template-columns: 1fr 2fr; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
+.ref-market-page .mk-ipo__btns .ref-ipo-confirm-btn { margin-top: 0; }
+.ref-market-page .mk-ipo__cancel {
+  min-height: 48px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-border);
+  background: var(--r-surface);
   color: var(--r-text);
-}
-.ref-market-page .ref-ipo-card__row b.ready { color: var(--r-success); }
-.ref-market-page .ref-ipo-card .ref-perf-track {
-  height: 10px;
-  margin: var(--r-sp-1) 0 var(--r-sp-2);
-}
-.ref-market-page .ref-ipo-card .ref-perf-fill { transition: width var(--r-dur) var(--r-ease); }
-.ref-market-page .ref-ipo-card__meta {
-  font-size: var(--r-fs-sm);
-  font-weight: 700;
-  color: var(--r-muted);
+  font-size: var(--r-fs-md);
+  font-weight: 800;
 }
 .ref-market-page .ref-ipo-confirm-btn {
+  width: 100%;
   min-height: 48px;
   margin-top: var(--r-sp-3);
+  padding: 0 var(--r-sp-3);
   border-radius: var(--r-md);
-  font-size: var(--r-fs-lg);
+  font-size: var(--r-fs-md);
   font-weight: 800;
+  line-height: 1.2;
   background: var(--r-accent);
   color: var(--r-on-dark);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
@@ -293,12 +376,7 @@
   opacity: var(--r-disabled-opacity);
   cursor: not-allowed;
 }
-/* Onay bekleyen durum: uyarı rengi + koyu metin (kontrast) */
-.ref-market-page .ref-ipo-confirm-btn.confirming {
-  background: var(--r-warning);
-  color: var(--r-text);
-  opacity: 1;
-}
+.ref-market-page .ref-ipo-confirm-btn.confirming { background: var(--r-warning); color: var(--r-text); opacity: 1; }
 
 /* ── Alım/satım paneli (body'ye eklenir; sınıf adlarıyla hedeflenir) ── */
 .ref-trade-sheet {
@@ -306,14 +384,10 @@
   padding-left: var(--r-page-x);
   padding-right: var(--r-page-x);
 }
-.ref-trade-title {
-  font-size: var(--r-fs-xl);
-  font-weight: 800;
-  color: var(--r-text);
-}
+.ref-trade-title { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); }
 .ref-trade-close {
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--r-border-lt);
   background: var(--r-card-soft);
   color: var(--r-muted);
@@ -321,65 +395,68 @@
 }
 .ref-trade-close:active { filter: var(--r-pressed); }
 .ref-trade-close:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-trade-price {
-  font-size: var(--r-fs-hero);
-  font-weight: 800;
-  color: var(--r-text);
+.ref-trade-price { font-size: var(--r-fs-2xl); font-weight: 800; color: var(--r-text); }
+.ref-trade-sheet .mk-tr-price { display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-3); margin-bottom: var(--r-sp-2); }
+.ref-trade-sheet .mk-tr-price__main { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--r-sp-2); min-width: 0; }
+.ref-trade-sheet .mk-tr-updated { font-style: normal; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-blue); }
+.ref-trade-sheet .mk-tr-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--r-sp-3);
+  margin-bottom: var(--r-sp-2);
+  font-size: var(--r-fs-sm);
+  font-weight: 700;
+  color: var(--r-text2);
+  line-height: 1.35;
 }
-.ref-trade-sheet .ref-stock-chg {
-  font-size: var(--r-fs-md);
+.ref-trade-sheet .mk-tr-meta span:last-child { white-space: nowrap; }
+.ref-trade-sheet .mk-tr-lbl {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--r-sp-2);
+  margin: var(--r-sp-1) 0;
+  font-size: var(--r-fs-sm);
   font-weight: 800;
-  padding: 2px var(--r-sp-2);
-  border-radius: var(--r-pill);
+  letter-spacing: var(--r-ls-label);
 }
-.ref-trade-sheet .ref-stock-chg.up   { color: var(--r-success); background: var(--r-success-bg); }
-.ref-trade-sheet .ref-stock-chg.down { color: var(--r-danger);  background: var(--r-danger-bg); }
-.ref-trade-position,
+.ref-trade-sheet .mk-tr-lbl.buy { color: var(--r-success); }
+.ref-trade-sheet .mk-tr-lbl.sell { color: var(--r-danger); }
+.ref-trade-sheet .mk-tr-lbl small { font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); letter-spacing: 0; }
+.ref-trade-sheet .ref-trade-qtyrow { grid-template-columns: repeat(4, 1fr); gap: var(--r-sp-1); margin-bottom: var(--r-sp-2); }
 .ref-trade-preview {
   background: var(--r-card-soft);
   border: 1px solid var(--r-border-lt);
   border-radius: var(--r-md);
   box-shadow: var(--r-card-inset);
-  padding: var(--r-sp-2) var(--r-card-pad);
+  padding: var(--r-sp-1) var(--r-card-pad);
+  margin-bottom: var(--r-sp-2);
 }
-.ref-trade-row { font-size: var(--r-fs-md); padding: var(--r-sp-1) 0; gap: var(--r-sp-3); }
+.ref-trade-row { font-size: var(--r-fs-md); padding: 3px 0; gap: var(--r-sp-3); }
 .ref-trade-row span { font-weight: 600; color: var(--r-muted); }
-.ref-trade-row b { font-weight: 800; color: var(--r-text); text-align: right; }
+.ref-trade-row b { font-weight: 800; color: var(--r-text); text-align: end; }
 .ref-trade-row .ref-pl-up   { color: var(--r-success); }
 .ref-trade-row .ref-pl-down { color: var(--r-danger); }
-.ref-trade-row.strong b { font-size: var(--r-fs-xl); }
+.ref-trade-row.strong b { font-size: var(--r-fs-lg); }
 
-.ref-trade-mode-btn,
 .ref-trade-qty-btn {
   min-height: 44px;
-  transition: transform var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease), background var(--r-dur) var(--r-ease);
-}
-.ref-trade-mode-btn {
-  border: 1px solid var(--r-border);
-  background: var(--r-card-soft);
-  color: var(--r-text2);
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-}
-.ref-trade-mode-btn.buy.active  { background: var(--r-success); border-color: var(--r-success); color: var(--r-on-dark); }
-.ref-trade-mode-btn.sell.active { background: var(--r-danger);  border-color: var(--r-danger);  color: var(--r-on-dark); }
-.ref-trade-qty-btn {
   border: 1px solid var(--r-border);
   border-radius: var(--r-md);
   background: var(--r-surface);
   font-size: var(--r-fs-md);
   font-weight: 800;
   color: var(--r-text);
+  transition: transform var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease), background var(--r-dur) var(--r-ease);
 }
-.ref-trade-qty-btn:active { background: var(--r-accent); border-color: var(--r-accent-dk); color: var(--r-on-dark); filter: var(--r-pressed); }
-.ref-trade-mode-btn:active:not(:disabled) { filter: var(--r-pressed); }
-.ref-trade-mode-btn:focus-visible,
+.ref-trade-qty-btn.on { background: var(--r-accent); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
+.ref-trade-qty-btn:active:not(:disabled) { filter: var(--r-pressed); }
+.ref-trade-qty-btn:disabled { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
 .ref-trade-qty-btn:focus-visible,
 .ref-trade-confirm:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-trade-mode-btn:disabled { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
-.ref-trade-qtyrow { gap: var(--r-sp-2); }
 .ref-trade-confirm {
   min-height: 52px;
+  margin-top: var(--r-sp-2);
   font-size: var(--r-fs-lg);
   font-weight: 800;
   color: var(--r-on-dark);
