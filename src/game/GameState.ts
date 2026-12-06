@@ -1538,14 +1538,14 @@ export class GameState {
       } else {
         this.emit({ type: 'finance_tick', snapshot: snap })
       }
-      if (interest.bankrupt && now > this.bank.bankruptcyCooldownUntil) {
+      if (interest.bankrupt && !this.bankruptcyBlocked(now)) {
         this.resolveBankruptcy('Kredi faizi ödenemedi — iflas koruması devreye girdi')
       }
     }
     if (
       this.bank.loan > 0
       && netWorth(this.money, portfolioValue(this.stock), this.bank) < this.bank.loan * 0.35
-      && now > this.bank.bankruptcyCooldownUntil
+      && !this.bankruptcyBlocked(now)
       && now - this.lastBankruptcyCheck > 30_000
     ) {
       this.lastBankruptcyCheck = now
@@ -1554,11 +1554,24 @@ export class GameState {
     this.checkBankruptcyTriggers(now)
   }
 
-  private checkBankruptcyTriggers(now: number): void {
-    if (now <= this.bank.bankruptcyCooldownUntil) return
-    if (now - this.lastBankruptcyAt < BANKRUPTCY_COOLDOWN_MS) return
+  /**
+   * İflas bekleme süresi. `bankruptcyCooldownUntil` / `lastBankruptcyAt`
+   * resolveBankruptcy'de Date.now() (epoch) ile yazılır; tick'in `now`'ı ise
+   * performance.now() ölçeğindedir. İkisini doğrudan karşılaştırmak bir iflastan
+   * sonra otomatik tetikleyicileri sonsuza dek kapatıyordu. Burada epoch ile epoch
+   * karşılaştırılır; hiç iflas yaşanmadıysa oturum başı 2 dk koruması (perf `now`) sürer.
+   */
+  private bankruptcyBlocked(now: number): boolean {
+    const wall = Date.now()
+    if (wall <= this.bank.bankruptcyCooldownUntil) return true
+    if (this.lastBankruptcyAt > 0) return wall - this.lastBankruptcyAt < BANKRUPTCY_COOLDOWN_MS
+    return now < BANKRUPTCY_COOLDOWN_MS
+  }
 
-    if (this.financeNetWorth() <= 0 && now - this.lastBankruptcyCheck > 30_000) {
+  private checkBankruptcyTriggers(now: number): void {
+    if (this.bankruptcyBlocked(now)) return
+
+    if (this.financeNetWorth() < 0 && now - this.lastBankruptcyCheck > 30_000) {
       this.lastBankruptcyCheck = now
       this.resolveBankruptcy('Net değer sıfırın altına düştü — tam iflas')
       return
@@ -7374,6 +7387,9 @@ export class GameState {
       ? migrateStockState(data.stock)
       : migrateLegacyStock((data.stock ?? {}) as { price?: number; shares?: number; avgBuyPrice?: number })
     this.bank = data.bank ? { ...createBankState(), ...data.bank } : createBankState()
+    // Kayıttaki lastInterestTick başka oturumun saatidir (performance.now ya da eski
+    // sürümlerde epoch) → her yüklemede sıfırla; tickBankInterest ilk tick'te kurar.
+    this.bank.lastInterestTick = 0
     const loadedWeekly = data.weekly
     this.weekly = loadedWeekly
       ? {
@@ -7611,7 +7627,7 @@ export class GameState {
     this.bankruptcyRecoveryClaimed = data.bankruptcyRecoveryClaimed ?? false
     this.bankruptcySeizedSnapshot = (data.bankruptcySeizedSnapshot ?? []).map((item) => ({ ...item }))
     this.lastBankruptcyAt = data.lastBankruptcyAt ?? 0
-    this.bankruptcyCashGraceSince = data.bankruptcyCashGraceSince ?? 0
+    this.bankruptcyCashGraceSince = 0 // performance.now() ölçeği: oturumlar arası anlamsız
     this.reputation = data.reputation ?? REPUTATION_START
     if (data.rivals?.length) {
       this.rivals = data.rivals.map((r) => ({

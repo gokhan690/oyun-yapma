@@ -28,7 +28,8 @@ export function createBankState(): BankState {
     deposit: 0,
     loan: 0,
     bonds: 0,
-    lastInterestTick: Date.now(),
+    // tick döngüsünün performance.now() ölçeğiyle karşılaştırılır; 0 = "henüz kurulmadı".
+    lastInterestTick: 0,
     creditScore: 78,
     bankruptcyCooldownUntil: 0,
   }
@@ -71,6 +72,7 @@ export function projectInterestTick(
 }
 
 export function interestTickCountdownMs(bank: BankState, now: number): number {
+  if (bank.lastInterestTick <= 0) return INTEREST_TICK_MS
   return Math.max(0, INTEREST_TICK_MS - (now - bank.lastInterestTick))
 }
 
@@ -103,6 +105,12 @@ export function tickBankInterest(
   centralRate: number,
   now: number,
 ): InterestTickResult | null {
+  if (bank.lastInterestTick <= 0 || bank.lastInterestTick > now) {
+    // Henüz kurulmamış (yeni oyun / yükleme) ya da başka bir saatten kalma değer:
+    // bu oturumun saatine sabitle, tam bir periyot sonra öde.
+    bank.lastInterestTick = now
+    return null
+  }
   if (now - bank.lastInterestTick < INTEREST_TICK_MS) return null
   bank.lastInterestTick = now
 
