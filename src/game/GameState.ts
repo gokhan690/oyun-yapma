@@ -2403,10 +2403,19 @@ export class GameState {
     })
   }
 
+  /**
+   * Mirasçısız ölümde kesilen para. Hanedan sigortası (ins_dynasty_desc: "mirasçısız
+   * ölümde %50 varlık korunur") bu kaybı yarıya indirir. Salt-okunur.
+   */
+  heirlessDeathPenalty(): number {
+    const base = Math.floor(this.money * 0.15)
+    return this.insurance.dynasty ? Math.floor(base * 0.5) : base
+  }
+
   resolveDeathWithoutHeir(): boolean {
     const death = this.dynasty.pendingDeath
     if (!death) return false
-    const penalty = Math.floor(this.money * 0.15)
+    const penalty = this.heirlessDeathPenalty()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
     this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
