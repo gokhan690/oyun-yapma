@@ -14,10 +14,12 @@ export interface CityDef {
   categoryBonuses?: Record<string, number>  // category -> income multiplier bonus (additive, e.g. 0.2 = +20%)
 }
 
+// İzmir: eski 'hospitality' anahtarı hiçbir ProducerCategory ile eşleşmiyordu (bonus hiç uygulanmıyordu);
+// turizm/tatil → 'luxury' (20%+10% → CITY_BONUS_CAP=25%).
 export const EXPANSION_CITIES: CityDef[] = [
   { id: 'istanbul', label: 'İstanbul', emoji: '🌉', unlockCost: 0, repReq: 0, ipoReq: 0, skylineClass: 'city-istanbul' },
   { id: 'ankara', label: 'Ankara', emoji: '🏛️', unlockCost: 80_000, repReq: 25, ipoReq: 0, skylineClass: 'city-ankara', rivalFamily: 'Sabanoğlu', categoryBonuses: { politics: 0.20 } },
-  { id: 'izmir', label: 'İzmir', emoji: '🌊', unlockCost: 300_000, repReq: 35, ipoReq: 0, skylineClass: 'city-izmir', rivalFamily: 'Koçak', categoryBonuses: { hospitality: 0.20, luxury: 0.10 } },
+  { id: 'izmir', label: 'İzmir', emoji: '🌊', unlockCost: 300_000, repReq: 35, ipoReq: 0, skylineClass: 'city-izmir', rivalFamily: 'Koçak', categoryBonuses: { luxury: 0.25 } },
   { id: 'dubai', label: 'Dubai', emoji: '🏜️', unlockCost: 25_000_000, repReq: 60, ipoReq: 1, skylineClass: 'city-dubai', categoryBonuses: { luxury: 0.25, finance: 0.15 } },
   { id: 'london', label: 'Londra', emoji: '🇬🇧', unlockCost: 100_000_000, repReq: 70, ipoReq: 3, skylineClass: 'city-london', categoryBonuses: { finance: 0.25, science: 0.15 } },
 ]

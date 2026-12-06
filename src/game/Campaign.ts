@@ -1,5 +1,6 @@
 import type { GameState } from './GameState'
 import { formatMoney } from './Economy'
+import { fmt, tRaw } from '../i18n'
 import { currentTier } from './SeasonPass'
 
 export interface CampaignStep {
@@ -152,6 +153,50 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     ],
   },
 ]
+
+/**
+ * Kampanya metinleri: kaynak veri Türkçe kalır (kayıt biçimi/kimlikler değişmez),
+ * ama `title`/`description`/`subtitle` okunurken aktif dile çözülür (getter).
+ * Bölüm 1-4 adımlarında başlık tür şablonundan, açıklama özel anahtardan gelir;
+ * Bölüm 5-10'da başlık özel anahtardan, açıklama tür şablonundan.
+ */
+function localizeCampaignText(): void {
+  const numArg = (step: CampaignStep): string =>
+    step.type === 'earn_run' || step.type === 'total_earned' ? `₺${formatMoney(step.target)}` : String(step.target)
+  const typeText = (step: CampaignStep): string | undefined => {
+    const t = tRaw(`camp_t_${step.type}`)
+    return t === undefined ? undefined : t.replace('{n}', numArg(step))
+  }
+  for (const ch of CAMPAIGN_CHAPTERS) {
+    const literalTitle = ch.title
+    const literalSub = ch.subtitle
+    Object.defineProperty(ch, 'title', {
+      enumerable: true, configurable: true,
+      get: () => {
+        const name = tRaw(`camp_ch${ch.id}_name`)
+        return name === undefined ? literalTitle : fmt('camp_chapter_fmt', { n: ch.id, name })
+      },
+    })
+    Object.defineProperty(ch, 'subtitle', {
+      enumerable: true, configurable: true,
+      get: () => tRaw(`camp_ch${ch.id}_sub`) ?? literalSub,
+    })
+    for (const step of ch.steps) {
+      const literalStepTitle = step.title
+      const literalDesc = step.description
+      const early = ch.id <= 4
+      Object.defineProperty(step, 'title', {
+        enumerable: true, configurable: true,
+        get: () => (early ? typeText(step) : tRaw(`camp_n_${step.id}`)) ?? literalStepTitle,
+      })
+      Object.defineProperty(step, 'description', {
+        enumerable: true, configurable: true,
+        get: () => (early ? tRaw(`camp_d_${step.id}`) : typeText(step)) ?? literalDesc,
+      })
+    }
+  }
+}
+localizeCampaignText()
 
 export function createCampaignState(): CampaignState {
   return { chapterId: 1, stepIndex: 0, stepProgress: 0, completedChapters: [] }

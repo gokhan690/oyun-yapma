@@ -203,7 +203,7 @@ import {
 import { themeForTier, themeForIpoCount, type ThemeId } from './Themes'
 import { storyBeat } from './StoryBeats'
 import { loadOwnerFlags, type OwnerFlags } from '../owner/FeatureFlags'
-import { createPendingBoost, type PendingBoostItem } from './BoostInventory'
+import { createPendingBoost, bindBoostLabel, type PendingBoostItem } from './BoostInventory'
 import {
   clampReputation,
   REPUTATION_START,
@@ -292,6 +292,7 @@ import {
 } from './Commodities'
 import {
   createInvestmentOffer,
+  bindOfferText,
   type InvestmentOffer,
   type PendingInvestment,
 } from './InvestmentOffers'
@@ -835,6 +836,11 @@ const COMBO_WINDOW_MS = 1500
 const META_SYSTEMS_MIN_PLAY_MS = 180_000
 const META_SYSTEMS_AFTER_FIRST_BUSINESS_MS = 120_000
 const DAILY_REWARD_MIN_PLAY_MS = 90_000
+
+/** Hanedan: en çok çocuk sayısı. */
+export const MAX_CHILDREN = 3
+const SPOUSE_GIFT_COST = 50_000
+const MARRIAGE_CRISIS_COST = 100_000
 
 export class GameState {
   money = 0
@@ -1430,6 +1436,11 @@ export class GameState {
     }, event.durationMs)
   }
 
+  /** Aktif altın olayın bitiş zamanı (Date.now() ölçeği, ms); olay yoksa null. Salt-okunur. */
+  goldenEventExpiresAt(): number | null {
+    return this.activeEvent ? (this.eventExpireAt || this.activeEventExpires || null) : null
+  }
+
   claimGoldenEvent(): boolean {
     if (!this.activeEvent) return false
     const event = this.activeEvent
@@ -1441,6 +1452,7 @@ export class GameState {
       event.boostDurationMs,
       event.pendingLabel,
       event.emoji,
+      `event_${event.id}_pending`,
     )
     this.emit({ type: 'event_claimed', event, reward: 0 })
     this.emit({ type: 'pending_boost_added', label: event.pendingLabel })
@@ -1459,6 +1471,7 @@ export class GameState {
       boostMs,
       event.pendingLabel,
       event.emoji,
+      `event_${event.id}_pending`,
     )
     this.emit({ type: 'event_claimed', event, reward: 0 })
     this.emit({ type: 'pending_boost_added', label: event.pendingLabel })
@@ -1538,14 +1551,14 @@ export class GameState {
       } else {
         this.emit({ type: 'finance_tick', snapshot: snap })
       }
-      if (interest.bankrupt && now > this.bank.bankruptcyCooldownUntil) {
+      if (interest.bankrupt && !this.bankruptcyBlocked(now)) {
         this.resolveBankruptcy('Kredi faizi ödenemedi — iflas koruması devreye girdi')
       }
     }
     if (
       this.bank.loan > 0
       && netWorth(this.money, portfolioValue(this.stock), this.bank) < this.bank.loan * 0.35
-      && now > this.bank.bankruptcyCooldownUntil
+      && !this.bankruptcyBlocked(now)
       && now - this.lastBankruptcyCheck > 30_000
     ) {
       this.lastBankruptcyCheck = now
@@ -1554,11 +1567,24 @@ export class GameState {
     this.checkBankruptcyTriggers(now)
   }
 
-  private checkBankruptcyTriggers(now: number): void {
-    if (now <= this.bank.bankruptcyCooldownUntil) return
-    if (now - this.lastBankruptcyAt < BANKRUPTCY_COOLDOWN_MS) return
+  /**
+   * İflas bekleme süresi. `bankruptcyCooldownUntil` / `lastBankruptcyAt`
+   * resolveBankruptcy'de Date.now() (epoch) ile yazılır; tick'in `now`'ı ise
+   * performance.now() ölçeğindedir. İkisini doğrudan karşılaştırmak bir iflastan
+   * sonra otomatik tetikleyicileri sonsuza dek kapatıyordu. Burada epoch ile epoch
+   * karşılaştırılır; hiç iflas yaşanmadıysa oturum başı 2 dk koruması (perf `now`) sürer.
+   */
+  private bankruptcyBlocked(now: number): boolean {
+    const wall = Date.now()
+    if (wall <= this.bank.bankruptcyCooldownUntil) return true
+    if (this.lastBankruptcyAt > 0) return wall - this.lastBankruptcyAt < BANKRUPTCY_COOLDOWN_MS
+    return now < BANKRUPTCY_COOLDOWN_MS
+  }
 
-    if (this.financeNetWorth() <= 0 && now - this.lastBankruptcyCheck > 30_000) {
+  private checkBankruptcyTriggers(now: number): void {
+    if (this.bankruptcyBlocked(now)) return
+
+    if (this.financeNetWorth() < 0 && now - this.lastBankruptcyCheck > 30_000) {
       this.lastBankruptcyCheck = now
       this.resolveBankruptcy('Net değer sıfırın altına düştü — tam iflas')
       return
@@ -2204,7 +2230,7 @@ export class GameState {
       this.triggerStoryBeat('year_2027')
     }
     if (metaReady) this.tickMortality()
-    if (!this.dynasty.spouseName || this.dynasty.children.length >= 3) return
+    if (!this.dynasty.spouseName || this.dynasty.children.length >= MAX_CHILDREN) return
     const married = this.dynasty.marriedGameDay ?? day
     if (day - married < 5) return
     if (Math.random() > 0.4) return
@@ -2380,10 +2406,19 @@ export class GameState {
     })
   }
 
+  /**
+   * Mirasçısız ölümde kesilen para. Hanedan sigortası (ins_dynasty_desc: "mirasçısız
+   * ölümde %50 varlık korunur") bu kaybı yarıya indirir. Salt-okunur.
+   */
+  heirlessDeathPenalty(): number {
+    const base = Math.floor(this.money * 0.15)
+    return this.insurance.dynasty ? Math.floor(base * 0.5) : base
+  }
+
   resolveDeathWithoutHeir(): boolean {
     const death = this.dynasty.pendingDeath
     if (!death) return false
-    const penalty = Math.floor(this.money * 0.15)
+    const penalty = this.heirlessDeathPenalty()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
     this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
@@ -3254,7 +3289,7 @@ export class GameState {
     if (reward.type === 'money') {
       this.creditMoney(reward.value, { source: 'reward', countsAsEarned: true, metadata: { kind: 'season', tier } })
     } else if (reward.type === 'boost') {
-      this.grantPendingBoost('income_2x', reward.value * 60_000, 'Sezon bonusu', '🎖️')
+      this.grantPendingBoost('income_2x', reward.value * 60_000, 'Sezon bonusu', '🎖️', 'boost_label_season')
     } else if (reward.type === 'theme') {
       const themeId = themeForTier(tier)
       if (themeId) this.unlockTheme(themeId)
@@ -3285,7 +3320,7 @@ export class GameState {
   private applyChestLootResult(loot: ChestLootResult): number {
     if (loot.money > 0) this.creditMoney(loot.money, { source: 'reward', countsAsEarned: true, metadata: { kind: 'chest' } })
     if (loot.boostMinutes > 0) {
-      this.grantPendingBoost('income_2x', loot.boostMinutes * 60_000, `${loot.label} sandık`, loot.emoji)
+      this.grantPendingBoost('income_2x', loot.boostMinutes * 60_000, `${loot.label} sandık`, loot.emoji, 'boost_label_chest', `chest_rarity_${loot.rarity}`)
     }
     if (loot.seasonXp > 0) this.addSeasonXp(loot.seasonXp)
     if (loot.chestTickets > 0) this.chestTickets += loot.chestTickets
@@ -3323,7 +3358,7 @@ export class GameState {
     const chapter = chapterById(this.campaign.chapterId)!
     if (step.rewardMoney > 0) this.creditMoney(step.rewardMoney, { source: 'reward', countsAsEarned: true, metadata: { kind: 'campaign' } })
     if (step.rewardBoostMinutes > 0) {
-      this.grantPendingBoost('income_2x', step.rewardBoostMinutes * 60_000, 'Kampanya ödülü', '📜')
+      this.grantPendingBoost('income_2x', step.rewardBoostMinutes * 60_000, 'Kampanya ödülü', '📜', 'boost_label_campaign')
     }
     if (step.storyBeatId) this.triggerStoryBeat(step.storyBeatId)
     this.emit({ type: 'campaign_step', chapterId: chapter.id, stepId: step.id, reward: step.title })
@@ -3579,8 +3614,10 @@ export class GameState {
     durationMs: number,
     label: string,
     emoji: string,
+    labelKey?: string,
+    labelArg?: string,
   ): void {
-    this.addPendingBoost(createPendingBoost(kind, durationMs, label, emoji))
+    this.addPendingBoost(createPendingBoost(kind, durationMs, label, emoji, labelKey, labelArg))
   }
 
   activatePendingBoost(id: string): boolean {
@@ -3927,7 +3964,7 @@ export class GameState {
     }
     if (m.rewardBoostMinutes > 0) {
       boostMinutes = m.rewardBoostMinutes * (doubleWithAd ? 2 : 1)
-      this.grantPendingBoost('income_2x', boostMinutes * 60_000, 'Görev bonusu', '📋')
+      this.grantPendingBoost('income_2x', boostMinutes * 60_000, 'Görev bonusu', '📋', 'boost_label_mission')
     }
     this.addSeasonXp(50)
     return { money, boostMinutes }
@@ -4063,7 +4100,7 @@ export class GameState {
   }
 
   ownerTriggerSurpriseInvestor(): void {
-    this.grantPendingBoost('income_2x', 30_000, 'Yatırımcı', '💎')
+    this.grantPendingBoost('income_2x', 30_000, 'Yatırımcı', '💎', 'boost_label_investor')
     this.emit({ type: 'surprise_investor', until: 0 })
   }
 
@@ -4742,11 +4779,22 @@ export class GameState {
     }
   }
 
+  /** Rakibe karşı lobi bedeli (UI ve rivalLobby aynı sayıyı kullanır). */
+  rivalLobbyCost(_rivalId?: string): number {
+    const global = hasMechanic(this.victoryMechanics, 'global_lobby')
+    return Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+  }
+
+  /** Rakiple işbirliği bedeli (UI ve rivalCooperate aynı sayıyı kullanır). */
+  rivalCooperateCost(_rivalId?: string): number {
+    return Math.max(3000, this.incomePerDay() * 0.1)
+  }
+
   rivalLobby(rivalId: string): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
-    const cost = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+    const cost = this.rivalLobbyCost(rivalId)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_lobby' } })
     lobbyAgainstRival(rival, cost, global)
@@ -4759,7 +4807,7 @@ export class GameState {
   rivalCooperate(rivalId: string): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
-    const cost = Math.max(3000, this.incomePerDay() * 0.1)
+    const cost = this.rivalCooperateCost(rivalId)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
     cooperateWithRival(rival)
@@ -5087,10 +5135,13 @@ export class GameState {
     this.lastHobbyTickDay = day
     if (day % 30 === 0 && day > 0 && this.hobby.hobbyId) {
       const cost = hobbyMonthlyCost(this.hobby)
+      // Aylık ücret ödenemezse bonus rampası ilerlemez (eskiden bedavaya ilerliyordu).
       if (cost > 0 && this.money >= cost) {
         this.debitMoney(cost, { source: 'expense', metadata: { kind: 'hobby' } })
+        tickHobbyMonth(this.hobby)
+      } else if (cost <= 0) {
+        tickHobbyMonth(this.hobby)
       }
-      tickHobbyMonth(this.hobby)
     }
   }
 
@@ -5538,9 +5589,15 @@ export class GameState {
   dailyReadBonusUntilDay = 0
 
   // ---- Eş Etkileşimi ----
+  /** Eşe hediye bedeli (salt-okunur). */
+  spouseGiftCost(): number { return SPOUSE_GIFT_COST }
+
+  /** Evlilik krizinde parayla çözme bedeli (salt-okunur). */
+  marriageCrisisCost(): number { return MARRIAGE_CRISIS_COST }
+
   giveSpouseGift(): boolean {
     if (!this.dynasty.spouseId) return false
-    const cost = 50_000
+    const cost = this.spouseGiftCost()
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'spouse_gift' } })
     this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + 20)
@@ -5554,7 +5611,7 @@ export class GameState {
   resolveMarriageCrisis(spendMoney: boolean): void {
     if (!this.dynasty.spouseId) return // guard: pending preserved when no spouse
     if (spendMoney) {
-      const cost = 100_000
+      const cost = this.marriageCrisisCost()
       if (this.canAfford(cost)) {
         this.debitMoney(cost, { source: 'expense', metadata: { kind: 'marriage_crisis' } })
         this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 0) + 40)
@@ -5704,6 +5761,22 @@ export class GameState {
     return removed > 0
   }
 
+  /**
+   * Oturulan (bonusların geçerli olduğu) konutu değiştir. Sahip olunan bir konut
+   * olmalı ('kira' her zaman seçilebilir). Eski konut artık satılabilir.
+   */
+  setActiveResidence(id: ResidenceId): boolean {
+    if (id !== 'kira') {
+      const entries = this.lifestyle.ownedResidences.filter((e) => e.id === id)
+      if (entries.length === 0) return false
+      // Kiraya verilmiş kopyaların hepsi kiradaysa biri oturulabilir hale gelir.
+      if (entries.every((e) => e.isRenting)) entries[0]!.isRenting = false
+    }
+    this.lifestyle.residence = id
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
   setRentResidence(id: ResidenceId, renting: boolean, count: number = 999): boolean {
     let affected = 0
     for (const entry of this.lifestyle.ownedResidences) {
@@ -5767,6 +5840,18 @@ export class GameState {
       this.lifestyle.vehicle = 'yuruyus'
     }
     return removed > 0
+  }
+
+  /** Aktif aracı değiştir (bonuslar aktif olanı izler). 'yuruyus' her zaman seçilebilir. */
+  setActiveVehicle(id: VehicleId): boolean {
+    if (id !== 'yuruyus') {
+      const entries = this.lifestyle.ownedVehicles.filter((e) => e.id === id)
+      if (entries.length === 0) return false
+      if (entries.every((e) => e.isRenting)) entries[0]!.isRenting = false
+    }
+    this.lifestyle.vehicle = id
+    this.emit({ type: 'money_changed' })
+    return true
   }
 
   setRentVehicle(id: VehicleId, renting: boolean, count: number = 999): boolean {
@@ -7374,6 +7459,9 @@ export class GameState {
       ? migrateStockState(data.stock)
       : migrateLegacyStock((data.stock ?? {}) as { price?: number; shares?: number; avgBuyPrice?: number })
     this.bank = data.bank ? { ...createBankState(), ...data.bank } : createBankState()
+    // Kayıttaki lastInterestTick başka oturumun saatidir (performance.now ya da eski
+    // sürümlerde epoch) → her yüklemede sıfırla; tickBankInterest ilk tick'te kurar.
+    this.bank.lastInterestTick = 0
     const loadedWeekly = data.weekly
     this.weekly = loadedWeekly
       ? {
@@ -7592,11 +7680,11 @@ export class GameState {
       : createEmpireState()
     this.gameStartYear = data.gameStartYear ?? 2026
     this.pendingBoosts = Array.isArray(data.pendingBoosts)
-      ? data.pendingBoosts.filter((b) => b && typeof b.id === 'string' && typeof b.durationMs === 'number')
+      ? data.pendingBoosts.filter((b) => b && typeof b.id === 'string' && typeof b.durationMs === 'number').map((b) => bindBoostLabel({ ...b }))
       : []
     const legacyInvestorMs = (data.surpriseInvestorUntil ?? 0) - Date.now()
     if (legacyInvestorMs > 1000) {
-      this.grantPendingBoost('income_2x', legacyInvestorMs, 'Yatırımcı', '💎')
+      this.grantPendingBoost('income_2x', legacyInvestorMs, 'Yatırımcı', '💎', 'boost_label_investor')
     }
     this.surpriseInvestorUntil = 0
     syncEmpireFromProducers(this.empire, this.producers)
@@ -7611,7 +7699,7 @@ export class GameState {
     this.bankruptcyRecoveryClaimed = data.bankruptcyRecoveryClaimed ?? false
     this.bankruptcySeizedSnapshot = (data.bankruptcySeizedSnapshot ?? []).map((item) => ({ ...item }))
     this.lastBankruptcyAt = data.lastBankruptcyAt ?? 0
-    this.bankruptcyCashGraceSince = data.bankruptcyCashGraceSince ?? 0
+    this.bankruptcyCashGraceSince = 0 // performance.now() ölçeği: oturumlar arası anlamsız
     this.reputation = data.reputation ?? REPUTATION_START
     if (data.rivals?.length) {
       this.rivals = data.rivals.map((r) => ({
@@ -7661,7 +7749,7 @@ export class GameState {
     this.bankruptcyCount = data.bankruptcyCount ?? 0
     this.insurance = data.insurance ? { ...createInsuranceState(), ...data.insurance } : createInsuranceState()
     this.commodities = data.commodities ?? createCommodityMarket()
-    this.investmentOffer = data.investmentOffer ?? null
+    this.investmentOffer = data.investmentOffer ? bindOfferText({ ...data.investmentOffer }) : null
     this.pendingInvestments = data.pendingInvestments ?? []
     this.franchises = data.franchises ?? []
     this.namedManagers = data.namedManagers ?? []
