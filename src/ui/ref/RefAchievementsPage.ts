@@ -1,4 +1,4 @@
-import { ua, ringSvg, demoBanner, fmtMoney } from './refShared'
+import { ua, ringSvg, demoBanner, fmtMoney, refToast } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
@@ -7,6 +7,7 @@ import type { GameState } from '../../game/GameState'
 import { ACHIEVEMENTS, achievementName, achievementDesc, type AchievementDef } from '../../game/Achievements'
 import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
+import { buildRewardRows, claimAllReady, type RewardRow } from './extras/opportunities'
 
 const A = REF_ASSETS_V2_GENERIC.achievements
 
@@ -97,8 +98,13 @@ export class RefAchievementsPage implements RefPage {
   get title(): string { return i18n.t('ref_achievements_title') }
 
   onBack?: () => void
+  /** RefApp bağlarsa doğrudan kayıt; bağlamazsa `ref-reward-claimed` olayı (opportunities eklentisi kaydeder). */
+  onPersist?: () => void
 
   private state?: GameState
+  private hubEl?: HTMLElement
+  private hubRows = new Map<string, RewardRow>()
+  private progressOpen: boolean | null = null
   private contentEl!: HTMLElement
   private countEl!: HTMLElement
   private ringWrap!: HTMLElement
@@ -128,6 +134,15 @@ export class RefAchievementsPage implements RefPage {
     this.countEl = top.querySelector('.ref-ach-count') as HTMLElement
 
     if (!state) this.el.appendChild(demoBanner(i18n.t('ref_ach_demo_banner')))
+
+    // Ödül merkezi: şimdi alınabilirler + ilerleme
+    if (state) {
+      this.hubEl = document.createElement('section')
+      this.hubEl.className = 'ref-rw-hub'
+      this.hubEl.addEventListener('click', (e) => this.onHubClick(e))
+      this.el.appendChild(this.hubEl)
+      this.renderHub()
+    }
 
     // Tamamlanma halkası + milestone çizgisi
     const summary = document.createElement('div')
@@ -181,6 +196,7 @@ export class RefAchievementsPage implements RefPage {
     const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
     this.countEl.textContent = fmt('ref_ach_completed_fmt', { done: String(doneCount), total: String(total) })
     this.ringWrap.innerHTML = ringSvg(pct, `%${pct}`, `${doneCount} / ${total}`, 104, 10, '#F6A609')
+    this.renderHub()
     this.renderTab()
   }
 
@@ -221,7 +237,107 @@ export class RefAchievementsPage implements RefPage {
       this.contentEl.innerHTML = this.emptyHtml('🗓️', i18n.t('ref_ach_no_missions_title'), i18n.t('ref_ach_no_missions_desc'))
       return
     }
-    this.contentEl.innerHTML = `<div class="ref-trow-list">${missions.map(m => this.missionRowHtml(m)).join('')}</div>`
+    // Alınabilir olanlar önce
+    const sorted = [...missions].sort((a, b) => Number(!b.claimed && b.progress >= b.target) - Number(!a.claimed && a.progress >= a.target))
+    this.contentEl.innerHTML = `<div class="ref-trow-list">${sorted.map(m => this.missionRowHtml(m)).join('')}</div>`
+    this.contentEl.querySelectorAll<HTMLButtonElement>('[data-claim-mission]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = this.state
+        const m = s?.missions.find(x => x.id === btn.dataset.claimMission)
+        if (!s || !m) return
+        const reward = m.rewardMoney > 0 ? fmtMoney(m.rewardMoney) : m.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(m.rewardBoostMinutes) }) : '+XP'
+        const res = s.claimMission(m.id)
+        if (res.money > 0 || res.boostMinutes > 0 || m.claimed) {
+          refToast(fmt('ref_rw_claimed_toast_fmt', { reward }), 'ok')
+          this.afterClaim()
+        }
+      })
+    })
+  }
+
+  /* ── Ödül merkezi (hub) ── */
+  private afterClaim(): void {
+    if (this.state) this.refresh(this.state)
+    this.onPersist?.()
+    this.el.dispatchEvent(new CustomEvent('ref-reward-claimed', { bubbles: true }))
+  }
+
+  private onHubClick(e: Event): void {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hub]')
+    const s = this.state
+    if (!el || !s) return
+    const act = el.dataset.hub
+    if (act === 'claim') {
+      const row = this.hubRows.get(el.dataset.id ?? '')
+      if (!row || !row.ready) return
+      const reward = row.reward
+      if (row.claim()) {
+        refToast(fmt('ref_rw_claimed_toast_fmt', { reward }), 'ok')
+        this.afterClaim()
+      }
+    } else if (act === 'all') {
+      const n = claimAllReady(s)
+      if (n > 0) {
+        refToast(fmt('ref_rw_claimed_toast_fmt', { reward: `×${n}` }), 'ok')
+        this.afterClaim()
+      }
+    } else if (act === 'nav') {
+      this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: el.dataset.tab } }))
+    }
+  }
+
+  private hubRowHtml(r: RewardRow): string {
+    const more = r.more > 0 ? ` <span class="ref-rw-more">${fmt('ref_rw_more_fmt', { n: String(r.more) })}</span>` : ''
+    if (r.ready) {
+      return `
+        <div class="ref-rw-row ready">
+          <span class="ref-rw-ico">${r.icon}</span>
+          <div class="ref-rw-main">
+            <div class="ref-rw-title">${r.title}${more}</div>
+            <div class="ref-rw-sub">🎁 ${r.reward}</div>
+          </div>
+          <button type="button" class="ref-rw-claim ref-rw-claim--row" data-hub="claim" data-id="${r.id}">${i18n.t('ref_rw_claim')}</button>
+        </div>`
+    }
+    const status = r.claimed ? `<span class="ref-tstatus done">${i18n.t('ref_ach_claimed_status')}</span>` : `<span class="ref-rw-pct">${r.pct}%</span>`
+    return `
+      <div class="ref-rw-row ${r.claimed ? 'claimed' : ''}">
+        <span class="ref-rw-ico">${r.icon}</span>
+        <div class="ref-rw-main">
+          <div class="ref-rw-title">${r.title}${status}</div>
+          <div class="ref-perf-track sm"><div class="ref-perf-fill ${r.pct >= 70 ? 'high' : r.pct > 0 ? 'medium' : 'low'}" style="width:${r.pct}%"></div></div>
+          <div class="ref-rw-sub">${[r.sub, r.progress].filter(Boolean).join(' · ')}<span class="ref-rw-chip">🎁 ${r.reward}</span></div>
+        </div>
+      </div>`
+  }
+
+  private renderHub(): void {
+    const s = this.state
+    const hub = this.hubEl
+    if (!s || !hub) return
+    const rows = buildRewardRows(s)
+    this.hubRows = new Map(rows.map(r => [r.id, r]))
+    const ready = rows.filter(r => r.ready)
+    const waiting = rows.filter(r => !r.ready)
+    const readyCount = ready.reduce((n, r) => n + 1 + r.more, 0)
+    const open = this.progressOpen ?? ready.length === 0
+    const goTab = s.anyProducerOwned() ? 'firms' : 'career'
+    hub.innerHTML = `
+      <div class="ref-rw-head">
+        <span class="ref-rw-head__ttl">🎁 ${i18n.t('ref_rw_hub_title')}${readyCount > 0 ? `<span class="ref-rw-badge">${readyCount}</span>` : ''}</span>
+        ${readyCount > 1 ? `<button type="button" class="ref-rw-claim ref-rw-claim--all" data-hub="all">${fmt('ref_rw_claim_all_fmt', { n: String(readyCount) })}</button>` : ''}
+      </div>
+      ${ready.length > 0
+        ? `<div class="ref-rw-sec">${i18n.t('ref_rw_ready_now')}</div><div class="ref-rw-list">${ready.map(r => this.hubRowHtml(r)).join('')}</div>`
+        : `<div class="ref-rw-none"><span>${i18n.t('ref_rw_nothing_ready')}</span>
+             <button type="button" class="ref-rw-go" data-hub="nav" data-tab="${goTab}">${i18n.t(goTab === 'firms' ? 'ref_rw_go_firms' : 'ref_rw_go_career')}</button></div>`}
+      <details class="ref-rw-prog" ${open ? 'open' : ''}>
+        <summary>${i18n.t('ref_rw_in_progress')}</summary>
+        <div class="ref-rw-list">${waiting.map(r => this.hubRowHtml(r)).join('')}</div>
+      </details>`
+    hub.querySelector('summary')?.addEventListener('click', () => {
+      this.progressOpen = !((hub.querySelector('details') as HTMLDetailsElement | null)?.open ?? false)
+    })
   }
 
   private missionRowHtml(m: MissionProgress): string {
@@ -239,6 +355,7 @@ export class RefAchievementsPage implements RefPage {
           <div class="ref-trow__head"><span class="ref-trow__name">${missionProgressLabel(m)}</span>${statusHtml}</div>
           <div class="ref-perf-track sm"><div class="ref-perf-fill ${pct >= 70 ? 'high' : pct > 0 ? 'medium' : 'low'}" style="width:${pct}%"></div></div>
           <div class="ref-trow__foot"><span class="ref-trow__prog">${Math.min(m.progress, m.target)}/${m.target}</span><span class="ref-trow__reward">🎁 ${reward}</span></div>
+          ${!m.claimed && pct >= 100 ? `<button type="button" class="ref-rw-claim" data-claim-mission="${m.id}">${i18n.t('ref_rw_claim')} · ${reward}</button>` : ''}
         </div>
       </div>`
   }

@@ -1595,6 +1595,50 @@ export interface Translations {
   ref_ach_badge_status_not_yet: string
   ref_ach_boost_reward_fmt: string
   ref_ach_claimed_status: string
+  ref_rw_hub_title: string
+  ref_rw_ready_now: string
+  ref_rw_claim: string
+  ref_rw_claim_all_fmt: string
+  ref_rw_nothing_ready: string
+  ref_rw_in_progress: string
+  ref_rw_daily: string
+  ref_rw_weekly: string
+  ref_rw_campaign: string
+  ref_rw_season: string
+  ref_rw_season_tier_fmt: string
+  ref_rw_premium: string
+  ref_rw_more_fmt: string
+  ref_rw_left_fmt: string
+  ref_rw_season_xp_left_fmt: string
+  ref_rw_reward_theme: string
+  ref_rw_reward_chest_fmt: string
+  ref_rw_claimed_toast_fmt: string
+  ref_rw_locked_unlock_fmt: string
+  ref_rw_campaign_done: string
+  ref_rw_ready_hint_fmt: string
+  ref_rw_evt_label: string
+  ref_rw_evt_desc_fmt: string
+  ref_rw_evt_claim: string
+  ref_rw_evt_expires_fmt: string
+  ref_rw_evt_added_toast: string
+  ref_rw_evt_missed_toast: string
+  ref_rw_inv_title: string
+  ref_rw_inv_cost: string
+  ref_rw_inv_return_fmt: string
+  ref_rw_inv_resolve_fmt: string
+  ref_rw_inv_accept: string
+  ref_rw_inv_decline: string
+  ref_rw_inv_need_fmt: string
+  ref_rw_inv_done_toast: string
+  ref_rw_boost_pending_fmt: string
+  ref_rw_boost_title: string
+  ref_rw_boost_activate: string
+  ref_rw_boost_active_title: string
+  ref_rw_boost_on_toast: string
+  ref_rw_income_mult_fmt: string
+  ref_rw_close: string
+  ref_rw_go_career: string
+  ref_rw_go_firms: string
 
   // RefApp Notifications
   ref_notifs_title: string
