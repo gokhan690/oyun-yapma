@@ -49,6 +49,9 @@ const CONTROL_SEL = 'button, [role="button"], a[href], summary, .ref-btn, .ref-c
 const TAP_WINDOW_MS = 1200
 const MAX_LIVE_DELTAS = 6
 const MAX_LIVE_BURSTS = 2
+/** Saniyede en çok bu kadar ses ipucu / titreşim (normal oyunda üst üste yığılmasın). Hata sesi her zaman çalar. */
+const MAX_CUES_PER_SEC = 4
+const MAX_HAPTICS_PER_SEC = 3
 
 export function install(ctx: ExtrasCtx): void {
   const { state, sound } = ctx
@@ -70,11 +73,19 @@ export function install(ctx: ExtrasCtx): void {
   }
   applyPrefs()
 
+  const cueTimes: number[] = []
+  const hapticTimes: number[] = []
+  const underCap = (times: number[], max: number, t: number): boolean => {
+    while (times.length && t - times[0] > 1000) times.shift()
+    return times.length < max
+  }
   const cue = (name: CueName, gap = 90, ...args: unknown[]): void => {
     if (!sound || !prefs.sfx || !unlocked) return
     const t = now()
     if (t - (lastCue.get(name) ?? -1e9) < gap) return
+    if (name !== 'playError' && !underCap(cueTimes, MAX_CUES_PER_SEC, t)) return
     lastCue.set(name, t)
+    cueTimes.push(t)
     const fn = (sound as unknown as Record<string, (...a: unknown[]) => void>)[name]
     try { fn.apply(sound, args) } catch { /* ses yok */ }
   }
@@ -84,7 +95,9 @@ export function install(ctx: ExtrasCtx): void {
     if (!state.hapticsEnabled || typeof navigator.vibrate !== 'function') return
     const t = now()
     if (t - lastHaptic < gap) return
+    if (!underCap(hapticTimes, MAX_HAPTICS_PER_SEC, t)) return
     lastHaptic = t
+    hapticTimes.push(t)
     try { navigator.vibrate(pattern as number | number[]) } catch { /* desteklenmiyor */ }
   }
 
@@ -208,6 +221,9 @@ export function install(ctx: ExtrasCtx): void {
 
   // ── Olay → ses/titreşim/görsel ──
   let hadFirm = state.anyProducerOwned()
+  // Kurulumda zaten tamamlanmış görevler "yeni" sayılmaz
+  const celebratedMissions = new Set<string>()
+  for (const m of state.missions ?? []) if (m.progress >= m.target) celebratedMissions.add(m.id)
   let cityCount = state.cities?.unlocked?.length ?? 0
 
   const onEvent = (ev: GameEvent): void => {
@@ -231,7 +247,17 @@ export function install(ctx: ExtrasCtx): void {
         cue('playPurchase', 140); vibrate(HAPTIC.success); break
       case 'achievement':
         cue('playAchievement', 300); vibrate(HAPTIC.big); burst(); break
-      case 'mission_complete':
+      case 'mission_complete': {
+        // Motor, tamamlanmış ama alınmamış görev için ilerleme olayında tekrar tekrar yayar:
+        // her görevi YALNIZ BİR KEZ kutla (görev kimliği günü içerir).
+        const id = ev.mission?.id
+        if (id) {
+          if (celebratedMissions.has(id)) break
+          celebratedMissions.add(id)
+        }
+        cue('playReward', 200); vibrate(HAPTIC.success)
+        break
+      }
       case 'milestone_reached':
       case 'daily_reward':
       case 'event_claimed':
