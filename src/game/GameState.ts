@@ -836,6 +836,11 @@ const META_SYSTEMS_MIN_PLAY_MS = 180_000
 const META_SYSTEMS_AFTER_FIRST_BUSINESS_MS = 120_000
 const DAILY_REWARD_MIN_PLAY_MS = 90_000
 
+/** Hanedan: en çok çocuk sayısı. */
+export const MAX_CHILDREN = 3
+const SPOUSE_GIFT_COST = 50_000
+const MARRIAGE_CRISIS_COST = 100_000
+
 export class GameState {
   money = 0
   totalEarned = 0
@@ -1428,6 +1433,11 @@ export class GameState {
       }
       this.scheduleNextEvent()
     }, event.durationMs)
+  }
+
+  /** Aktif altın olayın bitiş zamanı (Date.now() ölçeği, ms); olay yoksa null. Salt-okunur. */
+  goldenEventExpiresAt(): number | null {
+    return this.activeEvent ? (this.eventExpireAt || this.activeEventExpires || null) : null
   }
 
   claimGoldenEvent(): boolean {
@@ -2217,7 +2227,7 @@ export class GameState {
       this.triggerStoryBeat('year_2027')
     }
     if (metaReady) this.tickMortality()
-    if (!this.dynasty.spouseName || this.dynasty.children.length >= 3) return
+    if (!this.dynasty.spouseName || this.dynasty.children.length >= MAX_CHILDREN) return
     const married = this.dynasty.marriedGameDay ?? day
     if (day - married < 5) return
     if (Math.random() > 0.4) return
@@ -4755,11 +4765,22 @@ export class GameState {
     }
   }
 
+  /** Rakibe karşı lobi bedeli (UI ve rivalLobby aynı sayıyı kullanır). */
+  rivalLobbyCost(_rivalId?: string): number {
+    const global = hasMechanic(this.victoryMechanics, 'global_lobby')
+    return Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+  }
+
+  /** Rakiple işbirliği bedeli (UI ve rivalCooperate aynı sayıyı kullanır). */
+  rivalCooperateCost(_rivalId?: string): number {
+    return Math.max(3000, this.incomePerDay() * 0.1)
+  }
+
   rivalLobby(rivalId: string): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
-    const cost = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
+    const cost = this.rivalLobbyCost(rivalId)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_lobby' } })
     lobbyAgainstRival(rival, cost, global)
@@ -4772,7 +4793,7 @@ export class GameState {
   rivalCooperate(rivalId: string): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
-    const cost = Math.max(3000, this.incomePerDay() * 0.1)
+    const cost = this.rivalCooperateCost(rivalId)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
     cooperateWithRival(rival)
@@ -5551,9 +5572,15 @@ export class GameState {
   dailyReadBonusUntilDay = 0
 
   // ---- Eş Etkileşimi ----
+  /** Eşe hediye bedeli (salt-okunur). */
+  spouseGiftCost(): number { return SPOUSE_GIFT_COST }
+
+  /** Evlilik krizinde parayla çözme bedeli (salt-okunur). */
+  marriageCrisisCost(): number { return MARRIAGE_CRISIS_COST }
+
   giveSpouseGift(): boolean {
     if (!this.dynasty.spouseId) return false
-    const cost = 50_000
+    const cost = this.spouseGiftCost()
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'spouse_gift' } })
     this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + 20)
@@ -5567,7 +5594,7 @@ export class GameState {
   resolveMarriageCrisis(spendMoney: boolean): void {
     if (!this.dynasty.spouseId) return // guard: pending preserved when no spouse
     if (spendMoney) {
-      const cost = 100_000
+      const cost = this.marriageCrisisCost()
       if (this.canAfford(cost)) {
         this.debitMoney(cost, { source: 'expense', metadata: { kind: 'marriage_crisis' } })
         this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 0) + 40)
