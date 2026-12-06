@@ -1,3 +1,4 @@
+import { tRaw } from '../i18n'
 import type { BoostKind } from './BoostInventory'
 import { GOLDEN_EVENT_CLAIM_MS, GOLDEN_EVENT_INTERVAL_MS } from './EventDirector'
 
@@ -62,6 +63,17 @@ export const EVENT_DEFS: GameEventDef[] = [
     acceptBoostDurationMs: 90_000,
   },
 ]
+
+// Metinler okunurken aktif dile çözülür (kaynak Türkçe değerler yedek).
+for (const def of EVENT_DEFS) {
+  for (const [field, suffix] of [['title', 'title'], ['description', 'desc'], ['pendingLabel', 'pending'], ['acceptLabel', 'accept']] as const) {
+    const literal = def[field]
+    Object.defineProperty(def, field, {
+      enumerable: true, configurable: true,
+      get: () => tRaw(`event_${def.id}_${suffix}`) ?? literal,
+    })
+  }
+}
 
 export function pickRandomEvent(): GameEventDef {
   const idx = Math.floor(Math.random() * EVENT_DEFS.length)

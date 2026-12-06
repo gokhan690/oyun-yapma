@@ -1,3 +1,4 @@
+import { tRaw } from '../i18n'
 export type ChestRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 
 export interface ChestLootResult {
@@ -47,7 +48,7 @@ export function rollChestLoot(incomePerDay: number, pityCounter: number, paid = 
 
   return {
     rarity,
-    label: meta.label,
+    label: tRaw(`chest_rarity_${rarity}`) ?? meta.label,
     emoji: meta.emoji,
     money,
     boostMinutes,

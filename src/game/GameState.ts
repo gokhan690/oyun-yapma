@@ -203,7 +203,7 @@ import {
 import { themeForTier, themeForIpoCount, type ThemeId } from './Themes'
 import { storyBeat } from './StoryBeats'
 import { loadOwnerFlags, type OwnerFlags } from '../owner/FeatureFlags'
-import { createPendingBoost, type PendingBoostItem } from './BoostInventory'
+import { createPendingBoost, bindBoostLabel, type PendingBoostItem } from './BoostInventory'
 import {
   clampReputation,
   REPUTATION_START,
@@ -292,6 +292,7 @@ import {
 } from './Commodities'
 import {
   createInvestmentOffer,
+  bindOfferText,
   type InvestmentOffer,
   type PendingInvestment,
 } from './InvestmentOffers'
@@ -1451,6 +1452,7 @@ export class GameState {
       event.boostDurationMs,
       event.pendingLabel,
       event.emoji,
+      `event_${event.id}_pending`,
     )
     this.emit({ type: 'event_claimed', event, reward: 0 })
     this.emit({ type: 'pending_boost_added', label: event.pendingLabel })
@@ -1469,6 +1471,7 @@ export class GameState {
       boostMs,
       event.pendingLabel,
       event.emoji,
+      `event_${event.id}_pending`,
     )
     this.emit({ type: 'event_claimed', event, reward: 0 })
     this.emit({ type: 'pending_boost_added', label: event.pendingLabel })
@@ -3286,7 +3289,7 @@ export class GameState {
     if (reward.type === 'money') {
       this.creditMoney(reward.value, { source: 'reward', countsAsEarned: true, metadata: { kind: 'season', tier } })
     } else if (reward.type === 'boost') {
-      this.grantPendingBoost('income_2x', reward.value * 60_000, 'Sezon bonusu', '🎖️')
+      this.grantPendingBoost('income_2x', reward.value * 60_000, 'Sezon bonusu', '🎖️', 'boost_label_season')
     } else if (reward.type === 'theme') {
       const themeId = themeForTier(tier)
       if (themeId) this.unlockTheme(themeId)
@@ -3317,7 +3320,7 @@ export class GameState {
   private applyChestLootResult(loot: ChestLootResult): number {
     if (loot.money > 0) this.creditMoney(loot.money, { source: 'reward', countsAsEarned: true, metadata: { kind: 'chest' } })
     if (loot.boostMinutes > 0) {
-      this.grantPendingBoost('income_2x', loot.boostMinutes * 60_000, `${loot.label} sandık`, loot.emoji)
+      this.grantPendingBoost('income_2x', loot.boostMinutes * 60_000, `${loot.label} sandık`, loot.emoji, 'boost_label_chest', `chest_rarity_${loot.rarity}`)
     }
     if (loot.seasonXp > 0) this.addSeasonXp(loot.seasonXp)
     if (loot.chestTickets > 0) this.chestTickets += loot.chestTickets
@@ -3355,7 +3358,7 @@ export class GameState {
     const chapter = chapterById(this.campaign.chapterId)!
     if (step.rewardMoney > 0) this.creditMoney(step.rewardMoney, { source: 'reward', countsAsEarned: true, metadata: { kind: 'campaign' } })
     if (step.rewardBoostMinutes > 0) {
-      this.grantPendingBoost('income_2x', step.rewardBoostMinutes * 60_000, 'Kampanya ödülü', '📜')
+      this.grantPendingBoost('income_2x', step.rewardBoostMinutes * 60_000, 'Kampanya ödülü', '📜', 'boost_label_campaign')
     }
     if (step.storyBeatId) this.triggerStoryBeat(step.storyBeatId)
     this.emit({ type: 'campaign_step', chapterId: chapter.id, stepId: step.id, reward: step.title })
@@ -3611,8 +3614,10 @@ export class GameState {
     durationMs: number,
     label: string,
     emoji: string,
+    labelKey?: string,
+    labelArg?: string,
   ): void {
-    this.addPendingBoost(createPendingBoost(kind, durationMs, label, emoji))
+    this.addPendingBoost(createPendingBoost(kind, durationMs, label, emoji, labelKey, labelArg))
   }
 
   activatePendingBoost(id: string): boolean {
@@ -3959,7 +3964,7 @@ export class GameState {
     }
     if (m.rewardBoostMinutes > 0) {
       boostMinutes = m.rewardBoostMinutes * (doubleWithAd ? 2 : 1)
-      this.grantPendingBoost('income_2x', boostMinutes * 60_000, 'Görev bonusu', '📋')
+      this.grantPendingBoost('income_2x', boostMinutes * 60_000, 'Görev bonusu', '📋', 'boost_label_mission')
     }
     this.addSeasonXp(50)
     return { money, boostMinutes }
@@ -4095,7 +4100,7 @@ export class GameState {
   }
 
   ownerTriggerSurpriseInvestor(): void {
-    this.grantPendingBoost('income_2x', 30_000, 'Yatırımcı', '💎')
+    this.grantPendingBoost('income_2x', 30_000, 'Yatırımcı', '💎', 'boost_label_investor')
     this.emit({ type: 'surprise_investor', until: 0 })
   }
 
@@ -7675,11 +7680,11 @@ export class GameState {
       : createEmpireState()
     this.gameStartYear = data.gameStartYear ?? 2026
     this.pendingBoosts = Array.isArray(data.pendingBoosts)
-      ? data.pendingBoosts.filter((b) => b && typeof b.id === 'string' && typeof b.durationMs === 'number')
+      ? data.pendingBoosts.filter((b) => b && typeof b.id === 'string' && typeof b.durationMs === 'number').map((b) => bindBoostLabel({ ...b }))
       : []
     const legacyInvestorMs = (data.surpriseInvestorUntil ?? 0) - Date.now()
     if (legacyInvestorMs > 1000) {
-      this.grantPendingBoost('income_2x', legacyInvestorMs, 'Yatırımcı', '💎')
+      this.grantPendingBoost('income_2x', legacyInvestorMs, 'Yatırımcı', '💎', 'boost_label_investor')
     }
     this.surpriseInvestorUntil = 0
     syncEmpireFromProducers(this.empire, this.producers)
@@ -7744,7 +7749,7 @@ export class GameState {
     this.bankruptcyCount = data.bankruptcyCount ?? 0
     this.insurance = data.insurance ? { ...createInsuranceState(), ...data.insurance } : createInsuranceState()
     this.commodities = data.commodities ?? createCommodityMarket()
-    this.investmentOffer = data.investmentOffer ?? null
+    this.investmentOffer = data.investmentOffer ? bindOfferText({ ...data.investmentOffer }) : null
     this.pendingInvestments = data.pendingInvestments ?? []
     this.franchises = data.franchises ?? []
     this.namedManagers = data.namedManagers ?? []

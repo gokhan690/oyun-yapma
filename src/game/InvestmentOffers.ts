@@ -1,3 +1,5 @@
+import { tRaw } from '../i18n'
+
 export interface InvestmentOffer {
   id: string
   title: string
@@ -9,6 +11,8 @@ export interface InvestmentOffer {
   maxReturn: number
   emoji?: string
   sector?: string
+  /** Şablon indeksi — metinler okunurken aktif dile çözülür (eski kayıtlarda başlıktan çıkarılır). */
+  tpl?: number
 }
 
 let offerSeq = 0
@@ -125,11 +129,37 @@ const OFFER_TEMPLATES: OfferTemplate[] = [
   },
 ]
 
+/**
+ * title/description/sector alanlarını okuma anında aktif dile çözen getter'lara
+ * bağlar (`inv_<tpl>_title|desc|sector`; anahtar yoksa kayıtlı düz metin).
+ * Kayıt biçimi aynı kalır: kayıtta çözülmüş metin + `tpl` indeksi bulunur.
+ */
+export function bindOfferText(offer: InvestmentOffer): InvestmentOffer {
+  let idx = offer.tpl
+  if (idx === undefined) {
+    const found = OFFER_TEMPLATES.findIndex((t) => t.title === offer.title)
+    if (found < 0) return offer
+    idx = found
+    offer.tpl = found
+  }
+  const i = idx
+  for (const [field, suffix] of [['title', 'title'], ['description', 'desc'], ['sector', 'sector']] as const) {
+    const literal = offer[field] ?? OFFER_TEMPLATES[i]?.[field] ?? ''
+    Object.defineProperty(offer, field, {
+      enumerable: true, configurable: true,
+      get: () => tRaw(`inv_${i}_${suffix}`) ?? literal,
+    })
+  }
+  return offer
+}
+
 export function createInvestmentOffer(incomePerDay: number, gameDay: number): InvestmentOffer {
   offerSeq++
   const t = OFFER_TEMPLATES[gameDay % OFFER_TEMPLATES.length]!
   const cost = Math.max(t.minCost, Math.floor(incomePerDay * t.costMult))
-  return {
+  const tplIdx = gameDay % OFFER_TEMPLATES.length
+  return bindOfferText({
+    tpl: tplIdx,
     id: `inv_${offerSeq}`,
     title: t.title,
     description: t.description,
@@ -140,7 +170,7 @@ export function createInvestmentOffer(incomePerDay: number, gameDay: number): In
     maxReturn: t.maxReturn,
     emoji: t.emoji,
     sector: t.sector,
-  }
+  })
 }
 
 /** @deprecated use createInvestmentOffer */
