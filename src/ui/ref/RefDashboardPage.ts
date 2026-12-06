@@ -144,8 +144,7 @@ export class RefDashboardPage implements RefPage {
   private kpi!: RefKpiStrip
   private heroValEl?: HTMLElement
   private heroMetaEl?: HTMLElement
-  private heroIncomeEl?: HTMLElement
-  private heroCashEl?: HTMLElement
+  private heroRepEl?: HTMLElement
   private state?: GameState
   private dailyPanelEl: HTMLElement | null = null
   private lastDailyPanelSig = ''
@@ -184,16 +183,14 @@ export class RefDashboardPage implements RefPage {
       <div class="ref-dash-hero__lbl">${i18n.t('ref_dash_total_empire_value')}</div>
       <div class="ref-dash-hero__val">${fmtMoney(d.netWorth)}</div>
       <div class="ref-dash-hero__row">
-        <span class="ref-dash-hero__chip ref-dash-hero__chip--income">▲ ${fmtMoney(d.dailyIncome)} ${i18n.t('ref_dash_per_day_unit')}</span>
-        <span class="ref-dash-hero__chip ref-dash-hero__chip--cash">💵 ${fmtMoney(d.cash)}</span>
+        <span class="ref-dash-hero__chip ref-dash-hero__chip--rep">⭐ ${d.reputation}</span>
         <span class="ref-dash-hero__chip ref-dash-hero__chip--meta">${fmt('ref_dash_firms_cities_fmt', { firms: String(d.firmCount), cities: String(d.cityCount) })}</span>
       </div>
     `
     this.el.appendChild(hero)
     this.heroValEl = hero.querySelector<HTMLElement>('.ref-dash-hero__val') ?? undefined
     this.heroMetaEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--meta') ?? undefined
-    this.heroIncomeEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--income') ?? undefined
-    this.heroCashEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--cash') ?? undefined
+    this.heroRepEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--rep') ?? undefined
 
     // Bugünün Hamleleri paneli — title only inside panel (no external sectionTitle)
     this.dailyPanelEl = document.createElement('div')
@@ -262,18 +259,28 @@ export class RefDashboardPage implements RefPage {
 
   // ── Koç kartı ──────────────────────────────────────────────────────────────
 
-  private navigate(tab: RefNavTab): void {
-    if (this.onNavigate) this.onNavigate(tab)
-    else this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab } }))
+  private navigate(tab: RefNavTab, sub?: string): void {
+    // Alt sekme isteniyorsa sözleşme yolu (ref-nav + sub); aksi halde RefApp callback'i.
+    if (!sub && this.onNavigate) this.onNavigate(tab)
+    else this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: sub ? { tab, sub } : { tab } }))
   }
 
   private performAction(a: NextAction): void {
     const t = a.target
     const s = this.state
     switch (t.kind) {
-      case 'tab': this.navigate(t.tab); break
-      case 'newFirm': if (this.onQuickNewFirm) this.onQuickNewFirm(); else this.navigate('firms'); break
-      case 'openCity': if (this.onQuickOpenCity) this.onQuickOpenCity(); else this.navigate('empire'); break
+      case 'tab': this.navigate(t.tab, t.sub); break
+      // Kart kaydırma davranışı callback'te; ardından doğru alt sekmeyi seç.
+      // (Önce alt sekme olayı: callback sayfayı değiştirince bu sayfa DOM'dan ayrılır, olay shell'e ulaşmaz.)
+      case 'newFirm':
+        this.navigate('firms', 'normal')
+        this.onQuickNewFirm?.()
+        break
+      case 'openCity':
+        this.navigate('empire', 'city')
+        this.onQuickOpenCity?.()
+        break
+      case 'open': this.el.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: t.page } })); break
       case 'claimDaily': if (s) s.claimDailyTask(t.taskId as DailyTaskId); break
       case 'claimDailyBonus': if (s) s.claimDailyCompletionBonus(); break
     }
@@ -502,8 +509,7 @@ export class RefDashboardPage implements RefPage {
     ])
     if (this.heroValEl)    this.heroValEl.textContent = fmtMoney(netWorth)
     if (this.heroMetaEl)   this.heroMetaEl.textContent = fmt('ref_dash_firms_cities_fmt', { firms: String(firmCount), cities: String(cityCount) })
-    if (this.heroIncomeEl) this.heroIncomeEl.textContent = `▲ ${fmtMoney(income)} ${i18n.t('ref_dash_per_day_unit')}`
-    if (this.heroCashEl)   this.heroCashEl.textContent = `💵 ${fmtMoney(cash)}`
+    if (this.heroRepEl)    this.heroRepEl.textContent = `⭐ ${reputation}`
     state.ensureDailyPlan()
     this.refreshDailyPanel()
     this.renderCoach(state)

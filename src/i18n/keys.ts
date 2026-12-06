@@ -1384,6 +1384,8 @@ export interface Translations {
   ref_dash_goals: string
   ref_dash_activity: string
   ref_dash_no_activity: string
+  ref_dash_nba_claim_rewards_t: string
+  ref_dash_nba_claim_rewards_d: string
   ref_dash_nba_title: string
   ref_dash_nba_next_up: string
   ref_dash_nba_missing_money: string

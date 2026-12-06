@@ -394,3 +394,14 @@
 }
 .ref-dash-page .ref-dash-details__body > * { min-width: 0; }
 .ref-dash-page .ref-dash-goal[hidden] { display: none; }
+
+/* ── Hero: servet solda, küçük çipler sağda (gelir/nakit üstbilgide zaten var) ── */
+.ref-dash-page .ref-dash-hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--r-sp-3); align-items: end;
+  padding: var(--r-sp-2) var(--r-sp-4);
+}
+.ref-dash-page .ref-dash-hero__lbl { grid-column: 1 / -1; }
+.ref-dash-page .ref-dash-hero__val { margin: 0; }
+.ref-dash-page .ref-dash-hero__row { flex-direction: column; align-items: flex-end; gap: var(--r-sp-1); }
+.ref-dash-page .ref-dash-hero__chip { padding: 2px var(--r-sp-3); font-size: var(--r-fs-xs); }
