@@ -7161,7 +7161,8 @@ export class GameState {
     if (!isCareerJobId(jobId)) {
       return this.careerJobChangeResult(false, 'job_not_found', prevJobId, prevJobId)
     }
-    if (prevJobId === jobId) {
+    // ENG2-03: girişimci moduyla eski iş kaydı (jobId) saklı kalır; aynı işe DÖNÜŞ geçerlidir.
+    if (prevJobId === jobId && !this.career.isEntrepreneur) {
       return this.careerJobChangeResult(false, 'same_job', prevJobId, prevJobId)
     }
     const eligibility = this.careerJobEligibility(jobId)
