@@ -3682,6 +3682,11 @@ export interface Translations {
   rival_ahead: string
   rival_behind: string
   ref_empire_rival_families: string
+  ref_empire_eta_far: string
+  ref_empire_rivals_gate_title: string
+  ref_empire_rivals_gate_desc: string
+  ref_empire_gate_firms: string
+  ref_empire_gate_income: string
   ref_empire_payback_lt_day: string
   ref_empire_real_hour_fmt: string
   ref_empire_next_pick_title: string

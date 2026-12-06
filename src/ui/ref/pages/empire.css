@@ -425,3 +425,9 @@
 }
 
 .ref-empire-page .ref-emp-nw { white-space: nowrap; }
+
+.ref-empire-page .ref-emp-gate {
+  margin: var(--r-sp-3) var(--r-page-x) 0; padding: var(--r-card-pad); text-align: left;
+  background: var(--r-card-soft); border: 1px dashed var(--r-border); border-radius: var(--r-lg); color: var(--r-text);
+}
+.ref-empire-page .ref-empire-empty-state .ref-emp-gate { margin: var(--r-sp-3) 0 0; }
