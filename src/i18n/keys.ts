@@ -1501,6 +1501,49 @@ export interface Translations {
   firms_stat_cost: string
   firms_buy_button: string
   firms_insufficient: string
+  firmx_confirm_cancel: string
+  firmx_cash_after: string
+  firmx_buy_confirm_title: string
+  firmx_buy_total: string
+  firmx_buy_cash_share: string
+  firmx_buy_gain: string
+  firmx_early_btn: string
+  firmx_early_title: string
+  firmx_early_cost: string
+  firmx_early_desc: string
+  firmx_early_confirm: string
+  firmx_early_done_toast: string
+  firmx_early_failed: string
+  firmx_politics_rep: string
+  firmx_politics_rep_long: string
+  firmx_franchise_btn: string
+  firmx_gross_minus_salary: string
+  firmx_mod_btn: string
+  firmx_mod_effect: string
+  firmx_autobuy_title: string
+  firmx_autobuy_desc: string
+  firmx_autobuy_needs_mgr: string
+  firmx_autobuy_turn_on: string
+  firmx_autobuy_turn_off: string
+  firmx_autobuy_toast_on: string
+  firmx_autobuy_toast_off: string
+  firmx_autobuy_failed: string
+  firmx_franchise_title: string
+  firmx_franchise_count: string
+  firmx_franchise_desc: string
+  firmx_franchise_need_units: string
+  firmx_franchise_rep: string
+  firmx_franchise_open: string
+  firmx_franchise_open_state: string
+  firmx_franchise_confirm_title: string
+  firmx_franchise_cost: string
+  firmx_franchise_effect: string
+  firmx_franchise_done_toast: string
+  firmx_franchise_failed: string
+  firmx_mgr_dismiss_effect: string
+  firmx_mgr_hire_title: string
+  firmx_mgr_hire_once: string
+  firmx_mgr_hire_confirm: string
   firms_sort_smart: string
   firms_filter_btn: string
   firms_eta_days_fmt: string
