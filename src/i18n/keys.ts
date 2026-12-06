@@ -2167,6 +2167,33 @@ export interface Translations {
   ref_career_toast_same_job: string
   ref_career_toast_job_failed: string
   ref_career_bonus_suffix: string
+  ref_career_do_all_fmt: string
+  ref_career_stress_to_fmt: string
+  ref_career_penalty_none: string
+  ref_career_penalty_now_fmt: string
+  ref_career_penalty_next_fmt: string
+  ref_career_penalty_max: string
+  ref_career_next_day_fmt: string
+  ref_career_all_done_title: string
+  ref_career_all_done_hint_fmt: string
+  ref_career_levelup_title_fmt: string
+  ref_career_levelup_wage_fmt: string
+  ref_career_levelup_jobs_fmt: string
+  ref_career_rankup_fmt: string
+  ref_career_xp_next_fmt: string
+  ref_career_xp_max: string
+  ref_career_firms_goal_fmt: string
+  ref_career_recommended: string
+  ref_career_req_wage_fmt: string
+  ref_career_req_earned_fmt: string
+  ref_career_req_background_fmt: string
+  ref_career_job_change_title: string
+  ref_career_need_more_fmt: string
+  ref_career_well_duration_fmt: string
+  ref_career_well_active_fmt: string
+  ref_career_routine_free: string
+  ref_career_routines_hint: string
+  ref_career_toast_do_all_fmt: string
   ref_career_health_per_day_unit: string
   ref_career_health_excellent_tip: string
   ref_career_health_low_tip: string
