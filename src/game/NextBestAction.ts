@@ -17,7 +17,8 @@ import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult } from './FirmLevels'
 import { EXPANSION_CITIES, canUnlockCity, cityLabel } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
-import { WELLBEING_ACTIVITIES } from './Lifestyle'
+import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty } from './Lifestyle'
+import { currentTier } from './SeasonPass'
 import { DISEASES } from './Diseases'
 import { TASK_DEFS, TASK_SEQUENTIAL_DEPS, taskLabel, dailyCompletionBonusAmount } from './DailyPlan'
 import { hasManager } from './Managers'
@@ -27,7 +28,8 @@ type K = keyof Translations
 
 /** Önerinin götürdüğü yer. UI: tab → onNavigate/ref-nav; newFirm/openCity → hızlı callback'ler. */
 export type NbaTarget =
-  | { kind: 'tab'; tab: TabId }
+  | { kind: 'tab'; tab: TabId; sub?: string }
+  | { kind: 'open'; page: 'achievements' }
   | { kind: 'newFirm' }
   | { kind: 'openCity' }
   | { kind: 'claimDaily'; taskId: string }
@@ -58,6 +60,25 @@ export interface NextAction {
 }
 
 const MAX_LIST = 6
+
+const tab = (t: TabId, sub?: string): NbaTarget => (sub ? { kind: 'tab', tab: t, sub } : { kind: 'tab', tab: t })
+
+/** Ödül merkezinde (Başarılar) alınabilir ödül sayısı — merkez ile aynı motor durumunu okur (salt-okunur). */
+function claimableRewards(s: GameState): number {
+  let n = 0
+  for (const m of s.missions ?? []) if (!m.claimed && m.progress >= m.target) n++
+  if (!s.dailyGoalClaimed && s.dailyGoalEarned >= s.dailyGoalTarget()) n++
+  if (s.weekly && !s.weekly.claimed && s.weekly.progress >= s.weekly.target) n++
+  if (s.hasClaimableCampaignReward?.()) n++
+  if (s.season) {
+    const top = currentTier(s.season.xp)
+    for (let t = 1; t <= top; t++) {
+      if (!s.season.claimedTiers.includes(t)) n++
+      if (s.season.premiumUnlocked && !s.season.claimedPremiumTiers.includes(t)) n++
+    }
+  }
+  return n
+}
 
 function etaDays(missing: number, perDay: number): number | null {
   if (!(perDay > 0) || !isFinite(perDay)) return null
@@ -99,7 +120,7 @@ export function computeNextActions(s: GameState): NextAction[] {
     out.push(make({
       id: 'pick_job', priority: 10, emoji: '💼',
       titleKey: 'ref_dash_nba_pick_job_t', descKey: 'ref_dash_nba_pick_job_d', ctaKey: 'ref_dash_nba_cta_pick_job',
-      target: { kind: 'tab', tab: 'career' }, ready: true,
+      target: tab('career', 'job'), ready: true,
     }))
   }
 
@@ -111,7 +132,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'career_unlock', priority: 20, emoji: '🔨',
         titleKey: 'ref_dash_nba_career_unlock_t', descKey: 'ref_dash_nba_career_unlock_d', ctaKey: 'ref_dash_nba_cta_career',
         params: { cur, need: lock.actionsNeeded, free },
-        target: { kind: 'tab', tab: 'career' }, ready: true,
+        target: tab('career', 'job'), ready: true,
         missing: { kind: 'progress', cur, need: lock.actionsNeeded },
       }))
     } else {
@@ -120,27 +141,28 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'wait_day', priority: 95, emoji: '⏳',
         titleKey: 'ref_dash_nba_wait_day_t', descKey: 'ref_dash_nba_wait_day_d', ctaKey: 'ref_dash_nba_cta_open',
         params: { cur, need: lock.actionsNeeded },
-        target: { kind: 'tab', tab: 'career' }, ready: false,
+        target: tab('career', 'job'), ready: false,
         missing: { kind: 'wait', seconds: Math.max(1, Math.ceil(msToDay / 1000)) },
       }))
     }
   }
 
   // 3) Rakip olayı / ittifak teklifi
-  const rivalEvent = s.activeRivalEvents?.[0]
+  const rivalsOpen = typeof s.rivalEventsUnlocked === 'function' ? s.rivalEventsUnlocked() : true
+  const rivalEvent = rivalsOpen ? s.activeRivalEvents?.[0] : undefined
   if (rivalEvent) {
     out.push(make({
       id: 'rival_event', priority: 25, emoji: '⚔️',
       titleKey: 'ref_dash_nba_rival_t', descKey: 'ref_dash_nba_rival_d', ctaKey: 'ref_dash_nba_cta_open',
       params: { name: rivalEvent.rivalName, headline: rivalEvent.headline },
-      target: { kind: 'tab', tab: 'empire' }, ready: true,
+      target: tab('empire', 'rivals'), ready: true,
     }))
-  } else if (s.pendingRivalOffer && Date.now() <= s.pendingRivalOffer.expiresAt) {
+  } else if (rivalsOpen && s.pendingRivalOffer && Date.now() <= s.pendingRivalOffer.expiresAt) {
     out.push(make({
       id: 'rival_offer', priority: 26, emoji: '🤝',
       titleKey: 'ref_dash_nba_rival_offer_t', descKey: 'ref_dash_nba_rival_offer_d', ctaKey: 'ref_dash_nba_cta_open',
       params: { name: s.pendingRivalOffer.rivalName },
-      target: { kind: 'tab', tab: 'empire' }, ready: true,
+      target: tab('empire', 'rivals'), ready: true,
     }))
   }
 
@@ -154,7 +176,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'treat_disease', priority: ok ? 30 : 82, emoji: def.emoji,
         titleKey: 'ref_dash_nba_treat_t', descKey: 'ref_dash_nba_treat_d', ctaKey: 'ref_dash_nba_cta_open',
         params: { name: def.name }, money: { cost: def.treatCost },
-        target: { kind: 'tab', tab: 'life' }, ready: ok,
+        target: tab('career', 'health'), ready: ok,
         missing: ok ? undefined : moneyMissing(def.treatCost, money, perDay),
       }))
     }
@@ -185,7 +207,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         descKey: ok ? 'ref_dash_nba_first_firm_d' : 'ref_dash_nba_save_firm_d',
         ctaKey: ok ? 'ref_dash_nba_cta_buy' : 'ref_dash_nba_cta_open',
         params: { name: producerName(cheapest.p) }, money: { cost: cheapest.cost, income: cheapest.delta },
-        target: ok ? { kind: 'newFirm' } : { kind: 'tab', tab: 'firms' }, ready: ok,
+        target: ok ? { kind: 'newFirm' } : tab('firms', 'normal'), ready: ok,
         missing: ok ? undefined : moneyMissing(cheapest.cost, money, perDay),
       }))
     }
@@ -223,7 +245,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         titleKey: 'ref_dash_nba_level_t', descKey: 'ref_dash_nba_level_d', ctaKey: 'ref_dash_nba_cta_buy',
         params: { name: producerName(bestLevel.p), days: Math.max(1, Math.round(bestLevel.payback)) },
         money: { cost: bestLevel.cost, income: bestLevel.gain },
-        target: { kind: 'tab', tab: 'firms' }, ready: true,
+        target: tab('firms', 'normal'), ready: true,
       }))
     }
 
@@ -238,7 +260,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'hire_manager', priority: 45, emoji: '🧑‍✈️',
         titleKey: 'ref_dash_nba_manager_t', descKey: 'ref_dash_nba_manager_d', ctaKey: 'ref_dash_nba_cta_buy',
         params: { name: producerName(mgr.p) }, money: { cost: mgr.cost },
-        target: { kind: 'tab', tab: 'firms' }, ready: true,
+        target: tab('firms', 'normal'), ready: true,
       }))
     }
 
@@ -250,7 +272,7 @@ export function computeNextActions(s: GameState): NextAction[] {
           id: 'save_firm', priority: 80, emoji: target.p.emoji,
           titleKey: 'ref_dash_nba_save_firm_t', descKey: 'ref_dash_nba_save_firm_d', ctaKey: 'ref_dash_nba_cta_open',
           params: { name: producerName(target.p) }, money: { cost: target.cost, income: target.delta },
-          target: { kind: 'tab', tab: 'firms' }, ready: false,
+          target: tab('firms', 'normal'), ready: false,
           missing: moneyMissing(target.cost, money, perDay),
         }))
       }
@@ -289,24 +311,49 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 8) Stres / sağlık
-  const stress = Math.max(s.lifestyle?.stress ?? 0, 0)
-  const careerStress = career.stress ?? 0
-  const health = s.health?.health ?? 100
-  if (stress >= 70 || careerStress >= 90 || health < 40) {
-    const cheapest = WELLBEING_ACTIVITIES.reduce((a, b) => (a.cost <= b.cost ? a : b))
-    const ok = money >= cheapest.cost
-    const lowHealth = health < 40 && stress < 70 && careerStress < 90
+  // 7b) Ödül merkezi (görev, günlük hedef, haftalık, kampanya, sezon)
+  const claimN = claimableRewards(s)
+  if (claimN > 0) {
     out.push(make({
-      id: 'rest', priority: ok ? 55 : 85, emoji: lowHealth ? '❤️‍🩹' : '😮‍💨',
-      titleKey: 'ref_dash_nba_rest_t',
-      descKey: lowHealth ? 'ref_dash_nba_rest_health_d' : 'ref_dash_nba_rest_stress_d',
-      ctaKey: 'ref_dash_nba_cta_open',
-      params: { stress: Math.round(Math.max(stress, careerStress)), health: Math.round(health) },
-      money: { cost: cheapest.cost },
-      target: { kind: 'tab', tab: 'life' }, ready: ok,
-      missing: ok ? undefined : moneyMissing(cheapest.cost, money, perDay),
+      id: 'claim_rewards', priority: 38, emoji: '🏆',
+      titleKey: 'ref_dash_nba_claim_rewards_t', descKey: 'ref_dash_nba_claim_rewards_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { n: claimN },
+      target: { kind: 'open', page: 'achievements' }, ready: true,
     }))
+  }
+
+  // 8) Stres / sağlık — yalnız gelir cezası doğuran stres düzeyinde; oyuncunun gücünün yettiği
+  //    ve gerçekten rahatlatan seçeneği adıyla öner.
+  const stress = Math.max(s.lifestyle?.stress ?? 0, career.stress ?? 0)
+  const health = s.health?.health ?? 100
+  const penalised = stressIncomePenalty(stress, s.lifestyle?.burnoutDays ?? 0) <= 0.88
+  if (penalised || health < 40) {
+    const today = gameDay(s.gameTimeMs)
+    const costOf = (id: string): number =>
+      typeof s.wellbeingCost === 'function' ? s.wellbeingCost(id as never) : (WELLBEING_ACTIVITIES.find((a) => a.id === id)?.cost ?? 0)
+    const opts = WELLBEING_ACTIVITIES
+      .filter((a) => a.stressReduction >= 10 && !(a.id === 'terapi' && (s.lifestyle?.therapyActiveUntilDay ?? 0) > today))
+      .map((a) => ({ a, cost: costOf(a.id) }))
+    const can = opts.filter((o) => o.cost <= money)
+    // Önce gelir cezası olmayanlar, içlerinde stres/₺ en iyi olan; hiçbiri yoksa cezalılar.
+    const rank = (list: typeof opts) =>
+      [...list].sort((x, y) => (x.a.incomePenaltyDays > 0 ? 1 : 0) - (y.a.incomePenaltyDays > 0 ? 1 : 0)
+        || y.a.stressReduction / Math.max(1, y.cost) - x.a.stressReduction / Math.max(1, x.cost))
+    const pick = rank(can)[0] ?? [...opts].sort((x, y) => x.cost - y.cost)[0]
+    if (pick) {
+      const ok = pick.cost <= money
+      const lowHealth = health < 40 && !penalised
+      out.push(make({
+        id: 'rest', priority: ok ? 55 : 85, emoji: pick.a.emoji,
+        titleKey: 'ref_dash_nba_rest_t',
+        descKey: lowHealth ? 'ref_dash_nba_rest_health_d' : 'ref_dash_nba_rest_stress_d',
+        ctaKey: 'ref_dash_nba_cta_open',
+        params: { stress: Math.round(stress), health: Math.round(health), option: wellbeingName(pick.a) },
+        money: { cost: pick.cost },
+        target: tab('career', 'health'), ready: ok,
+        missing: ok ? undefined : moneyMissing(pick.cost, money, perDay),
+      }))
+    }
   }
 
   // 9) Borç
@@ -316,7 +363,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       id: 'repay_debt', priority: 60, emoji: '💳',
       titleKey: 'ref_dash_nba_debt_t', descKey: 'ref_dash_nba_debt_d', ctaKey: 'ref_dash_nba_cta_open',
       money: { debt: loan },
-      target: { kind: 'tab', tab: 'market' }, ready: true,
+      target: tab('market', 'bank'), ready: true,
     }))
   }
 
@@ -326,7 +373,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       id: 'career_actions', priority: 70, emoji: '🔨',
       titleKey: 'ref_dash_nba_career_go_t', descKey: 'ref_dash_nba_career_go_d', ctaKey: 'ref_dash_nba_cta_career',
       params: { free },
-      target: { kind: 'tab', tab: 'career' }, ready: true,
+      target: tab('career', 'job'), ready: true,
     }))
   }
 
@@ -344,7 +391,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         titleKey: 'ref_dash_nba_dept_t', descKey: 'ref_dash_nba_dept_d', ctaKey: 'ref_dash_nba_cta_open',
         params: { name: departmentName(dept.d), level: (s.departments[dept.d.id] ?? 0) + 1 },
         money: { cost: dept.cost },
-        target: { kind: 'tab', tab: 'empire' }, ready: true,
+        target: tab('empire', 'manage'), ready: true,
       }))
     }
   }
@@ -366,7 +413,7 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'save_city', priority: 84, emoji: nextCity.emoji,
         titleKey: 'ref_dash_nba_save_city_t', descKey: 'ref_dash_nba_save_city_d', ctaKey: 'ref_dash_nba_cta_open',
         params: { name: cityLabel(nextCity.id) }, money: { cost: nextCity.unlockCost },
-        target: { kind: 'tab', tab: 'empire' }, ready: false,
+        target: tab('empire', 'city'), ready: false,
         missing: moneyMissing(nextCity.unlockCost, money, perDay),
       }))
     }
@@ -377,7 +424,7 @@ export function computeNextActions(s: GameState): NextAction[] {
     out.push(make({
       id: 'explore', priority: 99, emoji: '🧭',
       titleKey: 'ref_dash_nba_explore_t', descKey: 'ref_dash_nba_explore_d', ctaKey: 'ref_dash_nba_cta_open',
-      target: { kind: 'tab', tab: ownedFirms.length > 0 ? 'market' : 'firms' }, ready: true,
+      target: ownedFirms.length > 0 ? tab('market', 'stocks') : tab('firms', 'normal'), ready: true,
     }))
   }
 
