@@ -12,7 +12,7 @@ import { PLAYER_RANKS, rankProgress, rankName } from '../../game/PlayerRank'
 import { JOB_DEFS, EDUCATION_DEFS, LIFESTYLE_DEFS, profileJobLabel, educationLabel, lifestyleLabel } from '../../game/CharacterProfile'
 import {
   CAREER_JOBS, BINDABLE_CAREER_ACTION_IDS, careerJobDef, careerActionPreview, careerJobName, careerJobDesc,
-  dailyCareerWage, backgroundDef, careerBgName, careerBgBonus, careerWageMultiplier, careerStressPenalty, JOB_DAILY_STRESS_SCALE,
+  dailyCareerWage, FIRST_GOAL_TARGET, backgroundDef, careerBgName, careerBgBonus, careerWageMultiplier, careerStressPenalty, JOB_DAILY_STRESS_SCALE,
   type CareerJobId, type CareerActionId, type CareerJobChangeResult, type MissingCareerRequirement,
 } from '../../game/Career'
 import { WELLBEING_ACTIVITIES, dailyStressDelta, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
@@ -37,10 +37,18 @@ function buildCareerActionMeta(): Record<string, { emoji: string; label: string;
 const FAME_UI_ENABLED = false
 
 /** Kariyer Sağlık sekmesinde bağlanan günlük rutin aksiyonları. */
-const ROUTINE_META: { id: 'exercise' | 'meditate'; emoji: string; labelKey: string; effectKey: string }[] = [
+type RoutineId = 'exercise' | 'meditate' | 'read' | 'network' | 'family'
+/** Motorun sunduğu 5 günlük rutin (günde en fazla `max` tanesi). Etkiler sayısız, dürüst tarif. */
+const ROUTINE_META: { id: RoutineId; emoji: string; labelKey: string; effectKey: string }[] = [
   { id: 'exercise', emoji: '🏃', labelKey: 'career_routine_exercise_label', effectKey: 'career_routine_exercise_effect' },
   { id: 'meditate', emoji: '🧘', labelKey: 'career_routine_meditate_label', effectKey: 'career_routine_meditate_effect' },
+  { id: 'read', emoji: '📖', labelKey: 'career_routine_read_label', effectKey: 'career_routine_read_effect' },
+  { id: 'network', emoji: '🤝', labelKey: 'career_routine_network_label', effectKey: 'career_routine_network_effect' },
+  { id: 'family', emoji: '👨‍👩‍👧', labelKey: 'career_routine_family_label', effectKey: 'career_routine_family_effect' },
 ]
+
+/** Aynı düğmeye bu süre içinde ikinci dokunuş yok sayılır. */
+const TAP_GUARD_MS = 300
 
 /** Kariyer Sağlık sekmesinde gösterilen stres tedavileri (yalnız bu ikisi). */
 const CAREER_WELLBEING_IDS: WellbeingActivityId[] = ['terapi', 'meditasyon']
@@ -87,6 +95,10 @@ export class RefCareerPage implements RefPage {
   private jobsOpen = false
   private lastRankIdx = -1
   private lastDayIdx = -1
+  /** Satır içi onay: işten ayrılma / patron moduna geçiş. */
+  private confirm: 'leave' | 'entre' | null = null
+  private lastTapKey = ''
+  private lastTapAt = 0
 
   constructor(vm?: RefCareerVM, state?: GameState, onPersist?: () => void) {
     this.state = state
@@ -445,7 +457,7 @@ export class RefCareerPage implements RefPage {
         <div class="ref-cj-goal is-open">
           <div class="ref-firm-goal__unlocked-text">✅ ${i18n.t('ref_career_first_firm_unlocked')}</div>
           <button class="ref-entre-cta" type="button" data-career-goto-firms>${i18n.t('ref_career_entrepreneur_cta')}</button>
-          <button class="ref-entre-cta ref-cj-cta2" type="button" data-career-become-entrepreneur>🚀 Patron moduna geç</button>
+          ${this.entrepreneurBlockHtml(s)}
           ${rankLine}
         </div>`
     }
@@ -466,6 +478,30 @@ export class RefCareerPage implements RefPage {
         <div class="ref-perf-track sm"><div class="ref-perf-fill medium" style="width:${incomePct}%"></div></div>
         ${rankLine}
       </div>`
+  }
+
+  /** Satır içi onay kartı: sonuç açıkça yazılır, iki ayrı düğme (onay bir kenarda, vazgeç diğerinde). */
+  private confirmHtml(kind: 'leave' | 'entre'): string {
+    const text = i18n.t(kind === 'leave' ? 'ref_career_leave_confirm_text' : 'ref_career_entre_confirm_text')
+    const yes = i18n.t(kind === 'leave' ? 'ref_career_confirm_yes_leave' : 'ref_career_entre_confirm_yes')
+    return `
+      <div class="ref-cj-confirm" role="alertdialog">
+        <div class="ref-cj-confirm__text">${text}</div>
+        <div class="ref-cj-confirm__btns">
+          <button class="ref-cj-confirm__cancel" type="button" data-career-confirm-cancel>${i18n.t('ref_career_confirm_cancel')}</button>
+          <button class="ref-cj-confirm__yes" type="button" data-career-confirm-yes="${kind}">${yes}</button>
+        </div>
+      </div>`
+  }
+
+  /** Patron moduna geç: yalnız gerçekten çalışabiliyorsa düğme; değilse eksik tutar. */
+  private entrepreneurBlockHtml(s: GameState): string {
+    if (this.confirm === 'entre') return this.confirmHtml('entre')
+    const missing = Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth())
+    if (missing > 0) {
+      return `<div class="ref-entre-note" data-career-entre-missing>${fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(missing) })}</div>`
+    }
+    return `<button class="ref-entre-cta ref-cj-cta2" type="button" data-career-become-entrepreneur>${i18n.t('ref_career_entre_btn')}</button>`
   }
 
   /** Önerilen başlangıç işi: açık işler içinde stres başına en yüksek günlük maaş. */
@@ -499,7 +535,9 @@ export class RefCareerPage implements RefPage {
       <details class="ref-cj-change"${this.jobsOpen ? ' open' : ''}>
         <summary>${i18n.t('ref_career_job_change_title')}</summary>
         <div class="ref-cj-jobs">${CAREER_JOBS.map((j) => this.careerJobCardHtml(j.id, rec)).join('')}</div>
-        <button class="ref-career-leave-btn" type="button" data-career-leave>${i18n.t('ref_career_leave_job_button')}</button>
+        ${this.confirm === 'leave'
+          ? this.confirmHtml('leave')
+          : `<button class="ref-career-leave-btn" type="button" data-career-leave>${i18n.t('ref_career_leave_job_button')}</button>`}
       </details>`
   }
 
@@ -537,7 +575,7 @@ export class RefCareerPage implements RefPage {
     // tarafında (GameState/producerIncomeFactors) kalacak, UI yalnız gösterecek.
     const formerJobDef = s.career.jobId ? careerJobDef(s.career.jobId) : null
     const formerJobLine = formerJobDef
-      ? `<div class="ref-entre-note">💼 Eski meslek: ${formerJobDef.emoji} ${careerJobName(formerJobDef)} · ${i18n.t('ref_career_level_label')} ${s.career.level}</div>`
+      ? `<div class="ref-entre-note">${fmt('ref_career_former_job_fmt', { job: `${formerJobDef.emoji} ${careerJobName(formerJobDef)}`, level: String(s.career.level) })}</div>`
       : ''
 
     return `
@@ -553,6 +591,7 @@ export class RefCareerPage implements RefPage {
       ${bestRow}
       <div class="ref-entre-note">${i18n.t('ref_career_entrepreneur_info')}</div>
       <button class="ref-entre-cta" type="button" data-career-goto-firms>${i18n.t('ref_career_entrepreneur_cta')}</button>
+      <button class="ref-entre-cta ref-cj-cta2" type="button" data-career-return-job>${i18n.t('ref_career_return_job_btn')}</button>
       <div class="ref-career-tips">
         <div class="ref-career-tip ref-career-tip--good">${i18n.t('ref_career_manage_firms_tip')}</div>
       </div>
@@ -741,10 +780,10 @@ export class RefCareerPage implements RefPage {
   /** Günlük rutin (ücretsiz, önce) + stres tedavisi (ücretli). */
   private buildRoutineAndWellbeingHtml(s: GameState): string {
     const status = s.getDailyRoutineActions()
-    const offeredUsed = ROUTINE_META.filter((r) => status.used.includes(r.id)).length
-    const offeredLeft = ROUTINE_META.length - offeredUsed
+    const hasFamily = !!s.dynasty?.spouseId || (s.dynasty?.children?.length ?? 0) > 0
+    const offered = ROUTINE_META.filter((r) => r.id !== 'family' || hasFamily)
     const limitFull = status.remaining <= 0
-    const routineBtns = ROUTINE_META.map((r) => {
+    const routineBtns = offered.map((r) => {
       const used = status.used.includes(r.id)
       const disabled = used || limitFull
       const reason = used
@@ -768,6 +807,7 @@ export class RefCareerPage implements RefPage {
       const canBuy = s.money >= act.cost
       const stressNow = Math.round(s.career.stress)
       const stressAfter = Math.max(0, stressNow - act.stressReduction)
+      const isActive = (id === 'terapi' ? s.lifestyle.therapyActiveUntilDay : s.lifestyle.vacationActiveUntilDay) > gameDay(s.gameTimeMs)
       const until = id === 'terapi' ? s.lifestyle.therapyActiveUntilDay : s.lifestyle.vacationActiveUntilDay
       const activeDays = Math.max(0, until - day)
       // Günlük etki: motorun dailyStressDelta'sından (aktif/pasif farkı) — metinden değil.
@@ -786,18 +826,19 @@ export class RefCareerPage implements RefPage {
           <div class="ref-wellbeing-row__main">
             <div class="ref-wellbeing-row__name">${wellbeingName(act)}</div>
             <div class="ref-wellbeing-row__effect">😌 -${act.stressReduction} ${i18n.t('ref_career_stress_unit')} <span class="ref-wellbeing-row__after">· ${stressNow}% → ${stressAfter}%${daily} · ${dur}</span></div>
-            ${canBuy ? '' : `<div class="ref-treat-hint">${fmt('ref_career_need_more_fmt', { amount: fmtMoney(Math.ceil(act.cost - s.money)) })}</div>`}
+            ${canBuy || isActive ? '' : `<div class="ref-treat-hint">${fmt('ref_career_need_more_fmt', { amount: fmtMoney(Math.ceil(act.cost - s.money)) })}</div>`}
+            ${!isActive && stressNow <= 0 ? `<div class="ref-treat-hint">${i18n.t('ref_career_well_stress_zero')}</div>` : ''}
           </div>
-          <button class="ref-disease-treat-btn" type="button" data-wellbeing="${id}" ${canBuy ? '' : 'disabled'}>
-            ${fmtMoney(act.cost)}
+          <button class="ref-disease-treat-btn" type="button" data-wellbeing="${id}" ${canBuy && !isActive ? '' : 'disabled'}>
+            ${isActive ? i18n.t('ref_career_well_active_btn') : fmtMoney(act.cost)}
           </button>
         </div>`
     }).join('')
 
     return `
-      <div class="ref-career-section-title on-sky">${fmt('ref_career_routine_title_fmt', { left: String(offeredLeft), max: String(ROUTINE_META.length) })}</div>
+      <div class="ref-career-section-title on-sky">${fmt('ref_career_routine_title_fmt', { left: String(status.remaining), max: String(status.max) })}</div>
       <div class="ref-career-routines-hint">${i18n.t('ref_career_routines_hint')}</div>
-      <div class="ref-career-pips" aria-hidden="true">${ROUTINE_META.map((r) => `<span class="ref-career-pip${status.used.includes(r.id) ? ' is-used' : ''}"></span>`).join('')}</div>
+      <div class="ref-career-pips" aria-hidden="true">${Array.from({ length: status.max }, (_, i) => `<span class="ref-career-pip${i < status.used.length ? ' is-used' : ''}"></span>`).join('')}</div>
       <div class="ref-routine-grid">${routineBtns}</div>
       <div class="ref-career-section-title on-sky">${i18n.t('ref_career_stress_therapy_title')}</div>
       <div class="ref-wellbeing-list">${wbRows}</div>`
@@ -872,7 +913,7 @@ export class RefCareerPage implements RefPage {
   private dynSig(c: RefCareerVM): string {
     const s = this.state
     const routine = s?.getDailyRoutineActions()
-    const routineUsed = routine ? `${routine.used.join(',')}/${routine.remaining}` : ''
+    const routineUsed = routine ? `${routine.used.join(',')}/${routine.remaining}/${s?.dynasty?.spouseId ?? ''}/${s?.dynasty?.children?.length ?? 0}` : ''
     // Para yerine "yetmiyor" metni imzada: yalnız görünen eksik tutar değişince yeniden çiz.
     const money = s?.money ?? 0
     let afford = ''
@@ -898,7 +939,8 @@ export class RefCareerPage implements RefPage {
     // TUR15-C1 — İlk Firma Hedefi bloğu bu değerlere bağlı; bayat kalmasın.
     const lock = this.state?.firmsPurchaseLockStatus()
     const lockPart = lock ? `|${lock.locked}|${lock.actions}|${lock.income}` : ''
-    const flashPart = `|${this.flash && this.flash.until > Date.now() ? this.flash.id : 0}|${this.justDone ?? ''}`
+    const nwPart = career && !career.isEntrepreneur ? `|${Math.max(0, Math.ceil(FIRST_GOAL_TARGET - (this.state?.financeNetWorth() ?? 0)))}` : ''
+    const flashPart = `|${this.confirm ?? ''}${nwPart}|${this.flash && this.flash.until > Date.now() ? this.flash.id : 0}|${this.justDone ?? ''}`
     return `${c.jobTitle}|${c.level}|${Math.round(c.salaryDaily)}|${c.stress}|${c.xpPct}|${c.nextRank}|${career?.jobId ?? '-'}|${career?.level ?? 0}|${career?.xp ?? 0}|${career?.isEntrepreneur ?? false}|${acts}${entrePart}${lockPart}${flashPart}`
   }
 
@@ -1065,13 +1107,62 @@ export class RefCareerPage implements RefPage {
     return parts
   }
 
+  /** Yeniden çizimde dönen DOM'a rağmen çalışan 300 ms çift dokunuş koruması (anahtar = eylem). */
+  private tapOk(btn: HTMLElement): boolean {
+    const key = Object.entries(btn.dataset).map(([k, v]) => `${k}=${v}`).join('&')
+    const now = Date.now()
+    if (key === this.lastTapKey && now - this.lastTapAt < TAP_GUARD_MS) return false
+    this.lastTapKey = key
+    this.lastTapAt = now
+    return true
+  }
+
+  private rerender(): void {
+    this.lastJobSig = ''
+    if (this.state) this.refresh(this.state)
+  }
+
   private handleClick(e: MouseEvent): void {
     if (!this.state) return
     const btn = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action],[data-disease],[data-career-job],[data-career-action],[data-career-leave],[data-routine],[data-wellbeing],[data-career-goto-firms],[data-career-become-entrepreneur],[data-career-doall]',
+      '[data-action],[data-disease],[data-career-job],[data-career-action],[data-career-leave],[data-routine],[data-wellbeing],[data-career-goto-firms],[data-career-become-entrepreneur],[data-career-doall],[data-career-return-job],[data-career-confirm-yes],[data-career-confirm-cancel]',
     )
     if (!btn) return
+    if (!this.tapOk(btn)) return
     const s = this.state
+
+    // ── Onay kartı ──
+    if (btn.hasAttribute('data-career-confirm-cancel')) { this.confirm = null; this.rerender(); return }
+    if (btn.hasAttribute('data-career-confirm-yes')) {
+      const kind = btn.dataset.careerConfirmYes
+      this.confirm = null
+      if (kind === 'leave') {
+        const result = s.leaveCareerJob()
+        if (result.ok) this.onPersist?.()
+        this.rerender()
+        this.careerJobResultToast(result)
+      } else if (kind === 'entre') {
+        s.becomeEntrepreneur()
+        const ok = s.career.isEntrepreneur
+        this.rerender()
+        if (ok) this.onPersist?.()
+        refToast(ok ? i18n.t('ref_career_entre_done') : fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth()))) }), ok ? 'ok' : 'err')
+      }
+      return
+    }
+
+    // ── Girişimci modundan işe dön (setCareerJob: aynı iş ise motor reddeder → önce ayrıl, sonra seç) ──
+    if (btn.hasAttribute('data-career-return-job')) {
+      const prev = s.career.jobId
+      const target = prev && s.careerJobEligibility(prev).eligible ? prev : this.recommendedJobId()
+      if (!target) { refToast(i18n.t('ref_career_toast_job_failed'), 'err'); return }
+      if (prev) s.leaveCareerJob()
+      const result = s.setCareerJob(target)
+      this.rerender()
+      if (result.ok) { this.onPersist?.(); this.scrollToActions(); refToast(i18n.t('ref_career_return_job_done'), 'ok') }
+      else this.careerJobResultToast(result)
+      return
+    }
 
     // ── Firmalara Git (girişimci paneli) ──
     if (btn.hasAttribute('data-career-goto-firms')) {
@@ -1081,16 +1172,10 @@ export class RefCareerPage implements RefPage {
 
     // ── Patron moduna geç (İlk Firma Hedefi bloğu) ──
     // becomeEntrepreneur() void döner; başarı, çağrı sonrası isEntrepreneur'dan okunur.
+    // Onay istenir; geçiş onaydan sonra (bkz. data-career-confirm-yes).
     if (btn.hasAttribute('data-career-become-entrepreneur')) {
-      s.becomeEntrepreneur()
-      const ok = s.career.isEntrepreneur
-      if (ok) {
-        this.refresh(s)
-        this.onPersist?.()
-        refToast('🚀 Patron moduna geçtin', 'ok')
-      } else {
-        refToast('⚠️ Patron moduna geçiş için hedef tamamlanmalı', 'err')
-      }
+      this.confirm = 'entre'
+      this.rerender()
       return
     }
 
@@ -1109,12 +1194,9 @@ export class RefCareerPage implements RefPage {
     }
 
     if (btn.hasAttribute('data-career-leave')) {
-      const result = s.leaveCareerJob()
-      if (result.ok) {
-        this.refresh(s)
-        this.onPersist?.()
-      }
-      this.careerJobResultToast(result)
+      this.confirm = 'leave'
+      this.jobsOpen = true
+      this.rerender()
       return
     }
 
@@ -1151,20 +1233,38 @@ export class RefCareerPage implements RefPage {
     }
 
     // ── Günlük rutin (egzersiz/meditasyon) ──
-    const routine = btn.dataset.routine as 'exercise' | 'meditate' | undefined
+    const routine = btn.dataset.routine as RoutineId | undefined
     if (routine) {
+      const m0 = s.money, st0 = s.career.stress, h0 = s.health?.health ?? 0
       const ok = s.doDailyRoutine(routine)
-      refToast(ok ? '✅ ' + i18n.t('ref_career_toast_completed') : '⚠️ ' + i18n.t('ref_career_toast_daily_limit'), ok ? 'ok' : 'err')
+      const bits: string[] = []
+      if (ok) {
+        const dStress = Math.round(st0 - s.career.stress)
+        const dHealth = Math.round((s.health?.health ?? 0) - h0)
+        const dMoney = Math.round(s.money - m0)
+        if (dMoney > 0) bits.push(`+${fmtMoney(dMoney)}`)
+        if (dStress > 0) bits.push(fmt('ref_career_delta_stress_fmt', { n: String(dStress) }))
+        if (dHealth > 0) bits.push(fmt('ref_career_delta_health_fmt', { n: String(dHealth) }))
+        if (bits.length === 0) bits.push(requiredDomainText(ROUTINE_META.find((r) => r.id === routine)!.effectKey))
+      }
+      refToast(ok ? '✅ ' + bits.join(' · ') : '⚠️ ' + i18n.t('ref_career_toast_daily_limit'), ok ? 'ok' : 'err')
       this.refresh(s)
+      if (ok) this.onPersist?.()
       return
     }
 
     // ── Stres tedavisi (wellbeing) ──
     const wellbeing = btn.dataset.wellbeing as WellbeingActivityId | undefined
     if (wellbeing) {
+      const day = gameDay(s.gameTimeMs)
+      const active = (wellbeing === 'terapi' ? s.lifestyle.therapyActiveUntilDay : s.lifestyle.vacationActiveUntilDay) > day
+      if (active) { refToast(i18n.t('ref_career_well_active_btn'), 'err'); return }
+      const st0 = s.career.stress
       const ok = s.buyWellbeing(wellbeing)
-      refToast(ok ? '🧘 ' + i18n.t('ref_career_toast_activity_done') : '💸 ' + i18n.t('ref_career_toast_insufficient_funds'), ok ? 'ok' : 'err')
+      const dStress = Math.round(st0 - s.career.stress)
+      refToast(ok ? '🧘 ' + (dStress > 0 ? fmt('ref_career_delta_stress_fmt', { n: String(dStress) }) : i18n.t('ref_career_toast_activity_done')) : '💸 ' + i18n.t('ref_career_toast_insufficient_funds'), ok ? 'ok' : 'err')
       this.refresh(s)
+      if (ok) this.onPersist?.()
       return
     }
 
