@@ -11,7 +11,7 @@ import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, r
 import {
   RIVAL_FAMILY_DEFS, isRivalUnlocked, nextLockedRivalDef,
   attitudeLabel, mergeRivalCost, rivalFamilyName, rivalStageLabel, rivalPersonalityLabel,
-  lobbyAgainstRival, cooperateWithRival,
+  lobbyAgainstRival, cooperateWithRival, RIVAL_EVENT_MIN_FIRMS, RIVAL_EVENT_MIN_INCOME_PER_DAY,
   type RivalFamilyState, type RivalEvent,
 } from '../../game/Rivals'
 import {
@@ -21,13 +21,6 @@ import {
 import { hasMechanic } from '../../game/VictoryUnlocks'
 import { REAL_SECONDS_PER_GAME_DAY, MS_PER_GAME_DAY } from '../../game/GameClock'
 import { producerName, upgradeName, upgradeDesc } from '../../game/Economy'
-
-const REGIONAL_BONUSES = [
-  { id: 'ankara', categoryKey: 'ref_empire_regional_ankara_cat' as const, bonusKey: 'ref_empire_regional_ankara_bonus' as const },
-  { id: 'izmir',  categoryKey: 'ref_empire_regional_izmir_cat'  as const, bonusKey: 'ref_empire_regional_izmir_bonus'  as const },
-  { id: 'dubai',  categoryKey: 'ref_empire_regional_dubai_cat'  as const, bonusKey: 'ref_empire_regional_dubai_bonus'  as const },
-  { id: 'london', categoryKey: 'ref_empire_regional_london_cat' as const, bonusKey: 'ref_empire_regional_london_bonus' as const },
-]
 
 /** Şehir bonus kategorisi → mevcut çeviri anahtarı (yoksa ham id gösterilir). */
 const CATEGORY_KEYS: Record<string, 'firms_cat_turizm' | 'ref_empire_cat_football' | 'ref_empire_cat_politics' | 'ref_empire_cat_underground' | 'ref_empire_cat_luxury' | 'ref_empire_cat_science' | 'ref_empire_cat_finance'> = {
@@ -40,7 +33,9 @@ function categoryLabel(cat: string): string {
 }
 
 type RowKind = 'dept' | 'res' | 'upg'
-type PogKind = 'm' | 'p' | 'r' | 'i' | 'e'
+type PogKind = 'm' | 'p' | 'r' | 'i' | 'e' | 'f' | 'n'
+/** ETA yalnız bu kadar oyun günü içinde ulaşılabilirse gösterilir (30 gün ≈ 6 gerçek dk). */
+const ETA_MAX_DAYS = 30
 
 /** Satın alınabilir bir satırın (departman / Ar-Ge / yükseltme) ortak görünümü. */
 interface Row {
@@ -135,12 +130,13 @@ export class RefEmpirePage implements RefPage {
 
   /** Eksik tutarı günlük gelirle kapatma süresi (oyun günü + gerçek süre). */
   private etaText(missing: number, income: number): string {
-    if (income <= 0) return i18n.t('ref_empire_eta_no_income')
+    if (income <= 0) return i18n.t('ref_empire_eta_far')
     const days = missing / income
+    if (days > ETA_MAX_DAYS) return i18n.t('ref_empire_eta_far')
     const real = this.realTime(days * REAL_SECONDS_PER_GAME_DAY)
     return days < 1
       ? fmt('ref_empire_eta_lt_day_fmt', { real })
-      : fmt('ref_empire_eta_fmt', { days: days > 999 ? '999+' : Math.ceil(days), real })
+      : fmt('ref_empire_eta_fmt', { days: Math.ceil(days), real })
   }
 
   private countdownText(msLeft: number): string {
@@ -185,6 +181,8 @@ export class RefEmpirePage implements RefPage {
       case 'r': return s.reputation
       case 'i': return s.ipoCount
       case 'e': return s.totalEarned
+      case 'f': return Object.values(s.producers).reduce((a, b2) => a + (b2 ?? 0), 0)
+      case 'n': return s.incomePerDay()
     }
   }
 
@@ -204,7 +202,9 @@ export class RefEmpirePage implements RefPage {
       const done = cur >= need
       el.classList.toggle('met', done)
       if (!txt) return
-      if (kind === 'm' || kind === 'e') {
+      if (kind === 'n') {
+        txt.textContent = `${done ? '✓ ' : ''}${fmtMoney(Math.floor(cur))} / ${fmtMoney(need)}${i18n.t('ref_empire_per_day_suffix')}`
+      } else if (kind === 'm' || kind === 'e') {
         const base = `${cur < 1 ? '₺0' : fmtMoney(Math.floor(cur))} / ${fmtMoney(need)}`
         txt.textContent = done ? `✓ ${base}` : `${base} · ${this.etaText(need - cur, income)}`
       } else if (kind === 'p') {
@@ -281,7 +281,7 @@ export class RefEmpirePage implements RefPage {
     }).join(',')
     const offer = s.pendingRivalOffer ? s.pendingRivalOffer.rivalId : '-'
     const events = s.activeRivalEvents.map(e => `${e.id}:${e.responses.map(r => (s.money >= r.cost ? 1 : 0)).join('')}`).join(',')
-    return `${rivals}|${offer}|${events}`
+    return `${rivals}|${offer}|${events}|${s.rivalEventsUnlocked() ? 1 : 0}`
   }
 
   refresh(state: GameState): void {
@@ -297,8 +297,20 @@ export class RefEmpirePage implements RefPage {
 
   /* ── Aksiyonlar (tek delege dinleyici) ──────────────────────────────── */
 
-  private navTo(tab: string): void {
-    this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab } }))
+  private navTo(tab: string, sub?: string): void {
+    this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: sub ? { tab, sub } : { tab } }))
+  }
+
+  /** Shell sözleşmesi: alt sekmeyi aç ve başa kaydır ('manage' | 'city' | 'rivals'; bilinmeyen yok sayılır). */
+  openSub(sub: string): void {
+    const map: Record<string, string> = { manage: 'manage', city: 'world', rivals: 'rivals' }
+    const id = map[sub]
+    if (!id) return
+    this.tabs.setActive(id)
+    if (this.state) this.refresh(this.state)
+    const toTop = () => { (this.el.closest<HTMLElement>('.ref-body') ?? this.el.parentElement)?.scrollTo({ top: 0 }) }
+    toTop()
+    requestAnimationFrame(toTop)
   }
 
   private confirmPurchase(name: string, cost: number, i0: number, icon: string): void {
@@ -341,7 +353,7 @@ export class RefEmpirePage implements RefPage {
       return
     }
     const navBtn = target.closest<HTMLElement>('[data-nav]')
-    if (navBtn) { this.navTo(navBtn.dataset.nav!); return }
+    if (navBtn) { this.navTo(navBtn.dataset.nav!, navBtn.dataset.navSub); return }
     if (!s) return
 
     const deptBtn = target.closest<HTMLButtonElement>('[data-upgrade-dept]')
@@ -771,7 +783,7 @@ export class RefEmpirePage implements RefPage {
     if (active.length === 0) {
       body = `<div class="ref-emp-empty">
         <div class="ref-emp-empty__txt">${i18n.t('ref_empire_invest_empty_cta')}</div>
-        <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="firms">${i18n.t('ref_empire_invest_go')}</button>
+        <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="firms" data-nav-sub="empire">${i18n.t('ref_empire_invest_go')}</button>
       </div>`
     } else {
       body = `<div class="ref-empire-cat-grid">${active.map(c => {
@@ -798,7 +810,7 @@ export class RefEmpirePage implements RefPage {
         </div>`
       }
       if (active.length < cats.length) {
-        body += `<button type="button" class="ref-emp-link" data-nav="firms">${i18n.t('ref_empire_invest_more_cta')} →</button>`
+        body += `<button type="button" class="ref-emp-link" data-nav="firms" data-nav-sub="empire">${i18n.t('ref_empire_invest_more_cta')} →</button>`
       }
     }
     return this.section('inv', i18n.t('ref_empire_investments_title'), `${active.length}/${cats.length}`, body, active.length > 0)
@@ -928,20 +940,19 @@ export class RefEmpirePage implements RefPage {
     }
 
     // ── Bölgesel bonuslar ──
-    const regional = REGIONAL_BONUSES.map(b => {
-      const cityDef = EXPANSION_CITIES.find(c => c.id === b.id)
-      const isOwned = unlocked.includes(b.id as CityId)
+    const regionalCities = EXPANSION_CITIES.filter(c => c.categoryBonuses)
+    const regional = regionalCities.map(c => {
+      const isOwned = unlocked.includes(c.id)
       return `
         <div class="ref-city-bonus-row${isOwned ? ' ref-city-bonus-row--owned' : ''}">
-          <span class="ref-city-bonus-row__ico">${cityDef?.emoji ?? '🌍'}</span>
+          <span class="ref-city-bonus-row__ico">${c.emoji}</span>
           <div class="ref-city-bonus-row__info">
-            <span class="ref-city-bonus-row__city">${cityDef ? cityLabel(cityDef.id) : b.id}</span>
-            <span class="ref-city-bonus-row__cat">${i18n.t(b.categoryKey)}</span>
+            <span class="ref-city-bonus-row__city">${cityLabel(c.id)}</span>
           </div>
-          <span class="ref-city-bonus-row__val">${i18n.t(b.bonusKey)}</span>
+          <span class="ref-city-bonus-row__val">${this.gainChips(c)}</span>
         </div>`
     }).join('')
-    wrap.appendChild(this.section('regional', i18n.t('ref_empire_regional_bonuses_title'), `${REGIONAL_BONUSES.length}`, `<div class="ref-city-bonus-table">${regional}</div>`, false))
+    wrap.appendChild(this.section('regional', i18n.t('ref_empire_regional_bonuses_title'), `${regionalCities.length}`, `<div class="ref-city-bonus-table">${regional}</div>`, false))
 
     // ── Torpil Ağı ──
     const torpil = TORPIL_CONTACTS.map(def => {
@@ -995,12 +1006,20 @@ export class RefEmpirePage implements RefPage {
 
   /* ── ⚔️ RAKİPLER ──────────────────────────────────────────────────── */
 
-  private lobbyCost(s: GameState): number {
-    return Math.max(5000, s.incomePerDay() * (hasMechanic(s.victoryMechanics, 'global_lobby') ? 0.14 : 0.2))
-  }
+  private lobbyCost(s: GameState): number { return s.rivalLobbyCost() }
 
-  private coopCost(s: GameState): number {
-    return Math.max(3000, s.incomePerDay() * 0.1)
+  private coopCost(s: GameState): number { return s.rivalCooperateCost() }
+
+  /** Rakip saldırı olaylarının gerçek kapısı (firma sayısı + günlük gelir) — canlı ilerlemeyle. */
+  private gateHtml(s: GameState): string {
+    if (s.rivalEventsUnlocked()) return ''
+    const row = (label: string, kind: PogKind, need: number) =>
+      `<div class="ref-emp-req"><span class="ref-emp-req__lbl">${label}</span>${this.progHtml(kind, need)}</div>`
+    return `<div class="ref-emp-gate">
+      <div class="ref-emp-rec__tag">🛡️ ${i18n.t('ref_empire_rivals_gate_title')}</div>
+      <div class="ref-emp-meta">${fmt('ref_empire_rivals_gate_desc', { firms: RIVAL_EVENT_MIN_FIRMS, income: fmtMoney(RIVAL_EVENT_MIN_INCOME_PER_DAY) })}</div>
+      <div class="ref-emp-nextcity__reqs">${row(i18n.t('ref_empire_gate_firms'), 'f', RIVAL_EVENT_MIN_FIRMS)}${row(i18n.t('ref_empire_gate_income'), 'n', RIVAL_EVENT_MIN_INCOME_PER_DAY)}</div>
+    </div>`
   }
 
   private missing(s: GameState, cost: number): string {
@@ -1132,11 +1151,17 @@ export class RefEmpirePage implements RefPage {
         <div class="ref-empire-empty-state__ico">⚔️</div>
         <div class="ref-empire-empty-state__title">${i18n.t('ref_empire_rivals_locked_title')}</div>
         <div class="ref-empire-empty-state__desc">${i18n.t('ref_empire_rivals_locked_desc')}</div>
+        ${this.gateHtml(s)}
         ${nextDef ? `<div class="ref-emp-req ref-emp-req--stack"><span class="ref-emp-req__lbl">${rivalFamilyName(nextDef)} · ${fmt('ref_empire_rivals_progress_lbl', { goal: fmtMoney(nextDef.minPlayerEarned) })}</span>${this.progHtml('e', nextDef.minPlayerEarned)}</div>` : ''}`
       wrap.appendChild(empty)
       return
     }
 
+    if (!s.rivalEventsUnlocked()) {
+      const g = document.createElement('div')
+      g.innerHTML = this.gateHtml(s)
+      wrap.appendChild(g.firstElementChild!)
+    }
     const list = document.createElement('div')
     list.className = 'ref-rival-list'
     const playerNW = s.financeNetWorth()
