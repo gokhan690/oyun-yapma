@@ -1992,6 +1992,76 @@ export interface Translations {
   ref_reward_daily_btn: string
   ref_reward_daily_streak_reset: string
   ref_reward_bankruptcy_title: string
+  ref_dec_unaffordable: string
+  ref_dec_none_affordable: string
+  ref_dec_unavailable: string
+  ref_dec_later: string
+  ref_dec_expired_crisis: string
+  ref_dec_expired_rival: string
+  ref_dec_total: string
+  ref_dec_total_breakdown: string
+  ref_dec_free: string
+  ref_crisis_done_title: string
+  ref_crisis_done_body: string
+  ref_death_title: string
+  ref_death_baron_fallback: string
+  ref_death_age_cause: string
+  ref_death_stats: string
+  ref_death_legacy: string
+  ref_death_ach: string
+  ref_death_weak: string
+  ref_death_next_heir: string
+  ref_death_next_noheir: string
+  ref_death_ins_on: string
+  ref_death_ins_off: string
+  ref_death_pick: string
+  ref_death_heir_label: string
+  ref_death_heir_sub: string
+  ref_death_noheir_label: string
+  ref_death_noheir_sub: string
+  ref_death_done_heir: string
+  ref_death_done_noheir: string
+  ref_bank_live_title: string
+  ref_bank_reason: string
+  ref_bank_reason_generic: string
+  ref_bank_loss: string
+  ref_bank_seized: string
+  ref_bank_offer: string
+  ref_bank_claim: string
+  ref_bank_claim_ad: string
+  ref_bank_decline_confirm: string
+  ref_offline_claim: string
+  ref_offline_claim_ad: string
+  ref_reward_ad_wait: string
+  ref_reward_ad_limit: string
+  ref_notice_close: string
+  ref_notice_more: string
+  ref_notice_open_feed: string
+  ref_notice_open_achievements: string
+  ref_notice_disaster: string
+  ref_notice_disaster_insured: string
+  ref_notice_disaster_loss: string
+  ref_notice_child_title: string
+  ref_notice_child_gambler: string
+  ref_notice_child_illegal: string
+  ref_notice_child_scandal: string
+  ref_notice_open_family: string
+  ref_notice_victory: string
+  ref_notice_victory_body: string
+  ref_notice_won_title: string
+  ref_notice_won_body: string
+  ref_notice_enemy: string
+  ref_notice_enemy_body: string
+  ref_notice_open_rivals: string
+  ref_notice_sibling: string
+  ref_notice_sibling_body_inh: string
+  ref_notice_sibling_body_none: string
+  ref_notice_investor: string
+  ref_notice_investor_body: string
+  ref_notice_mentor: string
+  ref_notice_mentor_body: string
+  ref_feed_child_crisis: string
+  ref_feed_pet_died: string
   ref_reward_bankruptcy_desc: string
   ref_reward_bankruptcy_btn: string
   ref_reward_discard: string
