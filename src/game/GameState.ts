@@ -1746,7 +1746,7 @@ export class GameState {
       finePct *= raidFineMult(this.insurance, this.raidsToday === 0)
       const fine = Math.floor(this.money * finePct)
       if (fine <= 0) continue
-      this.money = Math.max(0, this.money - fine)
+      this.debitMoney(fine, { source: 'expense', metadata: { kind: 'raid_fine' } })
       this.illegalHeat = Math.min(100, this.illegalHeat + 20)
       this.raidsToday++
       this.totalRaidsCaught++
@@ -2189,7 +2189,7 @@ export class GameState {
     const metaReady = this.isMetaSystemsReady()
     syncEmpireFromProducers(this.empire, this.producers)
     const { matchBonus, election, matches } = tickEmpireDaily(this.empire, this.producers, this.gameTimeMs, gameYear(this.gameTimeMs))
-    if (matchBonus > 0) this.addMoney(matchBonus)
+    if (matchBonus > 0) this.creditMoney(matchBonus, { source: 'football_bonus', countsAsEarned: true, metadata: { kind: 'football_match' } })
     for (const m of matches) {
       this.emit({ type: 'match_result', ...m })
     }
@@ -2239,7 +2239,7 @@ export class GameState {
     if (!s || !this.canAfford(s.cost)) return false
     const allowed = s.gender === (this.playerGender === 'male' ? 'female' : 'male')
     if (!allowed) return false
-    this.money -= s.cost
+    this.debitMoney(s.cost, { source: 'expense', metadata: { kind: 'marriage' } })
     this.dynasty.spouseId = s.id
     this.dynasty.spouseName = s.name
     this.dynasty.spouseTrait = s.trait
@@ -2308,7 +2308,9 @@ export class GameState {
     this.difficulty = id
     this.difficultyChosen = true
     if (id === 'easy' && this.totalEarned === 0 && this.ipoCount === 0) {
+      const before = this.money
       this.money = Math.max(this.money, 2000)
+      if (this.money > before) this.recordMoneyTx(this.money - before, 'credit', 'misc', false, { kind: 'difficulty' })
     }
   }
 
@@ -2382,7 +2384,7 @@ export class GameState {
     const death = this.dynasty.pendingDeath
     if (!death) return false
     const penalty = Math.floor(this.money * 0.15)
-    this.money = Math.max(0, this.money - penalty)
+    this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
     this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
     this.dynasty.playerStartAge = Math.max(PLAYER_START_AGE, death.age - 8)
@@ -2526,7 +2528,7 @@ export class GameState {
     if (!def || isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) return false
     const cost = earlyUnlockCost(def)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'early_unlock', firm: id } })
     this.forcedUnlocks.add(id)
     this.emit({ type: 'producer_unlocked', producerId: id })
     this.emit({ type: 'money_changed' })
@@ -2761,9 +2763,8 @@ export class GameState {
     return this.money >= cost
   }
 
-  spendMoney(cost: number): void {
-    this.money = Math.max(0, this.money - cost)
-    this.emit({ type: 'money_changed' })
+  spendMoney(cost: number, kind = 'spend'): void {
+    this.debitMoney(cost, { source: 'expense', metadata: { kind } })
   }
 
   producerCostFor(def: ProducerDef, owned: number, count = 1): number {
@@ -2876,7 +2877,7 @@ export class GameState {
     if (!def) return false
     const cost = this.upgradeCostFor(def)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'upgrade', id } })
     this.purchasedUpgrades.add(id)
     this.upgradeDiscountActive = false
     this.upgradesBoughtSession++
@@ -2910,7 +2911,7 @@ export class GameState {
     const cost = this.researchCostWithWeekly(researchCost(node, level))
     if (node.currency === 'money') {
       if (!this.canAfford(cost)) return false
-      this.money -= cost
+      this.debitMoney(cost, { source: 'expense', metadata: { kind: 'research', id: nodeId } })
     } else {
       if (this.prestigePoints < cost) return false
       this.prestigePoints -= cost
@@ -3132,7 +3133,7 @@ export class GameState {
   claimBankruptcyRecovery(multiplier = 1): number {
     if (!this.hasPendingBankruptcyRecovery()) return 0
     const cash = this.bankruptcyRecoveryPreview(multiplier)
-    this.addMoney(cash)
+    this.creditMoney(cash, { source: 'bankruptcy_liquidation', countsAsEarned: true, metadata: { kind: 'bankruptcy_recovery' } })
     if (this.bankruptcySeizedSnapshot.length > 0) {
       this.producers = restoreSeizedBusinesses(
         this.producers,
@@ -3282,7 +3283,7 @@ export class GameState {
   }
 
   private applyChestLootResult(loot: ChestLootResult): number {
-    if (loot.money > 0) this.addMoney(loot.money)
+    if (loot.money > 0) this.creditMoney(loot.money, { source: 'reward', countsAsEarned: true, metadata: { kind: 'chest' } })
     if (loot.boostMinutes > 0) {
       this.grantPendingBoost('income_2x', loot.boostMinutes * 60_000, `${loot.label} sandık`, loot.emoji)
     }
@@ -3471,18 +3472,18 @@ export class GameState {
     }
 
     if (actionId === 'lawyer') {
-      this.money -= ipd * 0.5
+      this.debitMoney(ipd * 0.5, { source: 'expense', metadata: { kind: 'underground_lawyer' } })
       this.illegalHeat = Math.max(0, this.illegalHeat - 25)
       this.heatProtectionUntil = Date.now() + LAWYER_PROTECTION_MS
       this.undergroundLawyerUsed = true
       this.awardBadge('underground_lawyer')
     } else if (actionId === 'bribe') {
       const cost = Math.floor(this.money * 0.05)
-      this.money -= cost
+      this.debitMoney(cost, { source: 'expense', metadata: { kind: 'underground_bribe' } })
       this.illegalHeat = Math.max(0, this.illegalHeat - 40)
     } else if (actionId === 'launder') {
       const cost = Math.max(1, this.illegalIncomePerDay() * 0.2)
-      this.money -= cost
+      this.debitMoney(cost, { source: 'expense', metadata: { kind: 'underground_launder' } })
       this.launderingUntil = Date.now() + LAUNDER_DURATION_MS
     }
 
@@ -3500,7 +3501,7 @@ export class GameState {
     if (!club) return false
     const cost = stadiumUpgradeCost(club.stadiumLevel)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'football_stadium', club: clubId } })
     club.stadiumLevel++
     this.emit({ type: 'money_changed' })
     return true
@@ -3511,7 +3512,7 @@ export class GameState {
     if (!club || club.leagueLevel >= 4 || !canUpgradeLeague(club)) return false
     const cost = leagueUpgradeCost(club.leagueLevel)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'football_league', club: clubId } })
     club.leagueLevel++
     this.emit({ type: 'money_changed' })
     if (club.leagueLevel === 3) this.triggerStoryBeat('football_superlig')
@@ -3522,7 +3523,7 @@ export class GameState {
   empireLobby(): boolean {
     const cost = lobbyCost(this.empire.politics.influence)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'empire_lobby' } })
     donateCampaign(cost, this.empire.politics)
     this.emit({ type: 'money_changed' })
     return true
@@ -3530,7 +3531,7 @@ export class GameState {
 
   empireDonate(amount: number): boolean {
     if (amount <= 0 || !this.canAfford(amount)) return false
-    this.money -= amount
+    this.debitMoney(amount, { source: 'expense', metadata: { kind: 'empire_donate' } })
     donateCampaign(amount, this.empire.politics)
     this.emit({ type: 'money_changed' })
     return true
@@ -3539,7 +3540,7 @@ export class GameState {
   empireBoostDarkProduction(): boolean {
     const cost = Math.max(5000, this.incomePerDay() * 0.25)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'empire_dark_boost' } })
     boostDarkProduction(this.empire.darkIndustry, this.gameTimeMs)
     this.emit({ type: 'money_changed' })
     return true
@@ -3548,7 +3549,7 @@ export class GameState {
   empireReduceDarkHeat(): boolean {
     const cost = Math.max(3000, this.incomePerDay() * 0.15)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'empire_dark_heat' } })
     reduceDarkHeat(this.empire.darkIndustry)
     this.illegalHeat = Math.max(0, this.illegalHeat - 15)
     this.emit({ type: 'illegal_heat', heat: this.illegalHeat })
@@ -3819,7 +3820,7 @@ export class GameState {
     if (level >= node.maxLevel) return false
     const cost = treeNodeCost(node, level)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'underground_tree', id: nodeId } })
     this.undergroundTree[nodeId] = level + 1
     this.emit({ type: 'underground_action', actionId: nodeId })
     this.emit({ type: 'money_changed' })
@@ -3855,7 +3856,7 @@ export class GameState {
         this.triggerStoryBeat(`streak_${ms}`)
       }
     }
-    this.addMoney(amount)
+    this.creditMoney(amount, { source: 'reward', countsAsEarned: true, metadata: { kind: 'daily_login' } })
     this.updateMissionProgress('claim_daily', 1)
     this.emit({ type: 'daily_reward', amount, streak: this.dailyStreak })
     if (streakBroken && this.dailyStreak === 1) {
@@ -3922,7 +3923,7 @@ export class GameState {
     let boostMinutes = 0
     if (m.rewardMoney > 0) {
       money = m.rewardMoney * (doubleWithAd ? 2 : 1)
-      this.addMoney(money)
+      this.creditMoney(money, { source: 'reward', countsAsEarned: true, metadata: { kind: 'mission', id: missionId } })
     }
     if (m.rewardBoostMinutes > 0) {
       boostMinutes = m.rewardBoostMinutes * (doubleWithAd ? 2 : 1)
@@ -4020,7 +4021,7 @@ export class GameState {
   }
 
   ownerGrantMoney(amount: number): void {
-    this.addMoney(amount)
+    this.creditMoney(amount, { source: 'misc', countsAsEarned: true, metadata: { kind: 'owner_grant' } })
   }
 
   ownerClearHeat(): void {
@@ -4221,7 +4222,7 @@ export class GameState {
     const cost = 100_000
     if (this.dynasty.hasWill) return false
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'will' } })
     this.dynasty.hasWill = true
     this.addGazette(requiredDomainText('gz_will_prepared'), 'player')
     this.emit({ type: 'money_changed' })
@@ -4233,7 +4234,7 @@ export class GameState {
     const cost = 500_000
     if (this.dynasty.hasTrust) return false
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'family_trust' } })
     this.dynasty.hasTrust = true
     this.addGazette(requiredDomainText('gz_foundation'), 'player')
     this.emit({ type: 'money_changed' })
@@ -4245,7 +4246,7 @@ export class GameState {
     const cost = 250_000
     if (this.dynasty.hasFamilyConstitution) return false
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'constitution' } })
     this.dynasty.hasFamilyConstitution = true
     this.addGazette(requiredDomainText('gz_constitution'), 'player')
     this.emit({ type: 'money_changed' })
@@ -4647,8 +4648,7 @@ export class GameState {
       if (dmgMoney > 0) this.debitMoney(dmgMoney, { source: 'expense', metadata: { kind: 'rival_damage' } })
     }
     if (response.cost > 0) {
-      this.money -= response.cost
-      this.emit({ type: 'money_changed' })
+      this.debitMoney(response.cost, { source: 'expense', metadata: { kind: 'rival_response', response: responseId } })
     }
     if (response.reputationDelta !== 0) {
       this.reputation = Math.max(0, Math.min(100, this.reputation + response.reputationDelta))
@@ -4688,7 +4688,7 @@ export class GameState {
     if (!rv || rv.relation !== 'bankrupt') return false
     const cost = this.bankruptRivalAcquireCost(rivalId)
     if (!this.canAfford(cost)) return false
-    this.spendMoney(cost) // money_changed emit eder
+    this.spendMoney(cost, 'rival_acquire') // money_changed emit eder
     this.reputation = Math.min(100, this.reputation + 10)
     rv.relation = 'merged'
     this.emit({ type: 'reputation_changed', reputation: this.reputation, delta: 10 })
@@ -4748,7 +4748,7 @@ export class GameState {
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
     const cost = Math.max(5000, this.incomePerDay() * (global ? 0.14 : 0.2))
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_lobby' } })
     lobbyAgainstRival(rival, cost, global)
     this.addReputation(reputationFromLobby())
     this.recordChronicle('rival', '🏛️', `${rival.name}'a karşı lobi yaptın`)
@@ -4761,7 +4761,7 @@ export class GameState {
     if (!rival || rival.relation === 'merged') return false
     const cost = Math.max(3000, this.incomePerDay() * 0.1)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
     cooperateWithRival(rival)
     this.addReputation(reputationFromLobby() * 2)
     this.recordChronicle('rival', '🤝', `${rival.name} ile işbirliği anlaşması`)
@@ -4775,7 +4775,7 @@ export class GameState {
     const cost = mergeRivalCost(rival)
     if (!this.canAfford(cost)) return false
     if (!mergeRival(rival)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_merge' } })
     this.addReputation(5)
     this.recordChronicle('rival', '🛒', `${rival.name} satın alındı — merger tamamlandı`)
     this.emit({ type: 'money_changed' })
@@ -5100,7 +5100,9 @@ export class GameState {
     const def = EDUCATIONS.find((e) => e.id === id)
     if (!def) return
     // Başlangıç parası çarpanı uygula
+    const eduBefore = this.money
     this.money = Math.floor(this.money * def.startingMoneyMult)
+    if (this.money !== eduBefore) this.recordMoneyTx(Math.abs(this.money - eduBefore), this.money > eduBefore ? 'credit' : 'debit', 'misc', false, { kind: 'education' })
     // Başlangıç prestij bonusu
     if (def.startPrestige > 0) {
       this.prestigePoints += def.startPrestige
@@ -5211,7 +5213,7 @@ export class GameState {
     if (this.money < FRIEND_SEND_MONEY_COST) return false
     const gain = sendMoneyToFriend(this.friendships, typeId, gameDay(this.gameTimeMs))
     if (gain > 0) {
-      this.money -= FRIEND_SEND_MONEY_COST
+      this.debitMoney(FRIEND_SEND_MONEY_COST, { source: 'expense', metadata: { kind: 'friend_gift' } })
       this.emit({ type: 'money_changed' })
       this.emit({ type: 'dynasty_update', kind: 'friend_money', name: typeId })
     }
@@ -5228,7 +5230,7 @@ export class GameState {
     if (!roomDef) return false
     if (hasHomeRoom(this.lifestyle, roomId)) return false
     if (!this.canAfford(roomDef.cost)) return false
-    this.spendMoney(roomDef.cost)
+    this.spendMoney(roomDef.cost, 'home_room')
     if (!this.lifestyle.homeRooms) this.lifestyle.homeRooms = []
     this.lifestyle.homeRooms.push(roomId)
     this.emit({ type: 'money_changed' })
@@ -5240,7 +5242,7 @@ export class GameState {
     const def = travelDestinationDef(destinationId)
     if (!def || this.totalEarned < def.unlockAt) return false
     if (!this.canAfford(def.cost)) return false
-    this.spendMoney(def.cost)
+    this.spendMoney(def.cost, 'travel')
     const day = gameDay(this.gameTimeMs)
     // Apply stress reduction via lifestyle
     this.relieveStress(def.stressReduction)
@@ -5280,7 +5282,7 @@ export class GameState {
     }
     const cost = costMap[method] ?? 200_000
     if (this.money < cost) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'resolve_enemy' } })
     this.mentorEnemy.enemyResolved = true
     const repDelta = repMap[method] ?? 0
     this.addReputation(repDelta)
@@ -5388,7 +5390,7 @@ export class GameState {
   treatDisease(id: DiseaseId): boolean {
     const def = diseaseDef(id)
     if (!this.canAfford(def.treatCost)) return false
-    this.money -= def.treatCost
+    this.debitMoney(def.treatCost, { source: 'expense', metadata: { kind: 'treatment', id } })
     this.emit({ type: 'money_changed' })
     this.diseases = this.diseases.filter((d) => d.id !== id)
     this.emit({ type: 'disease_treated', diseaseId: id, name: def.name })
@@ -5399,7 +5401,7 @@ export class GameState {
     const sibling = this.siblings.find((s) => s.id === id && s.isAlive)
     if (!sibling) return false
     if (!this.canAfford(VISIT_SIBLING_COST)) return false
-    this.money -= VISIT_SIBLING_COST
+    this.debitMoney(VISIT_SIBLING_COST, { source: 'expense', metadata: { kind: 'sibling_visit' } })
     this.emit({ type: 'money_changed' })
     doVisitSibling(sibling)
     return true
@@ -5424,7 +5426,7 @@ export class GameState {
       return false
     }
     if (result.cost > 0) {
-      this.money -= result.cost
+      this.debitMoney(result.cost, { source: 'expense', metadata: { kind: 'fame_action' } })
       this.emit({ type: 'money_changed' })
     }
     this.addStress(result.stressDelta)
@@ -5540,7 +5542,7 @@ export class GameState {
     if (!this.dynasty.spouseId) return false
     const cost = 50_000
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'spouse_gift' } })
     this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 70) + 20)
     this.relieveStress(5)
     this.addGazette(requiredDomainText('gz_spouse_gift'), 'player')
@@ -5554,7 +5556,7 @@ export class GameState {
     if (spendMoney) {
       const cost = 100_000
       if (this.canAfford(cost)) {
-        this.money -= cost
+        this.debitMoney(cost, { source: 'expense', metadata: { kind: 'marriage_crisis' } })
         this.dynasty.spouseSatisfaction = Math.min(100, (this.dynasty.spouseSatisfaction ?? 0) + 40)
         this.emit({ type: 'money_changed' })
       }
@@ -5659,7 +5661,7 @@ export class GameState {
     const totalCost = res.buyCost * count
     if (totalCost > 0 && !this.canAfford(totalCost)) return false
     if (totalCost > 0) {
-      this.money -= totalCost
+      this.debitMoney(totalCost, { source: 'expense', metadata: { kind: 'residence', id } })
       this.emit({ type: 'money_changed' })
     }
     // Auto move-in only if currently renting
@@ -5725,7 +5727,7 @@ export class GameState {
     const totalCost = veh.buyCost * count
     if (totalCost > 0 && !this.canAfford(totalCost)) return false
     if (totalCost > 0) {
-      this.money -= totalCost
+      this.debitMoney(totalCost, { source: 'expense', metadata: { kind: 'vehicle', id } })
       this.emit({ type: 'money_changed' })
     }
     // Auto switch only if currently walking
@@ -5785,7 +5787,7 @@ export class GameState {
     const pet = PETS.find((p) => p.id === id)
     if (!pet) return false
     if (!this.canAfford(pet.buyCost)) return false
-    this.money -= pet.buyCost
+    this.debitMoney(pet.buyCost, { source: 'expense', metadata: { kind: 'pet', id } })
     this.emit({ type: 'money_changed' })
     if (!this.lifestyle.pets.includes(id)) this.lifestyle.pets.push(id)
     const entry: OwnedPetEntry = {
@@ -5806,7 +5808,7 @@ export class GameState {
     if (!act) return false
     const cost = act.cost // getter: ekonomiyle ölçeklenir; tek okuma → tutarlı
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'wellbeing', id } })
     this.emit({ type: 'money_changed' })
     this.relieveStress(act.stressReduction)
     const currentDay = gameDay(this.gameTimeMs)
@@ -5901,7 +5903,7 @@ export class GameState {
       if (day < inv.resolveGameDay) continue
       const roll = inv.minReturn + Math.random() * (inv.maxReturn - inv.minReturn)
       const payout = Math.floor(inv.cost * roll)
-      this.addMoney(payout)
+      this.creditMoney(payout, { source: 'reward', countsAsEarned: true, metadata: { kind: 'investment_payout' } })
       this.addGazette(fmt('gz_startup_payout', { name: this.playerName.trim() || 'Baron', amount: formatMoney(payout) }), 'market')
       resolved.push(inv)
     }
@@ -5964,13 +5966,13 @@ export class GameState {
       if (choiceId === 'lobby') {
         const cost = Math.max(8000, this.incomePerDay() * 0.25)
         if (this.canAfford(cost)) {
-          this.money -= cost
+          this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_lobby' } })
           this.addReputation(reputationFromLobby())
           summary = 'Lobi yaptın — itibar korundu'
         } else summary = 'Lobi için para yetmedi — itibar düştü'
       } else if (choiceId === 'pay') {
         const fine = Math.max(5000, this.incomePerDay() * 0.15)
-        if (this.canAfford(fine)) this.money -= fine
+        if (this.canAfford(fine)) this.debitMoney(fine, { source: 'expense', metadata: { kind: 'crisis_fine' } })
         this.addReputation(-5)
         summary = 'Para cezası ödendi'
       } else {
@@ -5991,7 +5993,7 @@ export class GameState {
       } else if (rival) {
         const cost = mergeRivalCost(rival) * 0.15
         if (this.canAfford(cost)) {
-          this.money -= cost
+          this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_merger_table' } })
           cooperateWithRival(rival)
           summary = `${rival.name} ile masaya oturdun`
         } else summary = 'Birleşme masası için para yetmedi'
@@ -6013,7 +6015,7 @@ export class GameState {
     const price = this.commodities.prices[id] ?? 0
     const cost = Math.floor(price * units)
     if (cost <= 0 || !this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'commodity_buy', id } })
     const prev = this.commodities.holdings[id] ?? 0
     const prevAvg = this.commodities.avgBuy[id] ?? 0
     this.commodities.holdings[id] = prev + units
@@ -6027,7 +6029,7 @@ export class GameState {
     if (units <= 0 || units > held) return false
     const price = this.commodities.prices[id] ?? 0
     this.commodities.holdings[id] = held - units
-    this.addMoney(Math.floor(price * units))
+    this.creditMoney(Math.floor(price * units), { source: 'asset_sell', countsAsEarned: true, metadata: { kind: 'commodity_sell', id } })
     return true
   }
 
@@ -6035,7 +6037,7 @@ export class GameState {
     if (!this.investmentOffer) return false
     const offer = this.investmentOffer
     if (!this.canAfford(offer.cost)) return false
-    this.money -= offer.cost
+    this.debitMoney(offer.cost, { source: 'expense', metadata: { kind: 'investment_offer' } })
     this.pendingInvestments.push({
       offerId: offer.id,
       cost: offer.cost,
@@ -6065,7 +6067,7 @@ export class GameState {
     }
     if (!this.canAfford(FRANCHISE_COST)) return false
     if (this.franchises.some((f) => f.producerId === producerId && f.city === city)) return false
-    this.money -= FRANCHISE_COST
+    this.debitMoney(FRANCHISE_COST, { source: 'expense', metadata: { kind: 'franchise', firm: producerId } })
     this.franchises.push({
       producerId,
       city,
@@ -6082,7 +6084,7 @@ export class GameState {
     if (this.namedManagers.some((m) => m.id === id)) return false
     const def = namedManagerDef(id)
     if (!def || !this.canAfford(def.hireCost)) return false
-    this.money -= def.hireCost
+    this.debitMoney(def.hireCost, { source: 'manager_hire', metadata: { kind: 'named_manager', manager: id } })
     this.namedManagers.push({ id, hiredGameDay: gameDay(this.gameTimeMs) })
     this.pendingUndo = {
       id: `nm_${id}_${Date.now()}`,
@@ -6378,7 +6380,7 @@ export class GameState {
 
   payAdvisorTip(): AdvisorTip | null {
     if (!this.advisorTip || !this.canAfford(ADVISOR_FEE)) return null
-    this.money -= ADVISOR_FEE
+    this.debitMoney(ADVISOR_FEE, { source: 'expense', metadata: { kind: 'advisor_fee' } })
     this.emit({ type: 'money_changed' })
     return this.advisorTip
   }
@@ -6508,14 +6510,14 @@ export class GameState {
     const u = this.pendingUndo
     if (!u || Date.now() > u.expiresAt) return false
     if (!this.canAfford(u.cost)) return false
-    this.money -= u.cost
+    this.debitMoney(u.cost, { source: 'expense', metadata: { kind: 'undo' } })
     if (u.kind === 'manager_hire' && u.producerId) {
       this.managers[u.producerId] = false
     } else if (u.kind === 'named_manager' && u.namedManagerId) {
       this.namedManagers = this.namedManagers.filter((m) => m.id !== u.namedManagerId)
     } else if (u.kind === 'sell_producer' && u.producerId && u.soldCount) {
       this.producers[u.producerId] = (this.producers[u.producerId] ?? 0) + u.soldCount
-      if (u.soldCost) this.money = Math.max(0, this.money - u.soldCost)
+      if (u.soldCost) this.debitMoney(u.soldCost, { source: 'expense', metadata: { kind: 'undo_sale' } })
       syncEmpireFromProducers(this.empire, this.producers)
     }
     this.pendingUndo = null
@@ -6538,7 +6540,7 @@ export class GameState {
     const check = canUnlockCity(id, this.cities, this.money, this.reputation, this.ipoCount)
     if (!check.ok) return false
     const def = cityDef(id)
-    this.money -= def.unlockCost
+    this.debitMoney(def.unlockCost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
     this.cities.unlocked.push(id)
     this.cities.cityReputation[id] = Math.max(def.repReq, 40)
     this.addGazette(`${this.playerName.trim() || 'Baron'} ${def.label}'yi fethetti`, 'player')
@@ -6557,7 +6559,7 @@ export class GameState {
     const contact = this.torpil.find((t) => t.id === id)
     const def = torpilDef(id)
     if (!contact || contact.active || !this.canAfford(def.hireCost)) return false
-    this.money -= def.hireCost
+    this.debitMoney(def.hireCost, { source: 'expense', metadata: { kind: 'torpil_hire', id } })
     contact.active = true
     contact.lastGiftGameDay = gameDay(this.gameTimeMs)
     this.addGazette(fmt('gz_torpil_joined', { name: def.name }), 'player')
@@ -6569,7 +6571,7 @@ export class GameState {
     const contact = this.torpil.find((t) => t.id === id)
     const def = torpilDef(id)
     if (!contact?.active || !contact.giftDue || !this.canAfford(def.giftCost)) return false
-    this.money -= def.giftCost
+    this.debitMoney(def.giftCost, { source: 'expense', metadata: { kind: 'torpil_gift', id } })
     contact.giftDue = false
     contact.lastGiftGameDay = gameDay(this.gameTimeMs)
     this.emit({ type: 'money_changed' })
@@ -6592,7 +6594,7 @@ export class GameState {
     if (this.producerModernized[id]) return false
     const cost = modernizeCost(def, this.producers[id] ?? 0)
     if (!this.canAfford(cost)) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'modernize', firm: id } })
     this.producerModernized[id] = true
     this.emit({ type: 'money_changed' })
     return true
@@ -6615,8 +6617,7 @@ export class GameState {
     const insured = this.insurance.business
     const damage = disasterDamage(disaster.baseDamage, this.incomePerDay(), insured)
     if (damage > 0) {
-      this.money = Math.max(0, this.money - damage)
-      this.emit({ type: 'money_changed' })
+      this.debitMoney(damage, { source: 'expense', metadata: { kind: 'disaster' } })
     }
     const cityLabel = cityDef(this.cities.activeCity).label
     this.addGazette(
@@ -6800,7 +6801,7 @@ export class GameState {
     if (level >= FIRM_MAX_LEVEL) return false
     const cost = this.firmLevelUpCostFor(def)
     if (this.money < cost) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'firm_level', firm: producerId } })
     this.producerLevels[producerId] = level + 1
     this.addGazette(fmt('gz_firm_upgraded', { firm: producerName(def), level: String(level + 1) }), 'player')
     this.emit({ type: 'purchase' })
@@ -6959,7 +6960,7 @@ export class GameState {
     if (!up) return false
     const cost = firmUpgradeCost(def, up, owned)
     if (!isFinite(cost) || this.money < cost) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'firm_upgrade', firm: producerId, upgrade: upgradeId } })
     this.producerUpgrades[producerId] = [...purchased, upgradeId]
     this.addGazette(fmt('gz_firm_improvement', { emoji: up.emoji, firm: producerName(def), upgrade: up.name }), 'player')
     this.emit({ type: 'purchase' })
@@ -6977,7 +6978,7 @@ export class GameState {
     this.ensureDailyPlan()
     const cost = this.departmentUpgradeCostFor(id)
     if (!isFinite(cost) || this.money < cost) return false
-    this.money -= cost
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'department', id } })
     this.departments[id] = (this.departments[id] ?? 0) + 1
     this.emit({ type: 'purchase' })
     this.emit({ type: 'money_changed' })
@@ -7096,7 +7097,9 @@ export class GameState {
     if (plan.taskIds.length !== 4) return false
     if (!plan.taskIds.every(id => plan.claimed.includes(id))) return false
     plan.completionBonusClaimed = true
-    this.addMoney(dailyCompletionBonusAmount(plan.taskIds), false)
+    const bonusAmt = dailyCompletionBonusAmount(plan.taskIds)
+    this.addMoney(bonusAmt, false) // kazanç sayılmaz (transfer), günlük-hedef/pasif izleme korunur
+    this.recordMoneyTx(bonusAmt, 'credit', 'reward', false, { kind: 'daily_bonus' })
     this.addReputation(DAILY_BONUS_REPUTATION)
     this.emit({ type: 'daily_plan_updated' })
     return true
