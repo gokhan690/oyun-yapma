@@ -3574,6 +3574,64 @@ export interface Translations {
   rival_ahead: string
   rival_behind: string
   ref_empire_rival_families: string
+  ref_empire_payback_lt_day: string
+  ref_empire_real_hour_fmt: string
+  ref_empire_next_pick_title: string
+  ref_empire_next_goal_title: string
+  ref_empire_buy_now: string
+  ref_empire_payback_fmt: string
+  ref_empire_fx_income_fmt: string
+  ref_empire_fx_tap_fmt: string
+  ref_empire_eta_fmt: string
+  ref_empire_eta_lt_day_fmt: string
+  ref_empire_eta_no_income: string
+  ref_empire_real_sec_fmt: string
+  ref_empire_real_min_fmt: string
+  ref_empire_prestige_need_fmt: string
+  ref_empire_missing_fmt: string
+  ref_empire_bought_fmt: string
+  ref_empire_bought_income_fmt: string
+  ref_empire_sec_affordable_fmt: string
+  ref_empire_sec_maxed_fmt: string
+  ref_empire_req_prereq_fmt: string
+  ref_empire_req_producer_fmt: string
+  ref_empire_req_earned_fmt: string
+  ref_empire_goal_job_title: string
+  ref_empire_goal_firms_title: string
+  ref_empire_no_income_goal: string
+  ref_empire_go_firms: string
+  ref_empire_go_career: string
+  ref_empire_invest_empty_cta: string
+  ref_empire_invest_go: string
+  ref_empire_invest_more_cta: string
+  ref_empire_city_req_cost: string
+  ref_empire_city_req_ipo: string
+  ref_empire_city_next_title: string
+  ref_empire_city_gain_title: string
+  ref_empire_city_all_done: string
+  ref_empire_city_active_explain: string
+  ref_empire_city_unlock_blocked_fmt: string
+  ref_empire_city_unlocked_fmt: string
+  ref_empire_city_other_title: string
+  ref_empire_spent_fmt: string
+  ref_empire_ev_deadline_fmt: string
+  ref_empire_offer_expires_fmt: string
+  ref_empire_ev_damage_title: string
+  ref_empire_ev_cost_fmt: string
+  ref_empire_ev_free: string
+  ref_empire_ev_resp_buy_out: string
+  ref_empire_ev_resp_alliance: string
+  ref_empire_ev_resp_hit: string
+  ref_empire_ev_result_fmt: string
+  ref_empire_rel_attack_risk: string
+  ref_empire_rel_no_attack: string
+  ref_empire_act_lobby_fmt: string
+  ref_empire_act_coop_fmt: string
+  ref_empire_act_coop_ally: string
+  ref_empire_act_buy_desc: string
+  ref_empire_rivals_locked_title: string
+  ref_empire_rivals_locked_desc: string
+  ref_empire_rivals_progress_lbl: string
 
   // ── Mortality death-cause labels ──
   death_traffic_accident_label: string
