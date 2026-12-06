@@ -1663,7 +1663,7 @@ export class GameState {
   private checkBankruptcyTriggers(now: number): void {
     if (this.bankruptcyBlocked(now)) return
 
-    if (this.financeNetWorth() < BANKRUPTCY_FULL_NETWORTH_FLOOR && now - this.lastBankruptcyCheck > 30_000) {
+    if (now - this.lastBankruptcyCheck > 30_000 && this.financeNetWorth() < BANKRUPTCY_FULL_NETWORTH_FLOOR) {
       this.lastBankruptcyCheck = now
       this.resolveBankruptcy(fmt('bankruptcy_reason_networth_negative', {}))
       return
@@ -6082,12 +6082,14 @@ export class GameState {
   setChildParentingStyle(childId: string, style: ParentingStyle): void {
     const child = this.dynasty.children.find((c) => c.id === childId)
     if (!child) return
-    // ENG2-05: tek seferlik bonus — aynı çocukta tekrar tekrar 'free' seçmek mutluluğu çiftlemez.
+    // ENG2-05: tek seferlik bonus — aynı çocukta tekrar tekrar 'free' seçmek mutluluğu çiftlemez
+    // (eski kayıtta zaten 'free' olan çocuk bonusu almış sayılır).
+    const wasFree = child.parentingStyle === 'free'
     child.parentingStyle = style
-    if (style === 'free' && !child.freeStyleBonusGiven) {
-      child.freeStyleBonusGiven = true
+    if (style === 'free' && !child.freeStyleBonusGiven && !wasFree) {
       child.happiness = Math.min(100, (child.happiness ?? 60) + 15)
     }
+    if (style === 'free') child.freeStyleBonusGiven = true
     this.emit({ type: 'dynasty_update', kind: 'child_parenting', name: child.name })
   }
 
