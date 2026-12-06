@@ -16,7 +16,7 @@
 .ref-ach-page .ref-back-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-ach-page .ref-ach-count {
   display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--r-sp-3);
-  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-accent-dk);
+  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-teal-text);
   background: var(--r-surface); border: 1px solid var(--r-border-lt); border-radius: var(--r-pill);
   box-shadow: var(--r-elev-1);
 }
@@ -37,7 +37,7 @@
 .ref-ach-page .ref-milestone-node img { width: 30px; height: 30px; opacity: 0.6; }
 .ref-ach-page .ref-milestone-node.on img { opacity: 1; }
 .ref-ach-page .ref-milestone-node span { font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-muted); }
-.ref-ach-page .ref-milestone-node.on span { color: var(--r-gold-dk); }
+.ref-ach-page .ref-milestone-node.on span { color: var(--r-gold-text); }
 
 /* ── Sekmeler ── */
 .ref-ach-page .ref-ach-tabs { gap: var(--r-sp-2); padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-1); }
@@ -51,7 +51,7 @@
 .ref-ach-page .ref-ach-tab:active { filter: var(--r-pressed); }
 .ref-ach-page .ref-ach-tab:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-ach-page .ref-ach-tab.active {
-  background: var(--r-accent); color: var(--r-on-dark); border-color: var(--r-accent-dk);
+  background: var(--r-fill); color: var(--r-on-dark); border-color: var(--r-accent-dk);
   box-shadow: var(--r-elev-1);
 }
 
@@ -66,7 +66,7 @@
 .ref-ach-page .ref-ach-chip b { color: var(--r-muted); }
 .ref-ach-page .ref-ach-chip:active { filter: var(--r-pressed); }
 .ref-ach-page .ref-ach-chip:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-ach-page .ref-ach-chip.active { background: var(--r-accent); color: var(--r-on-dark); border-color: var(--r-accent-dk); }
+.ref-ach-page .ref-ach-chip.active { background: var(--r-fill); color: var(--r-on-dark); border-color: var(--r-accent-dk); }
 .ref-ach-page .ref-ach-chip.active b { color: var(--r-on-dark); }
 
 /* Gökyüzü üstündeki ipucu metni: okunur lacivert */
@@ -99,7 +99,7 @@
 }
 .ref-ach-page .ref-trow__reward {
   display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--r-sp-2);
-  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-gold-dk);
+  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-gold-text);
   background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-pill); white-space: nowrap;
 }
 .ref-ach-page .ref-tstatus {
@@ -107,7 +107,7 @@
   padding: 3px var(--r-sp-2);
 }
 .ref-ach-page .ref-tstatus.done { background: var(--r-success-bg); color: var(--r-text); border: 1px solid var(--r-success-brd); }
-.ref-ach-page .ref-tstatus.active { background: var(--r-blue-bg); color: var(--r-blue); border: 1px solid var(--r-blue-brd); }
+.ref-ach-page .ref-tstatus.active { background: var(--r-blue-bg); color: var(--r-blue-text); border: 1px solid var(--r-blue-brd); }
 .ref-ach-page .ref-tstatus.locked { background: var(--r-card); color: var(--r-muted); border: 1px solid var(--r-border-lt); }
 .ref-ach-page .ref-perf-track.sm { height: 8px; background: var(--r-border-lt); }
 .ref-ach-page .ref-trow--goal .ref-trow__prog {
@@ -147,7 +147,7 @@
 .ref-ach-page .ref-ach-flag.locked { color: var(--r-muted); }
 .ref-ach-page .ref-ach-reward {
   margin-top: var(--r-sp-1); padding: 2px var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 800;
-  color: var(--r-gold-dk); background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-pill);
+  color: var(--r-gold-text); background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-pill);
 }
 
 /* ── Rozetler ── */
@@ -206,7 +206,7 @@
 }
 .ref-ach-page .ref-ach-detail__row b { color: var(--r-text); font-weight: 800; }
 .ref-ach-page .ref-ach-detail__row--reward { background: var(--r-gold-lt); border-color: var(--r-gold-brd); }
-.ref-ach-page .ref-ach-detail__row--reward b { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-gold-dk); }
+.ref-ach-page .ref-ach-detail__row--reward b { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-gold-text); }
 .ref-ach-page .ref-ach-detail__row b.ok { color: var(--r-text); }
 .ref-ach-page .ref-ach-detail__row b.lock { color: var(--r-muted); }
 
@@ -224,7 +224,7 @@
 .ref-ach-page .ref-rw-head__ttl { display: inline-flex; align-items: center; gap: var(--r-sp-2); font-size: var(--r-fs-lg); font-weight: 900; color: var(--r-text); }
 .ref-ach-page .ref-rw-badge {
   min-width: 24px; height: 24px; padding: 0 var(--r-sp-2); display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--r-pill); font-size: var(--r-fs-sm); font-weight: 900; background: var(--r-danger); color: var(--r-on-dark);
+  border-radius: var(--r-pill); font-size: var(--r-fs-sm); font-weight: 900; background: var(--r-fill-danger); color: var(--r-on-dark);
 }
 .ref-ach-page .ref-rw-sec {
   margin: var(--r-sp-3) 0 var(--r-sp-1); font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase;
@@ -235,7 +235,7 @@
   display: flex; align-items: center; gap: var(--r-sp-3); padding: var(--r-sp-2) var(--r-sp-3); min-height: 56px;
   border-radius: var(--r-md); background: var(--r-surface); border: 1px solid var(--r-border-lt);
 }
-.ref-ach-page .ref-rw-row.ready { border-color: var(--r-success-brd); background: var(--r-success-bg); }
+.ref-ach-page .ref-rw-row.ready { border-color: var(--r-success-brd); background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft)); }
 .ref-ach-page .ref-rw-row.claimed { opacity: 0.75; }
 .ref-ach-page .ref-rw-ico { font-size: var(--r-fs-2xl); line-height: 1; flex-shrink: 0; }
 .ref-ach-page .ref-rw-main { flex: 1; min-width: 0; }
@@ -249,15 +249,15 @@
   display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-2); flex-wrap: wrap;
   margin-top: var(--r-sp-1); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted);
 }
-.ref-ach-page .ref-rw-row.ready .ref-rw-sub { color: var(--r-gold-dk); font-weight: 800; }
+.ref-ach-page .ref-rw-row.ready .ref-rw-sub { color: var(--r-gold-text); font-weight: 800; }
 .ref-ach-page .ref-rw-chip {
   display: inline-flex; align-items: center; min-height: 22px; padding: 0 var(--r-sp-2); white-space: nowrap;
-  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-gold-dk);
+  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-gold-text);
   background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-pill);
 }
 .ref-ach-page .ref-rw-claim {
   min-height: 44px; padding: 0 var(--r-sp-4); border-radius: var(--r-md); font: inherit; font-size: var(--r-fs-md); font-weight: 900;
-  color: var(--r-on-dark); background: var(--r-accent); border: 1px solid var(--r-accent-dk); box-shadow: var(--r-shadow-btn); cursor: pointer;
+  color: var(--r-on-dark); background: var(--r-fill); border: 1px solid var(--r-accent-dk); box-shadow: var(--r-shadow-btn); cursor: pointer;
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease);
 }
 .ref-ach-page .ref-rw-claim:active { transform: none; filter: var(--r-pressed); }
@@ -271,7 +271,7 @@
 }
 .ref-ach-page .ref-rw-go {
   flex-shrink: 0; min-height: 44px; padding: 0 var(--r-sp-3); border-radius: var(--r-md); font: inherit; font-size: var(--r-fs-sm); font-weight: 900;
-  color: var(--r-accent-dk); background: var(--r-accent-lt); border: 1px solid var(--r-accent); cursor: pointer;
+  color: var(--r-teal-text); background: var(--r-accent-lt); border: 1px solid var(--r-accent); cursor: pointer;
 }
 .ref-ach-page .ref-rw-go:active { filter: var(--r-pressed); }
 .ref-ach-page .ref-rw-prog { margin-top: var(--r-sp-3); }
@@ -292,5 +292,9 @@
 }
 .ref-chest-bal { margin-top: var(--r-sp-3); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); font-variant-numeric: tabular-nums; }
 .ref-chest-again, .ref-chest-done { width: 100%; min-height: 48px; margin-top: var(--r-sp-3); }
-.ref-ach-card.unavail, .ref-trow.unavail { opacity: .8; }
+.ref-ach-card.unavail, .ref-trow.unavail { opacity: 1; border-style: dashed; }
 .ref-ach-card.unavail .ref-ach-flag { color: var(--r-muted); }
+
+/* Ödül açılışı ekranın ortasında: alttaki bildirim bandı düğmeleri örtmez. */
+.ref-ach-page .ref-ach-detail-scrim--center { align-items: center; padding: var(--r-sp-4); }
+.ref-ach-page .ref-ach-detail-scrim--center .ref-ach-detail { width: 100%; max-height: 80vh; overflow-y: auto; border-radius: var(--r-xl); }

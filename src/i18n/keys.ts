@@ -1720,6 +1720,21 @@ export interface Translations {
 
   // RefApp Market
   ref_market_title: string
+  ref_ach_missions_in_hub_fmt: string
+  ref_mkx_loan_rule_fmt: string
+  ref_mkx_ins_lapsed_state: string
+  ref_mkx_ins_lapsed_fmt: string
+  ref_mkx_com_title: string
+  ref_mkx_com_held_fmt: string
+  ref_mkx_com_done: string
+  ref_mkx_com_name_gold: string
+  ref_mkx_com_name_oil: string
+  ref_mkx_com_name_wheat: string
+  ref_mkx_com_name_coffee: string
+  ref_life_kid_crisis_done_fmt: string
+  ref_life_kid_eff_gen_fmt: string
+  ref_life_kid_succ_gen_fmt: string
+  ref_life_legacy_hint_ipo: string
   ref_mkx_pv_repay_total: string
   ref_mkx_pv_debt_10m: string
   ref_mkx_pv_reserve: string

@@ -7,7 +7,7 @@ import type { GameState } from '../../game/GameState'
 import { ACHIEVEMENTS, achievementName, achievementDesc, achievementRewardLabel, type AchievementDef } from '../../game/Achievements'
 import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
-import { buildRewardRows, claimAllReady, openOneChest, achievementReachable, missionReachable, type RewardRow } from './extras/opportunities'
+import { buildRewardRows, claimAllReady, openOneChest, achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, type RewardRow } from './extras/opportunities'
 import type { ChestLootResult } from '../../game/ChestLoot'
 
 const A = REF_ASSETS_V2_GENERIC.achievements
@@ -123,6 +123,7 @@ export class RefAchievementsPage implements RefPage {
   private lastWaitSig = ''
   private lastTabSig = ''
   private lastDone = -1
+  private lastTotal = -1
   private busy = false
 
   constructor(state?: GameState) {
@@ -130,8 +131,9 @@ export class RefAchievementsPage implements RefPage {
     this.el = document.createElement('div')
     this.el.className = 'ref-page ref-ach-page'
 
-    const doneCount = state ? state.achievements.size : 12
-    const total = state ? ACHIEVEMENTS.length : 46
+    // Toplam ve halka YALNIZ ulaşılabilir başarıları sayar (ekranı olmayan eylemler gerektirenler dışarıda).
+    const doneCount = state ? reachableDoneCount(state) : 12
+    const total = state ? reachableAchievements().length : 46
     const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
 
     // Geri + özet
@@ -199,17 +201,19 @@ export class RefAchievementsPage implements RefPage {
     this.el.appendChild(this.contentEl)
 
     this.lastDone = doneCount
+    this.lastTotal = total
     this.renderTab(true)
   }
 
   /** Sayfa yeniden görünür olduğunda canlı sayıları tazele. */
   refresh(state: GameState): void {
     this.state = state
-    const doneCount = state.achievements.size
-    const total = ACHIEVEMENTS.length
+    const doneCount = reachableDoneCount(state)
+    const total = reachableAchievements().length
     const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
-    if (doneCount !== this.lastDone) {
+    if (doneCount !== this.lastDone || total !== this.lastTotal) {
       this.lastDone = doneCount
+      this.lastTotal = total
       this.countEl.textContent = fmt('ref_ach_completed_fmt', { done: String(doneCount), total: String(total) })
       this.ringWrap.innerHTML = ringSvg(pct, `%${pct}`, `${doneCount} / ${total}`, 104, 10, '#F6A609')
     }
@@ -294,9 +298,10 @@ export class RefAchievementsPage implements RefPage {
       this.contentEl.innerHTML = this.emptyHtml('🗓️', i18n.t('ref_ach_no_missions_title'), i18n.t('ref_ach_no_missions_desc'))
       return
     }
-    // Alınabilir olanlar önce
-    const sorted = [...missions].sort((a, b) => Number(!b.claimed && b.progress >= b.target) - Number(!a.claimed && a.progress >= a.target))
-    this.contentEl.innerHTML = `<div class="ref-trow-list">${sorted.map(m => this.missionRowHtml(m)).join('')}</div>`
+    // Hazır (alınabilir) görevler yukarıdaki ödül merkezinde alınır; burada ikinci kez listelenmez (aynı ödül iki yerde görünüyordu).
+    const rest = missions.filter(m => m.claimed || m.progress < m.target)
+    const readyN = missions.length - rest.length
+    this.contentEl.innerHTML = `${readyN > 0 ? `<div class="ref-ach-cat-hint">${fmt('ref_ach_missions_in_hub_fmt', { n: String(readyN) })}</div>` : ''}${rest.length ? `<div class="ref-trow-list">${rest.map(m => this.missionRowHtml(m)).join('')}</div>` : ''}`
   }
 
   /* ── Ödül merkezi (hub) ── */
@@ -368,7 +373,7 @@ export class RefAchievementsPage implements RefPage {
       <div class="ref-chest-bal">${fmt('ref_chest_balance_fmt', { before: fmtMoney(before), after: fmtMoney(after) })}</div>
       ${left > 0 || (s?.luckyChestReady ?? false)
         ? `<button type="button" class="ref-rw-claim ref-chest-again" data-chest-again="1">${i18n.t('ref_chest_open')} · ${fmt('ref_chest_tickets_fmt', { n: String(left) })}</button>` : ''}
-      <button type="button" class="ref-rw-go ref-chest-done" data-chest-done="1">${i18n.t('ref_rw_close')}</button>`, true)
+      <button type="button" class="ref-rw-go ref-chest-done" data-chest-done="1">${i18n.t('ref_rw_close')}</button>`, true, true)
     const panel = this.detailEl?.querySelector('.ref-ach-detail')
     panel?.querySelector('[data-chest-done]')?.addEventListener('click', () => this.closeDetail())
     panel?.querySelector('[data-chest-again]')?.addEventListener('click', () => {
@@ -526,17 +531,19 @@ export class RefAchievementsPage implements RefPage {
 
     const chips = CAT_IDS.map(cid => {
       const all = cid === 'tumu' ? ACHIEVEMENTS : ACHIEVEMENTS.filter(a => achCategory(a.id) === cid)
-      const total = all.length
-      const doneN = all.filter(a => done.has(a.id)).length
+      const reach = all.filter(a => achievementReachable(a.id))
+      const total = reach.length
+      const doneN = reach.filter(a => done.has(a.id)).length
       const chipLabel = i18n.t(CAT_LABEL_KEYS[cid])
       return `<button class="ref-ach-chip ${cid === this.activeCat ? 'active' : ''}" type="button" data-cat="${cid}">${chipLabel} <b>${doneN}/${total}</b></button>`
     }).join('')
 
-    const catDone = sorted.filter(a => done.has(a.id)).length
+    const catReach = sorted.filter(a => achievementReachable(a.id))
+    const catDone = catReach.filter(a => done.has(a.id)).length
     const catHintLabel = this.activeCat === 'tumu' ? i18n.t('ref_ach_cat_all_label') : i18n.t(CAT_LABEL_KEYS[this.activeCat])
     this.contentEl.innerHTML = `
       <div class="ref-ach-chips">${chips}</div>
-      <div class="ref-ach-cat-hint">${catHintLabel} · ${fmt('ref_ach_open_count_fmt', { done: String(catDone), total: String(sorted.length) })}</div>
+      <div class="ref-ach-cat-hint">${catHintLabel} · ${fmt('ref_ach_open_count_fmt', { done: String(catDone), total: String(catReach.length) })}</div>
       <div class="ref-ach-grid">${sorted.map(a => {
         const isDone = done.has(a.id)
         const unavail = !isDone && !achievementReachable(a.id)
@@ -639,10 +646,11 @@ export class RefAchievementsPage implements RefPage {
       </div>`)
   }
 
-  private openDetail(html: string, done = false): void {
+  private openDetail(html: string, done = false, center = false): void {
     this.closeDetail()
     const overlay = document.createElement('div')
-    overlay.className = 'ref-ach-detail-scrim'
+    // `center`: ödül açılışı ekranın ortasında durur → alttaki bildirim bandı hiçbir düğmeyi örtemez.
+    overlay.className = 'ref-ach-detail-scrim' + (center ? ' ref-ach-detail-scrim--center' : '')
     const panel = document.createElement('div')
     panel.className = 'ref-ach-detail' + (done ? ' ref-ach-detail--done' : '')
     panel.innerHTML = html

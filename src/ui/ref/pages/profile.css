@@ -61,7 +61,7 @@
   margin: var(--r-sp-2) 0 0;
 }
 .ref-profile-title {
-  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-accent-dk);
+  font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-teal-text);
   text-transform: uppercase; letter-spacing: var(--r-ls-label);
   margin: 2px 0 var(--r-sp-2); overflow-wrap: anywhere;
 }
@@ -162,7 +162,7 @@
 }
 .ref-profile-ach-bar__fill {
   display: block; height: 100%; border-radius: var(--r-pill);
-  background: var(--r-gold-dk); transition: width var(--r-dur) var(--r-ease);
+  background: var(--r-fill-gold); transition: width var(--r-dur) var(--r-ease);
 }
 .ref-profile-ach-badge {
   flex: 0 0 auto; font-size: var(--r-fs-md); font-weight: 800;
@@ -195,7 +195,7 @@
 /* ── Akıl hocası / düşman bölümü ── */
 .ref-profile-page .ref-profile-go-btn {
   width: 100%; min-height: 44px; margin-top: var(--r-sp-3); padding: 0 var(--r-sp-4); border-radius: var(--r-md);
-  font: inherit; font-size: var(--r-fs-md); font-weight: 800; color: var(--r-accent-dk);
+  font: inherit; font-size: var(--r-fs-md); font-weight: 800; color: var(--r-teal-text);
   background: var(--r-accent-lt); border: 1px solid var(--r-accent); cursor: pointer;
 }
 .ref-profile-page .ref-profile-go-btn:active { filter: var(--r-pressed); }
