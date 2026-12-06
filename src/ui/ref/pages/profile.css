@@ -8,7 +8,7 @@
 
 /* ── Geri butonu ── */
 .ref-profile-page .ref-back-btn {
-  min-height: 40px;
+  min-height: 44px;
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease);
 }
 .ref-profile-page .ref-back-btn:active { transform: none; filter: var(--r-pressed); }
@@ -191,3 +191,14 @@
   .ref-profile-hero { flex-direction: column; text-align: center; }
   .ref-profile-meta { justify-content: center; }
 }
+
+/* ── Akıl hocası / düşman bölümü ── */
+.ref-profile-page .ref-profile-go-btn {
+  width: 100%; min-height: 44px; margin-top: var(--r-sp-3); padding: 0 var(--r-sp-4); border-radius: var(--r-md);
+  font: inherit; font-size: var(--r-fs-md); font-weight: 800; color: var(--r-accent-dk);
+  background: var(--r-accent-lt); border: 1px solid var(--r-accent); cursor: pointer;
+}
+.ref-profile-page .ref-profile-go-btn:active { filter: var(--r-pressed); }
+.ref-profile-page .ref-profile-go-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-profile-page .ref-profile-mentor-section[hidden] { display: none; }
+.ref-profile-page .ref-profile-mentor-section .ref-profile-info-title:not(:first-child) { margin-top: var(--r-sp-4); }

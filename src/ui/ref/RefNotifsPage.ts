@@ -13,6 +13,10 @@ const CATEGORY_EMOJI: Record<GazetteCategory, string> = {
   calendar: '📅',
 }
 
+function esc(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+}
+
 /** BİLDİRİMLER — gazette akışı, salt okunur (son ~50 girdi, yeniden eskiye). */
 export class RefNotifsPage implements RefPage {
   readonly el: HTMLElement
@@ -75,7 +79,7 @@ export class RefNotifsPage implements RefPage {
         <div class="ref-notif-row cat-${e.category}">
           <span class="ref-notif-row__ico" aria-hidden="true">${CATEGORY_EMOJI[e.category] ?? '📰'}</span>
           <div class="ref-notif-row__main">
-            <div class="ref-notif-row__headline">${e.headline}</div>
+            <div class="ref-notif-row__headline">${esc(e.headline)}</div>
           </div>
         </div>`
     }

@@ -1,4 +1,6 @@
 const MAX_VOICES = 10
+/** Çok notalı ödül/uyarı melodileri için saniyede üst sınır (normal oyunda üst üste yığılmasın). */
+const MAX_MELODIES_PER_SEC = 3
 
 export type AmbientMode = 'day' | 'night' | 'crisis' | 'idle'
 
@@ -15,6 +17,25 @@ export class SoundManager {
   private ambientGain: GainNode | null = null
   private ambientBaseVol = 0
   private lastComboPitch = 0
+
+  /** Melodi zamanlayıcıları: yeni melodi eskisinin kalan notalarını iptal eder (üst üste binmez). */
+  private melodyTimers: number[] = []
+  /** Son 1 sn içinde başlayan melodiler: saniyede en çok MAX_MELODIES_PER_SEC. */
+  private melodyStarts: number[] = []
+
+  private melody(notes: number[], step: number, dur: number, vol: number, type: OscillatorType = 'sine'): void {
+    if (!this.enabled) return
+    const t = performance.now()
+    this.melodyStarts = this.melodyStarts.filter((x) => t - x < 1000)
+    if (this.melodyStarts.length >= MAX_MELODIES_PER_SEC) return
+    this.melodyStarts.push(t)
+    for (const id of this.melodyTimers) window.clearTimeout(id)
+    this.melodyTimers = []
+    notes.forEach((f, i) => {
+      if (i === 0) { this.beep(f, dur, vol, type); return }
+      this.melodyTimers.push(window.setTimeout(() => this.beep(f, dur, vol, type), i * step))
+    })
+  }
 
   private getContext(): AudioContext {
     if (!this.ctx) this.ctx = new AudioContext()
@@ -95,45 +116,27 @@ export class SoundManager {
   }
 
   playComboMelody(): void {
-    if (!this.enabled) return
-    ;[523, 659, 784, 988].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.09, 0.045, 'sine'), i * 60)
-    })
+    this.melody([523, 659, 784, 988], 60, 0.09, 0.045)
   }
 
   playPurchase(): void {
-    if (!this.enabled) return
-    ;[523, 659, 784].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.1, 0.036, 'sine'), i * 60)
-    })
+    this.melody([523, 659, 784], 60, 0.1, 0.036)
   }
 
   playPrestige(): void {
-    if (!this.enabled) return
-    ;[392, 494, 587, 784, 988, 1175].forEach((freq, i) => {
-      window.setTimeout(() => this.beep(freq, 0.2, 0.075, 'sine'), i * 85)
-    })
+    this.melody([392, 494, 587, 784, 988, 1175], 85, 0.2, 0.075)
   }
 
   playDeath(): void {
-    if (!this.enabled) return
-    ;[220, 165, 130, 98].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.32, 0.07, 'triangle'), i * 130)
-    })
+    this.melody([220, 165, 130, 98], 130, 0.32, 0.07, 'triangle')
   }
 
   playLegendaryChest(): void {
-    if (!this.enabled) return
-    ;[440, 554, 659, 880, 1108, 1318].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.16, 0.065, 'sine'), i * 68)
-    })
+    this.melody([440, 554, 659, 880, 1108, 1318], 68, 0.16, 0.065)
   }
 
   playReward(): void {
-    if (!this.enabled) return
-    ;[587, 740, 880].forEach((freq, i) => {
-      window.setTimeout(() => this.beep(freq, 0.1, 0.034, 'sine'), i * 70)
-    })
+    this.melody([587, 740, 880], 70, 0.1, 0.034)
   }
 
   playCombo(combo: number): void {
@@ -146,15 +149,11 @@ export class SoundManager {
   }
 
   playEvent(): void {
-    if (!this.enabled) return
-    ;[740, 988].forEach((f, i) => window.setTimeout(() => this.beep(f, 0.12, 0.04, 'sine'), i * 80))
+    this.melody([740, 988], 80, 0.12, 0.04)
   }
 
   playAchievement(): void {
-    if (!this.enabled) return
-    ;[523, 659, 784, 1047].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.13, 0.042, 'sine'), i * 70)
-    })
+    this.melody([523, 659, 784, 1047], 70, 0.13, 0.042)
   }
 
   playDisaster(): void {
@@ -172,24 +171,15 @@ export class SoundManager {
   }
 
   playRivalAttack(): void {
-    if (!this.enabled) return
-    ;[220, 196, 175].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.28, 0.055, 'sawtooth'), i * 120)
-    })
+    this.melody([220, 196, 175], 120, 0.28, 0.055, 'sawtooth')
   }
 
   playCityUnlock(): void {
-    if (!this.enabled) return
-    ;[523, 659, 784, 1047, 1319].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.18, 0.06, 'sine'), i * 70)
-    })
+    this.melody([523, 659, 784, 1047, 1319], 70, 0.18, 0.06)
   }
 
   playVictory(): void {
-    if (!this.enabled) return
-    ;[523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => {
-      window.setTimeout(() => this.beep(f, 0.28, 0.075, 'triangle'), i * 120)
-    })
+    this.melody([523, 659, 784, 1047, 784, 1047, 1319], 120, 0.28, 0.075, 'triangle')
   }
 
   setAmbient(mode: AmbientMode): void {

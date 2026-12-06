@@ -6,13 +6,51 @@ import { missionProgressLabel } from '../../../game/Missions'
 import { currentTier, tierProgress, rewardForTier, xpForTier, type SeasonTrack } from '../../../game/SeasonPass'
 import { chapterById, currentCampaignStep, campaignStepSnapshot, isChapterUnlocked } from '../../../game/Campaign'
 import { gameDay } from '../../../game/GameClock'
+import { themeForTier } from '../../../game/Themes'
+import type { MissionType } from '../../../game/Missions'
+import type { ChestLootResult } from '../../../game/ChestLoot'
+
+/* ═════════════════════════════════════════════════════════════════════
+   ERİŞİLEBİLİRLİK LİSTESİ — TEK YER. Oyunda ekranı olmayan bir eylem gerektiren hedefler
+   "açık hedef" gibi sunulmaz; Başarılar sayfasında "Şu an alınamıyor" diye işaretlenir.
+   Bir eylem için ekran eklendiğinde yalnız aşağıdaki ACTION_LIVE değerini true yapın.
+   ═════════════════════════════════════════════════════════════════════ */
+export type HubAction = 'hire_manager' | 'auto_buy' | 'prestige_tree' | 'comeback' | 'advisor_shop' | 'underground' | 'chests'
+export const ACTION_LIVE: Record<HubAction, boolean> = {
+  hire_manager: false,   // hireManager() çağıran ekran yok (isimli yöneticiler manager_1'i sağlamaz)
+  auto_buy: true,        // firmalar sayfasında otomatik alım (bu dalgada eklenir)
+  prestige_tree: false,  // buyPrestigeTreeNode() için ekran yok
+  comeback: false,       // geri dönüş bonusu motorda devre dışı
+  advisor_shop: false,   // incrementAdvisorBuy() çağıran ekran yok
+  underground: true,     // imparatorluk sayfasında yeraltı eylemleri (bu dalgada eklenir)
+  chests: true,          // ödül merkezinde sandık açma (bu dosya)
+}
+export const ACH_REQUIRES: Record<string, HubAction[]> = {
+  manager_1: ['hire_manager'],
+  autobuy_3: ['auto_buy'],
+  tree_5: ['prestige_tree'],
+  tree_6: ['prestige_tree'],
+  comeback_1: ['comeback'],
+  shop_advisor: ['advisor_shop'],
+  underground_lawyer: ['underground'],
+}
+export const MISSION_REQUIRES: Partial<Record<MissionType, HubAction[]>> = {
+  autobuy_enable: ['auto_buy'],
+  use_underground: ['underground'],
+}
+export function achievementReachable(id: string): boolean {
+  return (ACH_REQUIRES[id] ?? []).every((a) => ACTION_LIVE[a])
+}
+export function missionReachable(type: MissionType): boolean {
+  return (MISSION_REQUIRES[type] ?? []).every((a) => ACTION_LIVE[a])
+}
 
 /* ═════════════════════════════════════════════════════════════════════
    Ödül satırları — Başarılar sayfası (hub) ve bu eklenti AYNI mantığı kullanır.
    Para/ödül değerleri motordan okunur (preview / snapshot); UI'da sabit sayı yok.
    ═════════════════════════════════════════════════════════════════════ */
 
-export type RewardKind = 'mission' | 'daily' | 'weekly' | 'campaign' | 'season'
+export type RewardKind = 'mission' | 'daily' | 'weekly' | 'campaign' | 'season' | 'chest'
 
 export interface RewardRow {
   id: string
@@ -41,7 +79,15 @@ function seasonRewardText(tier: number, track: SeasonTrack): string {
   if (r.type === 'money') return fmtMoney(r.value)
   if (r.type === 'boost') return fmt('ref_ach_boost_reward_fmt', { min: String(r.value) })
   if (r.type === 'theme') return i18n.t('ref_rw_reward_theme')
-  return fmt('ref_rw_reward_chest_fmt', { n: String(r.value) })
+  const chest = fmt('ref_rw_reward_chest_fmt', { n: String(r.value) })
+  // Sandık biletiyle birlikte tema da veren kademe (ör. 15 → Gece Efendisi)
+  return themeForTier(tier) && track === 'free' ? `${chest} + ${i18n.t('ref_rw_reward_theme')}` : chest
+}
+
+/** Kademe ödülü alındıktan sonra o kademenin temasını (varsa) garanti eder; motor zaten verdiyse etkisizdir. */
+function ensureTierTheme(s: GameState, tier: number): void {
+  const id = themeForTier(tier)
+  if (id && !s.unlockedThemes.has(id)) s.unlockTheme(id)
 }
 
 function readySeasonTiers(s: GameState): { tier: number; track: SeasonTrack }[] {
@@ -129,6 +175,18 @@ export function buildRewardRows(s: GameState): RewardRow[] {
     }
   }
 
+  // Sandıklar: bilet sayısı + (varsa) şanslı sandık. Açma ayrı bir tıklamadır (ödül açılışı gösterilir).
+  if (ACTION_LIVE.chests && (s.chestTickets > 0 || s.luckyChestReady)) {
+    const n = s.chestTickets
+    rows.push({
+      id: 'chest', kind: 'chest', icon: '🎁',
+      title: s.luckyChestReady && n === 0 ? i18n.t('ref_chest_lucky') : fmt('ref_chest_tickets_fmt', { n: String(n) }),
+      sub: s.luckyChestReady && n > 0 ? i18n.t('ref_chest_lucky') : '', reward: i18n.t('ref_chest_reveal_title'),
+      ready: true, claimed: false, pct: 100, progress: '', more: 0,
+      claim: () => false,
+    })
+  }
+
   // Sezon
   {
     const ready = readySeasonTiers(s)
@@ -140,7 +198,11 @@ export function buildRewardRows(s: GameState): RewardRow[] {
         title: fmt('ref_rw_season_tier_fmt', { tier: String(first.tier) }) + trackLbl,
         sub: '', reward: seasonRewardText(first.tier, first.track), ready: true, claimed: false,
         pct: 100, progress: '', more: ready.length - 1,
-        claim: () => s.claimSeasonTier(first.tier, first.track),
+        claim: () => {
+          const ok = s.claimSeasonTier(first.tier, first.track)
+          if (ok && first.track === 'free') ensureTierTheme(s, first.tier)
+          return ok
+        },
       })
     } else {
       const tier = currentTier(s.season.xp)
@@ -169,14 +231,24 @@ export function countClaimables(s: GameState): number {
   if (!s.weekly.claimed && s.weekly.progress >= s.weekly.target) n++
   if (s.hasClaimableCampaignReward()) n++
   n += readySeasonTiers(s).length
+  if (s.chestTickets > 0 || s.luckyChestReady) n++
   return n
+}
+
+/** Bir sandık açar (önce bilet, yoksa şanslı sandık). Açılan ödülü ve nakit öncesi/sonrasını döndürür. */
+export function openOneChest(s: GameState): { loot: ChestLootResult; before: number; after: number } | null {
+  const before = s.money
+  const loot = s.chestTickets > 0 ? s.openPaidChest() : s.luckyChestReady ? s.openLuckyChest() : null
+  if (!loot) return null
+  // Yalnız bu sandığın etkisi: aynı anda gelen başka ödüller (ör. başarı) bu satıra karışmaz.
+  return { loot, before, after: before + loot.money }
 }
 
 /** Hazır her şeyi sırayla alır; alınan ödül sayısını döndürür. */
 export function claimAllReady(s: GameState): number {
   let claimed = 0
   for (let guard = 0; guard < 300; guard++) {
-    const row = buildRewardRows(s).find((r) => r.ready)
+    const row = buildRewardRows(s).find((r) => r.ready && r.kind !== 'chest')
     if (!row) break
     if (!row.claim()) break
     claimed++
@@ -291,7 +363,7 @@ export function install(ctx: ExtrasCtx): void {
     const afford = off ? s.money >= off.o.cost : false
     const sig = [
       ev ? `e:${s.getActiveGoldenEvent()?.id}` : '', off ? `i:${off.o.id}:${afford ? 1 : 0}` : '',
-      `p:${s.pendingBoosts.map((b) => b.id).join(',')}`, `a:${active.map((a) => a.mult).join(',')}`,
+      `p:${s.pendingBoosts.map((b) => b.id).join(',')}`, `c:${s.chestTickets}:${s.luckyChestReady ? 1 : 0}`, `a:${active.map((a) => a.mult).join(',')}`,
       `panel:${panel}`,
     ].join('|')
 
@@ -309,6 +381,10 @@ export function install(ctx: ExtrasCtx): void {
     }
     if (pending > 0) {
       chips.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><b>${pending}</b>`, fmt('ref_rw_boost_pending_fmt', { n: String(pending) })))
+    }
+    const chestN = s.chestTickets + (s.luckyChestReady ? 1 : 0)
+    if (ACTION_LIVE.chests && chestN > 0) {
+      chips.push(chip('ref-opps__chip--teal', 'chest', `<span>📦</span><b>${chestN}</b>`, i18n.t('ref_chest_open')))
     }
     if (active.length > 0) {
       const top = active.reduce((a, b) => (b.left > a.left ? b : a))
@@ -396,6 +472,7 @@ export function install(ctx: ExtrasCtx): void {
     const chipEl = target.closest<HTMLElement>('[data-chip]')
     if (chipEl) {
       const k = chipEl.dataset.chip
+      if (k === 'chest') { root.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } })); return }
       panel = k === 'event' ? 'event' : k === 'invest' ? 'invest' : 'boost'
       render(true)
       return
@@ -453,8 +530,6 @@ export function install(ctx: ExtrasCtx): void {
   timer = window.setInterval(() => {
     if (root.isConnected) wasConnected = true
     else if (wasConnected) { teardown(); return }
-    // Toast (refToast) aynı bantta çıkar: görünürken dock'u bir toast boyu yukarı kaldır.
-    stack.classList.toggle('ref-opps__stack--lift', !!document.querySelector('.ref-toast.show'))
     render()
   }, 500)
   if (root.isConnected) wasConnected = true

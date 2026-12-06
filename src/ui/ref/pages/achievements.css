@@ -6,7 +6,7 @@
   padding: var(--r-sp-2) var(--r-page-x) var(--r-sp-1);
 }
 .ref-ach-page .ref-back-btn {
-  min-height: 40px; padding: 0 var(--r-sp-4);
+  min-height: 44px; padding: 0 var(--r-sp-4);
   font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text);
   background: var(--r-surface); border: 1px solid var(--r-border-lt);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
@@ -42,7 +42,7 @@
 /* ── Sekmeler ── */
 .ref-ach-page .ref-ach-tabs { gap: var(--r-sp-2); padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-1); }
 .ref-ach-page .ref-ach-tab {
-  flex: 1 1 auto; min-height: 40px; padding: 0 var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 800;
+  flex: 1 1 auto; min-height: 44px; padding: 0 var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 800;
   color: var(--r-text2); background: var(--r-surface); border: 1px solid var(--r-border-lt);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
   transition: background var(--r-dur) var(--r-ease), color var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
@@ -58,7 +58,7 @@
 /* ── Kategori çipleri ── */
 .ref-ach-page .ref-ach-chips { gap: var(--r-sp-2); padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-1); }
 .ref-ach-page .ref-ach-chip {
-  min-height: 40px; padding: 0 var(--r-sp-3); font-size: var(--r-fs-sm); font-weight: 700;
+  min-height: 44px; padding: 0 var(--r-sp-3); font-size: var(--r-fs-sm); font-weight: 700;
   color: var(--r-text2); background: var(--r-surface); border: 1px solid var(--r-border-lt);
   box-shadow: var(--r-elev-1);
   transition: background var(--r-dur) var(--r-ease), color var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
@@ -283,3 +283,14 @@
 .ref-ach-page .ref-rw-prog > summary::after { content: '▾'; margin-inline-start: var(--r-sp-2); transition: transform var(--r-dur) var(--r-ease); }
 .ref-ach-page .ref-rw-prog[open] > summary::after { transform: rotate(180deg); }
 .ref-ach-page .ref-rw-row .ref-perf-track.sm { margin-top: var(--r-sp-1); }
+
+/* ── Sandık açılışı + alınamayan hedefler ── */
+.ref-chest-loot { list-style: none; margin: var(--r-sp-3) 0 0; padding: 0; display: grid; gap: var(--r-sp-2); }
+.ref-chest-loot li {
+  padding: var(--r-sp-2) var(--r-sp-3); border-radius: var(--r-md); background: var(--r-surface);
+  border: 1px solid var(--r-border-lt); font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text);
+}
+.ref-chest-bal { margin-top: var(--r-sp-3); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+.ref-chest-again, .ref-chest-done { width: 100%; min-height: 48px; margin-top: var(--r-sp-3); }
+.ref-ach-card.unavail, .ref-trow.unavail { opacity: .8; }
+.ref-ach-card.unavail .ref-ach-flag { color: var(--r-muted); }

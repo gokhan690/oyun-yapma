@@ -8,7 +8,12 @@ import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
 import { CAREER_JOBS, careerJobName } from '../../game/Career'
 import { ACHIEVEMENTS } from '../../game/Achievements'
 import { reputationLabel } from '../../game/Reputation'
-import { i18n } from '../../i18n'
+import { i18n, fmt } from '../../i18n'
+import { MENTORS, ENEMIES, mentorName, mentorTitle, enemyName, enemyTitle } from '../../game/MentorEnemy'
+
+function esc(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+}
 
 /** Başarım ilerleme yüzdesi (0-100). */
 function achPct(done: number): number {
@@ -46,6 +51,8 @@ export class RefProfilePage implements RefPage {
   private achBarEl?: HTMLElement
   private ringEl!: HTMLElement
   private lastCareerSig = ''
+  private mentorSectionEl?: HTMLElement
+  private lastMentorSig = ''
 
   constructor(vm?: RefViewModel, state?: GameState) {
     this.vm = vm
@@ -74,6 +81,19 @@ export class RefProfilePage implements RefPage {
       this.careerSectionEl = careerSection
       this.lastCareerSig = this.careerSig(state)
       this.el.appendChild(careerSection)
+
+      // ── Akıl hocası / düşman (motorda aktifse oyuncunun başka yerde göremediği bilgi) ──
+      const mentorSection = document.createElement('div')
+      mentorSection.className = 'ref-profile-info-section ref-profile-mentor-section'
+      mentorSection.addEventListener('click', (e) => {
+        if (!(e.target as HTMLElement).closest('[data-go-rivals]')) return
+        mentorSection.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'empire', sub: 'rivals' } }))
+      })
+      this.mentorSectionEl = mentorSection
+      this.lastMentorSig = this.mentorSig(state)
+      mentorSection.innerHTML = this.mentorHtml(state)
+      mentorSection.hidden = mentorSection.innerHTML.trim() === ''
+      this.el.appendChild(mentorSection)
     }
 
     // ── Achievements button ──
@@ -109,12 +129,12 @@ export class RefProfilePage implements RefPage {
         <img src="${ua(avatarSrc)}" alt="" class="ref-profile-avatar">
       </div>
       <div class="ref-profile-hero-info">
-        <div class="ref-profile-name" data-ref="name">${vm?.player.name ?? 'Mert Karahan'}</div>
+        <div class="ref-profile-name" data-ref="name">${esc(vm?.player.name ?? 'Mert Karahan')}</div>
         <div class="ref-profile-hero-rank-label">${i18n.t('ref_profile_general_title_label')}</div>
         <div class="ref-profile-title" data-ref="title">${vm?.player.title ?? i18n.t('ref_profile_default_title')}</div>
         <div class="ref-profile-meta">
           <span class="ref-profile-meta-chip" data-ref="age">🎂 ${vm?.player.age ?? 34} ${i18n.t('ref_age_suffix')}</span>
-          <span class="ref-profile-meta-chip" data-ref="city">📍 ${vm?.player.city ?? 'İstanbul'}</span>
+          <span class="ref-profile-meta-chip" data-ref="city">📍 ${esc(vm?.player.city ?? 'İstanbul')}</span>
         </div>
       </div>
     `
@@ -183,6 +203,43 @@ export class RefProfilePage implements RefPage {
     this.karmaEmojiEl = wrap.querySelector('[data-ref="karmaEmoji"]')!
     this.karmaTextEl  = wrap.querySelector('[data-ref="karmaText"]')!
     return wrap
+  }
+
+  private mentorSig(s: GameState): string {
+    const m = s.mentorEnemy
+    return [m.mentorId ?? '-', m.enemyId ?? '-', m.enemyResolved ? 1 : 0, m.completedQuests.length, Math.round(m.mentorIncomeBonusPct * 100)].join('|')
+  }
+
+  private mentorHtml(s: GameState): string {
+    const m = s.mentorEnemy
+    let html = ''
+    if (m.mentorId) {
+      const def = MENTORS.find((x) => x.id === m.mentorId)
+      if (def) {
+        html += `
+        <div class="ref-profile-info-title">${i18n.t('ref_prof_mentor_title')}</div>
+        <div class="ref-profile-stat-row">
+          <span class="ref-profile-stat-lbl">${def.emoji} ${esc(mentorName(def))}</span>
+          <span class="ref-profile-stat-val">${esc(mentorTitle(def))}</span>
+        </div>
+        <div class="ref-profile-career-hint">${fmt('ref_prof_mentor_quests_fmt', { done: String(m.completedQuests.length), total: String(def.quests.length), inc: String(Math.round(m.mentorIncomeBonusPct * 100)) })}</div>`
+      }
+    }
+    if (m.enemyId) {
+      const def = ENEMIES.find((x) => x.id === m.enemyId)
+      if (def) {
+        const pct = Math.round(def.dailyIncomePenalty * 100)
+        html += `
+        <div class="ref-profile-info-title">${i18n.t('ref_prof_enemy_title')}</div>
+        <div class="ref-profile-stat-row">
+          <span class="ref-profile-stat-lbl">${def.emoji} ${esc(enemyName(def))}</span>
+          <span class="ref-profile-stat-val">${esc(enemyTitle(def))}</span>
+        </div>
+        <div class="ref-profile-career-hint">${m.enemyResolved ? i18n.t('ref_prof_enemy_resolved') : fmt('ref_prof_enemy_penalty_fmt', { pct: String(pct) })}</div>
+        ${m.enemyResolved ? '' : `<button type="button" class="ref-profile-go-btn" data-go-rivals="1">${i18n.t('ref_prof_enemy_go')}</button>`}`
+      }
+    }
+    return html
   }
 
   private careerSig(s: GameState): string {
@@ -276,6 +333,15 @@ export class RefProfilePage implements RefPage {
       if (sig !== this.lastCareerSig) {
         this.lastCareerSig = sig
         this.careerSectionEl.innerHTML = this.careerInfoHtml(state)
+      }
+    }
+
+    if (this.mentorSectionEl) {
+      const sig = this.mentorSig(state)
+      if (sig !== this.lastMentorSig) {
+        this.lastMentorSig = sig
+        this.mentorSectionEl.innerHTML = this.mentorHtml(state)
+        this.mentorSectionEl.hidden = this.mentorSectionEl.innerHTML.trim() === ''
       }
     }
 

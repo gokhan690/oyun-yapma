@@ -1776,6 +1776,24 @@ export interface Translations {
   ref_ach_badge_status_not_yet: string
   ref_ach_boost_reward_fmt: string
   ref_ach_claimed_status: string
+  ref_chest_title: string
+  ref_chest_tickets_fmt: string
+  ref_chest_open: string
+  ref_chest_lucky: string
+  ref_chest_reveal_title: string
+  ref_chest_money_fmt: string
+  ref_chest_boost_fmt: string
+  ref_chest_xp_fmt: string
+  ref_chest_ticket_fmt: string
+  ref_chest_balance_fmt: string
+  ref_ach_unavail: string
+  ref_ach_unavail_hint: string
+  ref_prof_mentor_title: string
+  ref_prof_mentor_quests_fmt: string
+  ref_prof_enemy_title: string
+  ref_prof_enemy_penalty_fmt: string
+  ref_prof_enemy_resolved: string
+  ref_prof_enemy_go: string
   ref_rw_hub_title: string
   ref_rw_ready_now: string
   ref_rw_claim: string
