@@ -194,11 +194,12 @@
   font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted);
 }
 
-/* ── İş seçimi ── */
-.ref-career-page .ref-career-job-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--r-sp-2); }
+/* ── İş seçimi: karşılaştırılabilir kompakt satırlar ── */
+.ref-career-page .ref-cj-jobs { display: flex; flex-direction: column; gap: var(--r-sp-2); }
+.ref-career-page .ref-cj-pick-title { margin: var(--r-sp-3) 0 var(--r-sp-2); }
 .ref-career-page .ref-career-job-card {
-  display: flex; flex-direction: column; align-items: stretch; gap: var(--r-sp-2);
-  min-width: 0; width: 100%; padding: var(--r-sp-3);
+  display: flex; flex-direction: row; align-items: center; gap: var(--r-sp-3);
+  min-width: 0; width: 100%; min-height: 64px; padding: var(--r-sp-2) var(--r-sp-3);
   background: var(--r-surface);
   border: 1px solid var(--r-border);
   border-radius: var(--r-md);
@@ -209,46 +210,43 @@
 .ref-career-page .ref-career-job-card:active:not(:disabled) { filter: var(--r-pressed); transform: translateY(1px); opacity: 1; }
 .ref-career-page .ref-career-job-card:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-career-page .ref-career-job-card:disabled { cursor: not-allowed; }
-.ref-career-page .ref-career-job-card.is-active {
-  border: 2px solid var(--r-accent); background: var(--r-accent-lt); cursor: default;
-}
+.ref-career-page .ref-career-job-card.is-active { border: 2px solid var(--r-accent); background: var(--r-accent-lt); cursor: default; }
+.ref-career-page .ref-career-job-card.is-rec { border: 2px solid var(--r-gold-brd); background: var(--r-gold-lt); }
 .ref-career-page .ref-career-job-card.is-locked { background: var(--r-card); box-shadow: none; }
 .ref-career-page .ref-career-job-card.is-locked .ref-career-job-card__ico { opacity: var(--r-disabled-opacity); }
-.ref-career-page .ref-career-job-card__top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--r-sp-2); align-items: center; }
-.ref-career-page .ref-career-job-card__ico { font-size: var(--r-fs-2xl); grid-row: span 2; }
+.ref-career-page .ref-career-job-card__ico { flex-shrink: 0; font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-career-page .ref-career-job-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ref-career-page .ref-career-job-card__name { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); overflow-wrap: anywhere; line-height: 1.2; }
-.ref-career-page .ref-career-job-card.is-locked .ref-career-job-card__status { color: var(--r-danger); }
-.ref-career-page .ref-career-job-card__status {
-  font-size: var(--r-fs-xs); font-weight: 800; overflow-wrap: anywhere;
-  text-transform: uppercase; letter-spacing: var(--r-ls-label); color: var(--r-muted);
+.ref-career-page .ref-cj-rec {
+  display: inline-block; margin-left: var(--r-sp-1); padding: 0 var(--r-sp-2);
+  border-radius: var(--r-pill); background: var(--r-gold-dk); color: var(--r-on-dark);
+  font-size: var(--r-fs-xs); font-style: normal; font-weight: 800; vertical-align: middle;
 }
-.ref-career-page .ref-career-job-card.is-active .ref-career-job-card__status { color: var(--r-teal-dk); }
-.ref-career-page .ref-career-job-card__desc { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.3; overflow-wrap: anywhere; }
 .ref-career-page .ref-career-job-card__path {
   display: inline-flex; align-items: center; width: fit-content; max-width: 100%;
-  padding: 2px var(--r-sp-2); border-radius: var(--r-pill);
+  padding: 0 var(--r-sp-2); border-radius: var(--r-pill);
   background: var(--r-accent-lt); border: 1px solid var(--r-success-brd);
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-teal-dk); overflow-wrap: anywhere;
 }
 .ref-career-page .ref-career-job-card__facts {
-  display: flex; flex-wrap: wrap; gap: var(--r-sp-1) var(--r-sp-2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--r-sp-2);
   font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-teal-dk);
 }
-.ref-career-page .ref-career-job-card__facts span:last-child { color: var(--r-text2); }
-.ref-career-page .ref-career-job-card__req { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); overflow-wrap: anywhere; }
+.ref-career-page .ref-career-job-card__facts > span:nth-child(2) { color: var(--r-text2); }
 .ref-career-page .ref-career-job-card__missing {
   display: flex; flex-direction: column; gap: 2px;
   padding: var(--r-sp-1) var(--r-sp-2);
   background: var(--r-danger-bg); border: 1px solid var(--r-danger-brd); border-radius: var(--r-sm);
-  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text); overflow-wrap: anywhere;
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text); overflow-wrap: anywhere;
 }
 .ref-career-page .ref-career-job-card__button {
-  display: flex; align-items: center; justify-content: center;
-  min-height: 40px; margin-top: auto; padding: var(--r-sp-2);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  min-width: 64px; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-3);
   border-radius: var(--r-md);
   background: var(--r-text); color: var(--r-on-dark);
   font-size: var(--r-fs-sm); font-weight: 800; text-align: center;
 }
+.ref-career-page .ref-career-job-card.is-rec .ref-career-job-card__button { background: var(--r-accent); }
 .ref-career-page .ref-career-job-card.is-active .ref-career-job-card__button { background: var(--r-accent); }
 .ref-career-page .ref-career-job-card.is-locked .ref-career-job-card__button { background: var(--r-border); color: var(--r-text2); }
 
@@ -452,3 +450,116 @@
 .ref-career-page .ref-routine-grid,
 .ref-career-page .ref-wellbeing-list,
 .ref-career-page .ref-career-pips { margin-left: var(--r-page-x); margin-right: var(--r-page-x); }
+
+
+/* ═══ Çalışan görünümü: özet · stres · günlük aksiyonlar ═══ */
+.ref-career-page .ref-cj-flash {
+  margin-bottom: var(--r-sp-2); padding: var(--r-sp-2) var(--r-sp-3);
+  background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-md);
+  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text); line-height: 1.35;
+  animation: ref-cj-pop 360ms var(--r-ease);
+}
+.ref-career-page .ref-cj-sum {
+  padding: var(--r-sp-2) var(--r-sp-3);
+  background: var(--r-blue-bg); border: 1px solid var(--r-blue-brd); border-radius: var(--r-md);
+}
+.ref-career-page .ref-cj-sum__row { display: flex; align-items: center; gap: var(--r-sp-2); margin-bottom: var(--r-sp-1); }
+.ref-career-page .ref-cj-sum__name { flex: 1; min-width: 0; font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); overflow-wrap: anywhere; line-height: 1.2; }
+.ref-career-page .ref-cj-sum__lvl {
+  flex-shrink: 0; padding: 0 var(--r-sp-2); border-radius: var(--r-pill);
+  background: var(--r-blue); color: var(--r-on-dark); font-size: var(--r-fs-xs); font-weight: 800;
+}
+.ref-career-page .ref-cj-sum__wage { flex-shrink: 0; font-size: var(--r-fs-md); font-weight: 800; color: var(--r-teal-dk); white-space: nowrap; }
+.ref-career-page .ref-cj-sum__xp {
+  display: flex; justify-content: space-between; gap: var(--r-sp-2); margin-top: var(--r-sp-1);
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2);
+}
+.ref-career-page .ref-cj-sum__xp span:last-child { text-align: right; }
+
+.ref-career-page .ref-cj-stress {
+  margin-top: var(--r-sp-2); padding: var(--r-sp-2) var(--r-sp-3);
+  background: var(--r-surface); border: 1px solid var(--r-border-lt); border-radius: var(--r-md);
+}
+.ref-career-page .ref-cj-stress.is-warn { background: var(--r-danger-bg); border-color: var(--r-danger-brd); }
+.ref-career-page .ref-cj-stress__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--r-sp-2); margin-bottom: var(--r-sp-1); font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2); }
+.ref-career-page .ref-cj-stress__lbl { color: var(--r-text); font-weight: 800; }
+.ref-career-page .ref-cj-stress__pen { text-align: right; }
+
+.ref-career-page .ref-cj-daily { margin-top: var(--r-sp-3); }
+.ref-career-page .ref-cj-daily__head { display: flex; align-items: center; gap: var(--r-sp-2); margin-bottom: var(--r-sp-1); }
+.ref-career-page .ref-cj-daily__title { flex: 1; min-width: 0; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text); }
+.ref-career-page .ref-cj-daily__title b { color: var(--r-teal-dk); }
+.ref-career-page .ref-cj-chip {
+  flex-shrink: 0; padding: 0 var(--r-sp-2); border-radius: var(--r-pill);
+  background: var(--r-surface); border: 1px solid var(--r-border); font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-text2); white-space: nowrap;
+}
+.ref-career-page .ref-cj-chip.is-ok { background: var(--r-success-bg); border-color: var(--r-success-brd); color: var(--r-teal-dk); }
+.ref-career-page .ref-cj-timer { flex-shrink: 0; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ref-career-page .ref-career-action-btn { min-height: 56px; padding: var(--r-sp-2) var(--r-sp-3); }
+.ref-career-page .ref-career-action-btn__ico { width: 36px; height: 36px; }
+.ref-career-page .ref-career-action-btn.just-done { animation: ref-cj-pop 480ms var(--r-ease); opacity: 1; background: var(--r-success-bg); border-color: var(--r-success-brd); }
+.ref-career-page .ref-career-action-btn.used .ref-career-action-btn__done { color: var(--r-teal-dk); }
+.ref-career-page .ref-cj-warn { color: var(--r-danger); font-weight: 800; white-space: nowrap; }
+
+.ref-career-page .ref-cj-doall {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 100%; min-height: 56px; margin-top: var(--r-sp-2); padding: var(--r-sp-2) var(--r-sp-3);
+  background: var(--r-accent); color: var(--r-on-dark);
+  border: none; border-radius: var(--r-md); box-shadow: var(--r-elev-1);
+  font-family: inherit; text-align: center; cursor: pointer;
+  transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease);
+}
+.ref-career-page .ref-cj-doall:active { filter: var(--r-pressed); transform: translateY(1px); }
+.ref-career-page .ref-cj-doall:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-career-page .ref-cj-doall__main { font-size: var(--r-fs-md); font-weight: 800; }
+.ref-career-page .ref-cj-doall__sub { font-size: var(--r-fs-xs); font-weight: 700; }
+.ref-career-page .ref-cj-doall__sub.is-warn { padding: 0 var(--r-sp-2); border-radius: var(--r-pill); background: var(--r-danger-bg); color: var(--r-text); }
+
+.ref-career-page .ref-cj-alldone {
+  margin-top: var(--r-sp-2); padding: var(--r-sp-3);
+  background: var(--r-success-bg); border: 1px solid var(--r-success-brd); border-radius: var(--r-md); text-align: center;
+}
+.ref-career-page .ref-cj-alldone__title { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); }
+.ref-career-page .ref-cj-alldone__hint { margin-top: var(--r-sp-1); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); font-variant-numeric: tabular-nums; }
+
+.ref-career-page .ref-cj-goal {
+  margin-top: var(--r-sp-3); padding: var(--r-sp-3);
+  background: var(--r-surface); border: 1px solid var(--r-border-lt); border-radius: var(--r-md); box-shadow: var(--r-card-inset);
+}
+.ref-career-page .ref-cj-goal.is-open { background: var(--r-success-bg); border-color: var(--r-success-brd); }
+.ref-career-page .ref-cj-goal__title { margin-top: 0; }
+.ref-career-page .ref-cj-goal .ref-perf-track { margin: var(--r-sp-1) 0 var(--r-sp-2); }
+.ref-career-page .ref-cj-goal__rank { margin-top: var(--r-sp-2); font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2); }
+.ref-career-page .ref-cj-cta2 { background: var(--r-text); }
+
+.ref-career-page .ref-cj-change { margin-top: var(--r-sp-3); }
+.ref-career-page .ref-cj-change > summary {
+  display: flex; align-items: center; min-height: 44px; padding: 0 var(--r-sp-3);
+  background: var(--r-surface); border: 1px solid var(--r-border); border-radius: var(--r-md);
+  font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text); cursor: pointer; list-style: none;
+}
+.ref-career-page .ref-cj-change > summary::-webkit-details-marker { display: none; }
+.ref-career-page .ref-cj-change > summary::after { content: '▾'; margin-left: auto; color: var(--r-muted); }
+.ref-career-page .ref-cj-change[open] > summary::after { content: '▴'; }
+.ref-career-page .ref-cj-change > summary:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-career-page .ref-cj-change .ref-cj-jobs { margin-top: var(--r-sp-2); }
+
+/* Sağlık: ceza satırı, ücretsiz rozet, ipucu */
+.ref-career-page .ref-health-penalty { margin-top: calc(-1 * var(--r-sp-2)); font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2); line-height: 1.3; }
+.ref-career-page .ref-career-routines-hint { margin: 0 var(--r-page-x) var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-on-sky); }
+.ref-career-page .ref-routine-btn { position: relative; }
+.ref-career-page .ref-routine-btn__free {
+  position: absolute; top: var(--r-sp-1); right: var(--r-sp-1); padding: 0 var(--r-sp-2); border-radius: var(--r-pill);
+  background: var(--r-accent); color: var(--r-on-dark); font-size: var(--r-fs-xs); font-weight: 800;
+}
+.ref-career-page .ref-routine-btn[disabled] .ref-routine-btn__free { background: var(--r-muted); }
+
+@keyframes ref-cj-pop { from { transform: scale(0.97); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ref-career-page .ref-cj-flash,
+  .ref-career-page .ref-career-action-btn.just-done { animation: none; }
+}
+
+.ref-career-page .ref-health-card--disease { margin-top: var(--r-sp-4); }
+.ref-career-page .ref-career-action-btn.used,
+.ref-career-page .ref-career-action-btn.used[disabled] { opacity: 0.8; }
