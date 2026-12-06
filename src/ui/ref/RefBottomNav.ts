@@ -126,9 +126,12 @@ export class RefBottomNav {
     }
   }
 
-  setActive(tab: RefNavTab): void {
+  /** `null` → hiçbir sekme seçili değil (Profil/Başarımlar/Bildirimler/Ayarlar açıkken Ana Sayfa yanlışlıkla seçili görünmesin). */
+  setActive(tab: RefNavTab | null): void {
     this.btns.forEach((btn, id) => {
       btn.classList.toggle('active', id === tab)
+      if (id === tab) btn.setAttribute('aria-current', 'page')
+      else btn.removeAttribute('aria-current')
     })
   }
 

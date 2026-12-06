@@ -105,6 +105,9 @@
 }
 .ref-hdr-close:active { background: color-mix(in srgb, var(--r-on-dark) 40%, transparent); filter: var(--r-pressed); transform: none; }
 
+/* Geri düğmesi (Profil/Başarım/Bildirim/Ayarlar): dokunma alanı ≥ 44px */
+.ref-back-btn { min-height: 44px; min-width: 64px; }
+
 /* ───────── Sayfa başlığı: yalnız yardımcı ekranlarda (Profil/Başarım/Bildirim/Ayar) ───────── */
 .ref-page-title { display: none; }
 .ref-shell--utility .ref-page-title {
@@ -145,14 +148,14 @@
 .ref-timebar__status {
   gap: var(--r-sp-1); padding: 1px var(--r-sp-2); min-width: 0;
   font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
-  color: var(--r-success);
+  color: var(--r-success-text);
   background: var(--r-success-bg); border: 1px solid var(--r-success-brd);
   border-radius: var(--r-pill);
 }
 .ref-timebar__status-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ref-timebar__status.paused,
 .ref-timebar--stopped .ref-timebar__status {
-  color: var(--r-danger); background: var(--r-danger-bg); border-color: var(--r-danger-brd);
+  color: var(--r-danger-text); background: var(--r-danger-bg); border-color: var(--r-danger-brd);
 }
 .ref-timebar__dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--r-success); animation: refPulse 1.6s ease-out infinite; }
 .ref-timebar__status.paused .ref-timebar__dot,
@@ -177,12 +180,12 @@
 .ref-timebar__btn {
   width: 44px; height: 44px; font-size: var(--r-fs-lg);
   color: var(--r-on-dark);
-  background: var(--r-danger);
+  background: var(--r-fill-danger);
   border: 1px solid var(--r-danger-brd);
   box-shadow: var(--r-elev-2), var(--r-card-inset);
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
 }
-.ref-timebar__btn.resume { background: var(--r-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
+.ref-timebar__btn.resume { background: var(--r-fill-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
 .ref-timebar__btn:active { filter: var(--r-pressed); transform: none; }
 .ref-timebar__btn:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-timebar__btn:disabled {
@@ -220,8 +223,8 @@
   grid-column: 1 / -1;
   font-size: var(--r-fs-sm); font-weight: 700; margin-top: 0;
 }
-.ref-kpi-sub.up    { color: var(--r-success); }
-.ref-kpi-sub.down  { color: var(--r-danger); }
+.ref-kpi-sub.up    { color: var(--r-success-text); }
+.ref-kpi-sub.down  { color: var(--r-danger-text); }
 .ref-kpi-sub.muted { color: var(--r-muted); }
 
 /* Kompakt tek satır: Firmalar / Piyasa / İmparatorluk / Aile (dashboard + profil hariç).
@@ -271,7 +274,7 @@
 .ref-nav-btn:active { background: var(--r-accent-lt); filter: var(--r-pressed); }
 .ref-nav-btn:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-nav-btn.active {
-  background: var(--r-accent);
+  background: var(--r-fill);
   box-shadow: var(--r-elev-2), var(--r-card-inset);
 }
 .ref-nav-btn__ico { position: relative; font-size: var(--r-fs-xl); line-height: 1.1; filter: none; opacity: 0.85; }
@@ -282,7 +285,7 @@
   background: var(--r-danger); border: 2px solid var(--r-surface);
   box-shadow: var(--r-elev-1);
 }
-.ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-accent); }
+.ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-fill); }
 .ref-nav-btn__lbl {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2);
   max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; line-height: 1.2;
@@ -317,7 +320,7 @@
 .ref-main-tab:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-main-tab span:first-child { font-size: var(--r-fs-lg); }
 .ref-main-tab.active {
-  background: var(--r-accent); color: var(--r-on-dark); font-weight: 800;
+  background: var(--r-fill); color: var(--r-on-dark); font-weight: 800;
   box-shadow: var(--r-elev-1), var(--r-card-inset);
 }
 
@@ -339,8 +342,9 @@
 .ref-toast.err { background: var(--r-fill-danger, var(--r-danger)); }
 /* Nav'ın gizlendiği yardımcı ekranlarda (Profil/Ayarlar/…) bant nav yüksekliğini boşa harcamaz. */
 body:has(.ref-shell--utility) .ref-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
-/* Eski dock kaldırma kuralı (opportunities.css / extras) gereksiz: toast artık dock'un üstünde. */
-.ref-opps .ref-opps__stack.ref-opps__stack--lift { transform: none; }
+/* Üst bant: alt bant bir katmanın/sheet'in/dock'un düğmesini örteceğinde refShared.placeToast bunu açar (--toast-top ölçülür). */
+.ref-toast.is-top, body:has(.ref-shell--utility) .ref-toast.is-top { top: var(--toast-top, 8px); bottom: auto; transform: translate(-50%, -14px); }
+.ref-toast.is-top.show { transform: translate(-50%, 0); }
 html.reduced-motion .ref-toast { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ref-toast { transition: none; } }
 
@@ -371,5 +375,5 @@ html.reduced-motion .ref-timebar__progress-fill { transition: none; }
   min-height: 48px; padding: var(--r-sp-2) var(--r-sp-4); border-radius: var(--r-md);
   font: inherit; font-size: var(--r-fs-md); font-weight: 800; cursor: pointer;
 }
-.ref-tabconflict__primary { background: var(--r-fill-accent, var(--r-accent)); color: var(--r-on-dark); border: none; }
+.ref-tabconflict__primary { background: var(--r-fill); color: var(--r-on-dark); border: none; }
 .ref-tabconflict__secondary { background: transparent; color: var(--r-text); border: 1px solid var(--r-border); }

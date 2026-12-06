@@ -1,5 +1,7 @@
 import { assetUrl } from '../../utils/assetUrl'
 import { i18n } from '../../i18n'
+import type { GameState } from '../../game/GameState'
+import { PRODUCERS } from '../../game/Economy'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
 export function ua(p: string): string {
@@ -52,6 +54,27 @@ export function fmtMoneyTrim(n: number): string {
   return fmtMoney(n).replace(/\.0(?=(?:[KMBT]|Qa|Qi|Sx|Sp|Oc|No|Dc)?$)/, '')
 }
 
+/**
+ * "Net servet" — oyun genelinde TEK tanım: nakit + yatırımlar (hisse/banka) + firmaların alış bedeli − borç.
+ * Motor tek fonksiyon sunarsa (`empireNetWorth`) o kullanılır; yoksa ana sayfa kahramanıyla AYNI hesap
+ * (financeNetWorth + sahip olunan firmaların alış bedeli). Başlık unvanı, profil girişi ve ana sayfa bunu okur.
+ */
+export function netWorthOf(state: GameState): number {
+  const eng = (state as unknown as { empireNetWorth?: () => number }).empireNetWorth
+  if (typeof eng === 'function') return Math.round(eng.call(state))
+  let firms = 0
+  for (const p of PRODUCERS) {
+    const owned = state.producers[p.id] ?? 0
+    if (owned > 0) firms += state.producerCostFor(p, 0, owned)
+  }
+  return Math.round(state.financeNetWorth() + firms)
+}
+
+/** "Günlük net gelir" — motorun her gün hesaba GERÇEKTEN yatırdığı toplam (işletmeler + maaş − yönetici maaşları). */
+export function dailyNetIncomeOf(state: GameState): number {
+  try { return state.dailySettlementBreakdown().total } catch { return state.incomePerDay() }
+}
+
 /** Oyuncu/dış kaynaklı metni innerHTML'e güvenle gömmek için kaçış (SHELL-16). */
 export function escapeHtml(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -83,6 +106,7 @@ export function starsHtml(count: number, max = 5): string {
 let refToastEl: HTMLElement | null = null
 let refToastTimer: number | null = null
 let refToastGapTimer: number | null = null
+let refToastPlaceTimer: number | null = null
 interface QueuedToast { message: string; kind: 'ok' | 'err' }
 const refToastQueue: QueuedToast[] = []
 let refToastCurrent: QueuedToast | null = null
@@ -106,6 +130,55 @@ function toastEl(): HTMLElement {
   return refToastEl
 }
 
+/** Dokunulabilir öğe seçicisi: toast bandı bunların üzerine oturmaz. */
+const TOAST_INTERACTIVE = 'button, a[href], input, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])'
+
+/**
+ * Bu nokta dokunulursa BİRİNCİL bir kontrole mi gider ve o kontrol sayfa akışının dışında mı?
+ * Sayfa gövdesindeki (kayan) kontroller toast altında kalabilir; ama dock, alt çubuk, açık bir katmanın / sheet'in
+ * (position: fixed) düğmeleri asla örtülmez. Üstteki en üst öğe bakılır (scrim dokunmayı yutar → altındaki sayılmaz).
+ */
+function coversProtectedControl(x: number, y: number): boolean {
+  const top = document.elementsFromPoint(x, y).find((el) => !(el as HTMLElement).classList?.contains('ref-toast'))
+  const ctl = top?.closest(TOAST_INTERACTIVE) as HTMLElement | null
+  if (!ctl) return false
+  const body = ctl.closest('.ref-body')
+  if (!body) return true // dock / alt çubuk / karar-ödül katmanı / header düğmeleri
+  // Gövde içinde: yalnız position: fixed bir sheet/scrim içindeyse korunur.
+  for (let el: HTMLElement | null = ctl; el && el !== body; el = el.parentElement) {
+    if (getComputedStyle(el).position === 'fixed') return true
+  }
+  return false
+}
+
+function bandIsFree(rect: DOMRect): boolean {
+  if (rect.width <= 0) return true
+  const xs: number[] = []
+  for (let x = rect.left + 6; x < rect.right - 4; x += 26) xs.push(x)
+  xs.push(rect.right - 6)
+  const ys = [rect.top + 3, rect.top + rect.height / 2, rect.bottom - 3]
+  return !xs.some((x) => ys.some((y) => coversProtectedControl(x, y)))
+}
+
+/**
+ * TEK toast bandı. Varsayılan: dock'un hemen üstü. O bant bir katmanın/sheet'in/dock'un düğmesini örtecekse
+ * (sandık açılış sheet'i, alt sheet'ler, haber kartı, açık fırsat kartı…) aynı mesaj üst banda (zaman çubuğunun altı)
+ * taşınır; orada da korunan bir kontrol varsa en üste (güvenli alan) çıkar. Ölçüm mesaj yerleştirildikten SONRA yapılır.
+ */
+function placeToast(el: HTMLElement): void {
+  el.classList.remove('is-top')
+  el.style.removeProperty('--toast-top')
+  if (bandIsFree(el.getBoundingClientRect())) return
+  const chrome = document.querySelector('.ref-timebar, .ref-header')
+  const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : 0
+  const candidates = [Math.max(chromeBottom + 8, 8), 8]
+  for (const top of candidates) {
+    el.classList.add('is-top')
+    el.style.setProperty('--toast-top', `${Math.round(top)}px`)
+    if (bandIsFree(el.getBoundingClientRect())) return
+  }
+}
+
 function showToastNow(t: QueuedToast): void {
   const el = toastEl()
   refToastCurrent = t
@@ -113,13 +186,19 @@ function showToastNow(t: QueuedToast): void {
   el.setAttribute('role', t.kind === 'err' ? 'alert' : 'status')
   el.classList.remove('ok', 'err', 'show')
   void el.offsetWidth   // reflow → geçiş yeniden tetiklensin
-  el.classList.add(t.kind, 'show')
+  el.classList.add(t.kind)
+  placeToast(el)
+  el.classList.add('show')
+  // Toast ekrandayken yeni bir kart/sheet açılırsa (yarış) bant yeniden ölçülür.
+  if (refToastPlaceTimer !== null) window.clearInterval(refToastPlaceTimer)
+  refToastPlaceTimer = window.setInterval(() => placeToast(el), 250)
   if (refToastTimer !== null) window.clearTimeout(refToastTimer)
   refToastTimer = window.setTimeout(hideToast, toastDuration(t))
 }
 
 function hideToast(): void {
   refToastTimer = null
+  if (refToastPlaceTimer !== null) { window.clearInterval(refToastPlaceTimer); refToastPlaceTimer = null }
   refToastEl?.classList.remove('show')
   refToastCurrent = null
   if (refToastGapTimer !== null) window.clearTimeout(refToastGapTimer)

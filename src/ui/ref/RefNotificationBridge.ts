@@ -2,7 +2,7 @@ import type { GameState, GameEvent } from '../../game/GameState'
 import { crisisDef, crisisTitle, crisisDesc, crisisChoiceLabel, crisisChoiceDesc } from '../../game/CrisisEvents'
 import { LIFE_EVENTS, lifeEventTitle, lifeEventDesc, lifeChoiceLabel } from '../../game/LifeEvents'
 import type { LifeEventChoice } from '../../game/LifeEvents'
-import { gameDay } from '../../game/GameClock'
+import { gameDay, MS_PER_GAME_DAY } from '../../game/GameClock'
 import {
   canConsumePacedEvent,
   consumePacedEvent,
@@ -10,7 +10,6 @@ import {
   EVENT_TOAST_DEDUPE_MS,
   EVENT_TOAST_MIN_INTERVAL_MS,
   getEventPacingMeta,
-  isCriticalInputRequiredEvent,
   isNormalSeriousDecision,
   type EventPacingMeta,
 } from '../../game/EventPacing'
@@ -19,8 +18,6 @@ import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
 import { achievementName } from '../../game/Achievements'
 import { diseaseDef, diseaseName } from '../../game/Diseases'
-import { guvenlikRivalReduction } from '../../game/EmpireDepartments'
-import { RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION } from '../../game/Rivals'
 import { SUCCESSION_START_AGE } from '../../game/Dynasty'
 import type { Translations } from '../../i18n/keys'
 import { showNotice } from './extras/lifecycle'
@@ -59,6 +56,10 @@ interface DecisionSpec {
   options: DecisionOption[]
   /** X ile kapatılabilir mi? false → kullanıcı seçim yapmadan kapatamaz. */
   dismissable: boolean
+  /** Seçenek KÜMESİNİN kimliği: açıkken değişirse (ör. varis listesi) kart yeni seçeneklerle yeniden kurulur. */
+  sig?: string
+  /** Kart açıkken canlı güncellenen düz metin (ör. mirassız devir bedeli nakitle değişir). */
+  liveText?: { sel: string; text: string }
 }
 
 interface QueuedDecision {
@@ -70,6 +71,8 @@ interface QueuedDecision {
   bypass?: boolean
   /** Yükleme sonrası geri gelen, motorda hâlâ yaşayan karar: oyuncuya zaten bildirilmişti, pacing'e takılmaz. */
   restored?: boolean
+  /** Sıraya girdiği an (ms): tempo kapıları en çok DECISION_MAX_WAIT_MS bekletir. */
+  queuedAt: number
 }
 
 const T = (key: string): string => i18n.t(key as keyof Translations)
@@ -101,10 +104,15 @@ type FocusDecisionIdentity =
   | { type: 'age_milestone'; age: number }
 
 const MAX_TOAST_QUEUE = 8
-const MAX_DECISION_QUEUE = 1
-const MAX_SERIOUS_DECISIONS_PER_SESSION = 2
 const SESSION_START_DECISION_SUPPRESS_MS = 90_000
 const DECISION_CLOSE_GAP_MS = 15_000
+/**
+ * ENG-09: hiçbir karar oyuncu görmeden sonuçlanmaz. Tempo kuralları (oturum başı bekleme, modal arası boşluk,
+ * günlük pacing) kararı GECİKTİRİR, asla düşürmez; bir karar bu süreden uzun beklediyse ya da süresi dolmak
+ * üzereyse kapılar atlanır ve gösterilir.
+ */
+const DECISION_MAX_WAIT_MS = 30_000
+const DECISION_URGENT_MS = 40_000
 const DECISION_INPUT_LOCK_MS = 700
 const DECISION_WATCHDOG_MS = 700
 
@@ -136,7 +144,8 @@ export class RefNotificationBridge {
   private lastSeenGameDay = -1
   private lastDecisionClosedAtMs = 0
   private lastExternalModalClosedAtMs = 0
-  private seriousDecisionsShownThisSession = 0
+  /** Süresi dolabilen rakip saldırısının "yanıtsız bırakılırsa" sonucu (olay motordan silinince oyuncuya anlatılır). */
+  private rivalIgnoreSnapshot = new Map<string, { rep: number; money: number; name: string }>()
   private decisionUnlockTimer: ReturnType<typeof setTimeout> | null = null
   private decisionInputLockedUntilMs = 0
   private decisionBusy = false
@@ -206,7 +215,7 @@ export class RefNotificationBridge {
     const key = DEATH_META.dedupeKey
     if (this.currentDecisionKey === key || this.queuedDecisionKeys.has(key)) return
     const ev = { type: 'baron_eulogy' } as unknown as GameEvent
-    this.queue.push({ ev, key, meta: DEATH_META, sequence: -1, bypass: true })
+    this.queue.push({ ev, key, meta: DEATH_META, sequence: -1, bypass: true, queuedAt: this.now() })
     this.queuedDecisionKeys.add(key)
     this.queue.sort((a, b) => a.meta.priority - b.meta.priority || a.sequence - b.sequence)
     this.pump()
@@ -291,55 +300,86 @@ export class RefNotificationBridge {
       if (this.restoring) for (const q of this.queue) if (q.key === key) q.restored = true
       return
     }
-    if (isNormalSeriousDecision(meta) && this.queue.filter(item => isNormalSeriousDecision(item.meta)).length >= MAX_DECISION_QUEUE) return
-    this.queue.push({ ev, key, meta, sequence: this.nextDecisionSequence++, restored: this.restoring })
+    // ENG-09: sıra sınırı YOK — gecikir ama düşmez (aynı anahtar zaten tek kez girer).
+    this.queue.push({ ev, key, meta, sequence: this.nextDecisionSequence++, restored: this.restoring, queuedAt: this.now() })
     this.queuedDecisionKeys.add(key)
     this.queue.sort((a, b) => a.meta.priority - b.meta.priority || a.sequence - b.sequence)
     this.pump()
   }
 
+  /** Kararın motordaki son kullanma anına kalan süre (ms); süresiz kararlarda Infinity. */
+  private remainingMs(ev: GameEvent): number {
+    const s = this.state
+    if (ev.type === 'crisis_started') {
+      const c = s.activeCrisis
+      return c && !c.resolved ? Math.max(0, c.expiresAt - Date.now()) : 0
+    }
+    if (ev.type === 'rival_event') {
+      const e = s.activeRivalEvents.find((x) => x.id === ev.event.id)
+      return e ? Math.max(0, (e.expiresAtDay - this.currentGameDay()) * MS_PER_GAME_DAY) : 0
+    }
+    return Infinity
+  }
+
   private pump(): void {
-    if (this.destroyed || this.overlay) return
-    while (this.queue.length > 0) {
-      const item = this.queue.shift()!
-      this.queuedDecisionKeys.delete(item.key)
+    if (this.destroyed || this.overlay || this.pumping) return
+    this.pumping = true
+    try { this.pumpInner() } finally { this.pumping = false }
+  }
+
+  private pumpInner(): void {
+    if (this.queue.length === 0) return
+    const day = this.currentGameDay()
+    const now = this.now()
+    // Sıra öncelik sırasındadır; ilk gösterilebilir karar açılır, bekleyenler kuyrukta KALIR (düşmez).
+    for (const item of [...this.queue]) {
       const spec = item.bypass ? this.deathSpec() : this.specFor(item.ev)
-      if (!spec) continue
-      const day = this.currentGameDay()
-      if (!this.canShowDecision()) {
-        this.requeueDecisionFront(item)
-        return
-      }
-      if (item.bypass || item.restored) {
-        this.render(spec, item.key, item)
-        return
-      }
-      if (isNormalSeriousDecision(item.meta)) {
-        if (this.seriousDecisionsShownThisSession >= MAX_SERIOUS_DECISIONS_PER_SESSION) continue
-        if (!this.canOpenNormalDecisionNow()) {
-          this.requeueDecisionFront(item)
-          return
-        }
-      }
-      const pacingOpts = this.decisionPacingOptions(item)
-      if (!canConsumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)) {
-        if (isCriticalInputRequiredEvent(item.meta)) {
-          this.requeueDecisionFront(item)
-          return
-        }
+      if (!spec) {
+        this.removeQueued(item)
+        this.announceExpired(item)
         continue
       }
-      consumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
-      if (isNormalSeriousDecision(item.meta)) this.seriousDecisionsShownThisSession++
+      if (!this.canShowDecision()) return
+      if (item.bypass || item.restored) { this.removeQueued(item); this.render(spec, item.key, item); return }
+      const forced = now - item.queuedAt >= DECISION_MAX_WAIT_MS || this.remainingMs(item.ev) <= DECISION_URGENT_MS
+      if (isNormalSeriousDecision(item.meta) && !forced && !this.canOpenNormalDecisionNow()) continue
+      const pacingOpts = this.decisionPacingOptions(item)
+      const paced = canConsumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
+      if (!paced && !forced) continue
+      if (paced) consumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
+      this.removeQueued(item)
       this.render(spec, item.key, item)
       return
     }
   }
 
-  private requeueDecisionFront(item: QueuedDecision): void {
-    if (this.currentDecisionKey === item.key || this.queuedDecisionKeys.has(item.key)) return
-    this.queue.unshift(item)
-    this.queuedDecisionKeys.add(item.key)
+  private pumping = false
+
+  private removeQueued(item: QueuedDecision): void {
+    const i = this.queue.indexOf(item)
+    if (i >= 0) this.queue.splice(i, 1)
+    this.queuedDecisionKeys.delete(item.key)
+  }
+
+  /** Süre dolduğu için artık yaşamayan karar: sonucu oyuncuya söylenmeden kaybolmaz. */
+  private announceExpired(item: QueuedDecision): void {
+    const ev = item.ev
+    if (ev.type === 'crisis_started') {
+      const live = this.state.activeCrisis
+      if (live && !live.resolved) return
+      const def = crisisDef(ev.crisisId)
+      showNotice({ key: `stale:${item.key}`, emoji: '⌛', title: crisisTitle(def), body: T('ref_dec_expired_crisis'), tone: 'warn' })
+    } else if (ev.type === 'rival_event') {
+      if (this.currentGameDay() < ev.event.expiresAtDay) return // süre dolmadan başka yoldan çözüldü
+      const snap = this.rivalIgnoreSnapshot.get(ev.event.id)
+      this.rivalIgnoreSnapshot.delete(ev.event.id)
+      const name = snap?.name ?? ev.event.rivalName
+      showNotice({
+        key: `stale:${item.key}`, emoji: '⌛', title: name,
+        body: F('ref_dec_expired_rival', { rival: name, rep: Math.round(snap?.rep ?? ev.event.reputationDamage), money: fmtMoney(snap?.money ?? 0) }),
+        tone: 'warn',
+      })
+    }
   }
 
   private canOpenNormalDecisionNow(): boolean {
@@ -480,49 +520,53 @@ export class RefNotificationBridge {
 
   /** Motor kriz seçenek bedelini açığa çıkarıyorsa (özellik kontrolü) bedel olarak göster. */
   private crisisCost(crisisId: string, choiceId: string): Pick<DecisionOption, 'price' | 'blocked'> {
-    const fn = (this.state as unknown as { crisisChoiceCost?: (c: string, ch: string) => number }).crisisChoiceCost
+    // Motorun bu hafta eklediği yardımcı: imza (crisisId, choiceId) ya da yalnız (choiceId) olabilir → özellik + imza kontrolü.
+    const fn = (this.state as unknown as { crisisChoiceCost?: (...a: string[]) => number }).crisisChoiceCost
     if (typeof fn !== 'function') return {}
-    const cost = fn.call(this.state, crisisId, choiceId)
+    const cost = fn.length <= 1 ? fn.call(this.state, choiceId) : fn.call(this.state, crisisId, choiceId)
     return Number.isFinite(cost) && cost > 0 ? this.priced(cost) : {}
   }
 
-  /** Rakip yanıtının GERÇEK toplamı: motor sunuyorsa onu, yoksa bugünkü kurala göre hesapla. */
-  private rivalTotal(e: { id: string; moneyDamage: number }, r: { id: string; cost: number }): { total: number; damage: number } {
-    const s = this.state as unknown as Record<string, unknown>
-    for (const name of ['rivalResponseTotal', 'rivalResponseTotalCost']) {
-      const fn = s[name]
-      if (typeof fn === 'function') {
-        const v = (fn as (a: string, b: string) => unknown).call(this.state, e.id, r.id)
-        if (typeof v === 'number' && Number.isFinite(v)) return { total: v, damage: Math.max(0, v - r.cost) }
-      }
-    }
-    const red = guvenlikRivalReduction(this.state.departments['guvenlik'] ?? 0)
-    const damage = Math.min(Math.floor(e.moneyDamage * (1 - red)), Math.floor(this.state.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION))
-    return { total: r.cost + Math.max(0, damage), damage: Math.max(0, damage) }
-  }
-
-  private rivalSub(e: { id: string; moneyDamage: number }, r: { id: string; cost: number; reputationDelta: number }): string {
-    const { total, damage } = this.rivalTotal(e, r)
+  /**
+   * Rakip yanıtının sonucu motordan okunur (`rivalEventOutcome`): ücretli yanıt saldırı zararını ÜSTLENİR
+   * (yalnız yanıt bedeli ödenir), ücretsiz yanıt ("yok say") süre dolumuyla aynıdır.
+   */
+  private rivalSub(e: { id: string }, r: { id: string }): string {
+    const out = this.state.rivalEventOutcome(e.id, r.id)
+    if (!out) return ''
     const parts: string[] = []
-    if (r.cost > 0 && damage > 0) parts.push(F('ref_dec_total_breakdown', { cost: fmtMoney(r.cost), damage: fmtMoney(damage), total: fmtMoney(total) }))
-    else if (total > 0) parts.push(F('ref_dec_total', { amount: fmtMoney(total) }))
+    if (out.waivesDamage) parts.push(F('ref_dec_rival_paid', { cost: fmtMoney(out.cost) }))
+    else if (out.moneyDamage > 0) parts.push(F('ref_dec_rival_free_damage', { damage: fmtMoney(out.moneyDamage) }))
     else parts.push(T('ref_dec_free'))
-    if (r.reputationDelta !== 0) parts.push(`${i18n.t('ref_preview_rep')} ${r.reputationDelta > 0 ? '+' : ''}${r.reputationDelta}`)
+    const rep = Math.round(out.reputationDelta - out.reputationDamage)
+    if (rep !== 0) parts.push(`${i18n.t('ref_preview_rep')} ${rep > 0 ? '+' : '−'}${Math.abs(rep)}`)
     return parts.join(' · ')
   }
 
-  /** Ölüm ekranı: ne oldu, ne miras kalıyor / ne kaybediliyor, varis seçimi. */
+  /** Karar kartındaki risk satırı: yanıtsız bırakırsan ne olur (motorun `null` yanıt sonucu), sıfır kalemler gösterilmez. */
+  private rivalRiskHtml(eventId: string): string {
+    const out = this.state.rivalEventOutcome(eventId, null)
+    if (!out) return ''
+    const parts: string[] = []
+    const rep = Math.round(out.reputationDamage)
+    if (rep > 0) parts.push(fmt('ref_rival_rep_damage', { amount: rep }))
+    if (out.moneyDamage > 0) parts.push(fmtMoney(out.moneyDamage))
+    return parts.length ? `<br><b>${i18n.t('ref_rival_risk_label')}</b> ${parts.join(' · ')}` : ''
+  }
+
+  /** Ölüm ekranı: ne oldu, ne miras kalıyor / ne kaybediliyor, varis seçimi — sayılar motorun `deathSummary()` / `successionCandidates()` çıktısından. */
   private deathSpec(): DecisionSpec | null {
     const s = this.state
     const death = s.dynasty.pendingDeath
     if (!death) return null
+    const sum = s.deathSummary()
     const rec = s.baronHistory?.[0]
     const name = esc(rec?.name || s.playerName || T('ref_death_baron_fallback'))
     const cause = esc(rec ? `${rec.causeEmoji} ${rec.causeLabel}` : death.message)
-    const kids = s.dynasty.children
-    const gen = s.dynasty.generation
+    const kids = s.successionCandidates()
+    const gen = sum.generation
     const firms = Object.values(s.producers).reduce((a, b) => a + (b ?? 0), 0)
-    const penalty = s.heirlessDeathPenalty()
+    const penalty = sum.heirlessPenalty
     const li = (arr: string[], max: number): string => arr.slice(0, max).map((a) => `<li>${esc(a)}</li>`).join('')
     const stats = rec
       ? `<p class="ref-death-stats">${esc(F('ref_death_stats', { years: rec.yearsRuled, peak: fmtMoney(rec.peakNetWorth), earned: fmtMoney(rec.totalEarnedLife) }))}</p>
@@ -533,11 +577,11 @@ export class RefNotificationBridge {
          <blockquote class="ref-death-epitaph">“${esc(rec.epitaph)}”</blockquote>`
       : ''
     const legacy = `<p class="ref-death-legacy">${F('ref_death_legacy', { points: Math.round(s.legacyScore) })}</p>`
-    const next = kids.length > 0
+    const next = sum.canSucceed
       ? F('ref_death_next_heir', { firms, cash: fmtMoney(s.money), gen, next: gen + 1, age: SUCCESSION_START_AGE })
       : F('ref_death_next_noheir', { penalty: fmtMoney(penalty) })
-    const ins = kids.length > 0 ? '' : ` ${T(s.insurance.dynasty ? 'ref_death_ins_on' : 'ref_death_ins_off')}`
-    const options: DecisionOption[] = kids.length > 0
+    const ins = sum.canSucceed ? '' : ` ${T(sum.insured ? 'ref_death_ins_on' : 'ref_death_ins_off')}`
+    const options: DecisionOption[] = sum.canSucceed
       ? kids.map((c) => ({
           label: F('ref_death_heir_label', { name: esc(c.name) }),
           sub: F('ref_death_heir_sub', { edu: Math.floor(c.educationXp ?? 0), next: gen + 1 }),
@@ -553,7 +597,7 @@ export class RefNotificationBridge {
           label: T('ref_death_noheir_label'),
           sub: F('ref_death_noheir_sub', { penalty: fmtMoney(penalty) }),
           resolve: () => {
-            const p = s.heirlessDeathPenalty()
+            const p = s.deathSummary().heirlessPenalty
             if (!s.resolveDeathWithoutHeir()) return false
             showNotice({ key: 'succession', emoji: '🕊️', title: F('ref_death_done_noheir', { penalty: fmtMoney(p) }), tone: 'info' })
             return true
@@ -562,9 +606,11 @@ export class RefNotificationBridge {
     return {
       emoji: rec?.causeEmoji || '🕊️',
       title: F('ref_death_title', { name }),
-      body: `${F('ref_death_age_cause', { age: death.age, cause })}`,
-      extraHtml: `<div class="ref-death">${stats}${legacy}<p class="ref-death-next">${esc(next + ins)}</p>${kids.length > 0 ? `<p class="ref-death-pick"><b>${T('ref_death_pick')}</b></p>` : ''}</div>`,
+      body: `${F('ref_death_age_cause', { age: sum.age, cause })}`,
+      extraHtml: `<div class="ref-death">${stats}${legacy}<p class="ref-death-next">${esc(next + ins)}</p>${sum.canSucceed ? `<p class="ref-death-pick"><b>${T('ref_death_pick')}</b></p>` : ''}</div>`,
       dismissable: false,
+      sig: sum.canSucceed ? kids.map((k) => k.id).join(',') : 'none',
+      liveText: { sel: '.ref-death-next', text: next + ins },
       options,
     }
   }
@@ -626,7 +672,7 @@ export class RefNotificationBridge {
               decision.type === 'marriage_crisis'
               && decision.spouseId === renderedSpouseId,
           )
-        const name = s.dynasty.spouseName ?? i18n.t('ref_marriage_crisis_spouse_fallback')
+        const name = esc(s.dynasty.spouseName ?? i18n.t('ref_marriage_crisis_spouse_fallback'))
         return {
           emoji: '💔',
           title: i18n.t('ref_marriage_crisis_title'),
@@ -681,17 +727,23 @@ export class RefNotificationBridge {
       case 'rival_event': {
         const e = s.activeRivalEvents.find((event) => event.id === ev.event.id)
         if (!e || e.expiresAtDay <= this.currentGameDay()) return null
+        const ignored = s.rivalEventOutcome(e.id, null)
+        if (ignored) this.rivalIgnoreSnapshot.set(e.id, { rep: ignored.reputationDamage, money: ignored.moneyDamage, name: e.rivalName })
         return {
           emoji: '⚔️',
-          title: e.rivalName,
-          body: `${e.headline} — ${e.description}<br><b>${i18n.t('ref_rival_risk_label')}</b> ${fmt('ref_rival_rep_damage', { amount: e.reputationDamage })} · ${fmtMoney(e.moneyDamage)}`,
+          title: esc(e.rivalName),
+          body: `${esc(e.headline)} — ${esc(e.description)}${this.rivalRiskHtml(e.id)}`,
           dismissable: false,
-          staleNotice: () => ({
-            title: e.rivalName,
-            body: F('ref_dec_expired_rival', { rival: e.rivalName, rep: e.reputationDamage, money: fmtMoney(e.moneyDamage) }),
-          }),
+          staleNotice: () => {
+            if (this.currentGameDay() < e.expiresAtDay) return null // süre dolmadan başka yoldan çözüldü
+            const snap = this.rivalIgnoreSnapshot.get(e.id)
+            return {
+              title: e.rivalName,
+              body: F('ref_dec_expired_rival', { rival: e.rivalName, rep: Math.round(snap?.rep ?? e.reputationDamage), money: fmtMoney(snap?.money ?? 0) }),
+            }
+          },
           options: e.responses.map((r) => ({
-            label: `${r.emoji} ${r.label}`,
+            label: `${r.emoji} ${esc(r.label)}`,
             sub: this.rivalSub(e, r),
             ...(r.cost > 0 ? this.priced(r.cost) : {}),
             resolve: () => {
@@ -730,7 +782,7 @@ export class RefNotificationBridge {
     banner.style.zIndex = '3200'
     banner.innerHTML = `
       <div class="ref-rival-offer-banner__head">↩️ ${i18n.t('ref_undo_modal_title')}</div>
-      <div class="ref-rival-offer-banner__msg">${ev.label}</div>
+      <div class="ref-rival-offer-banner__msg">${esc(ev.label)}</div>
       <div class="ref-rival-offer-banner__actions">
         <button class="ref-world-btn" type="button" data-action="undo_exec">${fmt('ref_undo_confirm_label', { cost: fmtMoney(ev.cost) })}</button>
         <button class="ref-world-btn danger" type="button" data-action="undo_dismiss">${i18n.t('ref_undo_dismiss_label')}</button>
@@ -887,6 +939,12 @@ export class RefNotificationBridge {
       if (note) showNotice({ key: `stale:${item.key}`, emoji: '⌛', title: note.title, body: note.body, tone: 'warn' })
       return
     }
+    if (spec.sig !== undefined && this.currentSpec?.sig !== undefined && spec.sig !== this.currentSpec.sig) {
+      // Seçenek kümesi değişti (ör. varis listesi): eski seçenekler gerçek durumu yansıtmaz → yeniden kur.
+      this.disposeOverlay()
+      this.render(spec, item.key, item)
+      return
+    }
     if (this.overlay.classList.contains('is-locked')) return
     this.applyOptionStates(spec)
   }
@@ -900,6 +958,9 @@ export class RefNotificationBridge {
     btns.forEach((btn, i) => {
       const reason = allBlocked ? null : reasons[i]
       const why = btn.querySelector<HTMLElement>('.ref-decision-opt__why')
+      const subEl = btn.querySelector<HTMLElement>('.ref-decision-opt__sub')
+      const liveSub = spec.options[i]?.sub
+      if (subEl && liveSub && subEl.innerHTML !== liveSub) subEl.innerHTML = liveSub // nakit değişince "zarar" rakamı canlı kalır
       btn.disabled = reason !== null
       btn.classList.toggle('is-blocked', reason !== null)
       if (why) {
@@ -907,11 +968,34 @@ export class RefNotificationBridge {
         why.hidden = reason === null
       }
     })
+    if (spec.liveText) {
+      const lt = this.overlay.querySelector<HTMLElement>(spec.liveText.sel)
+      if (lt && lt.textContent !== spec.liveText.text) lt.textContent = spec.liveText.text
+    }
     const note = this.overlay.querySelector<HTMLElement>('.ref-decision-note')
     if (note) {
       note.textContent = allBlocked ? T('ref_dec_none_affordable') : ''
       note.hidden = !allBlocked
     }
+  }
+
+  /** Açık kartı kaldırır (zamanlayıcılar dahil); kuyruğu işlemez, tempo kayıtlarını değiştirmez. */
+  private disposeOverlay(): void {
+    if (this.decisionUnlockTimer !== null) {
+      clearTimeout(this.decisionUnlockTimer)
+      this.decisionUnlockTimer = null
+    }
+    if (this.watchdogTimer !== null) {
+      clearInterval(this.watchdogTimer)
+      this.watchdogTimer = null
+    }
+    this.overlay?.remove()
+    this.overlay = null
+    this.currentItem = null
+    this.currentSpec = null
+    this.currentDecisionKey = null
+    this.decisionBusy = false
+    this.decisionInputLockedUntilMs = 0
   }
 
   private close(syncPersistent: boolean): void {
