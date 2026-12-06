@@ -873,6 +873,8 @@ const DAILY_REWARD_MIN_PLAY_MS = 90_000
 /** Hanedan: en çok çocuk sayısı. */
 export const MAX_CHILDREN = 3
 const SPOUSE_GIFT_COST = 50_000
+/** Skandalı reddet: itibar etkisi (seçenek metniyle aynı, ENG2-09). */
+export const CRISIS_SCANDAL_DENY_REPUTATION = -15
 /** Isı kalkanı: en düşük bedel ve etkinleştirmeden itibaren bekleme (ENG2-07). */
 export const HEAT_SHIELD_MIN_COST = 2000
 export const HEAT_SHIELD_COOLDOWN_MS = 30 * 60_000
@@ -1627,7 +1629,7 @@ export class GameState {
         this.emit({ type: 'finance_tick', snapshot: snap })
       }
       if (interest.bankrupt && !this.bankruptcyBlocked(now)) {
-        this.resolveBankruptcy('Kredi faizi ödenemedi — iflas koruması devreye girdi')
+        this.resolveBankruptcy(fmt('bankruptcy_reason_interest', {}))
       }
     }
     if (
@@ -1637,7 +1639,7 @@ export class GameState {
       && now - this.lastBankruptcyCheck > 30_000
     ) {
       this.lastBankruptcyCheck = now
-      this.resolveBankruptcy('Net değer borcun altına düştü')
+      this.resolveBankruptcy(fmt('bankruptcy_reason_networth_debt', {}))
     }
     this.checkBankruptcyTriggers(now)
   }
@@ -1661,7 +1663,7 @@ export class GameState {
 
     if (this.financeNetWorth() < BANKRUPTCY_FULL_NETWORTH_FLOOR && now - this.lastBankruptcyCheck > 30_000) {
       this.lastBankruptcyCheck = now
-      this.resolveBankruptcy('Net değer sıfırın altına düştü — tam iflas')
+      this.resolveBankruptcy(fmt('bankruptcy_reason_networth_negative', {}))
       return
     }
 
@@ -1671,7 +1673,7 @@ export class GameState {
       const passive = this.incomePerDay()
       const canServiceDebt = passive >= this.bank.loan * BANKRUPTCY_DEBT_SERVICE_RATIO
       if (graceElapsed >= BANKRUPTCY_CASH_GRACE_MS && !canServiceDebt) {
-        this.resolveBankruptcy('Nakit tükendi — borç ödenemiyor')
+        this.resolveBankruptcy(fmt('bankruptcy_reason_cash', {}))
       }
     } else {
       this.bankruptcyCashGraceSince = 0
@@ -1863,7 +1865,7 @@ export class GameState {
       this.emit({ type: 'illegal_raid', fine, producerId: p.id })
       this.emit({ type: 'illegal_heat', heat: this.illegalHeat })
       this.emit({ type: 'money_changed' })
-      this.maybeBankruptcyAfterFinancialShock('Illegal baskın sonrası iflas')
+      this.maybeBankruptcyAfterFinancialShock(fmt('bankruptcy_reason_raid', {}))
       break
     }
   }
@@ -6572,68 +6574,65 @@ export class GameState {
   resolveCrisis(choiceId: string): boolean {
     if (!this.activeCrisis || this.activeCrisis.resolved) return false
     const id = this.activeCrisis.crisisId
-    const def = crisisDef(id)
+    // ENG2-09: bedelli seçenek ödenemiyorsa REDDEDİLİR (kriz açık kalır, başka seçenek seçilebilir);
+    // eskiden ödenmemiş bedel "ödendi/lobi yaptın" diye yazılıp kriz bedavaya kapanıyordu.
+    const choiceCost = choiceId === 'timeout' ? 0 : this.crisisChoiceCost(id, choiceId)
+    if (choiceCost > 0 && !this.canAfford(choiceCost)) return false
     let summary = ''
     this.activeCrisis.resolved = true
 
     if (choiceId === 'timeout') {
       // ENG-09: cevaplanmamış (çoğu kez hiç görülmemiş) kararlar otomatik ceza uygulamaz;
       // kriz sessizce geçer. Cezalar yalnız oyuncunun bilinçli seçimlerinden gelir.
-      summary = 'Karar verilmedi — kriz kendiliğinden geçti'
+      summary = fmt('crisis_sum_timeout', {})
     } else if (id === 'economic') {
       if (choiceId === 'sell') {
         this.setCrisisIncome(0.8, 60_000)
-        summary = 'Erken çıktın — gelir geçici -%20'
+        summary = fmt('crisis_sum_economic_sell', {})
       } else if (choiceId === 'hold') {
         this.setCrisisIncome(0.6, 90_000)
         this.crisisHoldBonusUntil = Date.now() + 90_000
-        summary = 'Tut ve bekle — kriz sonrası +%40 bonus şansı'
+        summary = fmt('crisis_sum_economic_hold', {})
       } else if (choiceId === 'buy') {
         const loan = Math.min(this.maxAvailableLoan(), Math.floor(this.incomePerDay() * 5))
         if (loan > 0) this.bankTakeLoan(loan)
         this.crisisHoldBonusUntil = Date.now() + 120_000
-        summary = 'Ucuza aldın — büyük fırsat penceresi açık'
+        summary = fmt('crisis_sum_economic_buy', {})
       } else {
         this.setCrisisIncome(0.6, 60_000)
-        summary = 'Kararsız kaldın — gelir baskı altında'
+        summary = fmt('crisis_sum_economic_undecided', {})
       }
     } else if (id === 'scandal') {
       if (choiceId === 'lobby') {
-        const cost = this.crisisChoiceCost('scandal', 'lobby')
-        if (this.canAfford(cost)) {
-          this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_lobby' } })
-          this.addReputation(reputationFromLobby())
-          summary = 'Lobi yaptın — itibar korundu'
-        } else summary = 'Lobi için para yetmedi — itibar düştü'
+        this.debitMoney(choiceCost, { source: 'expense', metadata: { kind: 'crisis_lobby' } })
+        this.addReputation(reputationFromLobby())
+        summary = fmt('crisis_sum_scandal_lobby', {})
       } else if (choiceId === 'pay') {
-        const fine = this.crisisChoiceCost('scandal', 'pay')
-        if (this.canAfford(fine)) this.debitMoney(fine, { source: 'expense', metadata: { kind: 'crisis_fine' } })
+        this.debitMoney(choiceCost, { source: 'expense', metadata: { kind: 'crisis_fine' } })
         this.addReputation(-5)
-        summary = 'Para cezası ödendi'
+        summary = fmt('crisis_sum_scandal_pay', {})
       } else {
-        this.addReputation(reputationFromScandal())
-        summary = 'Reddettin — medya saldırıyor'
+        this.addReputation(CRISIS_SCANDAL_DENY_REPUTATION)
+        summary = fmt('crisis_sum_scandal_deny', {})
       }
     } else if (id === 'rival_attack') {
       const rival = this.rivals.find((r) => r.relation !== 'merged')
       if (choiceId === 'pricewar') {
         this.setCrisisIncome(0.75, 75_000)
         if (rival) rival.attitude = Math.max(-100, rival.attitude - 5)
-        summary = 'Fiyat savaşı — gelir geçici -%25'
+        summary = fmt('crisis_sum_rival_pricewar', {})
       } else if (choiceId === 'retreat') {
-        this.setCrisisIncome(0.85, 90_000)
-        summary = 'Sektörden çekildin — 3 gün düşük gelir'
+        // Metin "3 gün" (= 36 sn gerçek süre) diyordu; süre buna eşitlendi (ENG2-09).
+        this.setCrisisIncome(0.85, 3 * MS_PER_GAME_DAY)
+        summary = fmt('crisis_sum_rival_retreat', {})
       } else if (rival) {
-        const cost = this.crisisChoiceCost('rival_attack', choiceId)
-        if (this.canAfford(cost)) {
-          this.debitMoney(cost, { source: 'expense', metadata: { kind: 'crisis_merger_table' } })
-          cooperateWithRival(rival)
-          summary = `${rival.name} ile masaya oturdun`
-        } else summary = 'Birleşme masası için para yetmedi'
+        if (choiceCost > 0) this.debitMoney(choiceCost, { source: 'expense', metadata: { kind: 'crisis_merger_table' } })
+        cooperateWithRival(rival)
+        summary = fmt('crisis_sum_rival_merge', { rival: rival.name })
       }
     }
 
-    this.addGazette(`${this.playerName.trim() || 'Baron'}: ${def.title} — ${summary}`, 'crisis')
+    this.addGazette(`${this.playerName.trim() || 'Baron'}: ${requiredDomainText(`crisis_${id}_title`)} — ${summary}`, 'crisis')
     this.emit({ type: 'crisis_resolved', crisisId: id, choiceId, summary })
     this.activeCrisis = null
     this.emit({ type: 'money_changed' })
@@ -7495,6 +7494,9 @@ export class GameState {
     const currentDay = gameDay(this.gameTimeMs)
     const result = applyCareerAction(this.career, actionId, currentDay)
     this.setStress(this.career.stress)
+    // Satışçı geçmişi: 'Aktif gelir +%12' sözü kariyer aksiyonu gelirine uygulanır (eskiden yalnız ölü tıklama yolundaydı).
+    const activeBonus = backgroundDef(this.characterBackground)?.clickBonus ?? 0
+    if (activeBonus > 0 && result.money > 0) result.money = Math.floor(result.money * (1 + activeBonus))
     if (result.money > 0) this.creditMoney(result.money, { source: 'career_action', countsAsEarned: true, metadata: { action: actionId } })
     if (!this.career.firstGoalComplete && this.totalEarned >= FIRST_GOAL_TARGET) {
       this.career.firstGoalComplete = true

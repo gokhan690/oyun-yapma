@@ -321,7 +321,7 @@ export const WELLBEING_ACTIVITIES: WellbeingActivityDef[] = [
     id: 'tatil_kisa',
     name: 'Kısa Tatil (3 Gün)',
     emoji: '🏖️',
-    description: 'Antalya, Bodrum. Stres eriyip gider ama 3 gün işletmeler yavaş.',
+    description: 'Antalya, Bodrum. Stres eriyip gider ve 3 gün boyunca düşük kalır.',
     get cost() { return scaledWellbeingCost(50_000, 750, 6) },
     stressReduction: 45,
     durationDays: 3,

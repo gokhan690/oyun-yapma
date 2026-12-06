@@ -3890,6 +3890,22 @@ export interface Translations {
   rival_resp_counter_pr: string
   rival_resp_legal: string
   rival_resp_ignore: string
+  bankruptcy_reason_raid: string
+  bankruptcy_reason_cash: string
+  bankruptcy_reason_networth_negative: string
+  bankruptcy_reason_networth_debt: string
+  bankruptcy_reason_interest: string
+  crisis_sum_rival_merge: string
+  crisis_sum_rival_retreat: string
+  crisis_sum_rival_pricewar: string
+  crisis_sum_scandal_deny: string
+  crisis_sum_scandal_pay: string
+  crisis_sum_scandal_lobby: string
+  crisis_sum_economic_undecided: string
+  crisis_sum_economic_buy: string
+  crisis_sum_economic_hold: string
+  crisis_sum_economic_sell: string
+  crisis_sum_timeout: string
   settle_underground_market: string
   gz_insurance_lapsed: string
   camp_chapter_fmt: string
