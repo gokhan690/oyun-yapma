@@ -3,14 +3,13 @@ import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { RefSubTabs } from './RefSubTabs'
-import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
 import type { RefPage } from './RefApp'
-import type { GameState } from '../../game/GameState'
+import { MAX_CHILDREN, type GameState } from '../../game/GameState'
 import { VISIT_SIBLING_COST, visitSibling, siblingInheritance } from '../../game/Siblings'
 import type { Sibling } from '../../game/Siblings'
 import {
   RESIDENCES, VEHICLES, PETS, WELLBEING_ACTIVITIES, HOME_ROOMS,
-  lifestyleMonthlyExpense, lifestyleRentalIncome, lifestyleReputationBonus,
+  lifestyleMonthlyExpense, lifestyleRentalIncome, lifestyleReputationBonus, lifestyleVehicleIncomeMult,
   stressLabelKey, stressIncomePenalty, dailyStressDelta, homeRoomDailyStressReduction, hasHomeRoom,
   residenceName, residenceDesc, vehicleName, vehicleDesc,
   homeRoomName, homeRoomBonus, wellbeingName, wellbeingDesc, petName, petDesc,
@@ -40,8 +39,6 @@ function traitLabel(id: string): string {
   return key ? `${TRAIT_EMOJI[id]} ${t(key)}` : id
 }
 
-/** Engine caps children at 3 (GameState child-birth tick); not exported there. */
-const MAX_CHILDREN = 3
 /** How many "not yet affordable" rows a catalog shows before the "show more" fold. */
 const SHORT_VISIBLE = 3
 
@@ -87,7 +84,6 @@ export class RefLifePage implements RefPage {
 
   private state?: GameState
   private tabs: RefSubTabs
-  private kpiStrip?: RefKpiStrip
   private lastSig: Record<string, string> = { family: '', property: '', lifestyle: '' }
   private expanded = new Set<string>()
   private moreOpen = new Set<string>()
@@ -100,11 +96,6 @@ export class RefLifePage implements RefPage {
 
     if (!state) this.el.appendChild(demoBanner(i18n.t('ref_life_demo_panel')))
 
-    if (state) {
-      this.kpiStrip = new RefKpiStrip(this.buildKpis(state))
-      this.el.appendChild(this.kpiStrip.el)
-    }
-
     this.tabs = new RefSubTabs([
       { id: 'family',    label: i18n.t('ref_life_tab_family'),    icon: '👨‍👩‍👧' },
       { id: 'property',  label: i18n.t('ref_life_tab_property'),  icon: '🏠' },
@@ -115,21 +106,6 @@ export class RefLifePage implements RefPage {
 
     this.rebuild('family'); this.rebuild('property'); this.rebuild('lifestyle')
     this.el.addEventListener('click', (e) => this.handleClick(e))
-  }
-
-  /* ── KPI ─────────────────────────────────────────────────────────── */
-
-  private buildKpis(s: GameState): KpiItem[] {
-    const stress = Math.round(s.lifestyle.stress)
-    const expense = Math.round(lifestyleMonthlyExpense(s.lifestyle))
-    const rental = Math.round(lifestyleRentalIncome(s.lifestyle))
-    const repBonus = lifestyleReputationBonus(s.lifestyle)
-    return [
-      { icon: '😰', label: t('ref_life_stress_label'), value: `${stress}%`, sub: t(stressLabelKey(stress)), subDir: stress >= 50 ? 'down' : 'muted' },
-      { icon: '💳', label: t('ref_life_expense'), value: fmtMoney(expense), sub: t('ref_life_monthly_label'), subDir: 'muted' },
-      { icon: '🏠', label: t('ref_life_rental_income_label'), value: rental > 0 ? fmtMoney(rental) : '—', sub: t('ref_life_monthly_label'), subDir: rental > 0 ? 'up' : 'muted' },
-      { icon: '⭐', label: t('ref_life_rep_bonus'), value: `+${repBonus}`, sub: t('ref_life_lifestyle_sub'), subDir: 'muted' },
-    ]
   }
 
   /* ── İmzalar (yalnız görünür değişimde yeniden çiz) ───────────────── */
@@ -159,9 +135,16 @@ export class RefLifePage implements RefPage {
     return `${s.travel.lastDestinationId ?? '-'}|${s.travel.travelBonusUntilDay}|${s.travel.totalTrips}|${s.hobby.hobbyId ?? '-'}|${s.hobby.monthsActive}|${pets}|${ls.therapyActiveUntilDay}|${ls.vacationActiveUntilDay}|${stress}|${day}|${money}|${ui}`
   }
 
+  /** Kabuk `ref-nav` + sub ile çağırır: alt sekmeyi aç, en üste kaydır; bilinmeyen id yok sayılır. */
+  openSub(sub: string): void {
+    if (sub !== 'family' && sub !== 'property' && sub !== 'lifestyle') return
+    this.tabs.setActive(sub)
+    const body = document.querySelector('.ref-body')
+    if (body) body.scrollTop = 0
+  }
+
   refresh(state: GameState): void {
     this.state = state
-    this.kpiStrip?.update(this.buildKpis(state))
     for (const tab of ['family', 'property', 'lifestyle']) {
       const sig = this.sig(tab, state)
       if (sig !== this.lastSig[tab]) { this.lastSig[tab] = sig; this.rebuild(tab) }
@@ -282,6 +265,36 @@ export class RefLifePage implements RefPage {
     return Math.round(diff * 10) / 10
   }
 
+  /** Aktif konut/araç değişiminin etkisi — önce/sonra motor fonksiyonlarından türetilir. */
+  private switchPreview(s: GameState, kind: 'res' | 'veh', id: string): string {
+    const ls = s.lifestyle
+    const day = gameDay(s.gameTimeMs)
+    const after = kind === 'res' ? { ...ls, residence: id as ResidenceId } : { ...ls, vehicle: id as VehicleId }
+    const sg = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(Math.round(n * 10) / 10)}`
+    const sm = (n: number): string => (n === 0 ? '±₺0' : `${n > 0 ? '+' : '−'}${fmtMoney(Math.abs(n))}`)
+    const rep = lifestyleReputationBonus(after) - lifestyleReputationBonus(ls)
+    const cost = lifestyleMonthlyExpense(after) - lifestyleMonthlyExpense(ls)
+    if (kind === 'res') {
+      const relief = dailyStressDelta(ls, 0, 0, day) - dailyStressDelta(after, 0, 0, day)
+      return fmt('ref_life_switch_preview_fmt', { rep: sg(rep), stress: `${sg(relief)} ${t('ref_life_stress_per_day_unit')}`, cost: `${sm(cost)}${t('ref_life_monthly_unit')}` })
+    }
+    return fmt('ref_life_switch_preview_veh_fmt', {
+      rep: sg(rep), mult: `×${lifestyleVehicleIncomeMult(ls)} → ×${lifestyleVehicleIncomeMult(after)}`, cost: `${sm(cost)}${t('ref_life_monthly_unit')}`,
+    })
+  }
+
+  private giftButton(s: GameState, sat: number): string {
+    const cost = s.spouseGiftCost()
+    const label = `🎁 ${t('ref_life_gift_button')} · ${fmtMoney(cost)}`
+    return sat >= 100 || s.money < cost ? btn('', label, { disabled: true }) : btn('gift', label)
+  }
+
+  private giftWhy(s: GameState, sat: number): string {
+    const cost = s.spouseGiftCost()
+    const why = sat >= 100 ? t('ref_life_gift_maxed') : s.money < cost ? this.missingText(s, cost) : t('ref_life_gift_effect')
+    return `<div class="life-row__why">${why}</div>`
+  }
+
   private perStress(cost: number, relief: number): string {
     return relief > 0 ? fmt('ref_life_per_stress_fmt', { cost: fmtMoney(Math.round(cost / relief)) }) : ''
   }
@@ -341,6 +354,25 @@ export class RefLifePage implements RefPage {
         if (def) okMsg = fmt('ref_life_toast_sold_fmt', { what: `🏠 ${residenceName(def)}`, amount: fmtMoney(gain) })
         break
       }
+      case 'use_res': {
+        const def = RESIDENCES.find(r => r.id === arg)
+        ok = s.setActiveResidence(arg as ResidenceId)
+        if (def) okMsg = fmt('ref_life_toast_moved_fmt', { what: `🏠 ${residenceName(def)}` })
+        break
+      }
+      case 'use_veh': {
+        const def = VEHICLES.find(v => v.id === arg)
+        ok = s.setActiveVehicle(arg as VehicleId)
+        if (def) okMsg = fmt('ref_life_toast_moved_fmt', { what: `🚗 ${vehicleName(def)}` })
+        break
+      }
+      case 'gift': {
+        const cost = s.spouseGiftCost()
+        const before = s.dynasty.spouseSatisfaction ?? 70
+        ok = s.giveSpouseGift()
+        okMsg = fmt('ref_life_toast_gift_fmt', { cost: fmtMoney(cost), from: String(Math.round(before)), to: String(Math.round(s.dynasty.spouseSatisfaction ?? 70)) })
+        break
+      }
       case 'rent_res': {
         const entry = s.lifestyle.ownedResidences.find(r => r.id === arg)
         const was = !!entry?.isRenting
@@ -389,8 +421,9 @@ export class RefLifePage implements RefPage {
       case 'hobby': { s.setHobby(arg as HobbyId); ok = true; okMsg = `🎯 ${t('ref_life_toast_hobby_selected')}`; break }
       case 'wellbeing': {
         const def = WELLBEING_ACTIVITIES.find(w => w.id === arg)
+        const cost = s.wellbeingCost(arg as WellbeingActivityId)
         ok = s.buyWellbeing(arg as WellbeingActivityId)
-        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(def.cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
+        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
         break
       }
       case 'visit_sibling': {
@@ -485,6 +518,7 @@ export class RefLifePage implements RefPage {
       </div>`
 
     // Evlilik / eş
+    let deferredMarriage = ''
     if (!married) {
       const rows = candidates.map(opt => {
         const can = s.money >= opt.cost
@@ -504,8 +538,11 @@ export class RefLifePage implements RefPage {
           } as RowOpts,
         }
       })
-      html += this.sec(t('ref_life_marriage_title'), fmt('ref_life_count_pieces_fmt', { count: String(rows.length) }),
+      const marriageHtml = this.sec(t('ref_life_marriage_title'), fmt('ref_life_count_pieces_fmt', { count: String(rows.length) }),
         `<div class="life-hint">${t('ref_life_marriage_why')}</div>${this.list('marry', rows)}`)
+      // Hiçbir aday alınamıyorsa evlilik listesini en alta indir: yapılabilir şeyler önce gelsin.
+      if (candidates.some(o => s.money >= o.cost)) html += marriageHtml
+      else deferredMarriage = marriageHtml
     } else {
       const opt = candidates.concat().find(o => o.id === d.spouseId)
       const satClass = sat >= 70 ? 'high' : sat >= 40 ? 'medium' : 'low'
@@ -517,9 +554,11 @@ export class RefLifePage implements RefPage {
             <div class="life-row__effect">${opt ? `🎁 ${spouseBonusLabel(opt)}` : ''}</div>
             <div class="life-row__effect">${fmt('ref_life_spouse_mult_fmt', { mult: `×${spouseSatisfactionMult(d)}` })}</div>
           </div>
+          <div class="life-row__act">${this.giftButton(s, sat)}</div>
           <div class="life-row__why life-row__why--plain">
             <div class="ref-perf-track sm"><div class="ref-perf-fill ${satClass}" style="width:${sat}%"></div></div>
           </div>
+          ${this.giftWhy(s, sat)}
         </div></div>`)
     }
 
@@ -574,6 +613,7 @@ export class RefLifePage implements RefPage {
 
     // Kardeşler
     html += this.siblingsHtml(s)
+    html += deferredMarriage
     wrap.innerHTML = html
   }
 
@@ -669,6 +709,7 @@ export class RefLifePage implements RefPage {
       const benefits = `😊 +${def.happinessBonus} · ⭐ +${def.reputationBonus} · 😌 −${reliefDay} ${t('ref_life_stress_per_day_unit')}`
       const sellKey = `sell_res:${def.id}`
       const buyKey = `buy_res:${def.id}`
+      const useKey = `use_res:${def.id}`
       const sellPreview = fmt('ref_life_sell_preview_fmt', { amount: fmtMoney(sell), cost: fmtMoney(def.buyCost), loss: fmtMoney(def.buyCost - sell), after: fmtMoney(s.money + sell) })
       const buyPreview = living
         ? fmt('ref_life_buy_home_preview_fmt', { cost: fmtMoney(def.buyCost), after: fmtMoney(s.money - def.buyCost), rent: fmtMoney(homeDef?.monthlyRent ?? 0), rep: String(def.reputationBonus), stress: `−${reliefDay} ${t('ref_life_stress_per_day_unit')}` })
@@ -677,19 +718,20 @@ export class RefLifePage implements RefPage {
       let why: string | undefined
       let effect: string
       if (owned) {
-        effect = isHome ? `${benefits}` : `${t('ref_life_spare_note')} · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`
+        effect = `${benefits}${isHome ? '' : ` · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`}`
+        const useBtn = isHome ? '' : btn(`ask:${useKey}`, `🏠 ${t('ref_life_move_in')}`)
         const rentBtn = isHome && !renting
           ? btn('', t('ref_life_set_rental'), { disabled: true })
           : btn(`rent_res:${def.id}`, renting ? `🔑 ${t('ref_life_renting_state')}` : `${t('ref_life_set_rental')} · +${fmtMoney(rentInc)}`, { kind: renting ? 'warn' : '' })
         const sellBtn = sellable > 0
           ? btn(`ask:${sellKey}`, `${t('ref_life_sell_action')} · +${fmtMoney(sell)}`, { kind: 'danger' })
           : btn('', t('ref_life_sell_action'), { disabled: true, kind: 'danger' })
-        action = `${rentBtn}${sellBtn}`
-        if (isHome) why = `${t('ref_life_cant_rent_home')} · ${t('ref_life_cant_sell_home')}`
+        action = `${useBtn}${rentBtn}${sellBtn}`
+        if (isHome && sellable <= 0) why = t('ref_life_cant_rent_home')
       } else {
         effect = living
           ? `${benefits}${homeDef && homeDef.monthlyRent > 0 ? ` · ${fmt('ref_life_stops_rent_fmt', { rent: fmtMoney(homeDef.monthlyRent) })}` : ''}`
-          : `${t('ref_life_spare_note')} · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`
+          : `${benefits} · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`
         action = canBuy ? btn(`ask:${buyKey}`, `${t('ref_life_buy_button_prefix')} · ${fmtMoney(def.buyCost)}`) : btn('', `🔒 ${fmtMoney(def.buyCost)}`, { disabled: true })
         why = canBuy ? undefined : this.missingText(s, def.buyCost)
       }
@@ -700,7 +742,9 @@ export class RefLifePage implements RefPage {
           effect, details: `${residenceDesc(def)}<br>${benefits}<br>${t('ref_life_resale_note')} ${fmtMoney(sell)}`,
           state: owned ? 'owned' : canBuy ? 'can' : 'short', cost: def.buyCost,
           action, why, meter: owned || canBuy ? undefined : meterHtml(s.money, def.buyCost),
-          confirmHtml: this.confirmBlock(sellKey, sellPreview, `${t('ref_life_confirm')} · +${fmtMoney(sell)}`) + this.confirmBlock(buyKey, buyPreview, `${t('ref_life_confirm')} · −${fmtMoney(def.buyCost)}`),
+          confirmHtml: this.confirmBlock(sellKey, sellPreview, `${t('ref_life_confirm')} · +${fmtMoney(sell)}`)
+            + this.confirmBlock(buyKey, buyPreview, `${t('ref_life_confirm')} · −${fmtMoney(def.buyCost)}`)
+            + this.confirmBlock(useKey, this.switchPreview(s, 'res', def.id), t('ref_life_confirm')),
         } as RowOpts,
       }
     })
@@ -738,6 +782,7 @@ export class RefLifePage implements RefPage {
       const stats = `⭐ +${def.reputationBonus} · ${t('ref_life_income_multiplier_label')} ×${def.incomeMult} · ${t('ref_life_maintenance_label')} ${fmtMoney(def.monthlyUpkeep)}${t('ref_life_monthly_unit')}`
       const sellKey = `sell_veh:${def.id}`
       const buyKey = `buy_veh:${def.id}`
+      const useKey = `use_veh:${def.id}`
       const sellPreview = fmt('ref_life_sell_preview_fmt', { amount: fmtMoney(sell), cost: fmtMoney(def.buyCost), loss: fmtMoney(def.buyCost - sell), after: fmtMoney(s.money + sell) })
       const buyPreview = walking
         ? fmt('ref_life_buy_veh_preview_fmt', { cost: fmtMoney(def.buyCost), after: fmtMoney(s.money - def.buyCost), rep: String(def.reputationBonus), mult: `×${def.incomeMult}`, upkeep: fmtMoney(def.monthlyUpkeep) })
@@ -746,17 +791,18 @@ export class RefLifePage implements RefPage {
       let why: string | undefined
       let effect: string
       if (owned) {
-        effect = isCur ? stats : `${t('ref_life_spare_note')} · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`
+        effect = `${stats}${isCur ? '' : ` · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`}`
+        const useBtn = isCur ? '' : btn(`ask:${useKey}`, `🚗 ${t('ref_life_use_this')}`)
         const rentBtn = isCur && !renting
           ? btn('', t('ref_life_set_rental'), { disabled: true })
           : btn(`rent_veh:${def.id}`, renting ? `🔑 ${t('ref_life_renting_state')}` : `${t('ref_life_set_rental')} · +${fmtMoney(rentInc)}`, { kind: renting ? 'warn' : '' })
         const sellBtn = sellable > 0
           ? btn(`ask:${sellKey}`, `${t('ref_life_sell_action')} · +${fmtMoney(sell)}`, { kind: 'danger' })
           : btn('', t('ref_life_sell_action'), { disabled: true, kind: 'danger' })
-        action = `${rentBtn}${sellBtn}`
-        if (isCur) why = `${t('ref_life_cant_rent_vehicle')} · ${t('ref_life_cant_sell_vehicle')}`
+        action = `${useBtn}${rentBtn}${sellBtn}`
+        if (isCur && sellable <= 0) why = t('ref_life_cant_rent_vehicle')
       } else {
-        effect = walking ? stats : `${t('ref_life_spare_note')} · 🔑 +${fmtMoney(rentInc)}${t('ref_life_monthly_unit')}`
+        effect = stats
         action = canBuy ? btn(`ask:${buyKey}`, `${t('ref_life_buy_button_prefix')} · ${fmtMoney(def.buyCost)}`) : btn('', `🔒 ${fmtMoney(def.buyCost)}`, { disabled: true })
         why = canBuy ? undefined : this.missingText(s, def.buyCost)
       }
@@ -767,7 +813,9 @@ export class RefLifePage implements RefPage {
           effect, details: `${vehicleDesc(def)}<br>${stats}<br>${t('ref_life_resale_note')} ${fmtMoney(sell)}`,
           state: owned ? 'owned' : canBuy ? 'can' : 'short', cost: def.buyCost,
           action, why, meter: owned || canBuy ? undefined : meterHtml(s.money, def.buyCost),
-          confirmHtml: this.confirmBlock(sellKey, sellPreview, `${t('ref_life_confirm')} · +${fmtMoney(sell)}`) + this.confirmBlock(buyKey, buyPreview, `${t('ref_life_confirm')} · −${fmtMoney(def.buyCost)}`),
+          confirmHtml: this.confirmBlock(sellKey, sellPreview, `${t('ref_life_confirm')} · +${fmtMoney(sell)}`)
+            + this.confirmBlock(buyKey, buyPreview, `${t('ref_life_confirm')} · −${fmtMoney(def.buyCost)}`)
+            + this.confirmBlock(useKey, this.switchPreview(s, 'veh', def.id), t('ref_life_confirm')),
         } as RowOpts,
       }
     })
@@ -791,8 +839,9 @@ export class RefLifePage implements RefPage {
     const relief = this.reliefPerDay(s)
     const penalty = stressIncomePenalty(ls.stress, ls.burnoutDays)
     const activeHobby = s.hobby.hobbyId ? HOBBIES.find(h => h.id === s.hobby.hobbyId) : null
-    const cheapestRelief = [...WELLBEING_ACTIVITIES].sort((a, b) => a.cost - b.cost)[0]!
-    const cheapestAny = Math.min(cheapestRelief.cost, ...PETS.map(p => p.buyCost))
+    const cheapestRelief = [...WELLBEING_ACTIVITIES].sort((a, b) => s.wellbeingCost(a.id) - s.wellbeingCost(b.id))[0]!
+    const cheapestCost = s.wellbeingCost(cheapestRelief.id)
+    const cheapestAny = Math.min(cheapestCost, ...PETS.map(p => p.buyCost))
     const travelActive = s.travel.travelBonusUntilDay > day ? TRAVEL_DESTINATIONS.find(d => d.id === s.travel.lastDestinationId) : undefined
 
     let next: string
@@ -802,10 +851,10 @@ export class RefLifePage implements RefPage {
       nextNav = { tab: s.incomePerDay() > 0 ? 'firms' : 'career', label: t('ref_life_go_earn') }
     } else if (stress >= 40 && penalty < 1) {
       // en ucuz bütçeye uygun rahatlama
-      const best = [...WELLBEING_ACTIVITIES].filter(w => s.money >= w.cost).sort((a, b) => a.cost / a.stressReduction - b.cost / b.stressReduction)[0]
+      const best = [...WELLBEING_ACTIVITIES].filter(w => s.money >= s.wellbeingCost(w.id)).sort((a, b) => s.wellbeingCost(a.id) / a.stressReduction - s.wellbeingCost(b.id) / b.stressReduction)[0]
       next = best
         ? fmt('ref_life_next_stress_fmt', { stress: String(stress), mult: `×${penalty}`, name: wellbeingName(best), cost: fmtMoney(best.cost), n: String(best.stressReduction) })
-        : fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestRelief.cost), eta: this.missingText(s, cheapestRelief.cost) })
+        : fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestCost), eta: this.missingText(s, cheapestCost) })
     } else if (!activeHobby) {
       next = t('ref_life_next_hobby')
     } else {
@@ -827,13 +876,14 @@ export class RefLifePage implements RefPage {
 
     // Rahatlama & sağlık
     const wbRows = WELLBEING_ACTIVITIES.map(w => {
-      const can = s.money >= w.cost
+      const wCost = s.wellbeingCost(w.id)
+      const can = s.money >= wCost
       const active = w.id === 'terapi' && ls.therapyActiveUntilDay > day
       const left = ls.therapyActiveUntilDay - day
       const effectParts = [
         `😌 ${fmt('ref_life_relief_now_fmt', { n: String(w.stressReduction) })}`,
         w.durationDays ? `${w.durationDays} ${t('ref_life_days_unit')}` : '',
-        this.perStress(w.cost, w.stressReduction),
+        this.perStress(wCost, w.stressReduction),
         w.incomePenaltyDays > 0 ? `⚠ ${fmt('ref_life_income_penalty_fmt', { days: String(w.incomePenaltyDays) })}` : '',
       ].filter(Boolean)
       return {
@@ -841,10 +891,10 @@ export class RefLifePage implements RefPage {
           key: `w_${w.id}`, ico: w.emoji, name: wellbeingName(w),
           tags: active ? `<span class="life-tag on">${fmt('ref_life_days_remaining', { days: String(left) })}</span>` : '',
           effect: effectParts.join(' · '), details: `${wellbeingDesc(w)}${stress < 10 ? `<br>${t('ref_life_stress_already_low')}` : ''}`,
-          state: can ? 'can' : 'short', cost: w.cost,
-          action: can ? btn(`wellbeing:${w.id}`, fmtMoney(w.cost)) : btn('', `🔒 ${fmtMoney(w.cost)}`, { disabled: true }),
-          why: can ? undefined : this.missingText(s, w.cost),
-          meter: can ? undefined : meterHtml(s.money, w.cost),
+          state: can ? 'can' : 'short', cost: wCost,
+          action: can ? btn(`wellbeing:${w.id}`, fmtMoney(wCost)) : btn('', `🔒 ${fmtMoney(wCost)}`, { disabled: true }),
+          why: can ? undefined : this.missingText(s, wCost),
+          meter: can ? undefined : meterHtml(s.money, wCost),
         } as RowOpts,
       }
     })
