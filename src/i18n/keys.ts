@@ -1384,6 +1384,61 @@ export interface Translations {
   ref_dash_goals: string
   ref_dash_activity: string
   ref_dash_no_activity: string
+  ref_dash_nba_title: string
+  ref_dash_nba_next_up: string
+  ref_dash_nba_missing_money: string
+  ref_dash_nba_eta: string
+  ref_dash_nba_eta_soon: string
+  ref_dash_nba_progress: string
+  ref_dash_nba_wait_in: string
+  ref_dash_nba_pick_job_t: string
+  ref_dash_nba_pick_job_d: string
+  ref_dash_nba_cta_pick_job: string
+  ref_dash_nba_career_unlock_t: string
+  ref_dash_nba_career_unlock_d: string
+  ref_dash_nba_cta_career: string
+  ref_dash_nba_wait_day_t: string
+  ref_dash_nba_wait_day_d: string
+  ref_dash_nba_rival_t: string
+  ref_dash_nba_rival_d: string
+  ref_dash_nba_rival_offer_t: string
+  ref_dash_nba_rival_offer_d: string
+  ref_dash_nba_treat_t: string
+  ref_dash_nba_treat_d: string
+  ref_dash_nba_first_firm_t: string
+  ref_dash_nba_first_firm_d: string
+  ref_dash_nba_save_firm_t: string
+  ref_dash_nba_save_firm_d: string
+  ref_dash_nba_buy_firm_t: string
+  ref_dash_nba_buy_firm_d: string
+  ref_dash_nba_level_t: string
+  ref_dash_nba_level_d: string
+  ref_dash_nba_manager_t: string
+  ref_dash_nba_manager_d: string
+  ref_dash_nba_claim_t: string
+  ref_dash_nba_claim_d: string
+  ref_dash_nba_cta_claim: string
+  ref_dash_nba_bonus_t: string
+  ref_dash_nba_bonus_d: string
+  ref_dash_nba_rest_t: string
+  ref_dash_nba_rest_stress_d: string
+  ref_dash_nba_rest_health_d: string
+  ref_dash_nba_debt_t: string
+  ref_dash_nba_debt_d: string
+  ref_dash_nba_career_go_t: string
+  ref_dash_nba_career_go_d: string
+  ref_dash_nba_dept_t: string
+  ref_dash_nba_dept_d: string
+  ref_dash_nba_city_t: string
+  ref_dash_nba_city_d: string
+  ref_dash_nba_save_city_t: string
+  ref_dash_nba_save_city_d: string
+  ref_dash_nba_explore_t: string
+  ref_dash_nba_explore_d: string
+  ref_dash_nba_cta_open: string
+  ref_dash_nba_cta_buy: string
+  ref_dash_nba_details_title: string
+  ref_dash_nba_more_count: string
   ref_dash_income_none: string
 
   // RefApp Firms

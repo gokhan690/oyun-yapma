@@ -9,12 +9,18 @@ import type { RefPage } from './RefApp'
 import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
+import { PRODUCERS, producerName } from '../../game/Economy'
+import { computeNextActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { buildRefViewModel } from './refAppDataAdapter'
 import {
   TASK_DEFS, TASK_SEQUENTIAL_DEPS,
   type DailyPlanState, type DailyTaskId,
   DAILY_BONUS_REPUTATION, dailyCompletionBonusAmount,
   taskLabel, taskDesc,
 } from '../../game/DailyPlan'
+
+/** Yan ayrıntılar (donut/risk/KPI/grafik) ve hedefler için VM yeniden kurma aralığı. */
+const VM_REFRESH_MS = 1500
 
 const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, RefNavTab> = {
   pick_job: 'career', career_action: 'career',
@@ -79,7 +85,20 @@ const FEED_SOURCE_ICON: Record<MoneySource, string> = {
 function feedRowFromTx(tx: MoneyTransaction) {
   const sign = tx.direction === 'credit' ? '+' : '-'
   const amount = `${sign}${fmtMoney(Math.abs(tx.amount))}`
-  const label = i18n.t(moneySourceLabelKey(tx.source) as Parameters<typeof i18n.t>[0])
+  let label = i18n.t(moneySourceLabelKey(tx.source) as Parameters<typeof i18n.t>[0])
+  // Okunabilir bir ayrıntı varsa ekle (yalnızca gerçek metadata'dan; uydurma yok).
+  const md = tx.metadata
+  let detail = ''
+  if (md) {
+    if (typeof md.firm === 'string') {
+      const def = PRODUCERS.find((p) => p.id === md.firm)
+      if (def) detail = producerName(def)
+    } else if (md.kind === 'daily_task' && typeof md.id === 'string') {
+      const def = TASK_DEFS.find((d) => d.id === md.id)
+      if (def) detail = taskLabel(def)
+    }
+  }
+  if (detail) label = `${label} · ${detail}`
   return {
     ico: FEED_SOURCE_ICON[tx.source] ?? (tx.direction === 'credit' ? '💰' : '💸'),
     cls: tx.direction === 'credit' ? 'up' : 'down',
@@ -108,6 +127,9 @@ function buildFeed(state?: GameState) {
   return txs.slice(-8).reverse().map(feedRowFromTx)
 }
 
+const esc = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 export class RefDashboardPage implements RefPage {
   readonly el: HTMLElement
   get title() { return i18n.t('ref_dash_title') }
@@ -123,14 +145,19 @@ export class RefDashboardPage implements RefPage {
   private heroValEl?: HTMLElement
   private heroMetaEl?: HTMLElement
   private heroIncomeEl?: HTMLElement
-  private donutTotalEl?: HTMLElement
-  private todayIncomeEl?: HTMLElement
-  private todayFirmEl?: HTMLElement
-  private todayCityEl?: HTMLElement
+  private heroCashEl?: HTMLElement
   private state?: GameState
   private dailyPanelEl: HTMLElement | null = null
   private lastDailyPanelSig = ''
   private feedEl: HTMLElement | null = null
+  private coachEl!: HTMLElement
+  private coachSig = ''
+  private coachActions: NextAction[] = []
+  private goalEl!: HTMLElement
+  private detailsEl!: HTMLDetailsElement
+  private detailsBody!: HTMLElement
+  private lastVmAt = 0
+  private lastGoalSig = ''
 
   constructor(vm?: RefDashboardVM, state?: GameState) {
     this.state = state
@@ -138,8 +165,19 @@ export class RefDashboardPage implements RefPage {
     this.el = document.createElement('div')
     this.el.className = 'ref-page ref-dash-page'
 
-    // Hero servet kartı + net değer grafiği
-    const repInfo = `${d.reputationLabel} · ${d.reputation}/100`
+    // "Sıradaki hamle" koç kartı — sayfanın en üstü
+    this.coachEl = document.createElement('section')
+    this.coachEl.className = 'ref-dash-coach'
+    this.coachEl.setAttribute('aria-live', 'polite')
+    this.el.appendChild(this.coachEl)
+    this.coachEl.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-nba]')
+      if (!btn) return
+      const a = this.coachActions[Number(btn.dataset.nba)]
+      if (a) this.performAction(a)
+    })
+
+    // Kompakt hero: servet + günlük gelir + nakit
     const hero = document.createElement('div')
     hero.className = 'ref-dash-hero'
     hero.innerHTML = `
@@ -147,22 +185,206 @@ export class RefDashboardPage implements RefPage {
       <div class="ref-dash-hero__val">${fmtMoney(d.netWorth)}</div>
       <div class="ref-dash-hero__row">
         <span class="ref-dash-hero__chip ref-dash-hero__chip--income">▲ ${fmtMoney(d.dailyIncome)} ${i18n.t('ref_dash_per_day_unit')}</span>
-        <span class="ref-dash-hero__chip up">⭐ ${repInfo}</span>
+        <span class="ref-dash-hero__chip ref-dash-hero__chip--cash">💵 ${fmtMoney(d.cash)}</span>
         <span class="ref-dash-hero__chip ref-dash-hero__chip--meta">${fmt('ref_dash_firms_cities_fmt', { firms: String(d.firmCount), cities: String(d.cityCount) })}</span>
       </div>
-      <div class="ref-dash-hero__chart">${areaChartSvg(d.netWorthTrend, '#ffffff', 320, 70)}</div>
-      <div class="ref-dash-hero__chart-cap">${i18n.t('ref_dash_income_trend')}</div>
     `
     this.el.appendChild(hero)
     this.heroValEl = hero.querySelector<HTMLElement>('.ref-dash-hero__val') ?? undefined
     this.heroMetaEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--meta') ?? undefined
     this.heroIncomeEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--income') ?? undefined
+    this.heroCashEl = hero.querySelector<HTMLElement>('.ref-dash-hero__chip--cash') ?? undefined
 
-    // KPI strip (gerçek değerler — canlı tazelenir)
+    // Bugünün Hamleleri paneli — title only inside panel (no external sectionTitle)
+    this.dailyPanelEl = document.createElement('div')
+    this.dailyPanelEl.className = 'ref-daily-panel ref-card-soft'
+    this.el.appendChild(this.dailyPanelEl)
+    this.el.addEventListener('click', (e) => this.handleDailyClick(e))
+
+    // Hızlı işlemler
+    this.el.appendChild(sectionTitle(i18n.t('ref_dash_quick_actions_title')))
+    const quick = document.createElement('div')
+    quick.className = 'ref-quick-grid'
+    for (const q of buildQuickActions()) {
+      const tile = document.createElement('button')
+      tile.className = 'ref-quick-tile'
+      tile.type = 'button'
+      tile.title = q.label
+      tile.setAttribute('aria-label', q.label)
+      tile.innerHTML = `<img src="${ua(q.asset)}" alt="" class="ref-quick-tile__img"><span>${q.label}</span>`
+      tile.addEventListener('click', () => {
+        // Gerçek navigasyon — RefApp callback'leri üzerinden (sahte DOM click yok).
+        switch (q.act) {
+          case 'new_firm':     if (this.onQuickNewFirm) this.onQuickNewFirm(); else this.navigate('firms'); break
+          case 'open_city':    if (this.onQuickOpenCity) this.onQuickOpenCity(); else this.navigate('empire'); break
+          case 'market':       this.navigate('market'); break
+          case 'achievements': this.onOpenAchievements?.(); break
+        }
+      })
+      quick.appendChild(tile)
+    }
+    this.el.appendChild(quick)
+
+    // Sıradaki hedefler (gerçek ilerleme — refresh'te tazelenir)
+    this.goalEl = document.createElement('div')
+    this.goalEl.className = 'ref-card-soft ref-dash-goal'
+    this.el.appendChild(this.goalEl)
+    this.renderGoals(d.goals)
+
+    // Aktivite akışı (canlı para hareketi geçmişi)
+    this.el.appendChild(sectionTitle(i18n.t('ref_dash_recent_activities_title')))
+    const feed = document.createElement('div')
+    feed.className = 'ref-feed'
+    this.feedEl = feed
+    this.renderFeed()
+    this.el.appendChild(feed)
+
+    // Detaylar (katlanır): KPI, net değer grafiği, gelir kaynakları, risk
+    this.detailsEl = document.createElement('details')
+    this.detailsEl.className = 'ref-dash-details'
+    const summary = document.createElement('summary')
+    summary.className = 'ref-dash-details__sum'
+    summary.textContent = `📊 ${i18n.t('ref_dash_nba_details_title')}`
+    this.detailsEl.appendChild(summary)
+    this.detailsBody = document.createElement('div')
+    this.detailsBody.className = 'ref-dash-details__body'
+    this.detailsEl.appendChild(this.detailsBody)
+    this.el.appendChild(this.detailsEl)
     this.kpi = new RefKpiStrip(this.kpiItems(d))
-    this.el.appendChild(this.kpi.el)
+    this.renderDetails(d)
+    this.detailsEl.addEventListener('toggle', () => {
+      if (this.detailsEl.open && this.state) this.refreshVm(this.state, true)
+    })
 
-    // Gelir kaynakları (donut tam genişlik, dengeli legend + toplam)
+    if (state) this.renderCoach(state)
+    else this.renderCoachEmpty()
+  }
+
+  // ── Koç kartı ──────────────────────────────────────────────────────────────
+
+  private navigate(tab: RefNavTab): void {
+    if (this.onNavigate) this.onNavigate(tab)
+    else this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab } }))
+  }
+
+  private performAction(a: NextAction): void {
+    const t = a.target
+    const s = this.state
+    switch (t.kind) {
+      case 'tab': this.navigate(t.tab); break
+      case 'newFirm': if (this.onQuickNewFirm) this.onQuickNewFirm(); else this.navigate('firms'); break
+      case 'openCity': if (this.onQuickOpenCity) this.onQuickOpenCity(); else this.navigate('empire'); break
+      case 'claimDaily': if (s) s.claimDailyTask(t.taskId as DailyTaskId); break
+      case 'claimDailyBonus': if (s) s.claimDailyCompletionBonus(); break
+    }
+    if (s) {
+      this.lastDailyPanelSig = ''
+      this.refreshDailyPanel()
+      this.renderCoach(s)
+    }
+  }
+
+  private actionParams(a: NextAction): Record<string, string | number> {
+    const p: Record<string, string | number> = { ...a.params }
+    for (const [k, v] of Object.entries(a.money)) p[k] = fmtMoney(v)
+    return p
+  }
+
+  private missingHtml(m: NbaMissing | undefined): string {
+    if (!m) return ''
+    if (m.kind === 'money') {
+      const eta = m.etaDays == null ? '' : ` · ${m.etaDays <= 1 ? i18n.t('ref_dash_nba_eta_soon') : fmt('ref_dash_nba_eta', { days: m.etaDays })}`
+      return esc(`${fmt('ref_dash_nba_missing_money', { amount: fmtMoney(m.amount) })}${eta}`)
+    }
+    if (m.kind === 'progress') {
+      const pct = Math.max(0, Math.min(100, Math.round((m.cur / m.need) * 100)))
+      return `<span class="ref-dash-coach__prog"><span style="width:${pct}%"></span></span><span>${esc(fmt('ref_dash_nba_progress', { cur: m.cur, need: m.need }))}</span>`
+    }
+    return esc(fmt('ref_dash_nba_wait_in', { sec: m.seconds }))
+  }
+
+  private renderCoachEmpty(): void {
+    this.coachEl.innerHTML = ''
+  }
+
+  /** Öneri listesini state'ten kurar; yapı değişmediyse DOM'u yeniden kurmadan metinleri tazeler. */
+  private renderCoach(s: GameState): void {
+    const list = computeNextActions(s).slice(0, 3)
+    this.coachActions = list
+    const sig = list.map((a) => `${a.id}|${a.ready ? 1 : 0}|${a.ctaKey}|${a.missing?.kind ?? ''}`).join(';')
+    if (sig !== this.coachSig) {
+      this.coachSig = sig
+      const [p, ...rest] = list
+      if (!p) { this.renderCoachEmpty(); return }
+      this.coachEl.innerHTML = `
+        <div class="ref-dash-coach__kicker">${i18n.t('ref_dash_nba_title')}</div>
+        <div class="ref-dash-coach__main">
+          <span class="ref-dash-coach__ico" aria-hidden="true">${p.emoji}</span>
+          <div class="ref-dash-coach__txt">
+            <div class="ref-dash-coach__title" data-f="title0"></div>
+            <div class="ref-dash-coach__desc" data-f="desc0"></div>
+            <div class="ref-dash-coach__need" data-f="need0"></div>
+          </div>
+        </div>
+        <button type="button" class="ref-btn ref-dash-coach__cta" data-nba="0">${esc(i18n.t(p.ctaKey))}</button>
+        ${rest.length ? `<div class="ref-dash-coach__then">${i18n.t('ref_dash_nba_next_up')}</div>` : ''}
+        ${rest.map((a, i) => `
+          <button type="button" class="ref-dash-coach__row" data-nba="${i + 1}">
+            <span class="ref-dash-coach__rico" aria-hidden="true">${a.emoji}</span>
+            <span class="ref-dash-coach__rtxt">
+              <span class="ref-dash-coach__rtitle" data-f="title${i + 1}"></span>
+              <span class="ref-dash-coach__rneed" data-f="need${i + 1}"></span>
+            </span>
+            <span class="ref-dash-coach__go" aria-hidden="true">›</span>
+          </button>`).join('')}
+      `
+    }
+    list.forEach((a, i) => {
+      const q = (f: string) => this.coachEl.querySelector<HTMLElement>(`[data-f="${f}${i}"]`)
+      const params = this.actionParams(a)
+      const t = q('title'); if (t) t.textContent = fmt(a.titleKey, params)
+      const d = q('desc'); if (d) d.textContent = fmt(a.descKey, params)
+      const n = q('need')
+      if (n) {
+        const html = this.missingHtml(a.missing)
+        if (n.innerHTML !== html) n.innerHTML = html
+        n.hidden = !html
+      }
+    })
+  }
+
+  // ── Gövde ──────────────────────────────────────────────────────────────────
+
+  private renderGoals(goals: RefDashboardVM['goals']): void {
+    const sig = goals.map((g) => `${g.name}|${g.pct}|${g.metaA}`).join(';')
+    if (sig === this.lastGoalSig) return
+    this.lastGoalSig = sig
+    this.goalEl.hidden = goals.length === 0
+    this.goalEl.innerHTML = `
+      <div class="ref-card-soft__title">${i18n.t('ref_dash_next_goals')}</div>
+      ${goals.map((g) => `
+        <div class="ref-goal-item">
+          <div class="ref-goal-head"><span class="ref-goal-name">${g.ico} ${g.name}</span><span class="ref-goal-pct">%${g.pct}</span></div>
+          <div class="ref-perf-track"><div class="ref-perf-fill ${g.pct >= 70 ? 'high' : 'medium'}" style="width:${g.pct}%"></div></div>
+          <div class="ref-goal-meta">${g.metaA}</div>
+        </div>`).join('')}
+    `
+  }
+
+  /** Katlanır "Detaylar" bölümünü kurar: KPI + grafik + gelir kaynakları + (ilgiliyse) risk. */
+  private renderDetails(d: RefDashboardVM): void {
+    const body = this.detailsBody
+    body.innerHTML = ''
+    this.kpi.update(this.kpiItems(d))
+    body.appendChild(this.kpi.el)
+
+    const chart = document.createElement('div')
+    chart.className = 'ref-card-soft ref-dash-chart'
+    chart.innerHTML = `
+      <div class="ref-card-soft__title">${i18n.t('ref_dash_income_trend')}</div>
+      <div class="ref-dash-chart__svg">${areaChartSvg(d.netWorthTrend, 'currentColor', 320, 70)}</div>`
+    body.appendChild(chart)
+
     const donutCard = document.createElement('div')
     donutCard.className = 'ref-card-soft ref-dash-donut'
     donutCard.innerHTML = `
@@ -181,109 +403,52 @@ export class RefDashboardPage implements RefPage {
               <span class="ref-legend-val">${fmt('ref_dash_percent_fmt', { value: String(s.value) })}</span>
             </div>`).join('')}
         </div>
-      </div>
-    `
-    this.el.appendChild(donutCard)
-    this.donutTotalEl = donutCard.querySelector<HTMLElement>('.ref-dash-donut__total') ?? undefined
+      </div>`
+    body.appendChild(donutCard)
 
-    // Sıradaki hedefler (gerçek ilerleme)
-    if (d.goals.length) {
-      const goal = document.createElement('div')
-      goal.className = 'ref-card-soft ref-dash-goal'
-      goal.innerHTML = `
-        <div class="ref-card-soft__title">${i18n.t('ref_dash_next_goals')}</div>
-        ${d.goals.map((g) => `
-          <div class="ref-goal-item">
-            <div class="ref-goal-head"><span class="ref-goal-name">${g.ico} ${g.name}</span><span class="ref-goal-pct">%${g.pct}</span></div>
-            <div class="ref-perf-track"><div class="ref-perf-fill ${g.pct >= 70 ? 'high' : 'medium'}" style="width:${g.pct}%"></div></div>
-            <div class="ref-goal-meta">${g.metaA}</div>
-          </div>`).join('')}
-      `
-      this.el.appendChild(goal)
-    }
-
-    // Bugünkü özet
-    const today = document.createElement('div')
-    today.className = 'ref-today-strip'
-    today.innerHTML = `
-      <div class="ref-today-item"><span>💰</span><b>${fmtMoney(d.dailyIncome)}</b><small>${i18n.t('ref_dash_daily_income_label')}</small></div>
-      <div class="ref-today-item"><span>🏢</span><b>${d.firmCount}</b><small>${i18n.t('ref_dash_active_firms_label')}</small></div>
-      <div class="ref-today-item"><span>🏙️</span><b>${d.cityCount}</b><small>${i18n.t('ref_dash_cities_label')}</small></div>
-    `
-    this.el.appendChild(today)
-    const todayBs = today.querySelectorAll<HTMLElement>('.ref-today-item b')
-    this.todayIncomeEl = todayBs[0]
-    this.todayFirmEl = todayBs[1]
-    this.todayCityEl = todayBs[2]
-
-    // Bugünün Hamleleri paneli — title only inside panel (no external sectionTitle)
-    this.dailyPanelEl = document.createElement('div')
-    this.dailyPanelEl.className = 'ref-daily-panel ref-card-soft'
-    this.el.appendChild(this.dailyPanelEl)
-    this.el.addEventListener('click', (e) => this.handleDailyClick(e))
-
-    // Risk paneli — GERÇEK itibar + nakit/servet oranından türetilmiş tahmin.
-    // Yüksek itibar → düşük baskın riski; düşük nakit tamponu → yüksek likidite riski.
-    const raidRisk = Math.max(8, Math.min(58, Math.round(58 - d.reputation * 0.5)))
-    const cashRatio = d.netWorth > 0 ? d.cash / d.netWorth : 1
-    const liquidityRisk = Math.max(5, Math.min(55, Math.round(55 - cashRatio * 100)))
-    const avgRisk = (raidRisk + liquidityRisk) / 2
-    const riskBadge = avgRisk < 25 ? { cls: 'ok', txt: i18n.t('ref_dash_low_risk_badge') }
-                    : avgRisk < 42 ? { cls: 'warn', txt: i18n.t('ref_dash_medium_risk_badge') }
-                    : { cls: 'danger', txt: i18n.t('ref_dash_high_risk_badge') }
-    const riskFill = (v: number): string => v < 25 ? 'high' : v < 45 ? 'medium' : 'low'
-    const risk = document.createElement('div')
-    risk.className = 'ref-risk-panel'
-    risk.innerHTML = `
-      <div class="ref-risk-panel__head">
-        <span>🛡️ ${i18n.t('ref_dash_risk_panel_title')} <span class="ref-est-tag">${i18n.t('ref_dash_estimated_tag')}</span></span>
-        <span class="ref-risk-panel__badge ${riskBadge.cls}">${riskBadge.txt}</span>
-      </div>
-      <div class="ref-risk-bars">
-        <div class="ref-risk-item">
-          <div class="ref-risk-item__lbl"><span>${i18n.t('ref_dash_raid_risk_label')}</span><span>${raidRisk}%</span></div>
-          <div class="ref-perf-track"><div class="ref-perf-fill ${riskFill(raidRisk)}" style="width:${raidRisk}%"></div></div>
+    // Risk paneli — yalnız anlamlıysa: yasa dışı iş ya da borç varken. Aksi halde bilgi taşımaz.
+    const s = this.state
+    const illegal = s ? PRODUCERS.some((p) => p.illegal && (s.producers[p.id] ?? 0) > 0) : false
+    const indebted = s ? (s.bank?.loan ?? 0) > 0 : false
+    if (!s || illegal || indebted) {
+      const raidRisk = Math.max(8, Math.min(58, Math.round(58 - d.reputation * 0.5)))
+      const cashRatio = d.netWorth > 0 ? d.cash / d.netWorth : 1
+      const liquidityRisk = Math.max(5, Math.min(55, Math.round(55 - cashRatio * 100)))
+      const avgRisk = (raidRisk + liquidityRisk) / 2
+      const riskBadge = avgRisk < 25 ? { cls: 'ok', txt: i18n.t('ref_dash_low_risk_badge') }
+                      : avgRisk < 42 ? { cls: 'warn', txt: i18n.t('ref_dash_medium_risk_badge') }
+                      : { cls: 'danger', txt: i18n.t('ref_dash_high_risk_badge') }
+      const riskFill = (v: number): string => v < 25 ? 'high' : v < 45 ? 'medium' : 'low'
+      const risk = document.createElement('div')
+      risk.className = 'ref-risk-panel'
+      risk.innerHTML = `
+        <div class="ref-risk-panel__head">
+          <span>🛡️ ${i18n.t('ref_dash_risk_panel_title')} <span class="ref-est-tag">${i18n.t('ref_dash_estimated_tag')}</span></span>
+          <span class="ref-risk-panel__badge ${riskBadge.cls}">${riskBadge.txt}</span>
         </div>
-        <div class="ref-risk-item">
-          <div class="ref-risk-item__lbl"><span>${i18n.t('ref_dash_liquidity_risk_label')}</span><span>${liquidityRisk}%</span></div>
-          <div class="ref-perf-track"><div class="ref-perf-fill ${riskFill(liquidityRisk)}" style="width:${liquidityRisk}%"></div></div>
-        </div>
-      </div>
-    `
-    this.el.appendChild(risk)
-
-    // Hızlı işlemler (mock — sadece görüntü)
-    this.el.appendChild(sectionTitle(i18n.t('ref_dash_quick_actions_title')))
-    const quick = document.createElement('div')
-    quick.className = 'ref-quick-grid'
-    for (const q of buildQuickActions()) {
-      const tile = document.createElement('button')
-      tile.className = 'ref-quick-tile'
-      tile.type = 'button'
-      tile.title = q.label
-      tile.setAttribute('aria-label', q.label)
-      tile.innerHTML = `<img src="${ua(q.asset)}" alt="" class="ref-quick-tile__img"><span>${q.label}</span>`
-      tile.addEventListener('click', () => {
-        // Gerçek navigasyon — RefApp callback'leri üzerinden (sahte DOM click yok).
-        switch (q.act) {
-          case 'new_firm':     if (this.onQuickNewFirm) this.onQuickNewFirm(); else this.onNavigate?.('firms'); break
-          case 'open_city':    if (this.onQuickOpenCity) this.onQuickOpenCity(); else this.onNavigate?.('empire'); break
-          case 'market':       this.onNavigate?.('market'); break
-          case 'achievements': this.onOpenAchievements?.(); break
-        }
-      })
-      quick.appendChild(tile)
+        <div class="ref-risk-bars">
+          <div class="ref-risk-item">
+            <div class="ref-risk-item__lbl"><span>${i18n.t('ref_dash_raid_risk_label')}</span><span>${raidRisk}%</span></div>
+            <div class="ref-perf-track"><div class="ref-perf-fill ${riskFill(raidRisk)}" style="width:${raidRisk}%"></div></div>
+          </div>
+          <div class="ref-risk-item">
+            <div class="ref-risk-item__lbl"><span>${i18n.t('ref_dash_liquidity_risk_label')}</span><span>${liquidityRisk}%</span></div>
+            <div class="ref-perf-track"><div class="ref-perf-fill ${riskFill(liquidityRisk)}" style="width:${liquidityRisk}%"></div></div>
+          </div>
+        </div>`
+      body.appendChild(risk)
     }
-    this.el.appendChild(quick)
+  }
 
-    // Aktivite akışı (canlı para hareketi geçmişi)
-    this.el.appendChild(sectionTitle(i18n.t('ref_dash_recent_activities_title')))
-    const feed = document.createElement('div')
-    feed.className = 'ref-feed'
-    this.feedEl = feed
-    this.renderFeed()
-    this.el.appendChild(feed)
-
+  /** Hedefler (+ açıksa detaylar) için VM'i throttle ederek yeniden kurar. */
+  private refreshVm(state: GameState, force = false): void {
+    const now = Date.now()
+    if (!force && now - this.lastVmAt < VM_REFRESH_MS) return
+    this.lastVmAt = now
+    let d: RefDashboardVM
+    try { d = buildRefViewModel(state).dashboard } catch { return }
+    this.renderGoals(d.goals)
+    if (this.detailsEl.open) this.renderDetails(d)
   }
 
   /** Para hareketi feed'ini canlı state'ten yeniden kurar (DOM içeriği yenilenir). */
@@ -293,7 +458,7 @@ export class RefDashboardPage implements RefPage {
       <div class="ref-feed-row">
         <span class="ref-feed-ico">${f.ico}</span>
         <span class="ref-feed-main">
-          <span class="ref-feed-txt ref-feed-txt--${f.cls}">${f.txt}</span>
+          <span class="ref-feed-txt ref-feed-txt--${f.cls}">${esc(f.txt)}</span>
           <span class="ref-feed-time">${f.time}</span>
         </span>
         ${f.amt ? `<span class="ref-feed-amt ref-feed-amt--${f.cls}">${f.amt}</span>` : ''}
@@ -305,6 +470,8 @@ export class RefDashboardPage implements RefPage {
     if (this.state) {
       this.state.ensureDailyPlan()
       this.refreshDailyPanel()
+      this.renderCoach(this.state)
+      this.refreshVm(this.state, true)
     }
   }
 
@@ -336,13 +503,12 @@ export class RefDashboardPage implements RefPage {
     if (this.heroValEl)    this.heroValEl.textContent = fmtMoney(netWorth)
     if (this.heroMetaEl)   this.heroMetaEl.textContent = fmt('ref_dash_firms_cities_fmt', { firms: String(firmCount), cities: String(cityCount) })
     if (this.heroIncomeEl) this.heroIncomeEl.textContent = `▲ ${fmtMoney(income)} ${i18n.t('ref_dash_per_day_unit')}`
-    if (this.donutTotalEl) this.donutTotalEl.textContent = `${fmtMoney(income)} ${i18n.t('ref_dash_per_day_unit')}`
-    if (this.todayIncomeEl) this.todayIncomeEl.textContent = fmtMoney(income)
-    if (this.todayFirmEl)   this.todayFirmEl.textContent = String(firmCount)
-    if (this.todayCityEl)   this.todayCityEl.textContent = String(cityCount)
+    if (this.heroCashEl)   this.heroCashEl.textContent = `💵 ${fmtMoney(cash)}`
     state.ensureDailyPlan()
     this.refreshDailyPanel()
+    this.renderCoach(state)
     this.renderFeed()
+    this.refreshVm(state)
   }
 
   // ── Günlük Plan panel ──────────────────────────────────────────────────────
@@ -451,7 +617,7 @@ export class RefDashboardPage implements RefPage {
       this.state.claimDailyTask(taskId)
     } else if (action.startsWith('daily-go:')) {
       const tab = action.slice('daily-go:'.length) as RefNavTab
-      this.onNavigate?.(tab)
+      this.navigate(tab)
     }
   }
 }
