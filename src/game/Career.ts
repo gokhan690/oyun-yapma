@@ -275,7 +275,7 @@ export function createCareerState(): CareerState {
     wageEarnedToday: 0,
     dailyWagePaidToday: 0,
     totalWageEarned: 0,
-    stress: 20,
+    stress: 15,
     isEntrepreneur: false,
     actionsTotal: 0,
     actionsUsedToday: [],
@@ -401,12 +401,12 @@ export function careerXpToNextLevel(level: number): number {
 
 /** Aksiyonun stresi */
 const ACTION_STRESS: Record<CareerActionId, number> = {
-  mesai: 5,
-  ek_mesai: 10,
-  musteri_bul: 3,
-  satis_kapat: 8,
-  egitim_al: -2,
-  networking: 2,
+  mesai: 2,
+  ek_mesai: 4,
+  musteri_bul: 2,
+  satis_kapat: 3,
+  egitim_al: -1,
+  networking: 1,
   isten_ayril: 0,
 }
 
@@ -534,9 +534,29 @@ export function applyDailyWage(career: CareerState, currentDay: number): number 
   if (wage <= 0) return 0
   career.dailyWagePaidToday = wage
   career.totalWageEarned += wage
-  career.stress = Math.max(0, Math.min(100, career.stress + job.stressDelta))
-  career.stress = Math.max(0, career.stress - 2)
+  career.stress = Math.max(0, Math.min(100, career.stress + job.stressDelta * JOB_DAILY_STRESS_SCALE))
   return wage
+}
+
+/**
+ * Günlük işin stresi: `job.stressDelta` (kart üzerinde gösterilen değer) bu
+ * çarpanla günlük birikime yansır. 4 günlük aksiyon (+6) ile birlikte tek işçi
+ * ~+6.5/gün üretir; doğal toparlanma ve dinlenme rutinleriyle denge 30-55 bandında.
+ */
+export const JOB_DAILY_STRESS_SCALE = 0.15
+
+/** Doğal günlük toparlanma: sabit + stresle orantılı (yüksek stres daha hızlı düşer). */
+export function dailyStressRecovery(stress: number): number {
+  return 1.5 + 0.05 * Math.max(0, stress)
+}
+
+/**
+ * Günlük doğal toparlanma — işi olsun olmasın (işsiz/girişimci dahil) her oyun
+ * günü bir kez uygulanır. Eskiden -2 sabitti ve yalnız maaş alan oyuncuya
+ * işleniyordu; stres 100'de kilitleniyordu.
+ */
+export function applyDailyStressRecovery(career: CareerState): void {
+  career.stress = Math.max(0, Math.min(100, career.stress - dailyStressRecovery(career.stress)))
 }
 
 /** Stres pasif geliri düşürür */

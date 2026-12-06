@@ -38,7 +38,7 @@ export interface UpgradeDef {
 export const PRODUCERS: ProducerDef[] = [
   // Oyuncu kariyer kazancıyla yavaş yavaş büyür. Geri dönüş süresi kasıtlı uzun.
   // Tier 1: 12-15 gün geri dönüş (~2.5-3 dk real). Tier 2+: 20-35 gün.
-  { id: 'stajyer', name: 'Limonata Tezgahı', emoji: '🍋', description: 'Küçük ama cesur bir girişim.', tier: 1, unlockAt: 0, baseCost: 100, baseIncome: 617, costMultiplier: 1.18 },
+  { id: 'stajyer', name: 'Limonata Tezgahı', emoji: '🍋', description: 'Küçük ama cesur bir girişim.', tier: 1, unlockAt: 0, baseCost: 100, baseIncome: 900, costMultiplier: 1.18 },
   { id: 'robot', name: 'E-ticaret Sitesi', emoji: '🛒', description: 'Online satışlar başladı.', tier: 2, unlockAt: 5_000, baseCost: 3_600, baseIncome: 11_705, costMultiplier: 1.22 },
   { id: 'kafe', name: 'Kahve Zinciri', emoji: '☕', description: 'Her köşede bir şube.', tier: 2, unlockAt: 25_000, baseCost: 9_000, baseIncome: 28_836, costMultiplier: 1.22 },
   { id: 'ofis', name: 'Restoran Zinciri', emoji: '🍽️', description: 'Lezzetli büyüme.', tier: 3, unlockAt: 110_000, baseCost: 35_000, baseIncome: 85_628, costMultiplier: 1.22 },
@@ -78,9 +78,9 @@ export const PRODUCERS: ProducerDef[] = [
   { id: 'silah_ticareti', name: 'Silah Kaçakçılığı', emoji: '🔫', description: 'Tehlikeli ama çok kârlı ağ.', tier: 7, unlockAt: 40_000_000, baseCost: 21_204, baseIncome: 44_150, costMultiplier: 1.21, illegal: true, category: 'dark', riskChance: 0.05, riskFinePct: 0.25 },
 
   // —— Erken / orta oyun: geri dönüş 20-45 gün (~4-9 dk real) ——
-  { id: 'berber', name: 'Berber & Kuaför', emoji: '💈', description: 'Mahallede güvenilir gelir.', tier: 1, unlockAt: 0, baseCost: 1_000, baseIncome: 3_931, costMultiplier: 1.16 },
-  { id: 'firin', name: 'Fırın & Pastane', emoji: '🥐', description: 'Taze ekmek, sıcak kâr.', tier: 1, unlockAt: 0, baseCost: 1_600, baseIncome: 6_324, costMultiplier: 1.16 },
-  { id: 'cicekci', name: 'Çiçekçi', emoji: '💐', description: 'Çiçek satar, mutluluk taşır.', tier: 1, unlockAt: 0, baseCost: 2_500, baseIncome: 8_667, costMultiplier: 1.16 },
+  { id: 'berber', name: 'Berber & Kuaför', emoji: '💈', description: 'Mahallede güvenilir gelir.', tier: 1, unlockAt: 0, baseCost: 250, baseIncome: 2_700, costMultiplier: 1.16 },
+  { id: 'firin', name: 'Fırın & Pastane', emoji: '🥐', description: 'Taze ekmek, sıcak kâr.', tier: 1, unlockAt: 0, baseCost: 420, baseIncome: 4_300, costMultiplier: 1.16 },
+  { id: 'cicekci', name: 'Çiçekçi', emoji: '💐', description: 'Çiçek satar, mutluluk taşır.', tier: 1, unlockAt: 0, baseCost: 700, baseIncome: 6_000, costMultiplier: 1.16 },
   { id: 'giyim', name: 'Giyim Mağazası', emoji: '👔', description: 'Moda perakende zinciri.', tier: 2, unlockAt: 0, baseCost: 5_500, baseIncome: 16_733, costMultiplier: 1.16 },
   { id: 'gym', name: 'Spor Salonu Zinciri', emoji: '🏋️', description: 'Abonelik bazlı fitness.', tier: 2, unlockAt: 8_000, baseCost: 9_000, baseIncome: 25_916, costMultiplier: 1.17 },
   { id: 'kargo', name: 'Kargo & Kurye', emoji: '📦', description: 'Şehir içi hızlı teslimat.', tier: 3, unlockAt: 500, baseCost: 14_000, baseIncome: 38_487, costMultiplier: 1.22 },
