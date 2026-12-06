@@ -556,8 +556,9 @@ export function dailyStressDelta(
 
   // Stres artışı
   // ENG-02: firma ÇEŞİDİ başına stres günde en çok +3 (eskiden sınırsızdı; 18+ çeşitte denge ~90'a oturuyordu).
-  delta += Math.min(3, Math.max(0, (activeBizCount - 5) * 0.4))
-  delta += illegalHeat * 0.08
+  // ENG2-11: tavan 3 -> 2, eğim 0.4 -> 0.3 (dengesi ~50 civarı; ayrıntı Career.dailyStressRecovery).
+  delta += Math.min(2, Math.max(0, (activeBizCount - 5) * 0.3))
+  delta += illegalHeat * 0.1 // ENG2-11: pervasız (yüksek heat) oyun stresi daha çok iter
 
   // Evcil hayvan azaltma
   for (const pid of ls.pets) {

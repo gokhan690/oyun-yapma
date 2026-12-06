@@ -432,6 +432,23 @@ const ACTION_WAGE_MULT: Record<CareerActionId, number> = {
   isten_ayril: 0,
 }
 
+/**
+ * ENG2-11 — Kariyer seviyesine bağlı OTOMATİK ÇALIŞMA: seviye eşiğine ulaşan hafif aksiyonlar her oyun günü
+ * dokunmadan yapılır (tam ücret/XP/stres). Ağır aksiyonlar (ek mesai, müşteri bul, satış kapat) elle kalır;
+ * böylece koçu izleyen oyuncunun günlük dokunuşu 4'ten ~1-2'ye iner, ama anlamlı kararlar sende kalır.
+ */
+export const AUTO_WORK_BY_LEVEL: readonly { level: number; action: CareerActionId }[] = [
+  { level: 2, action: 'mesai' },
+  { level: 3, action: 'networking' },
+  { level: 4, action: 'egitim_al' },
+]
+
+/** Bu kariyer durumunda her gün otomatik yapılan aksiyonlar (iş yoksa/girişimciyse boş). */
+export function autoWorkActions(career: CareerState): CareerActionId[] {
+  if (!career.jobId || career.isEntrepreneur) return []
+  return AUTO_WORK_BY_LEVEL.filter((a) => career.level >= a.level).map((a) => a.action)
+}
+
 /** UI tahmini — mesai/ek mesai gelir önizlemesi (prim hariç). */
 export function estimatedCareerActionPay(career: CareerState, actionId: CareerActionId): number {
   if (!career.jobId || career.isEntrepreneur) return 0
@@ -548,10 +565,14 @@ export const JOB_DAILY_STRESS_SCALE = 0.15
 /** Doğal günlük toparlanma: sabit + stresle orantılı (yüksek stres daha hızlı düşer). */
 export function dailyStressRecovery(stress: number): number {
   const s = Math.max(0, stress)
-  // ENG-02: 80'in üstünde ek toparlanma (stres 90'da +3, 100'de +6) — bakım yapmayan oyuncu da
-  // sonunda dinlenir, stres 100'de kilitli kalmaz.
-  return 1.5 + 0.05 * s + (s > 80 ? (s - 80) * 0.3 : 0)
+  // ENG2-11: gevşeme 35'in üstünde güçlenir. Dört günlük aksiyonu yapıp hiç dinlenmeyen oyuncunun stresi ~50 civarında
+  // dengelenir (küçük ama fark edilen ceza); 100'e kilitlenmek ancak gerçekten pervasız oyunla (yüksek heat vb.) olur.
+  // 80'in üstünde ek toparlanma (90'da +3, 100'de +6) — tükenmişlik bölgesinden çıkış her zaman var.
+  return 1.5 + 0.05 * s + Math.max(0, s - STRESS_RELAX_KNEE) * 0.3 + (s > 80 ? (s - 80) * 0.3 : 0)
 }
+
+/** Doğal gevşemenin güçlendiği stres eşiği (ENG2-11). */
+export const STRESS_RELAX_KNEE = 35
 
 /**
  * Günlük doğal toparlanma — işi olsun olmasın (işsiz/girişimci dahil) her oyun

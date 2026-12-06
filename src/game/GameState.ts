@@ -109,7 +109,7 @@ import {
 } from './PrestigeTree'
 import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor } from './dateUtils'
 import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
-import { createCareerState, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
+import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL } from './FirmLevels'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
 import { createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
@@ -763,6 +763,7 @@ export type GameEvent =
   | { type: 'mission_complete'; mission: MissionProgress }
   | { type: 'insurance_lapsed'; kinds: string[]; cost: number }
   | { type: 'lucky_chest_ready' }
+  | { type: 'career_auto_work'; actions: string[]; money: number }
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
@@ -1277,6 +1278,7 @@ export class GameState {
           // Kariyer gün sıfırlaması — aksiyonlar tıklamaya gerek olmadan otomatik yenilensin.
           if (ensureCareerDay(this.career, currentPassiveGameDay)) {
             this.emit({ type: 'career_day_reset' })
+            this.runAutoWork()
           }
           const currentIpd = PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0)
           if (currentIpd > this.peakIncomePerDay) this.peakIncomePerDay = currentIpd
@@ -7490,6 +7492,25 @@ export class GameState {
       if (result.ok) this.recordDailyEvent('career_action_completed')
       return { money: 0, xp: 0, stressDelta: 0, levelUp: false }
     }
+    return this.runCareerAction(actionId, false)
+  }
+
+  /**
+   * Oyun günü başında (kariyer günü sıfırlanınca) seviyenin açtığı hafif aksiyonları dokunmadan yapar.
+   * `career_action` olayı YAYILMAZ (ses/titreşim tekrarı olmasın); günde tek `career_auto_work` olayı yayılır.
+   */
+  private runAutoWork(): void {
+    const done: string[] = []
+    let money = 0
+    for (const actionId of autoWorkActions(this.career)) {
+      if (this.career.actionsUsedToday.includes(actionId)) continue
+      const r = this.runCareerAction(actionId, true)
+      if (r.money > 0 || r.xp > 0) { done.push(actionId); money += r.money }
+    }
+    if (done.length > 0) this.emit({ type: 'career_auto_work', actions: done, money })
+  }
+
+  private runCareerAction(actionId: CareerActionId, auto: boolean): { money: number; xp: number; stressDelta: number; levelUp: boolean } {
     this.ensureDailyPlan()
     const currentDay = gameDay(this.gameTimeMs)
     const result = applyCareerAction(this.career, actionId, currentDay)
@@ -7497,11 +7518,11 @@ export class GameState {
     // Satışçı geçmişi: 'Aktif gelir +%12' sözü kariyer aksiyonu gelirine uygulanır (eskiden yalnız ölü tıklama yolundaydı).
     const activeBonus = backgroundDef(this.characterBackground)?.clickBonus ?? 0
     if (activeBonus > 0 && result.money > 0) result.money = Math.floor(result.money * (1 + activeBonus))
-    if (result.money > 0) this.creditMoney(result.money, { source: 'career_action', countsAsEarned: true, metadata: { action: actionId } })
+    if (result.money > 0) this.creditMoney(result.money, { source: 'career_action', countsAsEarned: true, metadata: auto ? { action: actionId, auto: 1 } : { action: actionId } })
     if (!this.career.firstGoalComplete && this.totalEarned >= FIRST_GOAL_TARGET) {
       this.career.firstGoalComplete = true
     }
-    this.emit({ type: 'career_action', actionId, money: result.money, levelUp: result.levelUp })
+    if (!auto) this.emit({ type: 'career_action', actionId, money: result.money, levelUp: result.levelUp })
     if (result.money > 0) this.emit({ type: 'money_changed' })
     if (result.money > 0 || result.xp > 0) {
       this.career.actionsTotal = (this.career.actionsTotal ?? 0) + 1
