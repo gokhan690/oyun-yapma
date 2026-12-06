@@ -3887,6 +3887,66 @@ export interface Translations {
   rival_ahead: string
   rival_behind: string
   ref_empire_rival_families: string
+  ref_empire_bribe_no_heat: string
+  ref_empire_confirm_btn: string
+  ref_empire_cooldown_left_fmt: string
+  ref_empire_enemy_after_fmt: string
+  ref_empire_enemy_loss_fmt: string
+  ref_empire_enemy_resolved_note: string
+  ref_empire_enemy_resolved_toast_fmt: string
+  ref_empire_ev_avoids: string
+  ref_empire_ev_if_ignored_fmt: string
+  ref_empire_ev_still_hit: string
+  ref_empire_ev_total_fmt: string
+  ref_empire_fb_fans_wins_fmt: string
+  ref_empire_fb_last_match_fmt: string
+  ref_empire_fb_league_fx_fmt: string
+  ref_empire_fb_league_max: string
+  ref_empire_fb_league_name: string
+  ref_empire_fb_league_req_fmt: string
+  ref_empire_fb_league_up_fmt: string
+  ref_empire_fb_no_match: string
+  ref_empire_fb_stadium_fx_fmt: string
+  ref_empire_fb_stadium_lv_fmt: string
+  ref_empire_fb_stadium_name: string
+  ref_empire_gloss_heat: string
+  ref_empire_gloss_ipo: string
+  ref_empire_gloss_lobby: string
+  ref_empire_gloss_payback: string
+  ref_empire_gloss_torpil: string
+  ref_empire_gloss_what_fmt: string
+  ref_empire_lawyer_no_illegal: string
+  ref_empire_offer_expired: string
+  ref_empire_res_passive_fx_fmt: string
+  ref_empire_show_all_fmt: string
+  ref_empire_show_less: string
+  ref_empire_task_claim: string
+  ref_empire_task_claimed: string
+  ref_empire_task_done_fmt: string
+  ref_empire_task_label_fmt: string
+  ref_empire_task_pending: string
+  ref_empire_task_ready: string
+  ref_empire_task_reward: string
+  ref_empire_tasks_ready_fmt: string
+  ref_empire_term_heat: string
+  ref_empire_term_ipo: string
+  ref_empire_term_lobby: string
+  ref_empire_term_payback: string
+  ref_empire_term_torpil: string
+  ref_empire_ug_note: string
+  ref_empire_ug_title: string
+  ref_empire_ugn_ug_income_1: string
+  ref_empire_ugn_ug_income_2: string
+  ref_empire_ugn_ug_risk_1: string
+  ref_empire_ugn_ug_risk_2: string
+  ref_empire_ugn_ug_stealth_1: string
+  ref_empire_ugn_ug_stealth_2: string
+  ref_empire_ugd_ug_income_1: string
+  ref_empire_ugd_ug_income_2: string
+  ref_empire_ugd_ug_risk_1: string
+  ref_empire_ugd_ug_risk_2: string
+  ref_empire_ugd_ug_stealth_1: string
+  ref_empire_ugd_ug_stealth_2: string
   ref_empire_eta_far: string
   ref_empire_rivals_gate_title: string
   ref_empire_rivals_gate_desc: string
