@@ -5121,10 +5121,13 @@ export class GameState {
     this.lastHobbyTickDay = day
     if (day % 30 === 0 && day > 0 && this.hobby.hobbyId) {
       const cost = hobbyMonthlyCost(this.hobby)
+      // Aylık ücret ödenemezse bonus rampası ilerlemez (eskiden bedavaya ilerliyordu).
       if (cost > 0 && this.money >= cost) {
         this.debitMoney(cost, { source: 'expense', metadata: { kind: 'hobby' } })
+        tickHobbyMonth(this.hobby)
+      } else if (cost <= 0) {
+        tickHobbyMonth(this.hobby)
       }
-      tickHobbyMonth(this.hobby)
     }
   }
 
@@ -5744,6 +5747,22 @@ export class GameState {
     return removed > 0
   }
 
+  /**
+   * Oturulan (bonusların geçerli olduğu) konutu değiştir. Sahip olunan bir konut
+   * olmalı ('kira' her zaman seçilebilir). Eski konut artık satılabilir.
+   */
+  setActiveResidence(id: ResidenceId): boolean {
+    if (id !== 'kira') {
+      const entries = this.lifestyle.ownedResidences.filter((e) => e.id === id)
+      if (entries.length === 0) return false
+      // Kiraya verilmiş kopyaların hepsi kiradaysa biri oturulabilir hale gelir.
+      if (entries.every((e) => e.isRenting)) entries[0]!.isRenting = false
+    }
+    this.lifestyle.residence = id
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
   setRentResidence(id: ResidenceId, renting: boolean, count: number = 999): boolean {
     let affected = 0
     for (const entry of this.lifestyle.ownedResidences) {
@@ -5807,6 +5826,18 @@ export class GameState {
       this.lifestyle.vehicle = 'yuruyus'
     }
     return removed > 0
+  }
+
+  /** Aktif aracı değiştir (bonuslar aktif olanı izler). 'yuruyus' her zaman seçilebilir. */
+  setActiveVehicle(id: VehicleId): boolean {
+    if (id !== 'yuruyus') {
+      const entries = this.lifestyle.ownedVehicles.filter((e) => e.id === id)
+      if (entries.length === 0) return false
+      if (entries.every((e) => e.isRenting)) entries[0]!.isRenting = false
+    }
+    this.lifestyle.vehicle = id
+    this.emit({ type: 'money_changed' })
+    return true
   }
 
   setRentVehicle(id: VehicleId, renting: boolean, count: number = 999): boolean {
