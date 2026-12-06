@@ -16,7 +16,7 @@ import './pages/onboarding.css'
 import './pages/decision.css'
 import { RefHeader, type HeaderData } from './RefHeader'
 import { RefTimeCard } from './RefTimeCard'
-import { RefBottomNav, type RefNavTab } from './RefBottomNav'
+import { RefBottomNav, computeNavBadges, isRefNavTab, type RefNavTab } from './RefBottomNav'
 import { RefFirmDetailPage } from './RefFirmDetailPage'
 import { type FirmData } from './RefCard'
 import { RefFirmsPage } from './RefFirmsPage'
@@ -125,6 +125,9 @@ export class RefApp {
   private saveManager?: SaveManager
   private onPersist?: () => void
   private onResetConfirmed?: () => void
+  private badgeTimer: number | null = null
+  private lastBadgeAt = 0
+  private lastCashAt = 0
   private readonly handleVisibilityChange = (): void => {
     if (document.hidden || !this.gameState) return
     this.gameState.ensureDailyPlan()
@@ -151,6 +154,22 @@ export class RefApp {
     // ── Shell ──
     this.el = document.createElement('div')
     this.el.className = 'ref-shell'
+
+    // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open / ref-claimables ──
+    this.el.addEventListener('ref-nav', (e) => {
+      const tab = (e as CustomEvent<{ tab?: unknown }>).detail?.tab
+      if (isRefNavTab(tab)) this.show(tab)
+    })
+    this.el.addEventListener('ref-open', (e) => {
+      const page = (e as CustomEvent<{ page?: unknown }>).detail?.page
+      if (page === 'achievements') this.showAchievements()
+      else if (page === 'profile') this.showProfile()
+      else if (page === 'notifs') this.showNotifs()
+      else if (page === 'settings') this.showSettings()
+    })
+    this.el.addEventListener('ref-claimables', (e) => {
+      this.header.setClaimables((e as CustomEvent<{ count?: number }>).detail?.count ?? 0)
+    })
 
     // ── Shared header (gerçek veri varsa oyuncudan) ──
     const vm = this.vm
@@ -187,6 +206,10 @@ export class RefApp {
     // ensureDailyPlan önce çağrılır; show() mount sırasında plan hazır olsun.
     this.gameState?.ensureDailyPlan()
     this.show(initial)
+    if (this.gameState) {
+      this.updateCash(this.gameState, true)
+      this.updateBadges(this.gameState)
+    }
 
     // ── Tek GameState aboneliği: yalnız AKTİF sayfanın para/KPI metnini tazeler ──
     // game_time → timeBar kendi aboneliğiyle güncellenir (tüm sayfa rerender ETME).
@@ -203,6 +226,12 @@ export class RefApp {
       })
       this.unsub = st.subscribe((ev) => {
         this.notifBridge?.handle(ev)
+        // Kalıcı nakit + sekme rozetleri: ucuz, kendi throttle'ları var.
+        if (ev.type === 'game_time' || ev.type === 'money_changed' || ev.type === 'passive_income' || ev.type === 'purchase' || ev.type === 'day_settled') {
+          this.updateCash(st, ev.type !== 'game_time')
+        }
+        if (ev.type === 'purchase' || ev.type === 'career_day_reset' || ev.type === 'day_settled' || ev.type === 'daily_plan_updated') this.scheduleBadges(st, 0)
+        else if (ev.type === 'game_time' || ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleBadges(st, 900)
         if (ev.type === 'purchase') this.refreshActive(st)
         else if (ev.type === 'health_changed' || ev.type === 'fame_changed') this.refreshActive(st)
         else if (ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleRefresh(st)
@@ -249,9 +278,38 @@ export class RefApp {
     }
   }
 
+  /** Header'daki kalıcı nakit/gün-geliri. game_time'da ~250ms'e throttle (gelir hesabı pahalı olabilir). */
+  private updateCash(st: GameState, force = false): void {
+    const now = performance.now()
+    if (!force && now - this.lastCashAt < 250) return
+    this.lastCashAt = now
+    this.header.setCash(st.money, st.incomePerDay())
+  }
+
+  /** Alt nav rozetleri: ≤ ~1/sn hesaplanır; delay=0 hemen (bir sonraki mikro-turda). */
+  private scheduleBadges(st: GameState, delay: number): void {
+    if (this.badgeTimer !== null) return
+    const wait = delay === 0 ? 0 : Math.max(0, delay - (performance.now() - this.lastBadgeAt))
+    this.badgeTimer = window.setTimeout(() => {
+      this.badgeTimer = null
+      this.updateBadges(st)
+    }, wait)
+  }
+
+  private updateBadges(st: GameState): void {
+    this.lastBadgeAt = performance.now()
+    try {
+      this.nav.setBadges(computeNavBadges(st))
+    } catch (err) {
+      console.warn('nav badge hesabı başarısız:', err)
+    }
+  }
+
   /** Aktif (görünür) sayfanın canlı değerlerini tazele + header player bilgisini güncelle. */
   private refreshActive(st: GameState): void {
     this.mounted?.refresh?.(st)
+    this.updateCash(st, true)
+    this.scheduleBadges(st, 0)
     const p = playerVMFromState(st)
     this.header.updatePlayer(p.name, p.title, p.age, p.city)
   }
@@ -424,6 +482,11 @@ export class RefApp {
       this.refreshTimer = null
     }
     this.timeBar.destroy()
+    this.header.destroy()
+    if (this.badgeTimer !== null) {
+      window.clearTimeout(this.badgeTimer)
+      this.badgeTimer = null
+    }
     for (const page of this.pages.values()) {
       ;(page as { destroy?: () => void }).destroy?.()
     }

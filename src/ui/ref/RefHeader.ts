@@ -1,5 +1,6 @@
 import { assetUrl } from '../../utils/assetUrl'
 import { i18n } from '../../i18n'
+import { fmtMoney, formatSignedMoneyPerDay } from './refShared'
 
 export interface HeaderData {
   name: string
@@ -39,20 +40,24 @@ export class RefHeader {
           <div class="ref-header__info">
             <div class="ref-header__name">${data.name}</div>
             <div class="ref-header__title">${data.title}</div>
-            <div class="ref-header__meta">
+            <div class="ref-header__meta" hidden>
               <span class="ref-header__meta-item">👤 ${data.age}</span>
               <span class="ref-header__meta-item">📍 ${data.city}</span>
             </div>
           </div>
           ${data.onProfile ? '<span class="ref-header__profile-chevron">›</span>' : ''}
         </div>
+        <div class="ref-hdr-cash" role="status" aria-label="${i18n.t('ref_dash_cash_label')}">
+          <span class="ref-hdr-cash__val">${fmtMoney(0)}</span>
+          <span class="ref-hdr-cash__inc"></span>
+        </div>
         <div class="ref-header__actions">
-          <button class="ref-hdr-btn" data-hdr="ach" type="button" title="${i18n.t('ref_achievements_title')}" aria-label="${i18n.t('ref_achievements_title')}">🏆</button>
+          <button class="ref-hdr-btn" data-hdr="ach" type="button" title="${i18n.t('ref_achievements_title')}" aria-label="${i18n.t('ref_achievements_title')}">🏆<span class="ref-hdr-btn__count" hidden></span></button>
           <button class="ref-hdr-btn" data-hdr="notifs" type="button" title="${i18n.t('ref_header_notifs')}" aria-label="${i18n.t('ref_header_notifs')}">
             🔔
             ${(data.notifCount ?? 0) > 0 ? '<span class="ref-hdr-btn__dot"></span>' : ''}
           </button>
-          ${data.onClose ? `<button class="ref-hdr-close" title="Test modundan çık" aria-label="${i18n.t('ref_reward_close')}">✕</button>` : ''}
+          ${data.onClose ? `<button class="ref-hdr-close" title="${i18n.t('ref_reward_close')}" aria-label="${i18n.t('ref_reward_close')}">✕</button>` : ''}
         </div>
       </div>
     `
@@ -78,7 +83,7 @@ export class RefHeader {
     const titleEl = this.el.querySelector<HTMLElement>('.ref-header__title')
     const metaItems = this.el.querySelectorAll<HTMLElement>('.ref-header__meta-item')
     if (nameEl) nameEl.textContent = name
-    if (titleEl) titleEl.textContent = title
+    if (titleEl) { titleEl.textContent = title; titleEl.title = title }
     if (metaItems[0]) metaItems[0].textContent = `👤 ${age}`
     if (metaItems[1]) metaItems[1].textContent = `📍 ${city}`
   }
@@ -97,6 +102,77 @@ export class RefHeader {
     }
   }
 
+  /** Kutlanmayı bekleyen ödül sayısı: 🏆 üstünde sayı rozeti (0'da gizli). */
+  setClaimables(count: number): void {
+    const el = this.el.querySelector<HTMLElement>('.ref-hdr-btn__count')
+    if (!el) return
+    const n = Math.max(0, Math.floor(Number(count) || 0))
+    el.hidden = n <= 0
+    el.textContent = n > 99 ? '99+' : String(n)
+    const btn = el.parentElement
+    if (btn) {
+      const base = i18n.t('ref_achievements_title')
+      btn.setAttribute('aria-label', n > 0 ? `${base} (${n})` : base)
+    }
+  }
+
+  /**
+   * Kalıcı nakit göstergesi. `money` ve `perDay` gerçek state değerleridir;
+   * kısa bir sayaç animasyonu (artışta yeşil, azalışta kırmızı parlama) uygular,
+   * reduced-motion'da anında yazar. Sabit genişlik + tabular rakam: yerleşim oynamaz.
+   */
+  setCash(money: number, perDay: number): void {
+    const valEl = this.cashValEl ?? (this.cashValEl = this.el.querySelector<HTMLElement>('.ref-hdr-cash__val')!)
+    const incEl = this.cashIncEl ?? (this.cashIncEl = this.el.querySelector<HTMLElement>('.ref-hdr-cash__inc')!)
+    const cashEl = valEl.parentElement!
+    const target = Number.isFinite(money) ? money : 0
+    cashEl.dataset.value = String(target)
+
+    const inc = Math.round(perDay)
+    if (inc !== this.lastInc) {
+      this.lastInc = inc
+      incEl.innerHTML = formatSignedMoneyPerDay(inc)
+      incEl.classList.toggle('is-neg', inc < 0)
+    }
+
+    if (this.cashTarget === target) return
+    const prev = this.cashShown
+    this.cashTarget = target
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const delta = target - prev
+    const significant = Math.abs(delta) >= Math.max(1, Math.abs(prev) * 0.02)
+    if (this.cashRaf) { cancelAnimationFrame(this.cashRaf); this.cashRaf = 0 }
+    if (this.cashFlashTimer) { window.clearTimeout(this.cashFlashTimer); this.cashFlashTimer = 0 }
+    if (!this.cashInit || reduce || !significant) {
+      this.cashInit = true
+      this.cashShown = target
+      valEl.textContent = fmtMoney(target)
+      return
+    }
+    valEl.classList.remove('is-up', 'is-down')
+    void valEl.offsetWidth
+    valEl.classList.add(delta > 0 ? 'is-up' : 'is-down')
+    const from = prev
+    const t0 = performance.now()
+    const dur = 380
+    const step = (now: number): void => {
+      const k = Math.min(1, (now - t0) / dur)
+      const eased = 1 - Math.pow(1 - k, 3)
+      this.cashShown = k >= 1 ? target : from + (target - from) * eased
+      valEl.textContent = fmtMoney(this.cashShown)
+      this.cashRaf = k < 1 ? requestAnimationFrame(step) : 0
+    }
+    this.cashRaf = requestAnimationFrame(step)
+    this.cashFlashTimer = window.setTimeout(() => {
+      valEl.classList.remove('is-up', 'is-down')
+      this.cashFlashTimer = 0
+    }, 700)
+  }
+
+  /**
+   * Sayfa başlığı: ana sekmelerde gizli (alt nav'daki aktif sekme nerede olunduğunu söyler);
+   * Profil/Başarımlar/Bildirimler/Ayarlar gibi yardımcı ekranlarda ince başlık satırı olarak görünür.
+   */
   setTitle(title: string, deco = '⭐'): void {
     const existing = this.el.querySelector('.ref-page-title')
     if (existing) existing.remove()
@@ -105,8 +181,24 @@ export class RefHeader {
     row.innerHTML = `
       <span class="ref-page-title__deco">${deco}</span>
       <span class="ref-page-title__text">${title}</span>
-      <span class="ref-page-title__deco">${deco}</span>
     `
     this.el.appendChild(row)
   }
+
+  /** Header yok edilirken sayaç animasyonunu durdur. */
+  destroy(): void {
+    if (this.cashRaf) cancelAnimationFrame(this.cashRaf)
+    if (this.cashFlashTimer) window.clearTimeout(this.cashFlashTimer)
+    this.cashRaf = 0
+    this.cashFlashTimer = 0
+  }
+
+  private cashValEl?: HTMLElement
+  private cashIncEl?: HTMLElement
+  private cashShown = 0
+  private cashTarget = Number.NaN
+  private cashInit = false
+  private cashRaf = 0
+  private cashFlashTimer = 0
+  private lastInc = Number.NaN
 }

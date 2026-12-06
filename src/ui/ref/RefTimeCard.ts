@@ -1,6 +1,5 @@
 import type { GameState } from '../../game/GameState'
 import { formatGameClock, MS_PER_GAME_DAY } from '../../game/GameClock'
-import { fmtMoney } from './refShared'
 import { i18n } from '../../i18n'
 
 /**
@@ -20,7 +19,6 @@ export class RefTimeCard {
 
   private clockEl!: HTMLElement
   private ageEl!: HTMLElement
-  private incomeEl!: HTMLElement
   private statusEl!: HTMLElement
   private progressEl!: HTMLElement
   private nextDayEl!: HTMLElement
@@ -29,7 +27,6 @@ export class RefTimeCard {
   private lastClock = ''
   private lastStatus = ''
   private lastAge = -1
-  private lastIncome = -1
   private lastProgress = -1
 
   constructor(state?: GameState) {
@@ -53,21 +50,17 @@ export class RefTimeCard {
         <div class="ref-timebar__clock-row">
           <span class="ref-timebar__status"><span class="ref-timebar__dot"></span><span class="ref-timebar__status-txt"></span></span>
           <span class="ref-timebar__clock"></span>
+          <span class="ref-timebar__age"></span>
         </div>
         <div class="ref-timebar__progress-row">
           <div class="ref-timebar__progress-track"><div class="ref-timebar__progress-fill"></div></div>
           <span class="ref-timebar__next-day"></span>
-        </div>
-        <div class="ref-timebar__meta">
-          <span class="ref-timebar__age"></span>
-          <span class="ref-timebar__income"></span>
         </div>
       </div>
       <button class="ref-timebar__btn" type="button" aria-label="${i18n.t('ref_time_pause')}">⏸</button>
     `
     this.clockEl    = this.el.querySelector('.ref-timebar__clock')!
     this.ageEl      = this.el.querySelector('.ref-timebar__age')!
-    this.incomeEl   = this.el.querySelector('.ref-timebar__income')!
     this.statusEl   = this.el.querySelector('.ref-timebar__status')!
     this.progressEl = this.el.querySelector('.ref-timebar__progress-fill')!
     this.nextDayEl  = this.el.querySelector('.ref-timebar__next-day')!
@@ -91,7 +84,6 @@ export class RefTimeCard {
     if (!s) {
       this.clockEl.textContent = i18n.t('ref_time_no_state')
       this.ageEl.textContent = ''
-      this.incomeEl.textContent = ''
       this.statusEl.querySelector('.ref-timebar__status-txt')!.textContent = '—'
       this.nextDayEl.textContent = ''
       this.btnEl.disabled = true
@@ -102,7 +94,6 @@ export class RefTimeCard {
     const ticking = s.isTicking()
     const paused  = s.isPaused()
     const age     = s.playerAge()
-    const income  = Math.round(s.incomePerDay())
 
     // Day progress
     const elapsed   = s.gameTimeMs % MS_PER_GAME_DAY
@@ -119,10 +110,6 @@ export class RefTimeCard {
     if (age !== this.lastAge) {
       this.lastAge = age
       this.ageEl.textContent = `👤 ${age} ${i18n.t('ref_age_suffix')}`
-    }
-    if (income !== this.lastIncome) {
-      this.lastIncome = income
-      this.incomeEl.textContent = `📈 ${fmtMoney(income)}/${i18n.t('ref_per_day')}`
     }
     if (progressPct !== this.lastProgress) {
       this.lastProgress = progressPct
