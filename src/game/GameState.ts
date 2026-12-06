@@ -6230,7 +6230,8 @@ export class GameState {
       if (day < inv.resolveGameDay) continue
       const roll = inv.minReturn + Math.random() * (inv.maxReturn - inv.minReturn)
       const payout = Math.floor(inv.cost * roll)
-      this.creditMoney(payout, { source: 'reward', countsAsEarned: true, metadata: { kind: 'investment_payout' } })
+      // ENG-12: yalnız kâr (ödeme − anapara) kazanç sayılır; anapara geri dönüşü totalEarned'i şişirmez.
+      this.creditMoney(payout, { source: 'reward', countsAsEarned: false, earnedAmount: Math.max(0, payout - inv.cost), metadata: { kind: 'investment_payout' } })
       this.addGazette(fmt('gz_startup_payout', { name: this.playerName.trim() || 'Baron', amount: formatMoney(payout) }), 'market')
       resolved.push(inv)
     }

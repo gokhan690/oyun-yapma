@@ -122,8 +122,8 @@ export function tickBankInterest(
     const elapsed = wallLast > 0 && wallLast <= wallNow ? wallNow - wallLast : 0
     bank.lastInterestTick = Math.max(1, now - Math.min(elapsed, INTEREST_TICK_MS))
     if (elapsed < INTEREST_TICK_MS) return null
-  }
-  if (now - bank.lastInterestTick < INTEREST_TICK_MS) return null
+    // Bir periyottan uzun süre geçti: bu çağrıda öde (aşağıdaki erken çıkış atlanır).
+  } else if (now - bank.lastInterestTick < INTEREST_TICK_MS) return null
   bank.lastInterestTick = now
   bank.lastInterestWall = Date.now()
 

@@ -13,7 +13,9 @@ export function getClockFloor(): number {
 }
 /** Güvenilir "şimdi": cihaz saati, ama görülen en büyük değerin gerisine inmez. */
 export function trustedNow(): Date {
-  return new Date(Math.max(Date.now(), clockFloor))
+  // Okuma anında yüksek-su işaretini de ilerlet: oturum içinde ileri sarılan saat hemen hatırlanır.
+  clockFloor = Math.max(clockFloor, Date.now())
+  return new Date(clockFloor)
 }
 
 /** Pazartesi başlangıçlı takvim haftası (yyyy-mm-dd) */

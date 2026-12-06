@@ -3202,6 +3202,7 @@ export const zh: Translations = {
   rival_resp_counter_pr: '召开新闻发布会',
   rival_resp_legal: '提起诉讼',
   rival_resp_ignore: '忽略它',
+  gz_insurance_lapsed: '🛡️ 保险费无法支付，保单已失效，可重新开启',
   camp_chapter_fmt: '第{n}章 — {name}',
   camp_ch1_name: '第一步',
   camp_ch2_name: '成长',

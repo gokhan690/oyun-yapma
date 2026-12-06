@@ -3202,6 +3202,7 @@ export const de: Translations = {
   rival_resp_counter_pr: 'Pressekonferenz abhalten',
   rival_resp_legal: 'Klage einreichen',
   rival_resp_ignore: 'Ignorieren',
+  gz_insurance_lapsed: '🛡️ Versicherungsprämie nicht bezahlbar — deine Policen sind verfallen, du kannst sie wieder aktivieren',
   camp_chapter_fmt: 'Kapitel {n} — {name}',
   camp_ch1_name: 'Erster Schritt',
   camp_ch2_name: 'Wachstum',
