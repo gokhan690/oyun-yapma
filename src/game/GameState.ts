@@ -119,7 +119,7 @@ import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, 
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
 import { BINDABLE_CAREER_ACTION_IDS } from './Career'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
-import { createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
+import { departmentName, createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
 import {
   createEmpireState,
   syncEmpireFromProducers,
@@ -529,7 +529,7 @@ import {
   type TorpilContactState,
   type TorpilId,
 } from './TorpilNetwork'
-import { pickDisaster, disasterDamage } from './NaturalDisasters'
+import { pickDisaster, disasterDamage, disasterRawLoss, DISASTER_MAX_CASH_SHARE } from './NaturalDisasters'
 import { progressPathSnapshot, type ProgressPathSnapshot } from './ProgressPath'
 import {
   createEventPacingState,
@@ -885,7 +885,7 @@ export type GameEvent =
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
-  | { type: 'monthly_payment_skipped'; kind: 'lifestyle' | 'hobby'; amount: number }
+  | { type: 'monthly_bill_skipped'; kind: 'lifestyle' | 'hobby'; due: number; paid: number }
   | { type: 'life_event_expired'; eventId: string; title: string; choiceId: string; choiceLabel: string }
   | { type: 'firms_unlocked'; reason: 'actions' | 'wage' | 'other'; text: string }
   | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
@@ -924,7 +924,7 @@ export type GameEvent =
   | { type: 'dynasty_update'; kind: string; name?: string }
   | { type: 'player_death'; age: number; causeId: DeathCauseId; emoji: string; label: string; message: string; hasHeir: boolean }
   | { type: 'baron_eulogy'; record: BaronRecord; hasHeir: boolean }
-  | { type: 'disaster_hit'; title: string; emoji: string; city: string; damage: number; insured: boolean }
+  | { type: 'disaster_hit'; title: string; emoji: string; city: string; damage: number; loss: number; covered: number; insured: boolean }
   | { type: 'undo_available'; label: string; cost: number; undoId: string }
   | { type: 'reputation_changed'; reputation: number; delta: number }
   | { type: 'world_stage'; stageId: WorldStageId; name: string }
@@ -4976,6 +4976,11 @@ export class GameState {
     return true
   }
 
+  /** H2-12: pozisyon maliyet tabanı (alış komisyonu dahil ödenen toplam). */
+  stockCostBasis(ticker: { avgBuyPrice: number }, qty: number): number {
+    return (Number.isFinite(ticker.avgBuyPrice) ? ticker.avgBuyPrice : 0) * Math.max(0, qty)
+  }
+
   stockSell(tickerId: string, shares: number): boolean {
     // Gerçekleşen kâr/zarar: SATIŞTAN ÖNCE ortalama maliyetten hesaplanır.
     const avgBefore = this.stock.tickers[tickerId]?.avgBuyPrice ?? 0
@@ -5303,7 +5308,7 @@ export class GameState {
     if (level < DEPARTMENT_MAX_LEVEL) this.departments[id] = level + 1
     this.addReputation(5)
     const def = departmentDef(id)
-    this.addGazette(fmt('gz_mentor_quest_done', { name: def.name }), 'player')
+    this.addGazette(fmt('gz_mentor_quest_done', { name: departmentName(def) }), 'player')
     this.emit({ type: 'money_changed' })
     return true
   }
@@ -5374,6 +5379,19 @@ export class GameState {
    * H3-06 — Bir sonraki AYLIK borcun tek kaynağı: yaşam tarzı (profil gider çarpanıyla) + hobi ücreti; kira
    * geliri ayrı. Ekranda gösterilen = tick'in düştüğü. `canPay` false ise ödeme atlanır (olay + gazete yayınlanır).
    */
+  /**
+   * Arayüz sözleşmesi: bir sonraki aylık borcun TÜM kalemleri (kira/yaşam × profil çarpanı, hobi ücreti) —
+   * gösterilen = tick'in düştüğü. `dueDay` = borcun düşeceği oyun günü.
+   */
+  monthlyBill(): { lines: { key: string; labelKey: string; amount: number }[]; total: number; dueDay: number } {
+    const b = this.nextMonthlyBill()
+    return {
+      lines: b.lines.map((l) => ({ key: l.id, labelKey: l.id === 'lifestyle' ? 'settle_lifestyle_monthly' : 'settle_hobby_monthly', amount: l.amount })),
+      total: b.total,
+      dueDay: gameDay(this.gameTimeMs) + b.daysUntil,
+    }
+  }
+
   nextMonthlyBill(): { lines: { id: 'lifestyle' | 'hobby'; amount: number }[]; total: number; rentalIncome: number; daysUntil: number; canPay: boolean } {
     const lines: { id: 'lifestyle' | 'hobby'; amount: number }[] = []
     const ls = Math.round(lifestyleMonthlyExpense(this.lifestyle) * this.profileExpenseMult)
@@ -6067,7 +6085,7 @@ export class GameState {
       } else if (expense > 0) {
         // H3-06: nakit yetmeyen aylık gider artık SESSİZCE atlanmaz — olay + gazete.
         this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_lifestyle_monthly'), amount: formatMoney(expense) }), 'crisis')
-        this.emit({ type: 'monthly_payment_skipped', kind: 'lifestyle', amount: expense })
+        this.emit({ type: 'monthly_bill_skipped', kind: 'lifestyle', due: expense, paid: 0 })
       }
       const rentalInc = lifestyleRentalIncome(ls)
       if (rentalInc > 0) {
@@ -6246,7 +6264,7 @@ export class GameState {
         tickHobbyMonth(this.hobby)
       } else {
         this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_hobby_monthly'), amount: formatMoney(cost) }), 'crisis')
-        this.emit({ type: 'monthly_payment_skipped', kind: 'hobby', amount: cost })
+        this.emit({ type: 'monthly_bill_skipped', kind: 'hobby', due: cost, paid: 0 })
       }
     }
   }
@@ -7164,18 +7182,24 @@ export class GameState {
     cost: number
     /** Satın alındığında ANINDA düşecek stres (V4 LS-06): min(mevcut stres, etkinliğin tam etkisi). */
     relief: number
+    /** H3-08: BU etkinliğin kendi etkisi sürüyor mu (ortak sayaç değil). */
+    ownActive: boolean
+    /** Başka bir dinlenme/seyahat etkisi sürüyorsa kalan gün (bu etkinlik satın alınmamış olsa da). */
+    otherActiveDays: number
   } {
     const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
-    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0, relief: 0 }
+    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0, relief: 0, ownActive: false, otherActiveDays: 0 }
     const cost = act.cost
     const relief = Math.max(0, Math.min(this.lifestyle.stress, act.stressReduction))
     const day = gameDay(this.gameTimeMs)
-    const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : this.lifestyle.vacationActiveUntilDay
+    const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : (this.lifestyle.wellbeingUntil?.[id] ?? 0)
     const daysLeft = Math.max(0, until - day)
-    if (daysLeft > 0) return { canBuy: false, reason: 'active', daysLeft, cost, relief }
-    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost, relief }
-    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost, relief }
-    return { canBuy: true, reason: null, daysLeft: 0, cost, relief }
+    const otherActiveDays = Math.max(0, this.lifestyle.vacationActiveUntilDay - day)
+    const ownActive = daysLeft > 0
+    if (ownActive) return { canBuy: false, reason: 'active', daysLeft, cost, relief, ownActive, otherActiveDays }
+    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost, relief, ownActive, otherActiveDays }
+    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost, relief, ownActive, otherActiveDays }
+    return { canBuy: true, reason: null, daysLeft: 0, cost, relief, ownActive, otherActiveDays }
   }
 
   buyWellbeing(id: WellbeingActivityId): boolean {
@@ -7193,8 +7217,10 @@ export class GameState {
     if (id === 'terapi') {
       this.lifestyle.therapyActiveUntilDay = currentDay + act.durationDays
     } else {
-      this.lifestyle.vacationActiveUntilDay = currentDay + act.durationDays
+      this.lifestyle.vacationActiveUntilDay = Math.max(this.lifestyle.vacationActiveUntilDay, currentDay + act.durationDays)
     }
+    if (!this.lifestyle.wellbeingUntil) this.lifestyle.wellbeingUntil = {}
+    this.lifestyle.wellbeingUntil[id] = currentDay + act.durationDays
     this.recordDailyEvent('wellbeing_completed')
     return true
   }
@@ -8442,7 +8468,9 @@ export class GameState {
     this.lastDisasterGameDay = day
     const insured = this.insurance.business
     // ENG-11: zarar eldeki nakitle sınırlı; haber/olay gerçekten kesilen tutarı göstersin.
-    const damage = Math.min(disasterDamage(disaster.baseDamage, this.incomePerDay(), insured), Math.floor(Math.max(0, this.money)))
+    // H3-09: kayıp nakdin %40'ını ve günlük gelirin ~3 katını aşmaz; sigortalıysa kayıp 0, `covered` = karşılanan tutar.
+    const damage = Math.min(disasterDamage(disaster.baseDamage, this.incomePerDay(), insured, this.money), Math.floor(Math.max(0, this.money)))
+    const covered = insured ? Math.min(disasterRawLoss(disaster.baseDamage, this.incomePerDay()), Math.floor(Math.max(0, this.money) * DISASTER_MAX_CASH_SHARE)) : 0
     if (damage > 0) {
       this.debitMoney(damage, { source: 'expense', metadata: { kind: 'disaster' } })
     }
@@ -8460,6 +8488,8 @@ export class GameState {
       emoji: disaster.emoji,
       city: hitCity,
       damage,
+      loss: damage,
+      covered,
       insured,
     })
   }

@@ -500,3 +500,12 @@ export function generateSectorNewsI18n(state: StockState): string {
 export function isBankruptTicker(state: StockState, tickerId: string): boolean {
   return state.bankruptTickerId === tickerId && Date.now() < state.bankruptUntil
 }
+
+/**
+ * H2-12: bir pozisyonun maliyet tabanı = ÖDENEN toplam (alış komisyonu dahil). `avgBuyPrice` zaten komisyonlu
+ * ortalamadır; UI buna ikinci bir komisyon eklemez.
+ */
+export function stockCostBasis(ticker: StockTicker, qty: number): number {
+  const avg = Number.isFinite(ticker.avgBuyPrice) ? ticker.avgBuyPrice : 0
+  return avg * Math.max(0, qty)
+}
