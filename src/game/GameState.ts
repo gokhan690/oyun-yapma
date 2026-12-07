@@ -104,7 +104,7 @@ import {
   hasRaidInsurance,
   hasNode,
 } from './PrestigeTree'
-import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor } from './dateUtils'
+import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor, trustedNow } from './dateUtils'
 import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
@@ -536,6 +536,44 @@ export interface PendingUndo {
   soldCost?: number
 }
 
+/**
+ * ENG3-01: günlük kapılar. Her alt sistem (tickDynasty, tickMarketNews, tickMentorEnemy…) bir oyun
+ * gününde yalnız bir kez çalışır; son çalıştığı gün bu alanda tutulur. Kaydedilmezlerse yüklemeden
+ * sonraki ilk tick aynı günün işlemini ikinci kez yapıyordu (çift stres/sağlık/eş/haber etkisi).
+ */
+export const DAY_GATE_KEYS = [
+  'lastRivalEventDay', 'lastRivalTickDay', 'lastDiseaseTickDay', 'lastInsuranceChargeDay',
+  'lastDynastyGameDay', 'lastMarketNewsGameDay', 'lastLifestyleTickDay', 'lastHealthTickDay',
+  'lastPetTickDay', 'lastFameTickDay', 'lastSpouseTickDay', 'lastAgeMilestoneTickDay',
+  'lastHobbyTickDay', 'lastMentorTickDay', 'lastLifeEventTickDay', 'lastAnnualSummaryDay',
+  'lastSiblingTickYear',
+] as const
+export type DayGateKey = typeof DAY_GATE_KEYS[number]
+
+/** ENG3-01: gelir çarpanını etkileyen süreli bonus (activeTimedMultipliers). */
+export interface TimedMultiplier {
+  id: 'ad_boost' | 'shop_boost' | 'golden_event' | 'crisis_income' | 'crisis_hold' | 'market_news' | 'weekly_event' | 'weekly_synergy' | 'calendar_event'
+  factor: number
+  remainingMs: number
+  kind: 'real_time' | 'game_time' | 'calendar'
+  refId: string | null
+}
+
+function msUntilLocalMidnight(now: Date): number {
+  const next = new Date(now)
+  next.setHours(24, 0, 0, 0)
+  return next.getTime() - now.getTime()
+}
+
+/** Haftalık etkinlik takvim haftasına (Pazartesi başlangıçlı) bağlı: bir sonraki Pazartesi 00:00'a kadar. */
+function msUntilNextLocalMonday(now: Date): number {
+  const days = ((1 - now.getDay() + 7) % 7) || 7
+  const next = new Date(now)
+  next.setDate(next.getDate() + days)
+  next.setHours(0, 0, 0, 0)
+  return next.getTime() - now.getTime()
+}
+
 export interface SerializableState {
   money: number
   totalEarned: number
@@ -706,6 +744,8 @@ export interface SerializableState {
   lastRivalEventFiredDay?: number
   health?: HealthState
   lastAnnualSummaryYear?: number
+  /** ENG3-01: günlük kapılar (her alt sistem oyun günü başına bir kez çalışır). */
+  dayGates?: Partial<Record<DayGateKey, number>>
   personality?: PersonalityId | null
   playerSkills?: PlayerSkillsState
   dailyRoutineDay?: number
@@ -1319,6 +1359,9 @@ export class GameState {
         if (passiveDays > 0) {
           lastPassiveGameDay = currentPassiveGameDay
           setClockFloor(Date.now()) // ENG-04: duvar saati yüksek-su işareti (oturum içi de ilerlesin)
+          // ENG3-01: beceri açılışı gün sınırında denetlenir (1 sn'lik meta tick'te değil); böylece
+          // aynı kayıt aynı oyun gününde her zaman aynı çarpanı verir.
+          this.checkSkillUnlocks()
           // Kariyer gün sıfırlaması — aksiyonlar tıklamaya gerek olmadan otomatik yenilensin.
           if (ensureCareerDay(this.career, currentPassiveGameDay)) {
             this.emit({ type: 'career_day_reset' })
@@ -1934,7 +1977,9 @@ export class GameState {
 
   /** Gece: +%10 (+Gece Kuşu). Gündüz: yalnız 'Sabah Enerjisi' düğümü (eski tıklama bonusu kaldırıldı). */
   dayNightPassiveBonus(): number {
-    if (!this.isNight) return dayBonusExtra(this.prestigeTree)
+    // ENG3-01: oyun saatinden hesaplanır (isNight alanı tick'te saniyede bir güncellenir; gün
+    // sınırında gelir o gecikmeli değeri kullanıp yüklemeden sonra farklı sonuç veriyordu).
+    if (!isGameNight(this.gameTimeMs)) return dayBonusExtra(this.prestigeTree)
     return 0.1 + nightBonusExtra(this.prestigeTree)
   }
 
@@ -2110,6 +2155,39 @@ export class GameState {
     return mult
   }
 
+  /**
+   * ENG3-01 (salt okunur): gelir çarpanını etkileyen SÜRELİ bonusların listesi ve kalan süresi.
+   * kind: 'real_time' (duvar saati: reklam, mağaza, altın etkinlik, kriz), 'game_time' (piyasa haberi,
+   * oyun gününe bağlı), 'calendar' (takvim: haftalık etkinlik, resmi/özel gün). refId: haber, haftalık
+   * etkinlik veya takvim etkinliğinin kimliği. Metin UI'da i18n anahtarıyla yazılır.
+   */
+  activeTimedMultipliers(): TimedMultiplier[] {
+    const out: TimedMultiplier[] = []
+    const now = Date.now()
+    const push = (m: TimedMultiplier) => { out.push(m) }
+    if (now < this.adIncomeBoostUntil) push({ id: 'ad_boost', factor: 2, remainingMs: this.adIncomeBoostUntil - now, kind: 'real_time', refId: null })
+    if (now < this.shopBoostUntil) push({ id: 'shop_boost', factor: 1.5, remainingMs: this.shopBoostUntil - now, kind: 'real_time', refId: null })
+    if (this.getEventBoostActive()) push({ id: 'golden_event', factor: 3, remainingMs: this.eventBoostUntil - now, kind: 'real_time', refId: null })
+    if (now < this.crisisIncomeUntil && this.crisisIncomeMult !== 1) push({ id: 'crisis_income', factor: this.crisisIncomeMult, remainingMs: this.crisisIncomeUntil - now, kind: 'real_time', refId: null })
+    if (now < this.crisisHoldBonusUntil) push({ id: 'crisis_hold', factor: 1.4, remainingMs: this.crisisHoldBonusUntil - now, kind: 'real_time', refId: null })
+    const news = this.activeMarketNewsDef()
+    if (news && this.activeMarketNews && this.marketNewsGlobalMult() !== 1) {
+      push({ id: 'market_news', factor: this.marketNewsGlobalMult(), remainingMs: Math.max(0, this.activeMarketNews.expiresGameTimeMs - this.gameTimeMs), kind: 'game_time', refId: news.id })
+    }
+    const nowDate = trustedNow()
+    const toMidnight = msUntilLocalMidnight(nowDate)
+    const toMonday = msUntilNextLocalMonday(nowDate)
+    this.ensureWeekly()
+    const wGlobal = this.weeklyGlobalMult()
+    if (wGlobal !== 1) push({ id: 'weekly_event', factor: wGlobal, remainingMs: toMonday, kind: 'calendar', refId: this.weekly.eventId })
+    const wSyn = this.weeklySynergyMult()
+    if (wSyn !== 1) push({ id: 'weekly_synergy', factor: wSyn, remainingMs: toMonday, kind: 'calendar', refId: this.weekly.eventId })
+    for (const ev of activeCalendarEvents()) {
+      if (ev.passiveMult) push({ id: 'calendar_event', factor: ev.passiveMult, remainingMs: toMidnight, kind: 'calendar', refId: ev.id })
+    }
+    return out
+  }
+
   passiveMultiplier(): number {
     const eduResearch = educationResearchBonus(this.education)
     const hobResearch = hobbyResearchBonus(this.hobby)
@@ -2268,7 +2346,7 @@ export class GameState {
   /** Aktif gelir çarpanları — UI'da dalgalanma açıklaması için */
   incomeModifierChips(): { emoji: string; label: string; detail: string }[] {
     const chips: { emoji: string; label: string; detail: string }[] = []
-    if (this.isNight) {
+    if (isGameNight(this.gameTimeMs)) {
       chips.push({ emoji: '📅', label: 'Hafta sonu', detail: `Pasif +${Math.round(this.dayNightPassiveBonus() * 100)}%` })
     } else if (this.dayNightPassiveBonus() > 0) {
       chips.push({ emoji: '📅', label: 'Hafta içi', detail: `Pasif +${Math.round(this.dayNightPassiveBonus() * 100)}%` })
@@ -2355,9 +2433,10 @@ export class GameState {
     if (day % 4 !== 0) return
     this.lastMarketNewsGameDay = day
     const def = pickMarketNews(day)
+    // ENG3-01: haber, gün başında başlayıp gün başında biter (tick aralığına bağlı değil).
     this.activeMarketNews = {
       defId: def.id,
-      expiresGameTimeMs: this.gameTimeMs + newsDurationMs(def),
+      expiresGameTimeMs: (day - 1) * MS_PER_GAME_DAY + newsDurationMs(def),
     }
     this.emit({ type: 'market_news', headline: def.headline, active: true })
   }
@@ -5617,7 +5696,6 @@ export class GameState {
     this.tickFriendshipsDaily(day)
     this.tickMentorEnemy(day)
     this.tickLifeEvents(day)
-    this.checkSkillUnlocks()
     this.tickInsurance(day)
     this.tickCommodities()
     this.tickInvestmentOffers(day)
@@ -8338,6 +8416,7 @@ export class GameState {
       abilityCooldowns: { ...this.abilityCooldowns },
       activeRivalEvents: this.activeRivalEvents.map((e) => ({ ...e })),
       lastRivalEventFiredDay: this.lastRivalEventFiredDay,
+      dayGates: this.dayGateValues(),
       health: { ...this.health },
       lastAnnualSummaryYear: this.lastAnnualSummaryYear,
       personality: this.personality,
@@ -8535,6 +8614,59 @@ export class GameState {
     for (const m of this.missions as unknown as { type?: string; progress: number; target: number }[]) {
       if (m.type === 'clicks') m.progress = m.target
     }
+  }
+
+  /** ENG3-01: günlük kapı değerleri (kayda yazılır). */
+  dayGateValues(): Record<DayGateKey, number> {
+    return {
+      lastRivalEventDay: this.lastRivalEventDay,
+      lastRivalTickDay: this.lastRivalTickDay,
+      lastDiseaseTickDay: this.lastDiseaseTickDay,
+      lastInsuranceChargeDay: this.lastInsuranceChargeDay,
+      lastDynastyGameDay: this.lastDynastyGameDay,
+      lastMarketNewsGameDay: this.lastMarketNewsGameDay,
+      lastLifestyleTickDay: this.lastLifestyleTickDay,
+      lastHealthTickDay: this.lastHealthTickDay,
+      lastPetTickDay: this.lastPetTickDay,
+      lastFameTickDay: this.lastFameTickDay,
+      lastSpouseTickDay: this.lastSpouseTickDay,
+      lastAgeMilestoneTickDay: this.lastAgeMilestoneTickDay,
+      lastHobbyTickDay: this.lastHobbyTickDay,
+      lastMentorTickDay: this.lastMentorTickDay,
+      lastLifeEventTickDay: this.lastLifeEventTickDay,
+      lastAnnualSummaryDay: this.lastAnnualSummaryDay,
+      lastSiblingTickYear: this.lastSiblingTickYear,
+    }
+  }
+
+  /**
+   * ENG3-01: kapıları geri yükler. Kayıtta olmayan (eski sürüm) kapı, yüklenen günün değerine
+   * ayarlanır: kayıt o günün işlemlerinden SONRA alındığı için aynı gün tekrar çalışmamalı.
+   */
+  private restoreDayGates(saved: Partial<Record<DayGateKey, number>> | undefined): void {
+    const day = gameDay(this.gameTimeMs)
+    const year = gameYear(this.gameTimeMs)
+    const pick = (k: DayGateKey, fallback: number): number => {
+      const v = saved?.[k]
+      return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+    }
+    this.lastRivalEventDay = pick('lastRivalEventDay', day)
+    this.lastRivalTickDay = pick('lastRivalTickDay', day)
+    this.lastDiseaseTickDay = pick('lastDiseaseTickDay', day)
+    this.lastInsuranceChargeDay = pick('lastInsuranceChargeDay', day)
+    this.lastDynastyGameDay = pick('lastDynastyGameDay', day)
+    this.lastMarketNewsGameDay = pick('lastMarketNewsGameDay', day)
+    this.lastLifestyleTickDay = pick('lastLifestyleTickDay', day)
+    this.lastHealthTickDay = pick('lastHealthTickDay', day)
+    this.lastPetTickDay = pick('lastPetTickDay', day)
+    this.lastFameTickDay = pick('lastFameTickDay', day)
+    this.lastSpouseTickDay = pick('lastSpouseTickDay', day)
+    this.lastAgeMilestoneTickDay = pick('lastAgeMilestoneTickDay', day)
+    this.lastHobbyTickDay = pick('lastHobbyTickDay', day)
+    this.lastMentorTickDay = pick('lastMentorTickDay', day)
+    this.lastLifeEventTickDay = pick('lastLifeEventTickDay', day)
+    this.lastAnnualSummaryDay = pick('lastAnnualSummaryDay', day)
+    this.lastSiblingTickYear = pick('lastSiblingTickYear', year)
   }
 
   loadFrom(data: SerializableState): void {
@@ -8958,6 +9090,7 @@ export class GameState {
     this.migrateV4RemovedContent(data)
     this.migrateLifetimePrestige()
     if (data.upgradeTargetMigrated === undefined) this.migrateUnownedTargetUpgrades()
+    this.restoreDayGates(data.dayGates)
     const ge = data.goldenEvent
     const geDef = ge ? EVENT_DEFS.find((e) => e.id === ge.id) : undefined
     if (ge && geDef && ge.remainingMs > 0) {

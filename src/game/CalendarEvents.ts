@@ -1,4 +1,5 @@
 import { requiredDomainText } from '../i18n'
+import { trustedNow } from './dateUtils'
 export type CalendarEventId =
   | 'new_year'
   | 'republic_day'
@@ -29,7 +30,7 @@ export function calendarHeadline(def: CalendarEventDef): string {
   return requiredDomainText(`cal_${def.id}_headline`)
 }
 
-export function activeCalendarEvents(now = new Date()): CalendarEventDef[] {
+export function activeCalendarEvents(now: Date = trustedNow()): CalendarEventDef[] {
   const out: CalendarEventDef[] = []
   const m = now.getMonth() + 1
   const d = now.getDate()
@@ -139,7 +140,7 @@ export function activeCalendarEvents(now = new Date()): CalendarEventDef[] {
   return out
 }
 
-export function calendarPassiveMult(now = new Date()): number {
+export function calendarPassiveMult(now: Date = trustedNow()): number {
   let m = 1
   for (const e of activeCalendarEvents(now)) {
     if (e.passiveMult) m *= e.passiveMult
@@ -148,7 +149,7 @@ export function calendarPassiveMult(now = new Date()): number {
 }
 
 
-export function calendarTourismMult(now = new Date()): number {
+export function calendarTourismMult(now: Date = trustedNow()): number {
   let m = 1
   for (const e of activeCalendarEvents(now)) {
     if (e.tourismMult) m *= e.tourismMult
@@ -156,7 +157,7 @@ export function calendarTourismMult(now = new Date()): number {
   return m
 }
 
-export function calendarTextileMult(now = new Date()): number {
+export function calendarTextileMult(now: Date = trustedNow()): number {
   let m = 1
   for (const e of activeCalendarEvents(now)) {
     if (e.textileMult) m *= e.textileMult
@@ -164,6 +165,6 @@ export function calendarTextileMult(now = new Date()): number {
   return m
 }
 
-export function hasFreeChestToday(now = new Date()): boolean {
+export function hasFreeChestToday(now: Date = trustedNow()): boolean {
   return activeCalendarEvents(now).some((e) => e.freeChest)
 }
