@@ -37,6 +37,7 @@ const ICON: Readonly<Record<string, string>> = {
   career_action: '⚡',
   ipo_ready: '🚀',
   city_unlock: '🌍',
+  city_branch: '🏪',
   firm_buy: '🏢',
   firm_levelup: '⬆️',
   department_upgrade: '🏛️',

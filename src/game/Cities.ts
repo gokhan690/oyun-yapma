@@ -77,9 +77,9 @@ export const TIER_BONUS: readonly number[] = [0.08, 0.20, 0.35]
 export const TIER_HYSTERESIS = 8
 /** Rakip varlık çarpanı sınırları ve günlük gevşeme. */
 export const PRESENCE_MIN = 0.7
-export const PRESENCE_MAX = 1.3
+export const PRESENCE_MAX = 1.5
 export const PRESENCE_RELAX_PER_DAY = 0.025
-export const COUNTER_BUMP = 0.25
+export const COUNTER_BUMP = 0.3
 export const LOBBY_PRESENCE_DROP = 0.15
 export const TAKEOVER_COST_FACTOR = 0.3
 export const LOCAL_SHARE_OF_MASS = 0.35

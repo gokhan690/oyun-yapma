@@ -2997,12 +2997,6 @@ export class GameState {
 
     // İmparatorluk: departman ve şehir (makul harcama sınırı ≤ max(50k, 30 günlük gelir))
     const empireCap = Math.max(50_000, this.incomePerDay() * 30)
-    for (const d of DEPARTMENTS) {
-      const lvl = this.departments[d.id] ?? 0
-      if (lvl >= DEPARTMENT_MAX_LEVEL) continue
-      const cost = this.departmentUpgradeCostFor(d.id)
-      if (this.money >= cost && cost <= empireCap) add(`dept_up:${d.id}`, 'empire', 'department_upgrade', { sub: d.id })
-    }
     for (const city of buildCityPath(this.country)) {
       if (this.cities.unlocked.includes(city.id)) continue
       if (this.cityUnlockStatus(city.id).ok && this.cityUnlockCost(city) <= empireCap) {
@@ -3013,6 +3007,12 @@ export class GameState {
     if (this.firmsPurchaseUnlocked()) {
       const bm = this.bestBranchMove()
       if (bm) add(`city_branch:${bm.cityId}:${bm.producerId}`, 'empire', 'city_branch', { sub: `${bm.cityId}:${bm.producerId}` })
+    }
+    for (const d of DEPARTMENTS) {
+      const lvl = this.departments[d.id] ?? 0
+      if (lvl >= DEPARTMENT_MAX_LEVEL) continue
+      const cost = this.departmentUpgradeCostFor(d.id)
+      if (this.money >= cost && cost <= empireCap) add(`dept_up:${d.id}`, 'empire', 'department_upgrade', { sub: d.id })
     }
     return out
   }

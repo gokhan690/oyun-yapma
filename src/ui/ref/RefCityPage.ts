@@ -52,7 +52,7 @@ export function shareBarHtml(info: ShareInfo, opts: { compact?: boolean; ticks?:
     const label = r.pct >= 12 && !opts.compact ? `<span class="cc-seg__t">${r.pct}%</span>` : ''
     return `<i class="${cls}" style="flex:${r.pct} 1 0" data-id="${escapeHtml(r.id)}">${label}</i>`
   }).join('')
-  const ticks = opts.ticks === false ? '' : TIER_PCT.map((p) => `<b class="cc-tick" style="left:${p}%" aria-hidden="true"></b>`).join('')
+  const ticks = opts.ticks === false ? '' : TIER_PCT.map((p) => `<b class="cc-tick" style="inset-inline-start:${p}%" aria-hidden="true"></b>`).join('')
   return `<div class="cc-bar${opts.compact ? ' cc-bar--sm' : ''}" role="img" aria-label="${escapeHtml(legendText(info))}">${segs}${ticks}</div>`
 }
 
@@ -136,7 +136,7 @@ export function openCitySheet(opts: CitySheetOpts): void {
     return `<section class="cc-sec">
       <div class="cc-sec__head"><h3>${i18n.t('city2_d_share')}</h3><b class="cc-pill" data-n="${info.pct}">${fmt('city2_share_pct', { pct: info.pct })}${title ? ` · ${title}` : ''}</b></div>
       ${shareBarHtml(info)}
-      <div class="cc-ticklbl" aria-hidden="true"><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span></div>
+      <div class="cc-ticklbl" aria-hidden="true"><span style="inset-inline-start:25%">25</span><span style="inset-inline-start:50%">50</span><span style="inset-inline-start:75%">75</span></div>
       ${shareLegendHtml(info)}
       <h4 class="cc-sub">${i18n.t('city2_d_tiers')}</h4>
       <ul class="cc-tiers">${tiers}</ul>
@@ -147,7 +147,7 @@ export function openCitySheet(opts: CitySheetOpts): void {
     <div class="cc-stats">
       <div class="cc-stat"><span>${i18n.t('city2_d_branches')}</span><b data-n="${nBranches}">${nBranches}</b></div>
       <div class="cc-stat"><span>${i18n.t('city2_d_income')}</span><b data-n="${income}">${perDay(income)}</b></div>
-      <div class="cc-stat"><span>${fmt('city2_d_size', { size: meta.size.toFixed(2).replace(/\.?0+$/, '') })}</span><b>×${meta.size.toFixed(2).replace(/\.?0+$/, '')}</b></div>
+      <div class="cc-stat"><span>${i18n.t('city2_d_size')}</span><b>×${meta.size.toFixed(2).replace(/\.?0+$/, '')}</b></div>
     </div>
     <div class="cc-sectors"><span class="cc-sectors__lbl">${i18n.t('city2_d_sectors')}</span>${meta.sectors.map((x) => `<span class="cc-chip">★ ${sectorLabel(x)}</span>`).join('')}</div>`
 

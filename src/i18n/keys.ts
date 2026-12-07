@@ -4861,18 +4861,6 @@ export interface Translations {
   v4_emp_rec_done_fx: string
   v4_emp_rec_done_btn: string
   city2_anchor: string
-  firmx_franchise_btn: string
-  ref_detail_own_next_franchise_fmt: string
-  ref_gl_franchise: string
-  city2_sec_retail: string
-  city2_sec_industry: string
-  city2_sec_tech: string
-  city2_sec_finance: string
-  city2_sec_media: string
-  city2_sec_politics: string
-  city2_sec_luxury: string
-  city2_sec_science: string
-  city2_sec_sport: string
   city2_close: string
   city2_d_share: string
   city2_d_you: string
@@ -4937,6 +4925,18 @@ export interface Translations {
   city2_fd_desc: string
   city2_fd_map: string
   city2_fd_more: string
+  firmx_franchise_btn: string
+  ref_detail_own_next_franchise_fmt: string
+  ref_gl_franchise: string
+  city2_sec_retail: string
+  city2_sec_industry: string
+  city2_sec_tech: string
+  city2_sec_finance: string
+  city2_sec_media: string
+  city2_sec_politics: string
+  city2_sec_luxury: string
+  city2_sec_science: string
+  city2_sec_sport: string
   city2_map_next: string
   city2_step_unlock: string
   city2_step_save: string

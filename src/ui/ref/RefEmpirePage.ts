@@ -1496,8 +1496,7 @@ export class RefEmpirePage implements RefPage {
         text = i18n.t('city2_step_done')
     }
     return `<div class="cc-step"${attr}>
-      <div class="cc-step__tag">🎯 ${i18n.t('city2_map_next')}</div>
-      <div class="cc-step__txt" data-step="${step.kind}">${text}</div>
+      <div class="cc-step__txt" data-step="${step.kind}"><span aria-hidden="true">🎯</span> ${text}</div>
       ${extra}
     </div>`
   }
