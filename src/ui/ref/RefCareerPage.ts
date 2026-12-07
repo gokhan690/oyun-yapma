@@ -486,7 +486,7 @@ export class RefCareerPage implements RefPage {
     const remaining = this.remainingActionIds()
     const lock = s.firmsPurchaseLockStatus()
     const firmsChip = lock.locked
-      ? `<span class="ref-cj-chip">🏢 ${fmt('ref_career_firms_goal_fmt', { actions: String(Math.min(lock.actions, lock.actionsNeeded)), needed: String(lock.actionsNeeded) })}</span>`
+      ? `<span class="ref-cj-chip">🏢 ${fmt('v4_career_goal_rule_fmt', { actions: String(Math.min(lock.actions, lock.actionsNeeded)), needed: String(lock.actionsNeeded) })}</span>`
       : `<span class="ref-cj-chip is-ok">🏢 ✓</span>`
 
     const rows = BINDABLE_CAREER_ACTION_IDS.map((id) => this.actionRowHtml(id)).join('')
@@ -536,7 +536,8 @@ export class RefCareerPage implements RefPage {
         const sc = stressChip(r.stress)
         if (sc) bits.push(sc)
       }
-      sub = `<div class="ref-career-action-btn__done">✓ ${bits.length ? bits.join(' · ') : i18n.t('ref_career_action_completed_today')}</div>`
+      // UI-FIX 6: devre dışı düğmenin nedeni her zaman yazılır (yeniden yüklemede sonuç kalmamış olabilir).
+      sub = `<div class="ref-career-action-btn__done">✓ ${[i18n.t('v4_career_done_reason'), ...bits].join(' · ')}</div>`
     } else {
       const bits: string[] = []
       if (preview.pay > 0) bits.push(`≈ ${fmtMoney(preview.pay)} + ${i18n.t('ref_career_bonus_suffix')}`)
