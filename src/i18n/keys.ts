@@ -4428,4 +4428,26 @@ export interface Translations {
   firms_lv_fmt: string
   firms_maxed_toast_fmt: string
   firms_max_btn_fmt: string
+  v4_rewards_anchor: string
+  v4_att_reward_offline: string
+  v4_att_reward_comeback: string
+  v4_att_reward_bankruptcy: string
+  v4_att_reward_boost: string
+  v4_rw_gain_burst_fmt: string
+  v4_rw_toast_more_fmt: string
+  v4_rw_unit_default: string
+  v4_rw_unit_claim: string
+  v4_rw_later: string
+  v4_rw_later_hint: string
+  v4_rw_claimed_ach_fmt: string
+  v4_rw_collect_all_fmt: string
+  v4_rw_collect_all_done_fmt: string
+  v4_rw_daily_bonus_fmt: string
+  v4_rw_investment_fmt: string
+  v4_rw_investment_payout_fmt: string
+  v4_rw_boost_chip: string
+  v4_rw_golden_claim_start: string
+  v4_rw_ach_toast_fmt: string
+  v4_rw_daily_streak_fmt: string
+  v4_rw_season_more_fmt: string
 }
