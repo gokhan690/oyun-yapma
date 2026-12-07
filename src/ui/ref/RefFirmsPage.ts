@@ -851,7 +851,7 @@ export class RefFirmsPage implements RefPage {
       v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
     }
     if (canBuy) {
-      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, unitIncome) })
+      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, unitIncome, true) })
       v.meterTone = 'muted'
     } else {
       const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
@@ -1538,11 +1538,14 @@ export class RefFirmsPage implements RefPage {
 
   // ── Erişilebilirlik rehberi: ETA metni (saf sayılar) ──────────────────
   /** Eksik tutarı mevcut günlük gelirle kapatma süresi ("≈ 3 gün"). */
-  private etaText(missing: number, perDay: number): string {
+  /**
+   * `direct` = GERİ DÖNÜŞ (bedel ÷ o alımın kendi geliri): düz bölme. Eksik para için "kaç günde yeter" ise
+   * oyuncunun günlük NET geliriyle (motorun daysToAfford'u). İkisini karıştırmak geri dönüşü kat kat küçük gösteriyordu.
+   */
+  private etaText(missing: number, perDay: number, direct = false): string {
     if (missing <= 0) return i18n.t('firms_eta_lt_day')
     if (!(perDay > 0)) return i18n.t('firms_eta_no_income')
-    // "Kaç günde yeter": başlıktaki günlük NET gelirle (motorun daysToAfford'u ile aynı bölme).
-    const d = this.state ? (this.state.daysToAfford(this.state.money + missing) ?? missing / perDay) : missing / perDay
+    const d = this.state && !direct ? (this.state.daysToAfford(this.state.money + missing) ?? missing / perDay) : missing / perDay
     if (d < 1) return i18n.t('firms_eta_lt_day')
     if (d >= 730) {
       const y = d / 365
@@ -1573,7 +1576,7 @@ export class RefFirmsPage implements RefPage {
         ? fmt('firms_best_buy_fmt', { name: producerName(best.def) })
         : fmt('firms_best_levelup_fmt', { name: producerName(best.def), level: String(best.level) })
       const payback = fmt('firms_best_payback_fmt', {
-        eta: this.etaText(best.payback, 1), // payback gün cinsinden: maliyet/artış → "gün" metni
+        eta: this.etaText(best.payback, 1, true), // payback gün cinsinden: maliyet/artış → "gün" metni
         gain: fmtMoney(Math.round(best.gain)),
       })
       const title = best.affordable ? i18n.t('firms_best_title') : i18n.t('firms_best_goal_title')
