@@ -4512,4 +4512,6 @@ export const ja: Translations = {
   todo_hint_card: 'このカードで選んでください。',
   todo_hint_afford: '資金が足りたらこのカードから購入できます。',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: 担当する1社で最大+{pct}%',
+  mgr_spec_any_fmt: '担当する1社で+{pct}%（どの業種でも）',
 }

@@ -4866,4 +4866,6 @@ export interface Translations {
   todo_hint_card: string
   todo_hint_afford: string
   hfix_engine_anchor: string
+  mgr_spec_one_fmt: string
+  mgr_spec_any_fmt: string
 }

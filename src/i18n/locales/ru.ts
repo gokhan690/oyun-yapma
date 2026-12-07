@@ -4511,4 +4511,6 @@ export const ru: Translations = {
   todo_hint_card: 'Сделайте выбор на этой карточке.',
   todo_hint_afford: 'Купите здесь, когда хватит денег.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: до +{pct}% в ОДНОЙ фирме, которой он управляет',
+  mgr_spec_any_fmt: '+{pct}% в ОДНОЙ фирме, которой он управляет (любая отрасль)',
 }

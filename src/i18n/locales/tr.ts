@@ -4557,4 +4557,6 @@ export const tr: Translations = {
   todo_hint_card: 'Seçimi bu karttan yap.',
   todo_hint_afford: 'Nakdin yetince bu karttan alabilirsin.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: atandığı TEK firmada en çok +%{pct}',
+  mgr_spec_any_fmt: 'Atandığı TEK firmada +%{pct} (her sektörde)',
 }

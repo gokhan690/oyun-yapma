@@ -4511,4 +4511,6 @@ export const zh: Translations = {
   todo_hint_card: '在这张卡片上做选择。',
   todo_hint_afford: '资金足够时可在这张卡片上购买。',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}：在他管理的唯一一家企业中最高 +{pct}%',
+  mgr_spec_any_fmt: '在他管理的唯一一家企业中 +{pct}%（任何行业）',
 }

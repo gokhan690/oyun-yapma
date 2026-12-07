@@ -4519,4 +4519,6 @@ export const ar: Translations = {
   todo_hint_card: 'اتخذ القرار من هذه البطاقة.',
   todo_hint_afford: 'اشترِ من هذه البطاقة عندما يتوفر المال.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: حتى +{pct}% في الشركة الواحدة التي يديرها',
+  mgr_spec_any_fmt: '+{pct}% في الشركة الواحدة التي يديرها (أي قطاع)',
 }

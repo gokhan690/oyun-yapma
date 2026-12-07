@@ -4519,4 +4519,6 @@ export const fr: Translations = {
   todo_hint_card: 'Fais ton choix sur cette carte.',
   todo_hint_afford: 'Achète depuis cette carte quand tu auras les fonds.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area} : jusqu\'à +{pct}% dans l\'UNE entreprise qu\'il dirige',
+  mgr_spec_any_fmt: '+{pct}% dans l\'UNE entreprise qu\'il dirige (tout secteur)',
 }

@@ -7578,6 +7578,58 @@ export class GameState {
     return false
   }
 
+  /**
+   * H1-04/H2-05 — Menajerin BİR firmadaki gerçek kazancı (tek kaynak; UI kendi yüzde/maaş formülü yazmaz).
+   * Menajer yalnız atandığı TEK firmada çalışır: `bonusPct` o firmanın geliri üzerindeki artış,
+   * `grossPerDay` brüt katkı, `netPerDay` = brüt − maaş, `paybackDays` = işe alım bedeli / net (alınmışsa null).
+   */
+  managerRealGain(managerId: NamedManagerId, firmId: string): {
+    managerId: NamedManagerId
+    firmId: string
+    applies: boolean
+    eligible: boolean
+    bonusPct: number
+    grossPerDay: number
+    salaryPerDay: number
+    netPerDay: number
+    hireCost: number
+    paybackDays: number | null
+    incomeWithout: number
+    incomeWith: number
+  } {
+    const st = this.managerHireStatus(firmId, managerId)
+    return {
+      managerId,
+      firmId,
+      applies: st.appliesToFirm,
+      eligible: st.eligible,
+      bonusPct: st.incomeBefore > 0 ? Math.round((st.incomeAfter / st.incomeBefore - 1) * 1000) / 10 : 0,
+      grossPerDay: st.grossDailyDelta,
+      salaryPerDay: st.salaryPerDay,
+      netPerDay: st.netDailyDelta,
+      hireCost: st.hireCost,
+      paybackDays: st.paybackDays,
+      incomeWithout: st.incomeBefore,
+      incomeWith: st.incomeAfter,
+    }
+  }
+
+  /** Bu menajer için SAHİP OLUNAN firmalar arasında en yüksek net günlük kazancı veren firma (yoksa null). */
+  managerBestFirm(managerId: NamedManagerId): ReturnType<GameState['managerRealGain']> | null {
+    let best: ReturnType<GameState['managerRealGain']> | null = null
+    const own = this.namedManagerAssignedFirm(managerId)
+    for (const p of PRODUCERS) {
+      if ((this.producers[p.id] ?? 0) <= 0) continue
+      const occupant = this.firmManagerAssignments[p.id]
+      if (occupant && occupant !== managerId) continue
+      if (own === p.id) continue
+      const g = this.managerRealGain(managerId, p.id)
+      if (!g.eligible || g.netPerDay <= 0) continue
+      if (!best || g.netPerDay > best.netPerDay) best = g
+    }
+    return best
+  }
+
   previewManagerAssignment(producerId: string, managerId: NamedManagerId): ReturnType<GameState['managerHireStatus']> {
     return this.managerHireStatus(producerId, managerId)
   }
@@ -7680,6 +7732,10 @@ export class GameState {
     hireCost: number
     reassignFee: number
     salaryNow: number
+    /** H1-04: bu menajer için şu anki en iyi firma (net günlük kazanç) — kadro "öner" satırı. */
+    bestFirmId: string | null
+    bestNetPerDay: number
+    bestPaybackDays: number | null
     missing: { kind: 'totalEarned' | 'firmTypes' | 'ipoCount' | 'reputation'; need: number; have: number }[]
   }[] {
     const order = { working: 0, idle: 1, available: 2, locked: 3 } as const
@@ -7688,7 +7744,11 @@ export class GameState {
       const firmId = this.namedManagerAssignedFirm(m.id) ?? null
       const un = this.managerUnlockStatus(m.id)
       const status: 'working' | 'idle' | 'available' | 'locked' = hired ? (firmId ? 'working' : 'idle') : un.unlocked ? 'available' : 'locked'
+      const bestG = status === 'locked' || status === 'working' ? null : this.managerBestFirm(m.id)
       return {
+        bestFirmId: bestG?.firmId ?? null,
+        bestNetPerDay: bestG?.netPerDay ?? 0,
+        bestPaybackDays: bestG?.paybackDays ?? null,
         idx,
         id: m.id,
         status,

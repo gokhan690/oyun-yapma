@@ -4511,4 +4511,6 @@ export const pt: Translations = {
   todo_hint_card: 'Faça a escolha neste cartão.',
   todo_hint_afford: 'Compre neste cartão quando tiver o dinheiro.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: até +{pct}% na ÚNICA empresa que ele gerencia',
+  mgr_spec_any_fmt: '+{pct}% na ÚNICA empresa que ele gerencia (qualquer setor)',
 }

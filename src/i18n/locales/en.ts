@@ -4532,4 +4532,6 @@ export const en: Translations = {
   todo_hint_card: 'Make the choice on this card.',
   todo_hint_afford: 'Buy from this card once you have the cash.',
   hfix_engine_anchor: 'ok',
+  mgr_spec_one_fmt: '{area}: up to +{pct}% in the ONE firm he runs',
+  mgr_spec_any_fmt: '+{pct}% in the ONE firm he runs (any sector)',
 }
