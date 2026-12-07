@@ -1,7 +1,7 @@
 import { RefKpiStrip }  from './RefKpiStrip'
 import { RefCard, type FirmData } from './RefCard'
 import { artImg } from './refArt'
-import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast, buyNeedsConfirm } from './refShared'
+import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast, buyNeedsConfirm, ownedFirmCounts, dailyNetIncomeOf } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
@@ -390,14 +390,11 @@ export class RefFirmsPage implements RefPage {
       if (this.mgrBtn.innerHTML !== html) this.mgrBtn.innerHTML = html
     }
     if (!this.summaryVals) return
-    let types = 0, units = 0, income = 0, maxed = 0
+    // Firma / birim sayısı: Ana Sayfa ile AYNI tanım (refShared.ownedFirmCounts → tüm sahip olunan firmalar).
+    const { firms: types, units } = ownedFirmCounts(s)
+    let income = 0, maxed = 0
     for (const def of PRODUCERS) {
-      const n = s.producers[def.id] ?? 0
-      if (n > 0) {
-        types++
-        units += n
-        income += this.incomeById.get(def.id) ?? 0
-      }
+      if ((s.producers[def.id] ?? 0) > 0) income += this.incomeById.get(def.id) ?? 0
       if (s.isProducerMaxed(def.id)) maxed++
     }
     const want: Record<SummaryKey | 'incomeSub', string> = {
@@ -803,8 +800,9 @@ export class RefFirmsPage implements RefPage {
         v.att = 'firm_buy'
       } else {
         v.buyKind = 'nocash'
-        v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
-        v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
+        // Sahip olunan kartta düğme NE aldığını söyler ("+1 birim · ₺1.1K eksik"), sadece "eksik" değil.
+        v.buyTop = fmt('hfix_firms_nocash_unit_fmt', { n: String(Math.max(1, qty)), amount: fmtMoney(Math.max(0, cost - s.money)) })
+        v.buyPrice = ''
       }
 
       if (!maxed && !lvs.atMax) {
@@ -830,7 +828,7 @@ export class RefFirmsPage implements RefPage {
     v.incTone = 'gain'
     if (purchaseLocked) {
       v.mode = 'career'
-      v.maxTxt = `🔒 ${i18n.t('firms_lock_btn')}`
+      v.maxTxt = this.lockRowText(s)
       return v
     }
     if (polBlocked) {
@@ -862,6 +860,13 @@ export class RefFirmsPage implements RefPage {
       v.meterTone = 'accent'
     }
     return v
+  }
+
+  /** Kilitli (kariyer) satırın GERÇEK nedeni: iş seçilmediyse "iş seç", seçildiyse kalan hamle sayısı. */
+  private lockRowText(s: GameState): string {
+    const st = s.firmsPurchaseLockStatus()
+    if (!st.jobSelected) return `🔒 ${i18n.t('hfix_firms_lock_row_nojob')}`
+    return `🔒 ${fmt('hfix_firms_lock_row_fmt', { done: String(Math.min(st.actions, st.actionsNeeded)), need: String(st.actionsNeeded) })}`
   }
 
   /** Etiket: 1× → "Satın al"; birden çok → "+N×" (sınırlı adet); Maks → "Maks (N)". */
@@ -990,10 +995,15 @@ export class RefFirmsPage implements RefPage {
       const defs = byBucket[b]
       const sorted = this.sortDefs(b, defs, s)
       setText(sec.count, String(defs.length))
+      // "Alınabilir" başlığı yalnız gerçekten alınabiliyorsa; kilit açılana kadar durumun adı konur.
+      if (b === 'available') {
+        const ttl = sec.el.querySelector<HTMLElement>('.ref-firms-sec__title')
+        if (ttl) setText(ttl, i18n.t(this.ctx.purchaseLocked ? 'hfix_firms_sec_available_locked' : 'firms_section_available'))
+      }
       const subText = b === 'owned' && defs.length > 0
         ? (byBucket.owned.every(d => s.isProducerMaxed(d.id))
             ? i18n.t('firms_all_maxed')
-            : fmt('firms_owned_summary_fmt', { count: String(defs.length), income: this.perDayText(sorted.reduce((a, d) => a + (this.incomeById.get(d.id) ?? 0), 0)) }))
+            : fmt('hfix_firms_owned_scope_fmt', { income: this.perDayText(sorted.reduce((a, d) => a + (this.incomeById.get(d.id) ?? 0), 0)) }))
         : ''
       setText(sec.sub, subText)
 
@@ -1200,7 +1210,7 @@ export class RefFirmsPage implements RefPage {
       ? `<div class="ref-prod-action-row">${manBtn}${franchiseBtn}${detailBtn}</div>`
       : ''
     return `
-      <div class="ref-prod-desc">${producerDesc(def)}${incomeMult}</div>
+      <div class="ref-prod-desc">${producerDesc(def)} ${incomeMult}</div>
       ${lvPips}
       <div class="ref-prod-stats">${stats}</div>
       ${econ ? `<div class="ref-prod-econ-line">${econ}</div>` : ''}
@@ -1531,7 +1541,8 @@ export class RefFirmsPage implements RefPage {
   private etaText(missing: number, perDay: number): string {
     if (missing <= 0) return i18n.t('firms_eta_lt_day')
     if (!(perDay > 0)) return i18n.t('firms_eta_no_income')
-    const d = missing / perDay
+    // "Kaç günde yeter": başlıktaki günlük NET gelirle (motorun daysToAfford'u ile aynı bölme).
+    const d = this.state ? (this.state.daysToAfford(this.state.money + missing) ?? missing / perDay) : missing / perDay
     if (d < 1) return i18n.t('firms_eta_lt_day')
     if (d >= 730) {
       const y = d / 365
@@ -1593,7 +1604,7 @@ export class RefFirmsPage implements RefPage {
     const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
     return `<div class="ref-prod-afford" data-cost="${cost}">
       <span class="ref-prod-afford-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ref-prod-afford-fill" style="width:${pct}%"></span></span>
-      <span class="ref-prod-eta">${this.etaText(Math.max(0, cost - s.money), Math.max(0, s.incomePerDay()))}</span>
+      <span class="ref-prod-eta">${this.etaText(Math.max(0, cost - s.money), Math.max(0, dailyNetIncomeOf(s)))}</span>
     </div>`
   }
 
@@ -1605,7 +1616,7 @@ export class RefFirmsPage implements RefPage {
       if (fill && fill.style.width !== `${pct}%`) fill.style.width = `${pct}%`
       el.querySelector('.ref-prod-afford-bar')?.setAttribute('aria-valuenow', String(pct))
       const eta = el.querySelector<HTMLElement>('.ref-prod-eta')
-      const txt = this.etaText(Math.max(0, cost - s.money), Math.max(0, s.incomePerDay()))
+      const txt = this.etaText(Math.max(0, cost - s.money), Math.max(0, dailyNetIncomeOf(s)))
       if (eta && eta.textContent !== txt) eta.textContent = txt
     })
   }
@@ -1722,7 +1733,7 @@ export class RefFirmsPage implements RefPage {
       if (owned > 0) this.incomeById.set(def.id, s.producerIncome(def))
       this.costNextById.set(def.id, s.producerCostFor(def, owned, 1))
     }
-    const perDay = Math.max(0, s.incomePerDay())
+    const perDay = Math.max(0, dailyNetIncomeOf(s))
     const best = this.computeBest(s)
     this.ctx = { perDay, purchaseLocked: !s.firmsPurchaseUnlocked(), best }
     this.applyBest(best, s)
@@ -1780,7 +1791,9 @@ export class RefFirmsPage implements RefPage {
       <div class="ref-firms-lock-banner__row">
         <div class="ref-firms-lock-banner__text">
           <div class="ref-firms-lock-banner__title">🔒 ${i18n.t('firms_lock_btn')}</div>
-          <div class="ref-firms-lock-banner__msg">${i18n.t('firms_lock_banner_need_job')}</div>
+          <div class="ref-firms-lock-banner__msg">${st.jobSelected
+            ? fmt('hfix_firms_lock_banner_fmt', { need: String(st.actionsNeeded), income: fmtMoneyTrim(st.incomeNeeded) })
+            : i18n.t('firms_lock_banner_need_job')}</div>
         </div>
         <button class="ref-firms-lock-banner__cta" type="button" data-go-career>${i18n.t('firms_lock_cta')}</button>
       </div>

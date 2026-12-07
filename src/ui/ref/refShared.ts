@@ -61,7 +61,8 @@ export function fmtMoney(n: number): string {
 /** Tam sayı tutarlarda gereksiz `.0` göstermez (ör. ₺1.0 → ₺1, ₺3.0K → ₺3K, ₺1.0Qa → ₺1Qa). */
 /** Tam tutar (binlik ayraçlı): "₺5.250". Başarı ödülleri ve talep satırları kısaltılmadan gösterilir. */
 export function fmtMoneyExact(n: number): string {
-  return `₺${Math.round(n).toLocaleString('tr-TR')}`
+  const lang = document.documentElement.getAttribute('lang') || 'tr'
+  return `₺${Math.round(n).toLocaleString(lang)}`
 }
 
 export function fmtMoneyTrim(n: number): string {
@@ -76,6 +77,20 @@ export function netWorthOf(state: GameState): number {
 /** "Günlük net gelir" — motorun her gün hesaba GERÇEKTEN yatırdığı toplam (işletmeler + maaş − yönetici maaşları). */
 export function dailyNetIncomeOf(state: GameState): number {
   return Math.round(state.dailySettlementBreakdown().total)
+}
+
+/**
+ * "N firma · M birim" — oyun genelinde TEK tanım: sahip olunan TÜM firma türleri (normal + imparatorluk yatırımları)
+ * ve toplam birim. Ana Sayfa, Firmalar özeti ve Profil bunu kullanır.
+ */
+export function ownedFirmCounts(state: GameState): { firms: number; units: number } {
+  const o = state.ownedFirmStats()
+  return { firms: o.firms, units: o.units }
+}
+
+/** Gösterilen oran/yüzde/stres/sağlık değerleri için TEK yuvarlayıcı (kayan nokta artığı asla görünmez). */
+export function fmtPct(n: number): string {
+  return `${Math.round(Number.isFinite(n) ? n : 0)}%`
 }
 
 /** Oyuncu/dış kaynaklı metni innerHTML'e güvenle gömmek için kaçış (SHELL-16). */
@@ -96,6 +111,16 @@ export function formatSignedMoneyPerDay(amount: number): string {
   const money = fmtMoneyTrim(Math.abs(amount))
   const unit = i18n.t('time_day')
   return `<bdi dir="ltr">${sign}${money}</bdi>/${unit}`
+}
+
+/**
+ * TEK imzalı para biçimleyici (düz metin): "+₺850", "−₺22", "₺0". Eksi işareti U+2212; çift işaret üretilemez
+ * (girdi işaretli sayıdır, işaret burada eklenir). Tüm "fark/net" satırları bunu kullanır.
+ */
+export function signedMoney(amount: number): string {
+  const r = Math.round(amount)
+  if (r === 0) return fmtMoneyTrim(0)
+  return `${r > 0 ? '+' : '−'}${fmtMoneyTrim(Math.abs(r))}`
 }
 
 /** Yıldız satırı HTML'i. */
@@ -152,7 +177,14 @@ function toastEl(): HTMLElement {
     refToastEl.className = 'ref-toast'
     refToastEl.setAttribute('role', 'status')
     refToastEl.setAttribute('aria-live', 'polite')
-    refToastEl.addEventListener('click', () => { if (refToastEl?.dataset.ach === '1') openAchievementsFromToast() })
+    // Toast ARTIK dokunmayı engellemez (pointer-events: none). Yalnız kendi küçük dokunma hedefleri çalışır:
+    // "+N daha" → bildirimler; başarı satırı → başarılar sayfası.
+    refToastEl.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-toast-act]')
+      if (!t) return
+      if (t.dataset.toastAct === 'more') openNotifsFromToast()
+      else if (t.dataset.toastAct === 'ach') openAchievementsFromToast()
+    })
     document.body.appendChild(refToastEl)
   }
   return refToastEl
@@ -197,26 +229,24 @@ function placeToast(el: HTMLElement): void {
   el.style.setProperty('--toast-top', `${Math.round(top)}px`)
 }
 
-function burstText(b: ToastBurst): string {
-  const parts: string[] = []
+/**
+ * Patlamanın satırları (önem sırasıyla): kazanç toplamı / ana sonuç, sonra diğer sonuçlar, en sonda başarı.
+ * Toast yalnız İLK İKİ satırı gösterir (başlık + ayrıntı); kalanı "+N daha" olur ve bildirimleri açar.
+ */
+function burstLines(b: ToastBurst): { text: string; ach?: boolean }[] {
+  const lines: { text: string; ach?: boolean }[] = []
   if (b.gains > 0) {
-    parts.push(b.gains === 1 && b.gainLabel
+    lines.push({ text: b.gains === 1 && b.gainLabel
       ? b.gainLabel
-      : fmt('v4_rw_gain_burst_fmt', { amount: fmtMoney(b.sum), n: String(b.gains), unit: b.unit }))
+      : fmt('v4_rw_gain_burst_fmt', { amount: fmtMoney(b.sum), n: String(b.gains), unit: b.unit }) })
   }
-  if (b.others.length > 0) {
-    // Tutar içeren her sonuç görünür (en fazla son 3); tutarsız birincil sonuç bir kez görünür; geri kalanı "N işlem daha".
-    const distinct: string[] = []
-    for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
-    const money = distinct.filter((m) => m.includes('₺')).slice(-3)
-    const primary = distinct.find((m) => !m.includes('₺'))
-    const shown = primary !== undefined ? [primary, ...money] : money.length ? money : [distinct[0]!]
-    const extra = b.others.length - shown.length
-    const text = shown.join(' · ')
-    parts.push(extra > 0 ? `${text} · ${fmt('v4_rw_toast_more_fmt', { n: String(extra) })}` : text)
-  }
-  if (b.ach) parts.push(achievementText(b.ach))
-  return parts.join(' · ')
+  const distinct: string[] = []
+  for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
+  // Tutarı olan sonuç önce (ana sonuç), sonra diğerleri; başlık her zaman tek bir somut sonuç.
+  distinct.sort((a, c) => Number(c.includes('₺')) - Number(a.includes('₺')))
+  for (const m of distinct) lines.push({ text: m })
+  if (b.ach) lines.push({ text: achievementText(b.ach), ach: true })
+  return lines
 }
 
 /** Başarı satırı: tek başarıda "🏆 💼 Girişimci · +₺200"; birden çokta "🏆 3 başarı · +₺5.250" (toplam tam tutar). */
@@ -233,12 +263,37 @@ function openAchievementsFromToast(): void {
   document.querySelector('.ref-shell')?.dispatchEvent(new CustomEvent('ref-open', { detail: { page: 'achievements' }, bubbles: true }))
 }
 
+/** "+N daha" → bildirimler sayfası. */
+function openNotifsFromToast(): void {
+  hideToast()
+  document.querySelector('.ref-shell')?.dispatchEvent(new CustomEvent('ref-open', { detail: { page: 'notifs' }, bubbles: true }))
+}
+
+function toastPart(cls: string, text: string, tag: 'span' | 'button' = 'span', act?: string): HTMLElement {
+  const n = document.createElement(tag)
+  n.className = cls
+  n.textContent = text
+  if (tag === 'button') (n as HTMLButtonElement).type = 'button'
+  if (act) n.dataset.toastAct = act
+  return n
+}
+
 function showBurst(b: ToastBurst): void {
   const el = toastEl()
-  const text = burstText(b)
-  el.textContent = text
-  if (b.ach) el.dataset.ach = '1'
-  else delete el.dataset.ach
+  const lines = burstLines(b)
+  const head = lines[0]
+  const sub = lines[1]
+  const extra = Math.max(0, lines.length - 2)
+  const text = lines.slice(0, 2).map((l) => l.text).join(' ')
+  el.textContent = ''
+  const col = document.createElement('span')
+  col.className = 'ref-toast__col'
+  if (head) col.appendChild(toastPart('ref-toast__head', head.text, head.ach ? 'button' : 'span', head.ach ? 'ach' : undefined))
+  if (sub) col.appendChild(toastPart('ref-toast__sub', sub.text, sub.ach ? 'button' : 'span', sub.ach ? 'ach' : undefined))
+  el.appendChild(col)
+  if (extra > 0) el.appendChild(toastPart('ref-toast__more', fmt('v4_toast_more_fmt', { n: String(extra) }), 'button', 'more'))
+  el.classList.toggle('has-sub', !!sub)
+  delete el.dataset.ach
   el.setAttribute('role', b.kind === 'err' ? 'alert' : 'status')
   el.classList.remove('ok', 'err', 'show')
   void el.offsetWidth   // reflow → geçiş yeniden tetiklensin
@@ -248,9 +303,9 @@ function showBurst(b: ToastBurst): void {
   if (refToastPlaceTimer !== null) window.clearInterval(refToastPlaceTimer)
   refToastPlaceTimer = window.setInterval(() => placeToast(el), 250)
   if (refToastTimer !== null) window.clearTimeout(refToastTimer)
-  // Başarı içeren bant en az 4,2 sn: hızlı art arda eylemlerde ödül satırı okunmadan gitmez.
+  // Başarı veya "+N daha" içeren bant en az 4,2 sn: hızlı art arda eylemlerde satır okunmadan gitmez.
   const dur = toastDuration(text, b.kind)
-  refToastTimer = window.setTimeout(hideToast, b.ach ? Math.max(dur, 4200) : dur)
+  refToastTimer = window.setTimeout(hideToast, b.ach || extra > 0 ? Math.max(dur, 4200) : dur)
 }
 
 function hideToast(): void {

@@ -246,7 +246,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
       }
       case 'reward_comeback': {
         rows.push(ready({
-          id: 'comeback', kind: 'comeback', icon: '🎁', art: ['oduller', 'comeback'], title: i18n.t('ref_reward_comeback_title'),
+          id: 'comeback', kind: 'comeback', icon: '🎁', art: ['oduller', 'comeback'], title: fmt('hfix_comeback_title_fmt', { name: s.playerName.trim() || 'Baron' }),
           sub: i18n.t('ref_reward_comeback_desc'), reward: fmtMoney(s.comebackPending), amount: Math.floor(s.comebackPending),
           achOpts: { countsAsEarned: false, flags: { comebackClaimed: true } },
           claim: () => measureClaim(s, () => { const m = s.claimComebackBonus(1); return { ok: m > 0, money: m } }),

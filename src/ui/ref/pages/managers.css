@@ -126,3 +126,9 @@
 .mgr2-avatar { overflow: hidden; }
 .mgr2-avatar .art-portrait { width: 100%; height: 100%; }
 .mgr2-avatar .art-fb { width: 100%; height: 100%; font-size: 24px; }
+
+/* Menajer maliyet uyarısı / en iyi firma işareti (HFIX-PLAY) */
+.mgr2-warn { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-warn-text, var(--r-text)); background: var(--r-warn-bg, rgba(229,165,46,0.16)); border-left: 3px solid var(--r-warning); border-radius: var(--r-radius-sm, 8px); padding: var(--r-sp-1, 4px) var(--r-sp-2, 8px); overflow-wrap: anywhere; }
+.mgr2-card__spec--note { font-size: var(--r-fs-xs, 12px); opacity: 0.85; }
+.mgr2-firm__best { display: inline-block; font-size: var(--r-fs-xs, 12px); font-weight: 800; color: var(--r-success-text, var(--r-text)); margin-right: var(--r-sp-1, 4px); }
+.mgr2-best { color: var(--r-text); font-weight: 700; }
