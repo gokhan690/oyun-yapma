@@ -12,6 +12,7 @@ import { themeForTier } from '../../../game/Themes'
 import { TASK_DEFS, dailyCompletionBonusAmount } from '../../../game/DailyPlan'
 import type { ChestLootResult } from '../../../game/ChestLoot'
 import type { MissionType } from '../../../game/Missions'
+import { artImg, artCover, seasonKey } from '../refArt'
 /* ═════════════════════════════════════════════════════════════════════
    ERİŞİLEBİLİRLİK LİSTESİ — TEK YER. Oyunda ekranı olmayan bir eylem gerektiren hedefler
    "açık hedef" gibi sunulmaz; Başarılar sayfasında "Şu an alınamıyor" diye işaretlenir ve toplam/halkaya SAYILMAZ.
@@ -86,6 +87,8 @@ export interface RewardRow {
   id: string
   kind: RewardKind
   icon: string
+  /** Görsel paketi karşılığı [grup, kimlik]; yoksa ya da yüklenemezse `icon` (emoji) kalır. */
+  art?: readonly [group: string, id: string]
   title: string
   /** İkincil satır: neyin eksik olduğu / kaynak bilgisi */
   sub: string
@@ -113,6 +116,13 @@ export interface RewardRow {
   achPreview?: number
   /** UI-FIX 8: talep engine'de başarı denetimini çalıştırmıyorsa false (ön izleme başarı göstermez). */
   runsAchCheck?: boolean
+}
+
+/** Satır ikonu (HTML): paket görseli (32 px madalyon / 56 px boyalı ödül ikonu), yoksa ya da yüklenemezse emoji. */
+export function rowIconHtml(r: Pick<RewardRow, 'icon' | 'art'>, size = 40): string {
+  const fb = `<span class="ref-rw-emoji" aria-hidden="true">${esc(r.icon)}</span>`
+  if (!r.art) return fb
+  return artImg({ group: r.art[0], id: r.art[1], kind: 'icon', size, fallbackHtml: fb })
 }
 
 /** Bir talebin sonucu: kredilenen taban tutar ve talep sırasında açılan başarıların parası. */
@@ -223,7 +233,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
       case 'reward_offline': {
         const settlementAt = s.offlineRewardSettlementAt ?? 0
         rows.push(ready({
-          id: 'offline', kind: 'offline', icon: '💰', title: i18n.t('ref_reward_offline_title'),
+          id: 'offline', kind: 'offline', icon: '💰', art: ['oduller', 'offline'], title: i18n.t('ref_reward_offline_title'),
           sub: i18n.t('ref_reward_offline_desc'), reward: fmtMoney(s.pendingOfflineEarnings), amount: Math.floor(s.pendingOfflineEarnings),
           achOpts: { countsAsEarned: false }, runsAchCheck: false,
           claim: () => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, 1); return { ok: m > 0, money: m } }),
@@ -232,7 +242,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
       }
       case 'reward_comeback': {
         rows.push(ready({
-          id: 'comeback', kind: 'comeback', icon: '🎁', title: i18n.t('ref_reward_comeback_title'),
+          id: 'comeback', kind: 'comeback', icon: '🎁', art: ['oduller', 'comeback'], title: i18n.t('ref_reward_comeback_title'),
           sub: i18n.t('ref_reward_comeback_desc'), reward: fmtMoney(s.comebackPending), amount: Math.floor(s.comebackPending),
           achOpts: { countsAsEarned: false, flags: { comebackClaimed: true } },
           claim: () => measureClaim(s, () => { const m = s.claimComebackBonus(1); return { ok: m > 0, money: m } }),
@@ -243,7 +253,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         const amount = s.dailyLoginRewardPreview()
         const streak = s.nextDailyStreak()
         rows.push(ready({
-          id: 'daily', kind: 'daily', icon: '🗓️', title: i18n.t('ref_reward_daily_title'),
+          id: 'daily', kind: 'daily', icon: '🗓️', art: ['oduller', 'daily'], title: i18n.t('ref_reward_daily_title'),
           sub: s.peekDailyStreakReset() ? i18n.t('ref_reward_daily_streak_reset') : fmt('v4_rw_daily_streak_fmt', { n: String(streak) }),
           reward: fmtMoney(amount), amount,
           achOpts: { flags: { dailyStreak: streak } },
@@ -254,7 +264,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
       case 'reward_bankruptcy': {
         const amount = s.bankruptcyRecoveryPreview(1)
         rows.push(ready({
-          id: 'bankruptcy', kind: 'bankruptcy', icon: '⚠️', title: i18n.t('ref_reward_bankruptcy_title'),
+          id: 'bankruptcy', kind: 'bankruptcy', icon: '⚠️', art: ['oduller', 'bankruptcy'], title: i18n.t('ref_reward_bankruptcy_title'),
           sub: i18n.t('ref_reward_bankruptcy_desc'), reward: fmtMoney(amount), amount, collectAll: false,
           achOpts: {},
           claim: () => measureClaim(s, () => { const m = s.claimBankruptcyRecovery(1); return { ok: m > 0, money: m } }),
@@ -265,7 +275,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         const b = s.pendingBoosts.find((x) => x.id === it.sub)
         if (!b) break
         rows.push(ready({
-          id: `boost:${b.id}`, kind: 'boost', icon: b.emoji, title: b.label,
+          id: `boost:${b.id}`, kind: 'boost', icon: b.emoji, art: ['guclendirmeler', b.kind], title: b.label,
           sub: fmt('ref_rw_income_mult_fmt', { mult: BOOST_MULT[b.kind] ?? '2' }),
           reward: fmt('ref_ach_boost_reward_fmt', { min: String(Math.round(b.durationMs / 60_000)) }), amount: 0, collectAll: false, subId: b.id,
           claim: () => (s.activatePendingBoost(b.id) ? { base: 0, achMoney: 0, achievements: [] } : null),
@@ -312,7 +322,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         s.ensureWeekly()
         const amount = s.weeklyRewardPreview()
         rows.push(ready({
-          id: 'weekly', kind: 'weekly', icon: '🗓️', title: i18n.t('ref_rw_weekly'),
+          id: 'weekly', kind: 'weekly', icon: '🗓️', art: ['haftalik-etkinlik', s.weekly.eventId], title: i18n.t('ref_rw_weekly'),
           sub: '', reward: fmtMoney(amount), amount,
           achOpts: { flags: { weeklyClaimed: true } },
           claim: () => measureClaim(s, () => { const m = s.claimWeeklyReward(); return { ok: m > 0, money: m } }),
@@ -344,7 +354,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         const trackLbl = first.track === 'premium' ? ` · ${i18n.t('ref_rw_premium')}` : ''
         const total = tiers.reduce((n, t) => n + moneyOf(rewardForTier(t.tier, t.track)), 0)
         rows.push(ready({
-          id: `season:${first.tier}:${first.track}`, kind: 'season', icon: '🎖️',
+          id: `season:${first.tier}:${first.track}`, kind: 'season', icon: '🎖️', art: ['sezon', seasonKey(first.track, first.tier)],
           title: fmt('ref_rw_season_tier_fmt', { tier: String(first.tier) }) + trackLbl,
           sub: tiers.length > 1 ? fmt('v4_rw_season_more_fmt', { n: String(tiers.length - 1) }) : '',
           reward: seasonRewardText(first.tier, first.track), amount: total, repeat: tiers.length,
@@ -369,7 +379,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         const def = TASK_DEFS.find((d) => d.id === it.sub)
         if (!def) break
         rows.push(ready({
-          id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, title: def.label, sub: '',
+          id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, art: ['gunluk-plan', def.id], title: def.label, sub: '',
           reward: fmtMoney(def.reward), amount: def.reward, subId: def.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDailyTask(def.id), money: def.reward })),
         }))
@@ -395,7 +405,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
     // UI-FIX 5: yalnız şans sandığı varsa "sandık bileti" demez; düz başlık kullanır.
     const luckyOnly = s.chestTickets === 0 && s.luckyChestReady
     rows.push(ready({
-      id: 'chest', kind: 'chest', icon: luckyOnly ? '📦' : '🎁',
+      id: 'chest', kind: 'chest', icon: luckyOnly ? '📦' : '🎁', art: luckyOnly ? undefined : ['sandiklar', 'common'],
       title: luckyOnly ? i18n.t('v4_chest_lucky_title') : plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
       sub: i18n.t('ref_chest_reveal_title'), reward: i18n.t('ref_chest_open'), amount: 0,
       units: n, collectAll: false,
@@ -428,7 +438,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
   if (!s.weekly.claimed && s.weekly.progress < s.weekly.target) {
     const w = s.weekly
     rows.push({
-      id: 'weekly', kind: 'weekly', icon: '🗓️', title: i18n.t('ref_rw_weekly'),
+      id: 'weekly', kind: 'weekly', icon: '🗓️', art: ['haftalik-etkinlik', w.eventId], title: i18n.t('ref_rw_weekly'),
       sub: fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, w.target - w.progress)) }),
       reward: fmtMoney(s.weeklyRewardPreview()), amount: 0, ready: false, claimed: w.claimed,
       pct: clampPct(w.progress, w.target), progress: `${fmtMoney(Math.min(w.progress, w.target))} / ${fmtMoney(w.target)}`,
@@ -463,7 +473,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
     const tp = tierProgress(s.season.xp)
     const nextNeed = Math.max(0, Math.ceil(tp.needed - tp.current))
     rows.push({
-      id: 'season', kind: 'season', icon: '🎖️',
+      id: 'season', kind: 'season', icon: '🎖️', art: ['sezon', seasonKey('free', nextTier)],
       title: fmt('ref_rw_season_tier_fmt', { tier: String(nextTier) }),
       sub: fmt('ref_rw_season_xp_left_fmt', { xp: String(nextNeed) }),
       reward: seasonRewardText(nextTier, 'free'), amount: 0, ready: false, claimed: false,
@@ -618,7 +628,12 @@ export function install(ctx: ExtrasCtx): void {
   let wasConnected = false
   let destroyed = false
 
-  const eventInfo = (): { emoji: string; mult: string; durMs: number; left: number } | null => {
+  /** Hap/panel ikonu: paket madalyonu (sz px), yoksa emoji. */
+  const medal = (group: string, id: string, emoji: string, sz: number, cls = 'ref-opps__emoji'): string =>
+    artImg({ group, id, kind: 'icon', size: sz, cls: 'ref-opps__ico', fallbackHtml: `<span class="${cls}">${esc(emoji)}</span>` })
+  const BOOST_ART: Record<string, string> = { '2': 'income_2x', '3': 'income_3x', '1.5': 'shop_1_5x' }
+
+  const eventInfo = (): { id: string; emoji: string; mult: string; durMs: number; left: number } | null => {
     const ev = s.getActiveGoldenEvent()
     if (!ev) return null
     const fn = (s as unknown as { goldenEventExpiresAt?: () => number | null }).goldenEventExpiresAt
@@ -626,7 +641,7 @@ export function install(ctx: ExtrasCtx): void {
     const exp = fromEngine ?? (s as unknown as { activeEventExpires?: number }).activeEventExpires ?? 0
     const left = exp - Date.now()
     if (left <= 0) return null
-    return { emoji: ev.emoji, mult: BOOST_MULT[ev.boostKind] ?? '2', durMs: ev.boostDurationMs, left }
+    return { id: ev.id, emoji: ev.emoji, mult: BOOST_MULT[ev.boostKind] ?? '2', durMs: ev.boostDurationMs, left }
   }
   const offerInfo = () => {
     const o = s.investmentOffer
@@ -688,18 +703,18 @@ export function install(ctx: ExtrasCtx): void {
         `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_invest'))}</span><b data-t="invest">${fmtClock(off.left)}</b>`, i18n.t('ref_rw_inv_title')))
     }
     if (pending > 0) {
-      all.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><span class="ref-opps__lbl">${esc(i18n.t('v4_rw_boost_chip'))}</span><b>${pending}</b>`,
+      all.push(chip('ref-opps__chip--teal', 'boost', `${medal('guclendirmeler', s.pendingBoosts[0]?.kind ?? 'income_2x', '🎁', 28, '')}<span class="ref-opps__lbl">${esc(i18n.t('v4_rw_boost_chip'))}</span><b>${pending}</b>`,
         plural('v4_fp_boost_one_fmt', 'v4_fp_boost_other_fmt', pending)))
     }
     const chestN = s.chestTickets + (s.luckyChestReady ? 1 : 0)
     if (ACTION_LIVE.chests && chestN > 0) {
-      all.push(chip('ref-opps__chip--teal', 'chest', `<span>📦</span><span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_chest'))}</span><b>${chestN}</b>`,
+      all.push(chip('ref-opps__chip--teal', 'chest', `${medal('sandiklar', 'common', '📦', 28, '')}<span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_chest'))}</span><b>${chestN}</b>`,
         `${i18n.t('ref_chest_open')} · ${plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', chestN)}`))
     }
     if (active.length > 0) {
       const top = active.reduce((a, b) => (b.left > a.left ? b : a))
       all.push(chip('ref-opps__chip--active', 'boost',
-        `<span>⚡</span><span>×${top.mult}</span><b data-t="boost">${fmtClock(top.left)}</b>`, i18n.t('ref_rw_boost_active_title')))
+        `${medal('guclendirmeler', BOOST_ART[top.mult] ?? 'income_2x', '⚡', 28, '')}<span>×${top.mult}</span><b data-t="boost">${fmtClock(top.left)}</b>`, i18n.t('ref_rw_boost_active_title')))
     }
     const chips = all.slice(0, 2)
     if (all.length > 2) {
@@ -733,6 +748,7 @@ export function install(ctx: ExtrasCtx): void {
     let body = ''
     if (panel === 'event' && ev) {
       body = `
+        ${artCover({ group: 'firsatlar', id: ev.id, cls: 'ref-opps__cover', fallbackHtml: '' })}
         <div class="ref-opps__head"><span class="ref-opps__big">${ev.emoji}</span>
           <div class="ref-opps__ttl">${esc(i18n.t('ref_rw_evt_label'))}<small>${esc(fmt('ref_rw_evt_expires_fmt', { time: '\u0001' })).replace('\u0001', `<b data-t="event">${fmtClock(ev.left)}</b>`)}</small></div>
           <button type="button" class="ref-opps__x" data-act="close" aria-label="${esc(i18n.t('ref_rw_close'))}">✕</button></div>
@@ -759,14 +775,14 @@ export function install(ctx: ExtrasCtx): void {
       const act = activeBoosts()
       const pend = s.pendingBoosts
       body = `
-        <div class="ref-opps__head"><span class="ref-opps__big">⚡</span>
+        <div class="ref-opps__head"><span class="ref-opps__big">${medal('guclendirmeler', 'income_2x', '⚡', 40, 'ref-opps__big')}</span>
           <div class="ref-opps__ttl">${esc(i18n.t('ref_rw_boost_title'))}</div>
           <button type="button" class="ref-opps__x" data-act="close" aria-label="${esc(i18n.t('ref_rw_close'))}">✕</button></div>
         ${act.length ? `<div class="ref-opps__sec">${esc(i18n.t('ref_rw_boost_active_title'))}</div>
-          ${act.map((a, i) => `<div class="ref-opps__row"><span class="ref-opps__emoji">${esc(a.emoji)}</span>
+          ${act.map((a, i) => `<div class="ref-opps__row">${medal('guclendirmeler', BOOST_ART[a.mult] ?? 'income_2x', a.emoji, 32)}
             <span class="ref-opps__grow">${esc(a.label)}<small>${esc(fmt('ref_rw_income_mult_fmt', { mult: a.mult }))}</small></span>
             <b data-t="active${i}">${fmtClock(a.left)}</b></div>`).join('')}` : ''}
-        ${pend.map((b) => `<div class="ref-opps__row"><span class="ref-opps__emoji">${esc(b.emoji)}</span>
+        ${pend.map((b) => `<div class="ref-opps__row">${medal('guclendirmeler', b.kind, b.emoji, 32)}
             <span class="ref-opps__grow">${esc(b.label)}<small>${esc(fmt('ref_rw_income_mult_fmt', { mult: BOOST_MULT[b.kind] ?? '2' }))} · ${fmtClock(b.durationMs)}</small></span>
             <button type="button" class="ref-opps__btn ref-opps__btn--primary ref-opps__btn--sm" data-act="boost-go" data-id="${esc(b.id)}">${esc(i18n.t('ref_rw_boost_activate'))}</button></div>`).join('')}`
     }

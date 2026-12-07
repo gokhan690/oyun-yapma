@@ -7,6 +7,7 @@ import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { measureClaim, claimToast, type ClaimOutcome } from './extras/opportunities'
 import { cardMayOpenNow } from './refOpenGuard'
+import { artImg } from './refArt'
 import './pages/decision.css'
 
 /**
@@ -365,7 +366,7 @@ export class RefRewardQueue {
     overlay.innerHTML = `
       <div class="ref-reward-card ref-reward-card--${spec.id}" role="dialog" aria-modal="true">
         <button class="ref-reward-close" type="button" aria-label="${i18n.t('v4_rw_later')}">✕</button>
-        <div class="ref-reward-emoji">${spec.emoji}</div>
+        <div class="ref-reward-emoji">${artImg({ group: 'oduller', id: spec.id, kind: 'icon', size: 64, cls: 'ref-reward-art', eager: true, fallbackHtml: spec.emoji })}</div>
         <h2 class="ref-reward-title">${spec.title}</h2>
         <div class="ref-reward-amount">${spec.amountText ?? fmtMoney(spec.amount)}</div>
         ${spec.achPreview && spec.achPreview > 0 ? `<p class="ref-reward-ach" role="note">${F('v4_rw_pre_ach_fmt', { base: fmtMoney(spec.amount), ach: fmtMoney(spec.achPreview), total: fmtMoney(spec.amount + spec.achPreview) })}</p>` : ''}

@@ -314,3 +314,18 @@
     to { opacity: 1; transform: none; }
   }
 }
+
+/* ── Görsel paketi (V3): başarı / rozet madalyonları ── */
+.ref-ach-page .ref-ach-card .ref-ach-medal { width: 56px; height: 56px; }
+.ref-ach-page .ref-ach-card.locked .ref-ach-medal { filter: grayscale(1); opacity: 0.55; }
+.ref-ach-page .ref-badge-img { width: 56px; height: 56px; object-fit: contain; }
+.ref-ach-page .ref-badge-tile.off .art-img.ref-badge-img { filter: grayscale(1); opacity: 0.55; }
+.ref-ach-page .ref-trow--goal .ref-trow__ico--art { background: transparent; border-color: transparent; }
+.ref-ach-page .ref-trow .ref-ach-mini { width: 40px; height: 40px; }
+.ref-ach-page .ref-ach-detail__emoji .art-img { width: 56px; height: 56px; }
+.ref-ach-page .ref-ach-detail__emoji:has(.art-img) { display: inline-flex; line-height: 0; }
+/* ödül merkezi satır ikonu: madalyon 40 px, emoji kendi boyunda */
+.ref-ach-page .ref-rw-ico { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+.ref-ach-page .ref-rw-ico .art-img { width: 40px; height: 40px; }
+.ref-ach-page .ref-rw-row.claimed .ref-rw-ico .art-img { filter: grayscale(0.6); }
+.ref-ach-page .ref-rw-emoji { font-size: var(--r-fs-2xl); line-height: 1; }

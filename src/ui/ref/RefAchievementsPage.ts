@@ -9,8 +9,9 @@ import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
 import {
   buildRewardRows, claimAllDetailed, claimAllToast, claimToast, collectAllTotal, countClaimables, openOneChest,
-  achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, plural, type RewardRow,
+  achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, plural, rowIconHtml, type RewardRow,
 } from './extras/opportunities'
+import { artImg, hasArt } from './refArt'
 
 /** LS-18: halka merkezi yerel yüzdeyle (ör. "2%", "%2", "2 %"); sabit "%" yok. */
 function pctLabel(p: number): string {
@@ -72,6 +73,16 @@ function cupForReward(reward: number): string {
   if (reward >= 100_000) return A.cupGold
   if (reward >= 10_000) return A.cupSilver
   return A.cupBronze
+}
+
+/** Başarı madalyonu (paket `basarimlar`); yoksa / yüklenemezse eski kupa + emoji rozeti. */
+function achMedalHtml(a: AchievementDef, isDone: boolean, size: number): string {
+  const cup = `<img src="${ua(isDone ? cupForReward(a.reward) : A.cupLocked)}" alt="" class="ref-ach-cup"><div class="ref-ach-emoji-badge">${a.emoji}</div>`
+  return artImg({ group: 'basarimlar', id: a.id, kind: 'icon', size, cls: 'ref-ach-medal', fallbackHtml: cup })
+}
+/** Küçük satır ikonu (hedefler listesi, detay başlığı): madalyon, yoksa emoji. */
+function achIconHtml(a: AchievementDef, size: number): string {
+  return artImg({ group: 'basarimlar', id: a.id, kind: 'icon', size, cls: 'ref-ach-mini', fallbackHtml: a.emoji })
 }
 
 function statusBadge(state: 'done' | 'active' | 'locked'): string {
@@ -338,7 +349,7 @@ export class RefAchievementsPage implements RefPage {
     if (loot.chestTickets > 0) lines.push(fmt('ref_chest_ticket_fmt', { n: String(loot.chestTickets) }))
     this.openDetail(`
       <div class="ref-ach-detail__head">
-        <span class="ref-ach-detail__emoji">${loot.emoji}</span>
+        <span class="ref-ach-detail__emoji">${artImg({ group: 'sandiklar', id: loot.rarity, kind: 'icon', size: 56, fallbackHtml: loot.emoji })}</span>
         <div class="ref-ach-detail__title">
           <div class="ref-ach-detail__name">${loot.label}</div>
           <div class="ref-ach-detail__cat">${i18n.t('ref_chest_reveal_title')}</div>
@@ -372,7 +383,7 @@ export class RefAchievementsPage implements RefPage {
         : r.kind === 'boost' ? i18n.t('ref_rw_boost_activate') : i18n.t('ref_rw_claim')
       return `
         <div class="ref-rw-row ready" data-rid="${r.id}"${attAttrs}>
-          <span class="ref-rw-ico">${r.icon}</span>
+          <span class="ref-rw-ico">${rowIconHtml(r)}</span>
           <div class="ref-rw-main">
             <div class="ref-rw-title">${r.title}</div>
             <div class="ref-rw-sub">${r.sub ? `${r.sub} · ` : ''}🎁 ${r.reward}</div>
@@ -383,7 +394,7 @@ export class RefAchievementsPage implements RefPage {
     const status = r.claimed ? `<span class="ref-tstatus done">${i18n.t('ref_ach_claimed_status')}</span>` : `<span class="ref-rw-pct" data-f="pct">${r.pct}%</span>`
     return `
       <div class="ref-rw-row ${r.claimed ? 'claimed' : ''}" data-rid="${r.id}">
-        <span class="ref-rw-ico">${r.icon}</span>
+        <span class="ref-rw-ico">${rowIconHtml(r)}</span>
         <div class="ref-rw-main">
           <div class="ref-rw-title">${r.title}${status}</div>
           <div class="ref-perf-track sm"><div class="ref-perf-fill ${r.pct >= 70 ? 'high' : r.pct > 0 ? 'medium' : 'low'}" data-f="fill" style="width:${r.pct}%"></div></div>
@@ -493,7 +504,7 @@ export class RefAchievementsPage implements RefPage {
       <div class="ref-ach-cat-hint">${i18n.t('ref_ach_next_goals_hint')}</div>
       <div class="ref-trow-list">${locked.map(a => `
         <div class="ref-trow ref-trow--goal ref-ach-clickable" data-ach="${a.id}" role="button" tabindex="0">
-          <span class="ref-trow__ico">${a.emoji}</span>
+          <span class="ref-trow__ico${hasArt('basarimlar', a.id) ? ' ref-trow__ico--art' : ''}">${achIconHtml(a, 40)}</span>
           <div class="ref-trow__main">
             <div class="ref-trow__head"><span class="ref-trow__name">${achievementName(a)}</span><span class="ref-tstatus locked">${i18n.t('ref_ach_goal_badge')}</span></div>
             <div class="ref-trow__desc">${achievementDesc(a)}</div>
@@ -534,8 +545,7 @@ export class RefAchievementsPage implements RefPage {
         const unavail = !isDone && !achievementReachable(a.id)
         return `
           <div class="ref-ach-card ${isDone ? 'done' : 'locked'}${unavail ? ' unavail' : ''} ref-ach-clickable" data-ach="${a.id}" role="button" tabindex="0">
-            <img src="${ua(isDone ? cupForReward(a.reward) : A.cupLocked)}" alt="" class="ref-ach-cup">
-            <div class="ref-ach-emoji-badge">${a.emoji}</div>
+            ${achMedalHtml(a, isDone, 56)}
             <div class="ref-ach-name">${achievementName(a)}</div>
             <div class="ref-ach-desc">${achievementDesc(a)}</div>
             <div class="ref-ach-flag ${isDone ? 'done' : 'locked'}">${isDone ? fmt('ref_ach_flag_open_fmt', { reward: achRewardText(a, day) }) : unavail ? i18n.t('ref_ach_unavail') : i18n.t('ref_ach_flag_locked')}</div>
@@ -565,8 +575,7 @@ export class RefAchievementsPage implements RefPage {
         const on = earned.has(bd.id)
         return `
           <div class="ref-badge-tile ${on ? '' : 'off'} ref-ach-clickable" data-badge="${bd.id}" role="button" tabindex="0">
-            <img src="${ua(on ? A.badgeCompleted : A.badgeLocked)}" alt="" class="ref-badge-img">
-            <span class="ref-badge-emoji">${bd.emoji}</span>
+            ${artImg({ group: 'rozetler', id: bd.id, kind: 'icon', size: 56, cls: 'ref-badge-img', fallbackHtml: `<img src="${ua(on ? A.badgeCompleted : A.badgeLocked)}" alt="" class="ref-badge-img"><span class="ref-badge-emoji">${bd.emoji}</span>` })}
             <span class="ref-badge-lbl">${badgeName(bd)}</span>
           </div>`
       }).join('')}</div>`
@@ -596,7 +605,7 @@ export class RefAchievementsPage implements RefPage {
     const isDone = this.state ? this.state.achievements.has(def.id) : false
     this.openDetail(`
       <div class="ref-ach-detail__head">
-        <span class="ref-ach-detail__emoji">${def.emoji}</span>
+        <span class="ref-ach-detail__emoji">${achIconHtml(def, 56)}</span>
         <div class="ref-ach-detail__title">
           <div class="ref-ach-detail__name">${achievementName(def)}</div>
           <div class="ref-ach-detail__cat">${catLabel(def.id)}</div>
@@ -614,7 +623,7 @@ export class RefAchievementsPage implements RefPage {
   private showBadgeDetail(bd: BadgeDef, on: boolean): void {
     this.openDetail(`
       <div class="ref-ach-detail__head">
-        <span class="ref-ach-detail__emoji">${bd.emoji}</span>
+        <span class="ref-ach-detail__emoji">${artImg({ group: 'rozetler', id: bd.id, kind: 'icon', size: 56, fallbackHtml: bd.emoji })}</span>
         <div class="ref-ach-detail__title">
           <div class="ref-ach-detail__name">${badgeName(bd)}</div>
           <div class="ref-ach-detail__cat">${i18n.t('ref_ach_badge_detail_cat')}</div>
