@@ -229,7 +229,6 @@ export interface Translations {
   hud_ad_double_desc: string
   hud_chest: string
   hud_chest_desc: string
-  hud_combo_init: string
   hud_passive_label: string
   hud_click_label: string
   hud_radar_label: string
@@ -330,8 +329,6 @@ export interface Translations {
   empire_sell: string
 
   // Tutorial
-  tutorial_tap_title: string
-  tutorial_tap_desc: string
   tutorial_biz_title: string
   tutorial_biz_desc: string
   tutorial_buy_title: string
