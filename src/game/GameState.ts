@@ -2875,8 +2875,44 @@ export class GameState {
     else if (delta < 0) {
       // COMFORT-21 / ENG-11: rastgele olay kaybı eldeki nakdin %40'ını geçmez (küçük oyuncu bir trafik
       // cezasıyla sıfırlanmasın; sabit tutarlı olaylar nakdi aşıp sessizce kırpılmasın).
-      const capped = Math.min(-delta, Math.floor(Math.max(0, this.money) * RANDOM_LOSS_CASH_FRACTION))
+      const capped = -this.lifeEventMoneyEffect(delta)
       if (capped > 0) this.debitMoney(capped, { source: 'life_event', metadata: { kind } })
+    }
+  }
+
+  /**
+   * Yaşam olayı para etkisinin GERÇEK karşılığı (V4 LS-02): pozitif olduğu gibi; negatif olan eldeki
+   * nakdin %40'ını geçemez. Önizleme ve tahsilat bu tek fonksiyondan okur, sayılar birbirinden ayrışmaz.
+   */
+  lifeEventMoneyEffect(delta: number): number {
+    if (delta >= 0) return delta
+    return -Math.min(-delta, Math.floor(Math.max(0, this.money) * RANDOM_LOSS_CASH_FRACTION))
+  }
+
+  /**
+   * Bir yaşam olayı seçeneğinin GERÇEKTE uygulanacak etkileri (V4 LS-02/LS-04): para (üst sınır uygulanmış),
+   * itibar (gazeteci koruması dahil), stres (beceri çarpanlı), sağlık. Karar kartı ve sonuç satırı bunu okur.
+   */
+  lifeEventChoiceEffect(eventId: LifeEventId, choiceId: string): {
+    moneyDelta: number; moneyCapped: boolean; reputationDelta: number; stressDelta: number; healthDelta: number; hasRisk: boolean
+  } | null {
+    const def = LIFE_EVENTS.find((e) => e.id === eventId)
+    const choice = def?.choices.find((c) => c.id === choiceId)
+    if (!choice) return null
+    const moneyDelta = this.lifeEventMoneyEffect(choice.moneyDelta)
+    const reputationDelta = choice.reputationDelta < 0 && torpilMediaProtect(this.torpil)
+      ? Math.ceil(choice.reputationDelta * 0.5)
+      : choice.reputationDelta
+    const stressDelta = choice.stressDelta > 0
+      ? choice.stressDelta * skillEventStressMult(this.playerSkills)
+      : choice.stressDelta
+    return {
+      moneyDelta,
+      moneyCapped: choice.moneyDelta < 0 && moneyDelta > choice.moneyDelta,
+      reputationDelta,
+      stressDelta,
+      healthDelta: choice.healthDelta ?? 0,
+      hasRisk: !!choice.riskOutcome,
     }
   }
 
@@ -6446,17 +6482,20 @@ export class GameState {
     reason: 'unknown' | 'active' | 'no_stress' | 'cost' | null
     daysLeft: number
     cost: number
+    /** Satın alındığında ANINDA düşecek stres (V4 LS-06): min(mevcut stres, etkinliğin tam etkisi). */
+    relief: number
   } {
     const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
-    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0 }
+    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0, relief: 0 }
     const cost = act.cost
+    const relief = Math.max(0, Math.min(this.lifestyle.stress, act.stressReduction))
     const day = gameDay(this.gameTimeMs)
     const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : this.lifestyle.vacationActiveUntilDay
     const daysLeft = Math.max(0, until - day)
-    if (daysLeft > 0) return { canBuy: false, reason: 'active', daysLeft, cost }
-    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost }
-    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost }
-    return { canBuy: true, reason: null, daysLeft: 0, cost }
+    if (daysLeft > 0) return { canBuy: false, reason: 'active', daysLeft, cost, relief }
+    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost, relief }
+    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost, relief }
+    return { canBuy: true, reason: null, daysLeft: 0, cost, relief }
   }
 
   buyWellbeing(id: WellbeingActivityId): boolean {

@@ -1,4 +1,4 @@
-import { ua, starsHtml, demoBanner, fmtMoney, refToast, escapeHtml } from './refShared'
+import { ua, starsHtml, demoBanner, fmtMoney, refToast, escapeHtml, dailyNetIncomeOf } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
@@ -222,7 +222,7 @@ export class RefLifePage implements RefPage {
   private missingText(s: GameState, cost: number, have = s.money): string {
     const missing = Math.max(0, cost - have)
     if (missing <= 0) return ''
-    const inc = s.incomePerDay()
+    const inc = dailyNetIncomeOf(s)
     const eta = inc > 0
       ? fmt('ref_life_eta_days_fmt', { days: String(Math.max(1, Math.ceil(missing / inc))), inc: fmtMoney(inc) })
       : t('ref_life_eta_no_income')
@@ -231,11 +231,16 @@ export class RefLifePage implements RefPage {
 
   private lockedText(s: GameState, unlockAt: number): string {
     const left = Math.max(0, unlockAt - s.totalEarned)
-    const inc = s.incomePerDay()
+    const inc = dailyNetIncomeOf(s)
     const eta = inc > 0
       ? fmt('ref_life_eta_days_fmt', { days: String(Math.max(1, Math.ceil(left / inc))), inc: fmtMoney(inc) })
       : t('ref_life_eta_no_income')
     return `${fmt('ref_life_need_earned_fmt', { amount: fmtMoney(unlockAt), left: fmtMoney(left) })} · ${eta}`
+  }
+
+  /** V4 LS-06: stres rahatlaması gerçekte min(mevcut stres, etki) kadar düşer; önizleme/tost bunu gösterir. */
+  private reliefNow(s: GameState, full: number): number {
+    return Math.round(Math.max(0, Math.min(s.lifestyle.stress, full)))
   }
 
   private etaOrNow(s: GameState, cost: number): string {
@@ -499,8 +504,9 @@ export class RefLifePage implements RefPage {
       }
       case 'travel': {
         const def = TRAVEL_DESTINATIONS.find(d => d.id === arg)
+        const relief = this.reliefNow(s, def?.stressReduction ?? 0)
         ok = s.goTravel(arg as TravelDestinationId)
-        if (def) okMsg = `✈️ ${travelName(def)} · −${fmtMoney(def.cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
+        if (def) okMsg = `✈️ ${travelName(def)} · −${fmtMoney(def.cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`
         break
       }
       case 'hobby': { s.setHobby(arg as HobbyId); ok = true; okMsg = `🎯 ${t('ref_life_toast_hobby_selected')}`; break }
@@ -508,10 +514,11 @@ export class RefLifePage implements RefPage {
         const def = WELLBEING_ACTIVITIES.find(w => w.id === arg)
         const wst = s.wellbeingStatus(arg as WellbeingActivityId)
         const cost = wst.cost
+        const relief = this.reliefNow(s, def?.stressReduction ?? 0)
         if (wst.reason === 'active') { failMsg = fmt('ref_life_ls_already_active', { days: String(wst.daysLeft) }); break }
         if (wst.reason === 'no_stress') { failMsg = t('ref_life_stress_already_low'); break }
         ok = s.buyWellbeing(arg as WellbeingActivityId)
-        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
+        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`
         break
       }
       case 'visit_sibling': {
@@ -624,7 +631,7 @@ export class RefLifePage implements RefPage {
     let nextNav: { tab: string; label: string } | undefined
     if (!married && cheapest) {
       next = fmt('ref_life_next_marry_fmt', { name: cheapest.name, cost: fmtMoney(cheapest.cost), eta: this.etaOrNow(s, cheapest.cost) })
-      if (s.money < cheapest.cost && s.incomePerDay() <= 0) nextNav = { tab: 'career', label: t('ref_life_go_earn') }
+      if (s.money < cheapest.cost && dailyNetIncomeOf(s) <= 0) nextNav = { tab: 'career', label: t('ref_life_go_earn') }
     } else if (married && d.children.length < MAX_CHILDREN) {
       next = t('ref_life_next_child')
     } else if (selected.size === 0) {
@@ -1018,7 +1025,7 @@ export class RefLifePage implements RefPage {
     // sıradaki adım
     let next: string
     let nextNav: { tab: string; label: string } | undefined
-    const noIncome = s.incomePerDay() <= 0
+    const noIncome = dailyNetIncomeOf(s) <= 0
     if (ls.residence === 'kira' && buyRes[0]) {
       const r = buyRes[0]
       next = fmt('ref_life_next_home_fmt', { rent: fmtMoney(homeDef?.monthlyRent ?? 0), name: residenceName(r), cost: fmtMoney(r.buyCost), eta: this.etaOrNow(s, r.buyCost) })
@@ -1201,12 +1208,12 @@ export class RefLifePage implements RefPage {
     let nextNav: { tab: string; label: string } | undefined
     if (s.money < cheapestAny) {
       next = fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestAny), eta: this.missingText(s, cheapestAny) })
-      nextNav = { tab: s.incomePerDay() > 0 ? 'firms' : 'career', label: t('ref_life_go_earn') }
+      nextNav = { tab: dailyNetIncomeOf(s) > 0 ? 'firms' : 'career', label: t('ref_life_go_earn') }
     } else if (stress >= 40 && penalty < 1) {
       // en ucuz bütçeye uygun rahatlama
       const best = [...WELLBEING_ACTIVITIES].filter(w => s.wellbeingStatus(w.id).canBuy).sort((a, b) => s.wellbeingStatus(a.id).cost / a.stressReduction - s.wellbeingStatus(b.id).cost / b.stressReduction)[0]
       next = best
-        ? fmt('ref_life_next_stress_fmt', { stress: String(stress), mult: `×${penalty}`, name: wellbeingName(best), cost: fmtMoney(s.wellbeingStatus(best.id).cost), n: String(best.stressReduction) })
+        ? fmt('ref_life_next_stress_fmt', { stress: String(stress), mult: `×${penalty}`, name: wellbeingName(best), cost: fmtMoney(s.wellbeingStatus(best.id).cost), n: String(this.reliefNow(s, best.stressReduction)) })
         : fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestCost), eta: this.missingText(s, cheapestCost) })
     } else if (!activeHobby) {
       next = t('ref_life_next_hobby')
@@ -1236,10 +1243,11 @@ export class RefLifePage implements RefPage {
       const left = wst.daysLeft
       const active = wst.reason === 'active'
       const can = wst.canBuy
+      const relief = this.reliefNow(s, w.stressReduction)
       const effectParts = [
-        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(w.stressReduction) })}`,
+        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`,
         w.durationDays ? `🌴 ${fmt('ref_life_ls_vac_effect_fmt', { days: String(w.durationDays), n: String(this.restReliefPerDay(s, w.id === 'terapi' ? 'therapy' : 'rest')) })}` : '',
-        this.perStress(wCost, w.stressReduction),
+        this.perStress(wCost, relief),
       ].filter(Boolean)
       let why: string | undefined
       if (active) why = fmt('ref_life_ls_already_active', { days: String(left) })
@@ -1265,10 +1273,11 @@ export class RefLifePage implements RefPage {
       const unlocked = s.totalEarned >= dest.unlockAt
       const can = unlocked && s.money >= dest.cost
       const isActive = travelActive?.id === dest.id
+      const relief = this.reliefNow(s, dest.stressReduction)
       const effectParts = [
-        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(dest.stressReduction) })}`,
+        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`,
         dest.incomePenaltyDays > 0 ? `🌴 ${fmt('ref_life_ls_vac_effect_fmt', { days: String(dest.incomePenaltyDays), n: String(this.restReliefPerDay(s, 'rest')) })}` : '',
-        this.perStress(dest.cost, dest.stressReduction),
+        this.perStress(dest.cost, relief),
         `🎁 ${travelBonus(dest)}`,
       ].filter(Boolean)
       let why: string | undefined
