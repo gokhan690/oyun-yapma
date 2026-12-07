@@ -368,11 +368,33 @@ export function maxUnitsFor(def: ProducerDef): number {
 /** Maksimuma ulaşan firmanın kalıcı gelir bonusu (firma başına, tüm birimlere). */
 export const FIRM_MAXED_INCOME_BONUS = 0.1
 
+/**
+ * ENG3-03: nötr çarpanda (gelir çarpanı 1) geri ödeme tabanı, oyun günü. Tier arttıkça artar ve
+ * azalmaz: geç tier firmaları orta tier'lardan daha hızlı geri ödemesin. Yalnız MALİYET yükseltilir
+ * (gelir değişmez, mevcut oyuncunun geliri düşmez). Tier 1 (8–10 gün) etkilenmez. Taban 400 günde
+ * sabitlenir (tier 11+ aynı taban; ulaşılamaz maliyet olmasın). Firma seviyesi, yükseltme ve modernizasyon
+ * maliyetleri de bu çarpanı kullanır: onlar da yalnız maliyettir.
+ */
+export const PAYBACK_FLOOR_BASE_DAYS = 30
+export const PAYBACK_FLOOR_GROWTH = 1.3
+export const PAYBACK_FLOOR_CAP_DAYS = 400
+export function paybackFloorDays(tier: number): number {
+  if (tier < 2) return 0
+  return Math.min(PAYBACK_FLOOR_CAP_DAYS, PAYBACK_FLOOR_BASE_DAYS * Math.pow(PAYBACK_FLOOR_GROWTH, tier - 1))
+}
+
 export function producerCostExtraMult(def: ProducerDef): number {
-  if (def.tier >= 18) return 5
-  if (def.tier >= 16) return 3
-  if (def.tier >= 14) return 2
-  return 1
+  let extra = 1
+  if (def.tier >= 18) extra = 5
+  else if (def.tier >= 16) extra = 3
+  else if (def.tier >= 14) extra = 2
+  const floor = paybackFloorDays(def.tier)
+  if (floor > 0) {
+    // nötr geri ödeme (gün) = 100 × baseCost × extra / baseIncome  (maliyet ve gelir aynı ekonomi çarpanını taşır)
+    const needed = (floor * def.baseIncome) / (100 * def.baseCost)
+    if (needed > extra) extra = needed
+  }
+  return extra
 }
 
 export function producerCost(def: ProducerDef, owned: number, count = 1): number {
