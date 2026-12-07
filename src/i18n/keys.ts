@@ -1427,6 +1427,18 @@ export interface Translations {
   ref_dash_goals: string
   ref_dash_activity: string
   ref_dash_no_activity: string
+  ref_dash_nba_cta_treat: string
+  ref_dash_nba_cta_do_all: string
+  ref_dash_nba_cta_claim_all: string
+  ref_dash_nba_cta_buy_now: string
+  ref_dash_nba_cta_level_now: string
+  ref_dash_nba_cta_rest: string
+  ref_dash_nba_cta_manager: string
+  ref_dash_nba_claim_all_t: string
+  ref_dash_nba_claim_all_d: string
+  ref_dash_nba_career_go_d3: string
+  ref_dash_nba_career_unlock_d2: string
+  firmx_autobuy_named_refused: string
   ref_dash_nba_waiting: string
   ref_dash_nba_pick_job_late_d: string
   ref_dash_nba_manager_d2: string
