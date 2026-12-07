@@ -4168,4 +4168,7 @@ export const fr: Translations = {
   firms_toast_bought_paid_fmt: '{name} ×{qty} acheté · −{amount}',
   ref_detail_sell_units_fmt: 'Vendre des unités · {count} possédées',
   ref_mgr_long_payback_warn_fmt: 'Rentabilisé en {days} jours, plus d’un an.',
+  v4_home_chores_rewards_fmt: 'Récupère aussi {n} récompense(s) : +{amount}.',
+  v4_home_claim_total_fmt: 'Total +{amount} ({n} récompenses). L’argent des succès débloqués s’ajoute à part.',
+  v4_home_chores_desc_fmt: 'Tout faire : {free} actions, ≈{pay} salaire + prime + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
 }

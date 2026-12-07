@@ -4160,4 +4160,7 @@ export const ru: Translations = {
   firms_toast_bought_paid_fmt: '{name} ×{qty} куплено · −{amount}',
   ref_detail_sell_units_fmt: 'Продать единицы · {count} в наличии',
   ref_mgr_long_payback_warn_fmt: 'Окупится за {days} дн., это больше года.',
+  v4_home_chores_rewards_fmt: 'Также заберёт наград: {n}, +{amount}.',
+  v4_home_claim_total_fmt: 'Итого +{amount} ({n} наград). Деньги за открытые достижения добавляются отдельно.',
+  v4_home_chores_desc_fmt: 'Сделать всё: {free} ходов, ≈{pay} зарплата + премия + XP. Стресс {stressFrom}% → {stressTo}%.{warn}',
 }

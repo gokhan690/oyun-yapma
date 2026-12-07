@@ -4516,4 +4516,7 @@ export interface Translations {
   firms_toast_bought_paid_fmt: string
   ref_detail_sell_units_fmt: string
   ref_mgr_long_payback_warn_fmt: string
+  v4_home_chores_rewards_fmt: string
+  v4_home_claim_total_fmt: string
+  v4_home_chores_desc_fmt: string
 }

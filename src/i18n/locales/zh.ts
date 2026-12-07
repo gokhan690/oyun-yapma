@@ -4160,4 +4160,7 @@ export const zh: Translations = {
   firms_toast_bought_paid_fmt: '{name} ×{qty} 已购入 · −{amount}',
   ref_detail_sell_units_fmt: '出售单位 · 持有 {count} 个',
   ref_mgr_long_payback_warn_fmt: '需要 {days} 天才能回本，超过一年。',
+  v4_home_chores_rewards_fmt: '同时领取 {n} 项奖励：+{amount}。',
+  v4_home_claim_total_fmt: '合计 +{amount}（{n} 项）。由此解锁的成就奖金另外计入。',
+  v4_home_chores_desc_fmt: '全部执行：{free} 步，约 {pay} 薪资 + 奖金 + XP。压力 {stressFrom}% → {stressTo}%。{warn}',
 }
