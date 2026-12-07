@@ -3159,7 +3159,7 @@ export const es: Translations = {
   dept_operasyon_name: 'Operaciones', dept_operasyon_desc: 'Op. legal.', dept_operasyon_bonus: 'Ingresos legales +2%/nivel', dept_operasyon_task: 'Lleva 5 negocios a Lv.2+',
   dept_finans_name: 'Finanzas', dept_finans_desc: 'Capital.', dept_finans_bonus: 'Finanzas +3%/nivel', dept_finans_task: '500k neto',
   dept_pazarlama_name: 'Marketing', dept_pazarlama_desc: 'Marca.', dept_pazarlama_bonus: 'Todos los ingresos +1,5%/nivel', dept_pazarlama_task: '10 negocios',
-  dept_hukuk_name: 'Legal', dept_hukuk_desc: 'Reduce el riesgo de sanción.', dept_hukuk_bonus: 'Multa de redada -3%/nivel', dept_hukuk_task: 'Calor<30',
+  dept_hukuk_name: 'Legal', dept_hukuk_desc: 'Reduce el riesgo de sanción.', dept_hukuk_bonus: 'Multa de redada -3%/nivel', dept_hukuk_task: 'Activa una póliza de seguro',
   dept_arge_name: 'I+D', dept_arge_desc: 'Investigación.', dept_arge_bonus: 'Investigación +2%/nivel', dept_arge_task: '3 nodos',
   dept_lojistik_name: 'Logística', dept_lojistik_desc: 'Coste.', dept_lojistik_bonus: 'Coste -1%/nivel', dept_lojistik_task: '20 negocios',
   dept_guvenlik_name: 'Seguridad', dept_guvenlik_desc: 'Protección ante rivales.', dept_guvenlik_bonus: 'Daño de rival -3%/nivel', dept_guvenlik_task: '1 acuerdo',
@@ -4510,4 +4510,5 @@ export const es: Translations = {
   todo_hint_manager: 'Asigna al gerente a una empresa.',
   todo_hint_card: 'Elige en esta tarjeta.',
   todo_hint_afford: 'Compra desde esta tarjeta cuando tengas el efectivo.',
+  hfix_engine_anchor: 'ok',
 }

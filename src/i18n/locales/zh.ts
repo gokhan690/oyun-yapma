@@ -3159,7 +3159,7 @@ export const zh: Translations = {
   dept_operasyon_name: '运营', dept_operasyon_desc: '合法运营。', dept_operasyon_bonus: '合法收入 +2%/级', dept_operasyon_task: '将 5 家企业升至 Lv.2+',
   dept_finans_name: '财务', dept_finans_desc: '资本。', dept_finans_bonus: '财务 +3%/级', dept_finans_task: '净资产 50 万',
   dept_pazarlama_name: '营销', dept_pazarlama_desc: '品牌。', dept_pazarlama_bonus: '全部收入 +1.5%/级', dept_pazarlama_task: '10 家企业',
-  dept_hukuk_name: '法务', dept_hukuk_desc: '降低处罚风险。', dept_hukuk_bonus: '突袭罚款 -3%/级', dept_hukuk_task: '热度<30',
+  dept_hukuk_name: '法务', dept_hukuk_desc: '降低处罚风险。', dept_hukuk_bonus: '突袭罚款 -3%/级', dept_hukuk_task: '开通一份保险',
   dept_arge_name: '研发', dept_arge_desc: '研究。', dept_arge_bonus: '研究 +2%/级', dept_arge_task: '3 个节点',
   dept_lojistik_name: '物流', dept_lojistik_desc: '成本。', dept_lojistik_bonus: '成本 -1%/级', dept_lojistik_task: '20 家企业',
   dept_guvenlik_name: '安保', dept_guvenlik_desc: '对手保护。', dept_guvenlik_bonus: '对手伤害 -3%/级', dept_guvenlik_task: '1 笔交易',
@@ -4510,4 +4510,5 @@ export const zh: Translations = {
   todo_hint_manager: '把经理分配给一家公司。',
   todo_hint_card: '在这张卡片上做选择。',
   todo_hint_afford: '资金足够时可在这张卡片上购买。',
+  hfix_engine_anchor: 'ok',
 }

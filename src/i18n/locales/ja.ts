@@ -3160,7 +3160,7 @@ export const ja: Translations = {
   dept_operasyon_name: 'オペレーション', dept_operasyon_desc: '合法運営。', dept_operasyon_bonus: '合法収入 +2%/レベル', dept_operasyon_task: '5つのビジネスをLv.2+に',
   dept_finans_name: '財務', dept_finans_desc: '資本。', dept_finans_bonus: '財務 +3%/レベル', dept_finans_task: '純資産50万',
   dept_pazarlama_name: 'マーケティング', dept_pazarlama_desc: 'ブランド。', dept_pazarlama_bonus: '全収入 +1.5%/レベル', dept_pazarlama_task: '10ビジネス',
-  dept_hukuk_name: '法務', dept_hukuk_desc: '処罰リスクを軽減。', dept_hukuk_bonus: '摘発罰金 -3%/レベル', dept_hukuk_task: 'ヒート<30',
+  dept_hukuk_name: '法務', dept_hukuk_desc: '処罰リスクを軽減。', dept_hukuk_bonus: '摘発罰金 -3%/レベル', dept_hukuk_task: '保険に加入する',
   dept_arge_name: '研究開発', dept_arge_desc: '研究。', dept_arge_bonus: '研究 +2%/レベル', dept_arge_task: '3ノード',
   dept_lojistik_name: '物流', dept_lojistik_desc: 'コスト。', dept_lojistik_bonus: 'コスト -1%/レベル', dept_lojistik_task: '20ビジネス',
   dept_guvenlik_name: 'セキュリティ', dept_guvenlik_desc: 'ライバル保護。', dept_guvenlik_bonus: 'ライバル被害 -3%/レベル', dept_guvenlik_task: '1取引',
@@ -4511,4 +4511,5 @@ export const ja: Translations = {
   todo_hint_manager: 'マネージャーを会社に配置しましょう。',
   todo_hint_card: 'このカードで選んでください。',
   todo_hint_afford: '資金が足りたらこのカードから購入できます。',
+  hfix_engine_anchor: 'ok',
 }

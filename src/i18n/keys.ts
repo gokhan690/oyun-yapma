@@ -4865,4 +4865,5 @@ export interface Translations {
   todo_hint_manager: string
   todo_hint_card: string
   todo_hint_afford: string
+  hfix_engine_anchor: string
 }

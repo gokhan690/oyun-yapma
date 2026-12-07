@@ -3159,7 +3159,7 @@ export const ru: Translations = {
   dept_operasyon_name: 'Операции', dept_operasyon_desc: 'Легальные операции.', dept_operasyon_bonus: 'Легальный доход +2%/уровень', dept_operasyon_task: 'Подними 5 бизнесов до Lv.2+',
   dept_finans_name: 'Финансы', dept_finans_desc: 'Капитал.', dept_finans_bonus: 'Финансы +3%/уровень', dept_finans_task: '500k чистыми',
   dept_pazarlama_name: 'Маркетинг', dept_pazarlama_desc: 'Бренд.', dept_pazarlama_bonus: 'Весь доход +1,5%/уровень', dept_pazarlama_task: '10 бизнесов',
-  dept_hukuk_name: 'Юр. отдел', dept_hukuk_desc: 'Снижает риск штрафа.', dept_hukuk_bonus: 'Штраф за рейд -3%/уровень', dept_hukuk_task: 'Розыск<30',
+  dept_hukuk_name: 'Юр. отдел', dept_hukuk_desc: 'Снижает риск штрафа.', dept_hukuk_bonus: 'Штраф за рейд -3%/уровень', dept_hukuk_task: 'Оформи страховой полис',
   dept_arge_name: 'НИОКР', dept_arge_desc: 'Исследования.', dept_arge_bonus: 'Исследования +2%/уровень', dept_arge_task: '3 узла',
   dept_lojistik_name: 'Логистика', dept_lojistik_desc: 'Затраты.', dept_lojistik_bonus: 'Затраты -1%/уровень', dept_lojistik_task: '20 бизнесов',
   dept_guvenlik_name: 'Безопасность', dept_guvenlik_desc: 'Защита от соперников.', dept_guvenlik_bonus: 'Урон от соперника -3%/уровень', dept_guvenlik_task: '1 сделка',
@@ -4510,4 +4510,5 @@ export const ru: Translations = {
   todo_hint_manager: 'Назначьте менеджера в фирму.',
   todo_hint_card: 'Сделайте выбор на этой карточке.',
   todo_hint_afford: 'Купите здесь, когда хватит денег.',
+  hfix_engine_anchor: 'ok',
 }

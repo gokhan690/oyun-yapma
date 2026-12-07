@@ -3180,7 +3180,7 @@ export const en: Translations = {
   dept_operasyon_name: 'Operations', dept_operasyon_desc: 'Legal ops.', dept_operasyon_bonus: 'Legal income +2%/level', dept_operasyon_task: 'Get 5 businesses to Lv.2+',
   dept_finans_name: 'Finance', dept_finans_desc: 'Capital.', dept_finans_bonus: 'Finance +3%/level', dept_finans_task: '500k net',
   dept_pazarlama_name: 'Marketing', dept_pazarlama_desc: 'Brand.', dept_pazarlama_bonus: 'All income +1.5%/level', dept_pazarlama_task: '10 businesses',
-  dept_hukuk_name: 'Legal', dept_hukuk_desc: 'Reduces penalty risk.', dept_hukuk_bonus: 'Raid penalty -3%/level', dept_hukuk_task: 'Heat<30',
+  dept_hukuk_name: 'Legal', dept_hukuk_desc: 'Reduces penalty risk.', dept_hukuk_bonus: 'Raid penalty -3%/level', dept_hukuk_task: 'Activate an insurance policy',
   dept_arge_name: 'R&D', dept_arge_desc: 'Research.', dept_arge_bonus: 'Research +2%/level', dept_arge_task: '3 nodes',
   dept_lojistik_name: 'Logistics', dept_lojistik_desc: 'Cost.', dept_lojistik_bonus: 'Cost -1%/level', dept_lojistik_task: '20 businesses',
   dept_guvenlik_name: 'Security', dept_guvenlik_desc: 'Rival protection.', dept_guvenlik_bonus: 'Rival damage -3%/level', dept_guvenlik_task: '1 deal',
@@ -4531,4 +4531,5 @@ export const en: Translations = {
   todo_hint_manager: 'Assign the manager to a firm.',
   todo_hint_card: 'Make the choice on this card.',
   todo_hint_afford: 'Buy from this card once you have the cash.',
+  hfix_engine_anchor: 'ok',
 }

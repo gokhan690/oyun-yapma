@@ -3167,7 +3167,7 @@ export const ar: Translations = {
   dept_operasyon_name: 'العمليات', dept_operasyon_desc: 'عمليات قانونية.', dept_operasyon_bonus: 'دخل قانوني +2%/مستوى', dept_operasyon_task: 'ارفع 5 مشاريع إلى Lv.2+',
   dept_finans_name: 'المالية', dept_finans_desc: 'رأس المال.', dept_finans_bonus: 'المالية +3%/مستوى', dept_finans_task: '500 ألف صافٍ',
   dept_pazarlama_name: 'التسويق', dept_pazarlama_desc: 'العلامة التجارية.', dept_pazarlama_bonus: 'كل الدخل +1.5%/مستوى', dept_pazarlama_task: '10 مشاريع',
-  dept_hukuk_name: 'القانون', dept_hukuk_desc: 'يقلل خطر العقوبة.', dept_hukuk_bonus: 'غرامة المداهمة -3%/مستوى', dept_hukuk_task: 'الحرارة<30',
+  dept_hukuk_name: 'القانون', dept_hukuk_desc: 'يقلل خطر العقوبة.', dept_hukuk_bonus: 'غرامة المداهمة -3%/مستوى', dept_hukuk_task: 'فعّل بوليصة تأمين',
   dept_arge_name: 'البحث والتطوير', dept_arge_desc: 'البحث.', dept_arge_bonus: 'البحث +2%/مستوى', dept_arge_task: '3 عقد',
   dept_lojistik_name: 'اللوجستيات', dept_lojistik_desc: 'التكلفة.', dept_lojistik_bonus: 'التكلفة -1%/مستوى', dept_lojistik_task: '20 مشروعاً',
   dept_guvenlik_name: 'الأمن', dept_guvenlik_desc: 'الحماية من المنافسين.', dept_guvenlik_bonus: 'ضرر المنافس -3%/مستوى', dept_guvenlik_task: 'صفقة واحدة',
@@ -4518,4 +4518,5 @@ export const ar: Translations = {
   todo_hint_manager: 'عيّن المدير في شركة.',
   todo_hint_card: 'اتخذ القرار من هذه البطاقة.',
   todo_hint_afford: 'اشترِ من هذه البطاقة عندما يتوفر المال.',
+  hfix_engine_anchor: 'ok',
 }

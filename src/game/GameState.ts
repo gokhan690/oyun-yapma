@@ -5162,6 +5162,7 @@ export class GameState {
       netWorth: this.financeNetWorth(),
       ownedBusinesses,
       heat: this.illegalHeat,
+      hasInsurance: this.insurance.business || this.insurance.illegal || this.insurance.dynasty,
       researchNodes,
       rivalDeals,
       hasWill: !!this.dynasty.hasWill,
@@ -5170,6 +5171,8 @@ export class GameState {
 
   departmentTaskReady(id: DepartmentId): boolean {
     if (this.departmentTasksClaimed.includes(id)) return false
+    // H1-08: kilitli departmanın görevi ödül vermez (ücretsiz seviye + itibar yalnız açık departmanda)
+    if (!this.isDepartmentUnlocked(id)) return false
     return isDepartmentTaskComplete(id, this.departmentTaskContext())
   }
 

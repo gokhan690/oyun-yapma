@@ -3159,7 +3159,7 @@ export const de: Translations = {
   dept_operasyon_name: 'Betrieb', dept_operasyon_desc: 'Legaler Betrieb.', dept_operasyon_bonus: 'Legales Einkommen +2%/Stufe', dept_operasyon_task: 'Bringe 5 Unternehmen auf Lv.2+',
   dept_finans_name: 'Finanzen', dept_finans_desc: 'Kapital.', dept_finans_bonus: 'Finanzen +3%/Stufe', dept_finans_task: '500k netto',
   dept_pazarlama_name: 'Marketing', dept_pazarlama_desc: 'Marke.', dept_pazarlama_bonus: 'Gesamteinkommen +1,5%/Stufe', dept_pazarlama_task: '10 Unternehmen',
-  dept_hukuk_name: 'Recht', dept_hukuk_desc: 'Reduziert Strafrisiko.', dept_hukuk_bonus: 'Razzia-Strafe -3%/Stufe', dept_hukuk_task: 'Hitze<30',
+  dept_hukuk_name: 'Recht', dept_hukuk_desc: 'Reduziert Strafrisiko.', dept_hukuk_bonus: 'Razzia-Strafe -3%/Stufe', dept_hukuk_task: 'Eine Versicherungspolice aktivieren',
   dept_arge_name: 'F&E', dept_arge_desc: 'Forschung.', dept_arge_bonus: 'Forschung +2%/Stufe', dept_arge_task: '3 Knoten',
   dept_lojistik_name: 'Logistik', dept_lojistik_desc: 'Kosten.', dept_lojistik_bonus: 'Kosten -1%/Stufe', dept_lojistik_task: '20 Unternehmen',
   dept_guvenlik_name: 'Sicherheit', dept_guvenlik_desc: 'Rivalenschutz.', dept_guvenlik_bonus: 'Rivalenschaden -3%/Stufe', dept_guvenlik_task: '1 Deal',
@@ -4510,4 +4510,5 @@ export const de: Translations = {
   todo_hint_manager: 'Weise den Manager einer Firma zu.',
   todo_hint_card: 'Triff die Wahl auf dieser Karte.',
   todo_hint_afford: 'Kaufe auf dieser Karte, sobald das Geld reicht.',
+  hfix_engine_anchor: 'ok',
 }

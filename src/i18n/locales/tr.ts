@@ -3237,7 +3237,7 @@ export const tr: Translations = {
   dept_operasyon_name: 'Operasyon', dept_operasyon_desc: 'Legal op.', dept_operasyon_bonus: 'Legal gelir +%2/seviye', dept_operasyon_task: '5 işletmeyi Lv.2+ yap',
   dept_finans_name: 'Finans', dept_finans_desc: 'Sermaye.', dept_finans_bonus: 'Finans +%3/seviye', dept_finans_task: '500k net',
   dept_pazarlama_name: 'Pazarlama', dept_pazarlama_desc: 'Marka.', dept_pazarlama_bonus: 'Tüm gelir +%1.5/seviye', dept_pazarlama_task: '10 işletme',
-  dept_hukuk_name: 'Hukuk', dept_hukuk_desc: 'Ceza riskini azaltır.', dept_hukuk_bonus: 'Baskın cezası -%3/seviye', dept_hukuk_task: 'Heat<30',
+  dept_hukuk_name: 'Hukuk', dept_hukuk_desc: 'Ceza riskini azaltır.', dept_hukuk_bonus: 'Baskın cezası -%3/seviye', dept_hukuk_task: 'Bir sigorta poliçesi aç',
   dept_arge_name: 'Ar-Ge', dept_arge_desc: 'Araştırma.', dept_arge_bonus: 'Araştırma +%2/seviye', dept_arge_task: '3 düğüm',
   dept_lojistik_name: 'Lojistik', dept_lojistik_desc: 'Maliyet.', dept_lojistik_bonus: 'Maliyet -%1/seviye', dept_lojistik_task: '20 işletme',
   dept_guvenlik_name: 'Güvenlik', dept_guvenlik_desc: 'Rakip koruma.', dept_guvenlik_bonus: 'Rakip hasarı -%3/seviye', dept_guvenlik_task: '1 anlaşma',
@@ -4556,4 +4556,5 @@ export const tr: Translations = {
   todo_hint_manager: 'Menajeri bir firmaya ata.',
   todo_hint_card: 'Seçimi bu karttan yap.',
   todo_hint_afford: 'Nakdin yetince bu karttan alabilirsin.',
+  hfix_engine_anchor: 'ok',
 }
