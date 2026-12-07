@@ -2779,7 +2779,7 @@ export const zh: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: '解锁新城市',
-  ref_goal_cities_meta: '{count} / 5 个城市',
+  ref_goal_cities_meta: '{count} / {total} 个城市',
   ref_goal_wealth_fmt: '{amount} 财富',
 
   // Toast messages
@@ -4932,4 +4932,8 @@ export const zh: Translations = {
   life_conseq_city_investment_return: "🌆 城市投资回报4倍！",
   life_conseq_mentor_wisdom: "🧑‍🏫 导师的建议让你豁然开朗 — 你有了新视角",
   life_conseq_talent_productivity: "👔 你雇的总监让公司成长 — 效率提升",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "已启用 {n} 个加成",
+  chk_fin_chests_open_fmt: "已开启 {n} 个宝箱：+{amount}",
+  fin_goal_city_next_fmt: "下一座城市：{city}",
 }

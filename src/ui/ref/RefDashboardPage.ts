@@ -1,5 +1,5 @@
 import './pages/dashboard.css'
-import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss, ownedFirmCounts } from './refShared'
+import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, nextWealthMilestone, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss, ownedFirmCounts } from './refShared'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import type { RefDashboardVM } from './refAppDataAdapter'
@@ -12,7 +12,7 @@ import { cityLabel, type CityId } from '../../game/ExpansionMap'
 import { computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
 import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
-import { buildRewardRows, collectAllTotal, claimAllToast, type ClaimAllResult, type RewardRow } from './extras/opportunities'
+import { buildRewardRows, collectAllTotal, claimAllToast, openOneChest, type ClaimAllResult, type RewardRow } from './extras/opportunities'
 import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { DISEASES, diseaseName } from '../../game/Diseases'
 import { artImg } from './refArt'
@@ -43,6 +43,9 @@ interface ChoreRewards {
   bonus: boolean
   bonusAmount: number
   hub: RewardRow[]
+  /** Bekleyen güçlendirmeler (etkinleştirilir) ve sandıklar (açılır): "Hepsini al" bunları da alır. */
+  boostIds: string[]
+  chestN: number
   dailyAmount: number
   hubAmount: number
   /** Talep edilecek öğe sayısı (görev + bonus + ödül merkezi satırları). */
@@ -82,7 +85,6 @@ const TAP_GUARD_MS = 300
 const TICK_MS = 340
 const FEED_ROWS = 5
 
-const WEALTH_MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000, 100_000_000_000, 1_000_000_000_000]
 
 /** Azaltılmış hareket: oyun içi ayar (html.reduced-motion) veya işletim sistemi tercihi. */
 function reduceMotion(): boolean {
@@ -156,8 +158,8 @@ class Ticker {
 /** Ana sayfa hedefleri: gerçek servetten, kullanıcıya görünen biçimle. */
 function buildGoals(state: GameState, wealth: number): Goal[] {
   const goals: Goal[] = []
-  const nextMs = WEALTH_MILESTONES.find((m) => wealth < m)
-  if (nextMs) {
+  const nextMs = nextWealthMilestone(wealth)
+  {
     goals.push({
       ico: '💎',
       name: fmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
@@ -165,12 +167,12 @@ function buildGoals(state: GameState, wealth: number): Goal[] {
       metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(nextMs)}`,
     })
   }
-  const cities = state.cities?.unlocked.length ?? 1
-  if (cities < 5) {
+  const cg = state.cityGoal()
+  if (cg.next) {
     goals.push({
-      ico: '🏙️', name: i18n.t('ref_goal_city_unlock'),
-      pct: Math.min(100, Math.round((cities / 5) * 100)),
-      metaA: (i18n.tRaw('ref_goal_cities_meta') ?? '{count} / 5').replace('{count}', String(cities)),
+      ico: '🏙️', name: fmt('fin_goal_city_next_fmt', { city: cityLabel(cg.next.id) }),
+      pct: cg.pct,
+      metaA: fmt('ref_goal_cities_meta', { count: cg.owned, total: cg.total }),
     })
   }
   // Kariyer / ilk firma hedefi: yalnız kilit hâlâ kapalıysa (zengin oyuncu işten ayrılınca çıkmaz).
@@ -564,11 +566,13 @@ export class RefDashboardPage implements RefPage {
     const taskAmount = taskIds.reduce((a, id) => a + (TASK_DEFS.find((d) => d.id === id)?.reward ?? 0), 0)
     const hub = buildRewardRows(s).filter((r) => r.ready && r.collectAll)
     const hubTotal = collectAllTotal(hub, s)
+    const boostIds = (s.pendingBoosts ?? []).map((b) => b.id)
+    const chestN = s.chestTickets + (s.luckyChestReady ? 1 : 0)
     return {
-      taskIds, bonus, bonusAmount, hub,
+      taskIds, bonus, bonusAmount, hub, boostIds, chestN,
       dailyAmount: taskAmount + bonusAmount,
       hubAmount: hubTotal.total,
-      count: taskIds.length + (bonus ? 1 : 0) + hubTotal.count,
+      count: taskIds.length + (bonus ? 1 : 0) + hubTotal.count + boostIds.length + chestN,
     }
   }
 
@@ -598,7 +602,20 @@ export class RefDashboardPage implements RefPage {
       }
     }
     if (out.count > 0) claimAllToast(out)
-    return credited + out.base
+    // Güçlendirmeler etkinleşir, sandıklar açılır (sayaçtaki her öğe gerçekten alınır).
+    let boosts = 0
+    for (const id of snap.boostIds) if (s.activatePendingBoost(id)) boosts++
+    let chests = 0
+    let chestMoney = 0
+    for (let i = 0; i < snap.chestN + 20 && (s.chestTickets > 0 || s.luckyChestReady) && chests < snap.chestN; i++) {
+      const r = openOneChest(s)
+      if (!r) break
+      chests++
+      chestMoney += r.loot.money
+    }
+    if (boosts > 0) refToast(fmt('chk_fin_boosts_on_fmt', { n: boosts }), 'ok')
+    if (chests > 0) refToastGain(chestMoney, fmt('chk_fin_chests_open_fmt', { n: chests, amount: fmtMoney(chestMoney) }), i18n.t('v4_rw_unit_default'))
+    return credited + out.base + chestMoney
   }
 
   /** Kariyer hamlelerini yapar; görüntüdeki ödülleri de alır. Kazanç tek satırda birleşir ("+₺X · N hamle"). */

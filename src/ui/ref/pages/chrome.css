@@ -30,7 +30,7 @@
 }
 .ref-header__title {
   /* Unvan kelime sınırında en çok 2 satıra kırılır; kelime ortasından kırılmaz (hyphens kapalı). Tam ad başlık ipucunda. */
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   overflow-wrap: normal; word-break: normal; hyphens: none; min-width: 0; max-width: 100%;
   font-size: var(--r-fs-xs); font-weight: 700; line-height: 1.15; color: var(--r-gold-lt);
   text-shadow: none; margin-top: 0;

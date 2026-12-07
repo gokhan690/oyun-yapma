@@ -9,7 +9,7 @@ import { diseaseDef, diseaseName } from '../../game/Diseases'
 import { PLAYER_RANKS, rankProgress, rankName } from '../../game/PlayerRank'
 import { dailyCareerWage } from '../../game/Career'
 import { i18n, fmt as i18nFmt } from '../../i18n'
-import { fmtMoneyTrim, netWorthOf, dailyNetIncomeOf, ownedFirmCounts } from './refShared'
+import { fmtMoneyTrim, netWorthOf, dailyNetIncomeOf, ownedFirmCounts, nextWealthMilestone } from './refShared'
 
 /*
  * RefAppDataAdapter — SALT OKUNUR. GÜVENLİK DENETİMİ:
@@ -261,7 +261,6 @@ function producerToFirm(state: GameState, p: ProducerDef, ownedCities: CityId[])
   }
 }
 
-const MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000]
 
 /**
  * Oyuncunun unvanı — TEK KAYNAK: PlayerRank (toplam kazanca göre, hiç düşmez). Terfi bildirimi, Kariyer sayfası ve
@@ -311,8 +310,8 @@ export function buildRefViewModel(state: GameState): RefViewModel {
 
   // Hedefler — bir sonraki servet milestone'u (gerçek ilerleme)
   const goals: RefGoalVM[] = []
-  const nextMs = MILESTONES.find((m) => netWorth < m)
-  if (nextMs) {
+  const nextMs = nextWealthMilestone(netWorth)
+  {
     goals.push({
       ico: '💎',
       name: i18nFmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
@@ -320,11 +319,12 @@ export function buildRefViewModel(state: GameState): RefViewModel {
       metaA: `${fmtMoneyTrim(netWorth)} / ${fmtMoneyTrim(nextMs)}`,
     })
   }
-  if (ownedCities.length < 5) {
+  const cg = state.cityGoal()
+  if (cg.next) {
     goals.push({
-      ico: '🏙️', name: i18n.t('ref_goal_city_unlock'),
-      pct: Math.min(100, Math.round((ownedCities.length / 5) * 100)),
-      metaA: (i18n.tRaw('ref_goal_cities_meta') ?? '{count} / 5').replace('{count}', String(ownedCities.length)),
+      ico: '🏙️', name: i18nFmt('fin_goal_city_next_fmt', { city: cityLabel(cg.next.id) }),
+      pct: cg.pct,
+      metaA: i18nFmt('ref_goal_cities_meta', { count: cg.owned, total: cg.total }),
     })
   }
 

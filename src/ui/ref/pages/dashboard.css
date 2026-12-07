@@ -326,7 +326,7 @@
 .ref-dash-page .ref-feed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
 .ref-dash-page .ref-feed-txt {
   flex: none; font-size: var(--r-fs-md); font-weight: 700; color: var(--r-text); line-height: 1.25;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  white-space: normal; overflow-wrap: anywhere; /* uzun satır kesilmez, 2 satıra iner */
 }
 .ref-dash-page .ref-feed-txt--up,
 .ref-dash-page .ref-feed-txt--down,

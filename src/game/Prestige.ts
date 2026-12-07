@@ -12,7 +12,7 @@ export const IPO_LADDER = {
   /** 1. turun eşiği (toplam kazanç). */
   first: 100_000_000,
   /** Her turda eşiğin büyüme oranı. */
-  ratio: 12,
+  ratio: 15,
   /** Tamamlanan tur başına kalıcı gelir çarpanı (tur sayısı üssü; prestij puanı çarpanına ek). */
   perRoundIncome: 1.02,
   /** Tamamlanan tur başına global çarpan yumuşak tavanının artışı. */

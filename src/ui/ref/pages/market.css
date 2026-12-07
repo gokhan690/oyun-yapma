@@ -172,9 +172,9 @@
   font-size: var(--r-fs-lg);
   font-weight: 800;
   color: var(--r-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere; /* uzun enstrüman adı kesilmez, 2 satıra iner */
+  line-height: 1.2;
 }
 .ref-market-page .mk-row__tag { font-style: normal; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-danger-text); margin-inline-start: var(--r-sp-2); }
 .ref-market-page .mk-row__tag:empty { display: none; }

@@ -2779,7 +2779,7 @@ export const ru: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: 'Открыть новый город',
-  ref_goal_cities_meta: '{count} / 5 городов',
+  ref_goal_cities_meta: '{count} / {total} городов',
   ref_goal_wealth_fmt: '{amount} Состояние',
 
   // Toast messages
@@ -4932,4 +4932,8 @@ export const ru: Translations = {
   life_conseq_city_investment_return: "🌆 Инвестиция в город принесла 4x!",
   life_conseq_mentor_wisdom: "🧑‍🏫 Совет наставника прояснил голову — у вас новый взгляд",
   life_conseq_talent_productivity: "👔 Нанятый директор развил компанию — производительность выросла",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "{n#one=Активирован {n} буст|few=Активированы {n} буста|many=Активировано {n} бустов|other=Активировано {n} буста}",
+  chk_fin_chests_open_fmt: "{n#one=Открыт {n} сундук|few=Открыто {n} сундука|many=Открыто {n} сундуков|other=Открыто {n} сундука}: +{amount}",
+  fin_goal_city_next_fmt: "Следующий город: {city}",
 }

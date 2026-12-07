@@ -2780,7 +2780,7 @@ export const ja: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: '新都市を解放',
-  ref_goal_cities_meta: '{count} / 5 都市',
+  ref_goal_cities_meta: '{count} / {total} 都市',
   ref_goal_wealth_fmt: '{amount} 資産',
 
   // Toast messages
@@ -4933,4 +4933,8 @@ export const ja: Translations = {
   life_conseq_city_investment_return: "🌆 都市への投資が4倍で戻った！",
   life_conseq_mentor_wisdom: "🧑‍🏫 メンターの助言で頭が冴えた — 新しい視点を得た",
   life_conseq_talent_productivity: "👔 雇った取締役が会社を伸ばした — 生産性が上がった",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "ブースト{n}件を有効化しました",
+  chk_fin_chests_open_fmt: "宝箱{n}個を開封: +{amount}",
+  fin_goal_city_next_fmt: "次の都市: {city}",
 }
