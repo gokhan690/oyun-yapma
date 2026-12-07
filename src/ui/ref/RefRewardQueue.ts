@@ -6,6 +6,7 @@ import { calcDailyLoginReward } from '../../game/DailyGoal'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { measureClaim, claimToast, type ClaimOutcome } from './extras/opportunities'
+import { cardMayOpenNow } from './refOpenGuard'
 import './pages/decision.css'
 
 /**
@@ -15,6 +16,9 @@ import './pages/decision.css'
  * - Bir ödül yalnız TALEP EDİLDİĞİNDE sunulmuş sayılır. Kart çizilmesi hiçbir kalıcı işaret yazmaz; yeniden
  *   yükleme sonrası talep edilmemiş ödül yeniden gösterilir ve ödül merkezinde (hub) her zaman listelidir.
  * - ✕ ve "Sonra" ödülü KORUR (kart kapanır, ödül merkezinde kalır). Hiçbir kapatma sessizce para vermez.
+ *   UI-FIX: "Sonra" kartı O OTURUM için kapatır; kart yalnız yeni bir oturumda (yeniden yükleme) bir kez
+ *   yeniden sunulur. Zamanlayıcıyla geri gelmez. Ödül merkezi her zaman listeler.
+ * - Kartlar sheet'in üstüne ve son dokunuştan 2 sn içinde açılmaz (refOpenGuard).
  * - Kart tutarı = talepte kredilenen tutar (günlük için motorun kesin önizlemesi). Başarı ödülleri talep
  *   sırasında oluşursa talepten hemen sonra ayrı satırda gösterilir (`claimToast`).
  * - Oyun sırasında uygun hâle gelen ödüller (ör. günlük ödül) periyodik denetimle sıraya girer.
@@ -30,6 +34,7 @@ const AD_BONUS_MULTIPLIER = 2
 const DECISION_OVERLAY_SELECTOR = '.ref-decision-overlay'
 const RETRY_MS = 800
 const RECHECK_MS = 4000
+// UI-FIX: 'Sonra' ile kapatılan ödüller (oturum boyunca, bellekte) yeniden sunulmaz.
 
 const T = (key: string): string => i18n.t(key as keyof Translations)
 const F = (key: string, params: Record<string, string | number>): string => fmt(key as keyof Translations, params)
@@ -80,8 +85,8 @@ export class RefRewardQueue {
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private recheckTimer: ReturnType<typeof setInterval> | null = null
   private adTimer: ReturnType<typeof setInterval> | null = null
-  private reofferTimer: ReturnType<typeof setTimeout> | null = null
-  private reofferedBankruptcy = false
+  /** 'Sonra' / ✕ ile kapatılanlar: bu oturumda yeniden sunulmaz (ödül yine ödül merkezinde durur). */
+  private dismissed = new Set<RewardId>()
   private bankruptcyInfo: BankruptcyInfo | null = null
 
   constructor(
@@ -106,7 +111,8 @@ export class RefRewardQueue {
       }
       if (ev.type !== 'bankruptcy') return
       this.bankruptcyInfo = { loss: ev.loss, reason: ev.reason }
-      this.reofferedBankruptcy = false
+      // Yeni bir iflas yeni bir ödüldür: önceki 'Sonra' onu engellemez.
+      this.dismissed.delete('bankruptcy')
       if (this.destroyed) return
       if (this.isPending('bankruptcy') && !this.queue.includes('bankruptcy')) this.queue.push('bankruptcy')
       this.pump()
@@ -127,6 +133,7 @@ export class RefRewardQueue {
 
   private enqueuePending(): void {
     for (const id of ORDER) {
+      if (this.dismissed.has(id)) continue
       if (this.isPending(id) && !this.queue.includes(id) && this.overlayId !== id) this.queue.push(id)
     }
   }
@@ -163,6 +170,8 @@ export class RefRewardQueue {
   /** Başka bir karar modalı açıkken veya giriş akışı bitmemişken ödül gösterilmez. */
   private mustWait(): boolean {
     if (document.querySelector(DECISION_OVERLAY_SELECTOR)) return true
+    // UI-FIX: açık bir sheet'in üstüne binmez; son dokunuştan sonraki 2 sn içinde açılmaz.
+    if (!cardMayOpenNow()) return true
     return this.allDoneFired && !this.state.isIntroFlowReady()
   }
 
@@ -181,7 +190,7 @@ export class RefRewardQueue {
       return
     }
     let next = this.queue.shift()
-    while (next && !this.isPending(next)) next = this.queue.shift()
+    while (next && (!this.isPending(next) || this.dismissed.has(next))) next = this.queue.shift()
     if (!next) {
       if (!this.allDoneFired) {
         this.allDoneFired = true
@@ -360,8 +369,8 @@ export class RefRewardQueue {
     // ✕ ve "Sonra": ödül KALIR (ödül merkezinde). Hiçbir kapatma para vermez.
     const later = (): void => {
       if (this.busy) return
+      this.dismissed.add(spec.id)
       this.close()
-      if (spec.id === 'bankruptcy') this.scheduleBankruptcyReoffer()
     }
     closeBtn.addEventListener('click', later)
     laterBtns.forEach((b) => b.addEventListener('click', later))
@@ -445,18 +454,6 @@ export class RefRewardQueue {
     this.collect(spec, spec.bonus.multiplier)
   }
 
-  /** İflas ✕ ile kapatıldıysa teklif kaybolmasın: bir kez, bir süre sonra yeniden sun (ödül merkezinde de durur). */
-  private scheduleBankruptcyReoffer(): void {
-    if (this.reofferedBankruptcy || this.destroyed || !this.isPending('bankruptcy')) return
-    this.reofferedBankruptcy = true
-    this.reofferTimer = setTimeout(() => {
-      this.reofferTimer = null
-      if (this.destroyed || !this.isPending('bankruptcy')) return
-      if (!this.queue.includes('bankruptcy')) this.queue.push('bankruptcy')
-      this.pump()
-    }, 90_000)
-  }
-
   private close(): void {
     const wasOpen = this.overlay !== null
     this.overlay?.remove()
@@ -480,9 +477,8 @@ export class RefRewardQueue {
     this.overlayId = null
     this.unsubscribe?.()
     this.unsubscribe = null
-    for (const t of [this.retryTimer, this.reofferTimer]) if (t !== null) clearTimeout(t)
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer)
     this.retryTimer = null
-    this.reofferTimer = null
     if (this.recheckTimer !== null) clearInterval(this.recheckTimer)
     this.recheckTimer = null
     if (this.adTimer !== null) clearInterval(this.adTimer)
