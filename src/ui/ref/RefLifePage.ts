@@ -18,7 +18,7 @@ import {
   type ResidenceId, type VehicleId, type PetId, type WellbeingActivityId, type HomeRoomId,
 } from '../../game/Lifestyle'
 import { TRAVEL_DESTINATIONS, travelName, travelDesc, travelBonus, type TravelDestinationId } from '../../game/Travel'
-import { HOBBIES, hobbyName, hobbyBonus, hobbyDesc, type HobbyId } from '../../game/Hobby'
+import { HOBBIES, hobbyMonthlyCost, hobbyName, hobbyBonus, hobbyDesc, type HobbyId } from '../../game/Hobby'
 import { gameDay } from '../../game/GameClock'
 import {
   DYNASTY_LEGACY_ITEMS, CHILD_EDUCATION_MAX, CHILD_CAREER_EFFECTS, INERT_CHILD_SETTINGS, HEIR_ROLES, CHILD_EDUCATION_PATHS, CHILD_CAREERS, SUCCESSION_START_AGE,
@@ -1077,7 +1077,12 @@ export class RefLifePage implements RefPage {
       return
     }
     const ls = s.lifestyle
-    const expense = Math.round(lifestyleMonthlyExpense(ls))
+    // Ayın sonunda gerçekten çekilecek TÜM kalemler: konut/araç/evcil hayvan × profil çarpanı + hobi ücreti.
+    // Motor tek bir `monthlyBill()` sunuyorsa o kullanılır (tek kaynak); yoksa aynı toplam burada kurulur.
+    const engineBill = (s as unknown as { monthlyBill?: () => { total?: number } }).monthlyBill
+    const expense = Math.round(typeof engineBill === 'function'
+      ? (engineBill.call(s).total ?? 0)
+      : lifestyleMonthlyExpense(ls) * (s.profileExpenseMult ?? 1) + hobbyMonthlyCost(s.hobby))
     const rental = Math.round(lifestyleRentalIncome(ls))
     const homeDef = RESIDENCES.find(r => r.id === ls.residence)
     const vehDef = VEHICLES.find(v => v.id === ls.vehicle)
@@ -1305,25 +1310,30 @@ export class RefLifePage implements RefPage {
       const wCost = wst.cost
       const left = wst.daysLeft
       const active = wst.reason === 'active'
+      // Dinlenme etkileri tek zamanlayıcıyı paylaşır (terapi hariç): sürüyorsa BU kartın etkisi olduğu bilinmeden ✓ konmaz.
+      const ownFlag = (wst as { ownActive?: boolean }).ownActive
+      const own = active && (w.id === 'terapi' || ownFlag === true)
+      const shared = active && !own
       const can = wst.canBuy
       const relief = this.reliefNow(s, w.stressReduction)
       const effectParts = [
-        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`,
+        relief > 0 ? `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}` : '',
         w.durationDays ? `🌴 ${fmt('ref_life_ls_vac_effect_fmt', { days: String(w.durationDays), n: String(this.restReliefPerDay(s, w.id === 'terapi' ? 'therapy' : 'rest')) })}` : '',
         this.perStress(wCost, relief),
       ].filter(Boolean)
       let why: string | undefined
-      if (active) why = fmt('ref_life_ls_already_active', { days: String(left) })
+      if (shared) why = fmt('hp_life_rest_shared_fmt', { days: String(left) })
+      else if (active) why = fmt('ref_life_ls_already_active', { days: String(left) })
       else if (wst.reason === 'no_stress') why = t('ref_life_stress_already_low')
       else if (wst.reason === 'cost') why = this.missingText(s, wCost)
       return {
         o: {
           key: `w_${w.id}`, ico: iconIco('saglik-aktiviteleri', w.id, w.emoji), name: wellbeingName(w),
-          tags: active ? `<span class="life-tag on">${fmt('ref_life_days_remaining', { days: String(left) })}</span>` : '',
+          tags: own ? `<span class="life-tag on">${fmt('ref_life_days_remaining', { days: String(left) })}</span>` : '',
           effect: effectParts.join(' · '),
           details: `${w.incomePenaltyDays > 0 ? '' : wellbeingDesc(w)}${stress < 10 ? `${w.incomePenaltyDays > 0 ? '' : '<br>'}${t('ref_life_stress_already_low')}` : ''}` || undefined,
-          state: active ? 'owned' : can ? 'can' : 'short', cost: wCost,
-          action: can ? btn(`wellbeing:${w.id}`, fmtMoney(wCost)) : btn('', `${active ? '✓' : wst.reason === 'no_stress' ? '😌' : '🔒'} ${fmtMoney(wCost)}`, { disabled: true }),
+          state: own ? 'owned' : can ? 'can' : 'short', cost: wCost,
+          action: can ? btn(`wellbeing:${w.id}`, fmtMoney(wCost)) : btn('', `${own ? '✓' : shared ? '⏳' : wst.reason === 'no_stress' ? '😌' : '🔒'} ${fmtMoney(wCost)}`, { disabled: true }),
           why,
           meter: can || active || wst.reason === 'no_stress' ? undefined : meterHtml(s.money, wCost),
         } as RowOpts,
