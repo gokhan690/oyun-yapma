@@ -85,7 +85,7 @@
 .ref-firms-page .ref-sort-row {
   display: flex; align-items: center; gap: var(--r-sp-2); padding: 0; max-width: 100%;
 }
-.ref-firms-page .ref-buy-mode-row { flex: 0 0 auto; gap: var(--r-sp-1); }
+.ref-firms-page .ref-buy-mode-row { flex: 0 0 auto; gap: var(--r-sp-2); }
 .ref-firms-page .ref-tier-lbl,
 .ref-firms-page .ref-sort-lbl {
   flex: 0 0 56px; width: 56px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -309,7 +309,8 @@
 .ref-firms-page .ref-prod-name { display: flex; align-items: flex-start; gap: var(--r-sp-1); min-width: 0; }
 .ref-firms-page .ref-prod-name__txt {
   flex: 0 1 auto; min-width: 0; font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); line-height: 1.25;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  /* Firma adı tam görünür (en çok iki satır kırılır; kesilmez). */
+  overflow: visible; overflow-wrap: break-word;
 }
 .ref-firms-page .ref-prod-best-badge { flex: 0 0 auto; font-size: max(12px, var(--r-fs-xs)); line-height: 1.6; }
 .ref-firms-page .ref-prod-chip {

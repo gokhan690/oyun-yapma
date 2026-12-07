@@ -39,7 +39,7 @@ export class RefHeader {
           </div>
           <div class="ref-header__info">
             <div class="ref-header__name">${escapeHtml(data.name)}</div>
-            <div class="ref-header__title">${escapeHtml(data.title)}</div>
+            <div class="ref-header__title" title="${escapeHtml(data.title)}">${escapeHtml(data.title)}</div>
             <div class="ref-header__meta" hidden>
               <span class="ref-header__meta-item">👤 ${escapeHtml(data.age)}</span>
               <span class="ref-header__meta-item">📍 ${escapeHtml(data.city)}</span>

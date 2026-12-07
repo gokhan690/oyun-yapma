@@ -791,6 +791,7 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
+  gap: 8px; /* sekme dokunma alanları arası ≥ 8 px */
   padding: 0 4px env(safe-area-inset-bottom, 0px);
   z-index: 200;
 }
@@ -799,6 +800,16 @@
 .ref-shell--utility .ref-bottom-nav { display: none; }
 .ref-shell--utility .ref-body {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+/* Alt gezinme çubuğunun altında kalan son kontrol kaydırılarak tam görünür (sayfa sonu boşluğu = çubuk + 16 px). */
+.ref-shell:not(.ref-shell--utility) .ref-body {
+  padding-bottom: calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+/* Yapışkan üst bölümün (başlık + zaman çubuğu) altında kalmasın: kaydırılan her düğme tam görünür. */
+.ref-body button,
+.ref-body [data-att] {
+  scroll-margin-top: calc(var(--r-hdr-h) + 8px);
+  scroll-margin-bottom: calc(var(--r-nav-h) + 8px);
 }
 
 .ref-nav-btn {
@@ -2625,7 +2636,7 @@ body.ref-sheet-open { overflow: hidden !important; }
 
 /* Tur 2: Buy mode selector + tier filter */
 .ref-buy-mode-row {
-  display: flex; align-items: center; gap: 6px; padding: 8px 14px 0;
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px 0;
 }
 .ref-buy-mode-lbl { font-size: 11px; font-weight: 700; color: var(--r-muted); margin-right: 2px; }
 .ref-buy-mode-btn {
@@ -3067,9 +3078,8 @@ body.ref-sheet-open { overflow: hidden !important; }
   .ref-life-item-row__actions .ref-world-btn.sm { font-size: 10.5px; padding: 5px 8px; }
   .ref-life-item-row__actions { gap: 3px; }
   /* Aile 5 sekmesi dar ekranda horizontal scroll */
-  .ref-subtabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .ref-subtabs::-webkit-scrollbar { display: none; }
-  .ref-subtabs .ref-main-tab { flex: 0 0 auto; padding: 10px 14px; }
+  /* Dar ekranda da sekmeler kaydırılmaz: eşit paylaşır, etiket kırılır (chrome.css). */
+  .ref-subtabs .ref-main-tab { padding: 10px 4px; font-size: 12px; }
   /* trailing spacer — sona kaydırıldığında son sekme tam görünür */
   .ref-subtabs::after { content: ''; flex: 0 0 12px; }
 }
