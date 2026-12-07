@@ -1,8 +1,8 @@
-import { sectionTitle, fmtMoney, demoBanner, refToast } from './refShared'
+import { sectionTitle, fmtMoney, demoBanner, refToast, dailyNetIncomeOf } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefPage } from './RefApp'
-import type { GameState } from '../../game/GameState'
+import type { GameState, AttentionItem } from '../../game/GameState'
 import { PRODUCERS, UPGRADES, type UpgradeDef } from '../../game/Economy'
 import {
   politicsLevelLabel, leagueName, stadiumUpgradeCost, leagueUpgradeCost, leagueUpgradeRequirements,
@@ -61,9 +61,9 @@ interface Row {
   block?: string        // kilit nedeni (önkoşul)
   blockProg?: { kind: PogKind; need: number }
   afford: boolean
-  delta: number         // ≈ gelir artışı (₺/gün), simülasyondan
-  tapFrom: number
-  tapTo: number
+  delta: number         // ≈ gelir artışı (₺/gün): motorun önizlemesi, yoksa ölçüm
+  noEffect?: boolean    // alınabilir ama şu an gelire etkisi yok (sıfır etkili yükseltme)
+  raidPct?: number      // baskın riski yükseltmesi: riskteki indirim yüzdesi
   payback: number       // gün (cost/delta), delta yoksa Infinity
   task?: { label: string; ready: boolean; claimed: boolean }
 }
@@ -96,6 +96,12 @@ export class RefEmpirePage implements RefPage {
   private lastTap = new Map<string, number>()
   private fbCache = new Map<string, number>()
   private liveTimer: number | null = null
+  /** Motorun dikkat öğeleri (her yenilemede okunur): rozet ve kancalar buradan okunur. */
+  private attn: AttentionItem[] = []
+  /** Açılmış "sahip olduklarım" bölümleri ve yeni alınan satırın kısa vurgu anahtarı. */
+  private ownedOpen = new Set<string>()
+  private popKey: string | null = null
+  private popTimer: number | null = null
 
   constructor(state?: GameState) {
     this.state = state
@@ -112,6 +118,7 @@ export class RefEmpirePage implements RefPage {
     this.el.appendChild(this.tabs.section('world'))
     this.el.appendChild(this.tabs.section('rivals'))
 
+    if (state) this.refreshAttn(state)
     this.buildManage()
     this.buildWorld()
     this.buildRivals()
@@ -134,6 +141,34 @@ export class RefEmpirePage implements RefPage {
   /** RefApp.destroy() çağırır: canlı sayaç aralığı (eskiden hiç temizlenmiyordu) bırakılır. */
   destroy(): void {
     if (this.liveTimer !== null) { window.clearInterval(this.liveTimer); this.liveTimer = null }
+    if (this.popTimer !== null) { window.clearTimeout(this.popTimer); this.popTimer = null }
+  }
+
+  /** Dikkat öğelerini motordan yeniden okur (tek kaynak: state.attentionItems()). */
+  private refreshAttn(s: GameState): void {
+    this.attn = s.attentionItems()
+  }
+
+  /** Bu tür (ve varsa alt kimlik) öğe şu an var mı? */
+  private attnHas(kind: string, sub?: string): boolean {
+    return this.attn.some(i => i.kind === kind && (sub === undefined || i.sub === sub))
+  }
+
+  /** Motor türünü Empire alt sekmesine eşler. SUGGEST türleri (department_upgrade, firm_*) rozet almaz. */
+  private static readonly SUB_OF_KIND: Record<string, 'manage' | 'world' | 'rivals'> = {
+    reward_department: 'manage', rival_offer: 'rivals', rival_event: 'rivals', enemy: 'rivals', city_unlock: 'world',
+  }
+
+  /** Bir alt sekmenin rozet sayısı = o sekmeye eşlenen dikkat öğelerinin sayısı (nav ile aynı kaynak). */
+  private attnCount(sub: 'manage' | 'world' | 'rivals'): number {
+    return this.attn.filter(i => RefEmpirePage.SUB_OF_KIND[i.kind] === sub).length
+  }
+
+  /** Yeni alınan satır kısa süre vurgulanır (≤ 400 ms; reduced-motion'da CSS kapatır). */
+  private markPop(key: string): void {
+    this.popKey = key
+    if (this.popTimer !== null) window.clearTimeout(this.popTimer)
+    this.popTimer = window.setTimeout(() => { this.popKey = null; this.popTimer = null }, 600)
   }
 
   /* ── Yardımcılar ──────────────────────────────────────────────────── */
@@ -171,25 +206,21 @@ export class RefEmpirePage implements RefPage {
     return `${m}:${String(r).padStart(2, '0')}`
   }
 
-  /** Gelir/tıklama üzerindeki gerçek etkiyi, durumu geçici değiştirip motordan ölçerek bulur (sonra geri alır). */
-  private measure(s: GameState, apply: () => () => void): { dI: number; t0: number; t1: number } {
+  /** Gelir üzerindeki gerçek etkiyi, durumu geçici değiştirip motordan ölçerek bulur (sonra geri alır). */
+  private measure(s: GameState, apply: () => () => void): number {
     const i0 = s.incomePerDay()
-    const t0 = s.clickIncomePerTap()
     const undo = apply()
     let i1 = i0
-    let t1 = t0
     try {
       i1 = s.incomePerDay()
-      t1 = s.clickIncomePerTap()
     } finally {
       undo()
     }
-    return { dI: i1 - i0, t0, t1 }
+    return i1 - i0
   }
 
-  private fxText(base: string, r: { delta: number; tapFrom: number; tapTo: number }): string {
-    if (r.delta > 0.5) return fmt('ref_empire_fx_income_fmt', { fx: base, amount: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.delta))}</span>` })
-    if (r.tapTo > r.tapFrom * 1.0001) return fmt('ref_empire_fx_tap_fmt', { fx: base, from: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.tapFrom))}</span>`, to: `<span class="ref-emp-nw">${fmtMoney(Math.round(r.tapTo))}</span>` })
+  private fxText(base: string, delta: number): string {
+    if (delta > 0.5) return fmt('ref_empire_fx_income_fmt', { fx: base, amount: `<span class="ref-emp-nw">${fmtMoney(Math.round(delta))}</span>` })
     return base
   }
 
@@ -289,7 +320,8 @@ export class RefEmpirePage implements RefPage {
     const tasks = DEPARTMENTS.map(d => (s.departmentTaskReady(d.id) ? 1 : 0) + (s.departmentTasksClaimed.includes(d.id) ? 2 : 0)).join('')
     const fb = s.empire.football.map(c => `${c.clubId}${c.leagueLevel}${c.stadiumLevel}${c.wins}${Math.floor(c.fanBase / 250)}${c.lastMatch?.gameDay ?? 0}${s.money >= stadiumUpgradeCost(c.stadiumLevel) ? 1 : 0}${s.money >= leagueUpgradeCost(c.leagueLevel) ? 1 : 0}`).join(',')
     const ug = UNDERGROUND_TREE_NODES.map(n => { const c = s.undergroundTreeNodeCost(n.id); return `${s.undergroundTree[n.id] ?? 0}${c !== null && s.money >= c ? 1 : 0}` }).join('')
-    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}`
+    const te = [...new Set(PRODUCERS.map(p => p.tier))].map(t => { const st = s.tierEfficiencyStatus(t); return `${st.level}${st.reason ?? '-'}${Math.round(st.cost)}` }).join(',')
+    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}|${te}`
   }
 
   private worldSig(s: GameState): string {
@@ -305,7 +337,9 @@ export class RefEmpirePage implements RefPage {
     const can = (['bribe', 'lawyer'] as const).map(a => (s.canUseUnderground(a).ok ? 1 : 0)).join('')
     const hs = s.heatShieldStatus()
     const um = s.undergroundMarketActive.join(',')
-    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${hs.reason ?? '-'}:${Math.ceil(hs.remainingMs / 1000 / 10)}:${Math.ceil(hs.cooldownMs / 1000 / 10)}|${um}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
+    // Düğme etiketleri (rüşvet / avukat / kalkan bedeli) gelire ve nakde bağlı: değişince bölüm yeniden kurulur (bayat etiket yok).
+    const prices = `${Math.round(s.undergroundActionCost('lawyer'))}:${Math.round(s.undergroundActionCost('bribe'))}:${Math.round(hs.cost)}`
+    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${hs.reason ?? '-'}:${Math.ceil(hs.remainingMs / 1000 / 10)}:${Math.ceil(hs.cooldownMs / 1000 / 10)}|${um}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}|${prices}`
   }
 
   private rivalsSig(s: GameState): string {
@@ -313,11 +347,12 @@ export class RefEmpirePage implements RefPage {
     const coop = this.coopCost(s)
     const rivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned)).map(r => {
       const lobby = this.lobbyCost(s, r.id)
-      const base = `${r.id}:${Math.round(r.netWorth / 1000)}:${r.attitude}:${r.relation}:${s.money >= lobby ? 1 : 0}${s.money >= coop ? 1 : 0}${s.money >= mergeRivalCost(r) ? 1 : 0}:${r.netWorth > nw ? 1 : 0}`
+      // Fiyatlar (lobi / işbirliği / satın alma) değer olarak da imzada: bayat etiket olmasın.
+      const base = `${r.id}:${Math.round(r.netWorth / 1000)}:${r.attitude}:${r.relation}:${Math.round(lobby)}:${Math.round(coop)}:${Math.round(mergeRivalCost(r))}:${s.money >= lobby ? 1 : 0}${s.money >= coop ? 1 : 0}${s.money >= mergeRivalCost(r) ? 1 : 0}:${r.netWorth > nw ? 1 : 0}`
       return r.relation === 'bankrupt' ? `${base}:${s.canAcquireBankruptRival(r.id) ? 1 : 0}` : base
     }).join(',')
     const offer = s.pendingRivalOffer ? s.pendingRivalOffer.rivalId : '-'
-    const events = s.activeRivalEvents.map(e => `${e.id}:${e.responses.map(r => (s.money >= r.cost ? 1 : 0)).join('')}`).join(',')
+    const events = s.activeRivalEvents.map(e => `${e.id}:${e.responses.map(r => `${Math.round(r.cost)}${s.money >= r.cost ? 1 : 0}`).join('')}`).join(',')
     const me = s.mentorEnemy
     const enemy = me?.enemyId ? `${me.enemyId}${me.enemyResolved ? 1 : 0}${this.enemyOptions(s).map(o => (s.money >= o.cost ? 1 : 0)).join('')}` : '-'
     return `${rivals}|${offer}|${events}|${s.rivalEventsUnlocked() ? 1 : 0}|${enemy}|${Math.round(Math.log2(s.incomePerDay() + 1) * 4)}`
@@ -334,16 +369,17 @@ export class RefEmpirePage implements RefPage {
     } else el?.remove()
   }
 
-  /** Hazır (alınabilir) departman görevi sayısı — sayfanın dikkat işaretlerinde sayılır. */
+  /** Hazır (alınabilir) departman görevi sayısı. */
   claimableCount(): number {
     const s = this.state
     return s ? DEPARTMENTS.filter(d => s.departmentTaskReady(d.id)).length : 0
   }
 
-  private updateBadges(s: GameState): void {
-    this.setBadge('manage', this.claimableCount())
-    const enemy = s.mentorEnemy?.enemyId && !s.mentorEnemy.enemyResolved ? 1 : 0
-    this.setBadge('rivals', s.activeRivalEvents.length + (s.pendingRivalOffer ? 1 : 0) + enemy)
+  /** Rozetler motorun attentionItems() öğelerinden okunur (düşman dahil, sub: rivals). */
+  private updateBadges(_s: GameState): void {
+    this.setBadge('manage', this.attnCount('manage'))
+    this.setBadge('world', this.attnCount('world'))
+    this.setBadge('rivals', this.attnCount('rivals'))
   }
 
   /** Onay bekleyen düğmelerin etiketini (4 sn) uygular / süresi dolanı geri alır. */
@@ -360,12 +396,13 @@ export class RefEmpirePage implements RefPage {
     })
   }
 
-  private confirmBtn(cls: string, action: string, label: string, clabel: string, disabled = false): string {
-    return `<button class="${cls}" type="button" data-action="${action}" data-confirm="1" data-label="${label.replace(/"/g, '&quot;')}" data-clabel="${clabel.replace(/"/g, '&quot;')}" ${disabled ? 'disabled' : ''}>${label}</button>`
+  private confirmBtn(cls: string, action: string, label: string, clabel: string, disabled = false, extra = ''): string {
+    return `<button class="${cls}" type="button" data-action="${action}" data-confirm="1" data-label="${label.replace(/"/g, '&quot;')}" data-clabel="${clabel.replace(/"/g, '&quot;')}"${extra ? ` ${extra}` : ''} ${disabled ? 'disabled' : ''}>${label}</button>`
   }
 
   refresh(state: GameState): void {
     this.state = state
+    this.refreshAttn(state)
     this.updateBadges(state)
     const mSig = this.manageSig(state)
     if (mSig !== this.lastManageSig) { this.lastManageSig = mSig; this.buildManage() }
@@ -403,13 +440,14 @@ export class RefEmpirePage implements RefPage {
     return false
   }
 
-  private confirmPurchase(name: string, cost: number, i0: number, icon: string): void {
+  private confirmPurchase(name: string, cost: number, i0: number, icon: string, costText?: string): void {
     const s = this.state
     if (!s) return
     const dI = s.incomePerDay() - i0
+    const c = costText ?? fmtMoney(cost)
     const text = dI > 0.5
-      ? fmt('ref_empire_bought_income_fmt', { name, cost: fmtMoney(cost), amount: fmtMoney(Math.round(dI)) })
-      : fmt('ref_empire_bought_fmt', { name, cost: fmtMoney(cost) })
+      ? fmt('ref_empire_bought_income_fmt', { name, cost: c, amount: fmtMoney(Math.round(dI)) })
+      : fmt('ref_empire_bought_fmt', { name, cost: c })
     this.lastResult = { text: `${icon} ${text}`, until: Date.now() + 9000 }
     refToast(`${icon} ${text}`, 'ok')
   }
@@ -438,6 +476,13 @@ export class RefEmpirePage implements RefPage {
       if (open) this.rowOpen.add(k); else this.rowOpen.delete(k)
       row?.classList.toggle('open', open)
       rowBtn.setAttribute('aria-expanded', String(open))
+      return
+    }
+    const ownBtn = target.closest<HTMLElement>('[data-owned-toggle]')
+    if (ownBtn) {
+      const k = ownBtn.dataset.ownedToggle!
+      if (this.ownedOpen.has(k)) this.ownedOpen.delete(k); else this.ownedOpen.add(k)
+      this.buildManage()
       return
     }
     const allBtn = target.closest<HTMLElement>('[data-show-all]')
@@ -498,6 +543,7 @@ export class RefEmpirePage implements RefPage {
       const cost = s.departmentUpgradeCostFor(id)
       const i0 = s.incomePerDay()
       if (s.upgradeDepartment(id)) {
+        this.markPop(`dept:${id}`)
         this.confirmPurchase(`${def ? departmentName(def) : id} ${fmt('ref_empire_research_level_fmt', { level: s.departments[id], max: DEPARTMENT_MAX_LEVEL })}`, cost, i0, def?.emoji ?? '🏛️')
       } else {
         refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
@@ -514,7 +560,9 @@ export class RefEmpirePage implements RefPage {
       const cost = node ? s.researchCostWithWeekly(researchCost(node, lvl0)) : 0
       const i0 = s.incomePerDay()
       if (s.buyResearch(id)) {
-        this.confirmPurchase(`${node ? researchNodeName(node) : id} ${fmt('ref_empire_research_level_fmt', { level: s.research[id] ?? 1, max: node?.maxLevel ?? 1 })}`, cost, i0, '🔬')
+        this.markPop(`res:${id}`)
+        const pp = node?.currency === 'prestige'
+        this.confirmPurchase(`${node ? researchNodeName(node) : id} ${fmt('ref_empire_research_level_fmt', { level: s.research[id] ?? 1, max: node?.maxLevel ?? 1 })}`, cost, i0, '🔬', pp ? `${cost} ⭐` : undefined)
       } else {
         refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
       }
@@ -529,7 +577,24 @@ export class RefEmpirePage implements RefPage {
       const cost = def ? s.upgradeCostFor(def) : 0
       const i0 = s.incomePerDay()
       if (s.buyUpgrade(id)) {
+        this.markPop(`upg:${id}`)
         this.confirmPurchase(def ? upgradeName(def) : id, cost, i0, '⬆️')
+      } else {
+        refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
+      }
+      this.refresh(s)
+      return
+    }
+
+    const tierBtn = target.closest<HTMLButtonElement>('[data-tier-eff]')
+    if (tierBtn && !tierBtn.disabled) {
+      if (this.isDoubleTap('tier:' + tierBtn.dataset.tierEff)) return
+      const tier = Number(tierBtn.dataset.tierEff)
+      const st0 = s.tierEfficiencyStatus(tier)
+      const i0 = s.incomePerDay()
+      if (s.buyTierEfficiency(tier)) {
+        this.markPop(`te:${tier}`)
+        this.confirmPurchase(fmt('v4_emp_tier_fmt', { n: tier }) + ` ${st0.level + 1}/${st0.max}`, st0.cost, i0, '🏭')
       } else {
         refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
       }
@@ -635,23 +700,21 @@ export class RefEmpirePage implements RefPage {
         else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
         break
       }
-      case 'rival_lobby': {
-        const cost = this.lobbyCost(s, id)
-        const ok = s.rivalLobby(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_lobby_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_lobby_failed'), ok ? 'ok' : 'err')
-        break
-      }
-      case 'rival_coop': {
-        const cost = this.coopCost(s)
-        const ok = s.rivalCooperate(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_cooperation_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_cooperation_failed'), ok ? 'ok' : 'err')
-        break
-      }
+      case 'rival_lobby':
+      case 'rival_coop':
       case 'rival_merge': {
-        const rv = s.rivals.find(r => r.id === id)
-        const cost = rv ? mergeRivalCost(rv) : 0
-        const ok = s.rivalMerge(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_rival_acquired'), cost: fmtMoney(cost) }) : i18n.t('ref_empire_acquisition_failed'), ok ? 'ok' : 'err')
+        // Düğmenin gösterdiği fiyat motora verilir; eski fiyatsa işlem yapılmaz ve "fiyat değişti" denir.
+        const quote = Number(btn.dataset.quote)
+        const cur = kind === 'rival_lobby' ? s.rivalLobbyCost(id) : kind === 'rival_coop' ? s.rivalCooperateCost() : (() => { const rv = s.rivals.find(r => r.id === id); return rv ? mergeRivalCost(rv) : Infinity })()
+        const ok = kind === 'rival_lobby' ? s.rivalLobby(id, quote) : kind === 'rival_coop' ? s.rivalCooperate(id, quote) : s.rivalMerge(id, quote)
+        if (ok) {
+          const okMsg = kind === 'rival_lobby' ? 'ref_empire_lobby_success' : kind === 'rival_coop' ? 'ref_empire_cooperation_success' : 'ref_empire_rival_acquired'
+          refToast(fmt('ref_empire_spent_fmt', { msg: i18n.t(okMsg), cost: fmtMoney(Math.round(quote)) }), 'ok')
+        } else if (Number.isFinite(cur) && cur !== quote && s.money >= cur) {
+          refToast(i18n.t('v4_emp_price_changed'), 'err')
+        } else {
+          refToast(i18n.t(kind === 'rival_lobby' ? 'ref_empire_lobby_failed' : kind === 'rival_coop' ? 'ref_empire_cooperation_failed' : 'ref_empire_acquisition_failed'), 'err')
+        }
         break
       }
       case 'rival_acquire': {
@@ -719,17 +782,16 @@ export class RefEmpirePage implements RefPage {
       const row: Row = {
         kind: 'dept', id: d.id, icon: d.emoji, name: departmentName(d), fx: departmentBonus(d),
         cost, cur: 'm', level, max: DEPARTMENT_MAX_LEVEL, maxed, afford: !maxed && s.money >= cost,
-        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+        delta: 0, payback: Infinity,
         task: { label: departmentTask(d), ready: s.departmentTaskReady(d.id), claimed: s.departmentTasksClaimed.includes(d.id) },
       }
       if (!maxed) {
-        const m = this.measure(s, () => {
+        row.delta = this.measure(s, () => {
           const prev = s.departments[d.id]
           s.departments[d.id] = (prev ?? 0) + 1
           return () => { s.departments[d.id] = prev as number }
         })
-        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
-        row.fx = this.fxText(row.fx, row)
+        row.fx = this.fxText(row.fx, row.delta)
       }
       return row
     })
@@ -744,19 +806,16 @@ export class RefEmpirePage implements RefPage {
         kind: 'res', id: n.id, icon: '🔬', name: researchNodeName(n), fx: researchNodeDesc(n),
         cost, cur: prestige ? 'p' : 'm', level, max: n.maxLevel, maxed,
         afford: !maxed && unlocked && (prestige ? s.prestigePoints >= cost : s.money >= cost),
-        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+        delta: 0, payback: Infinity,
       }
       // Pasif düğümlerin gerçek etkisi motorda "pasif gelir çarpanı"dır (açıklama metni ne derse desin).
       if (n.effect === 'passive') row.fx = fmt('ref_empire_res_passive_fx_fmt', { pct: Math.round(n.valuePerLevel * 1000) / 10 })
       if (!unlocked && !maxed) row.block = fmt('ref_empire_req_prereq_fmt', { name: researchPrereqName(n.id) ?? '?' })
       if (!maxed && unlocked) {
-        const m = this.measure(s, () => {
-          const prev = s.research[n.id]
-          s.research[n.id] = level + 1
-          return () => { if (prev === undefined) delete s.research[n.id]; else s.research[n.id] = prev }
-        })
-        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
-        row.fx = this.fxText(row.fx, row)
+        // Prestij düğümünde kazanç (₺/gün) ve bedel (⭐) ayrı gösterilir; kazanç yalnız seviye etkisini ölçer.
+        const rp = s.researchEffectPreview(n.id)
+        row.delta = rp ? rp.gainPerDay : 0
+        if (!prestige) row.fx = this.fxText(row.fx, row.delta)
       }
       return row
     })
@@ -765,17 +824,21 @@ export class RefEmpirePage implements RefPage {
     const upg: Row[] = UPGRADES.map((u: UpgradeDef) => {
       const owned = s.purchasedUpgrades.has(u.id)
       const cost = s.upgradeCostFor(u)
-      const avail = available.has(u.id)
+      // Firma bağlı yükseltme: firmaya sahip değilsen etkisi yoktur — kilitli göster, koşulunu yaz.
+      const firmGate = !owned && !!u.producerId && (s.producers[u.producerId] ?? 0) <= 0
+      const avail = available.has(u.id) && !firmGate
       const row: Row = {
         kind: 'upg', id: u.id, icon: '⬆️', name: upgradeName(u), fx: upgradeDesc(u),
         cost, cur: 'm', level: owned ? 1 : 0, max: 0, maxed: owned,
-        afford: !owned && avail && s.money >= cost,
-        delta: 0, tapFrom: 0, tapTo: 0, payback: Infinity,
+        afford: false, delta: 0, payback: Infinity,
       }
       if (!owned && !avail) {
         if (u.requiresUpgrade && !s.purchasedUpgrades.has(u.requiresUpgrade)) {
           const pre = UPGRADES.find(x => x.id === u.requiresUpgrade)
           row.block = fmt('ref_empire_req_prereq_fmt', { name: pre ? upgradeName(pre) : u.requiresUpgrade })
+        } else if (firmGate && u.producerId) {
+          const p = PRODUCERS.find(x => x.id === u.producerId)
+          row.block = fmt('ref_empire_req_producer_fmt', { name: p ? producerName(p) : u.producerId })
         } else if (u.requiresProducer && (s.producers[u.requiresProducer] ?? 0) <= 0) {
           const p = PRODUCERS.find(x => x.id === u.requiresProducer)
           row.block = fmt('ref_empire_req_producer_fmt', { name: p ? producerName(p) : u.requiresProducer })
@@ -785,12 +848,17 @@ export class RefEmpirePage implements RefPage {
         }
       }
       if (!owned && avail) {
-        const m = this.measure(s, () => {
-          s.purchasedUpgrades.add(u.id)
-          return () => { s.purchasedUpgrades.delete(u.id) }
-        })
-        row.delta = m.dI; row.tapFrom = m.t0; row.tapTo = m.t1
-        row.fx = this.fxText(row.fx, row)
+        const pv = s.upgradeEffectPreview(u.id)
+        row.delta = pv.deltaPerDay
+        if (u.effect === 'raid_mult') {
+          // Baskın riski yükseltmesi: gelire dokunmaz (₺0 değil); etkisi riskte gösterilir.
+          row.raidPct = Math.round((1 - u.value) * 100)
+          row.noEffect = false
+        } else {
+          row.noEffect = !pv.hasEffect
+        }
+        row.afford = s.money >= cost && !row.noEffect
+        row.fx = this.fxText(row.fx, row.delta)
       }
       return row
     })
@@ -814,10 +882,10 @@ export class RefEmpirePage implements RefPage {
   }
 
   /** Tek satırlık kompakt satır; ayrıntı (etki, geri dönüş, ilerleme) dokununca açılır. */
-  private lineRow(o: { key: string; cls: string; icon: string; name: string; lvl?: string; sub: string; act: string; more: string }): string {
+  private lineRow(o: { key: string; cls: string; icon: string; name: string; lvl?: string; sub: string; act: string; more: string; attr?: string }): string {
     const open = this.rowOpen.has(o.key)
     return `
-      <div class="ref-emp-row ${o.cls}${open ? ' open' : ''}">
+      <div class="ref-emp-row ${o.cls}${open ? ' open' : ''}"${o.attr ? ` ${o.attr}` : ''}>
         <button type="button" class="ref-emp-row__main" data-row-toggle="${o.key}" aria-expanded="${open}">
           <span class="ref-emp-row__ico" aria-hidden="true">${o.icon}</span>
           <span class="ref-emp-row__txt">
@@ -833,7 +901,8 @@ export class RefEmpirePage implements RefPage {
 
   private rowHtml(r: Row): string {
     const attr = r.kind === 'dept' ? `data-upgrade-dept="${r.id}"` : r.kind === 'res' ? `data-buy-research="${r.id}"` : `data-buy-upgrade="${r.id}"`
-    const costTxt = r.cur === 'p' ? `${r.cost} ⭐` : fmtMoney(r.cost)
+    const prestige = r.cur === 'p'
+    const costTxt = prestige ? `${r.cost} ⭐` : fmtMoney(r.cost)
     const lvl = r.max > 0 ? fmt('ref_empire_research_level_fmt', { level: r.level, max: r.max }) : ''
     const pips = r.max > 0 && r.max <= 10
       ? `<span class="ref-emp-pips" aria-hidden="true">${Array.from({ length: r.max }, (_, i) => `<i class="${i < r.level ? 'on' : ''}"></i>`).join('')}</span>` : ''
@@ -841,6 +910,10 @@ export class RefEmpirePage implements RefPage {
     let sub = ''
     let more = `<div class="ref-emp-row__fx">${r.fx}</div>${pips}`
     let cls: string
+    // Prestij düğümü: kazanç ve bedel ayrı değerler olarak (bedel düşülerek kazanç görünmesin).
+    if (prestige && !r.maxed && r.delta > 0.5) {
+      more = `<div class="ref-emp-pair"><span>${i18n.t('v4_emp_gain_lbl')} <b>+${fmtMoney(Math.round(r.delta))}${i18n.t('ref_empire_per_day_suffix')}</b></span><span>${i18n.t('v4_emp_cost_lbl')} <b>${r.cost} ⭐</b></span></div>${more}`
+    }
     if (r.maxed) {
       cls = 'is-max'
       right = `<span class="ref-emp-tag max">${r.kind === 'upg' ? i18n.t('ref_empire_upgrade_owned') : i18n.t('ref_empire_dept_badge_max')}</span>`
@@ -849,27 +922,35 @@ export class RefEmpirePage implements RefPage {
       right = `<span class="ref-emp-tag lock" aria-hidden="true">🔒</span>`
       sub = r.block
       if (r.blockProg) more += this.progHtml(r.blockProg.kind, r.blockProg.need)
+    } else if (r.noEffect) {
+      // Alınabilir ama gelire etkisi yok: "değerli" gibi gösterilmez.
+      cls = 'is-wait is-noeffect'
+      right = `<button type="button" class="ref-emp-buy" ${attr} disabled>${costTxt}</button>`
+      sub = i18n.t('v4_emp_upg_no_effect')
     } else if (r.afford) {
       cls = 'is-buy'
       right = `<button type="button" class="ref-emp-buy" ${attr}>${costTxt}</button>`
-      if (r.payback < Infinity) {
+      if (r.raidPct !== undefined) {
+        sub = fmt('v4_emp_raid_fmt', { pct: r.raidPct })
+      } else if (r.payback < Infinity) {
         sub = this.paybackText(r.payback)
         more += this.glossBlock('payback')
       }
     } else {
       cls = 'is-wait'
       right = `<button type="button" class="ref-emp-buy" ${attr} disabled aria-label="${i18n.t('ref_empire_insufficient_funds')}">🔒 ${costTxt}</button>`
-      sub = r.cur === 'p' ? fmt('ref_empire_prestige_need_fmt', { have: Math.floor(this.state?.prestigePoints ?? 0), need: r.cost }) : this.state ? this.missing(this.state, r.cost) : ''
-      more += this.progHtml(r.cur === 'p' ? 'p' : 'm', r.cost)
+      sub = prestige ? fmt('ref_empire_prestige_need_fmt', { have: Math.floor(this.state?.prestigePoints ?? 0), need: r.cost }) : this.state ? this.missing(this.state, r.cost) : ''
+      more += this.progHtml(prestige ? 'p' : 'm', r.cost)
     }
     if (r.task) {
       const t = r.task
       const st = t.claimed ? i18n.t('ref_empire_task_claimed') : t.ready ? i18n.t('ref_empire_task_ready') : i18n.t('ref_empire_task_pending')
       more += `<div class="ref-emp-task-line">${fmt('ref_empire_task_label_fmt', { task: t.label })} · <b>${st}</b></div>`
-      if (t.ready) more += `<button type="button" class="ref-emp-buy ref-emp-buy--lg" data-claim-dept="${r.id}">🎁 ${i18n.t('ref_empire_task_claim')}</button>`
       if (t.ready && !r.maxed && !sub) sub = `🎁 ${i18n.t('ref_empire_task_ready')}`
     }
-    return this.lineRow({ key: `${r.kind}:${r.id}`, cls, icon: r.icon, name: r.name, lvl, sub, act: right, more })
+    const attn = r.kind === 'dept' && this.attnHas('department_upgrade', r.id) ? ` data-att="department_upgrade" data-att-sub="${r.id}"` : ''
+    const pop = this.popKey === `${r.kind}:${r.id}` ? ' is-pop' : ''
+    return this.lineRow({ key: `${r.kind}:${r.id}`, cls: cls + pop, icon: r.icon, name: r.name, lvl, sub, act: right, more, attr: attn.trim() || undefined })
   }
 
   /** Sözlük: terim adı düğmesi + gizli açıklama (yeni oyuncu için tek cümle). */
@@ -886,21 +967,25 @@ export class RefEmpirePage implements RefPage {
     return `<button type="button" class="ref-emp-gloss-btn" data-gloss="${term}" aria-expanded="${open}"><span aria-hidden="true">ⓘ</span> ${fmt('ref_empire_gloss_what_fmt', { term: names[term]! })}</button><div class="ref-emp-gloss" ${open ? '' : 'hidden'}>${texts[term]}</div>`
   }
 
-  /** Bölüm satırları: yalnız alınabilirler (en iyi 3) + "tümünü göster"; alınabilir yoksa hepsi. */
-  private rowsBody(key: string, rows: Row[]): string {
+  /** Bölüm satırları: yalnız alınabilirler (en iyi 3) + "tümünü göster"; alınabilir yoksa hepsi. Sahip olunanlar açılır. */
+  private rowsBody(key: string, rows: Row[], prefix = ''): string {
     const sorted = RefEmpirePage.sortRows(rows)
     const maxed = sorted.filter(r => r.maxed)
     const rest = sorted.filter(r => !r.maxed)
     const aff = rest.filter(r => r.afford || r.task?.ready)
     const all = this.showAll.has(key) || aff.length === 0
     const shown = all ? rest : aff.slice(0, 3)
-    let html = shown.map(r => this.rowHtml(r)).join('')
+    let html = prefix + shown.map(r => this.rowHtml(r)).join('')
     if (!all && rest.length > shown.length) {
       html += `<button type="button" class="ref-emp-link" data-show-all="${key}">${fmt('ref_empire_show_all_fmt', { n: rest.length })}</button>`
     } else if (all && aff.length > 0 && rest.length > 3) {
       html += `<button type="button" class="ref-emp-link" data-show-all="${key}">${i18n.t('ref_empire_show_less')}</button>`
     }
-    if (maxed.length) html += `<div class="ref-emp-done">✓ ${fmt('ref_empire_sec_maxed_fmt', { n: maxed.length })}</div>`
+    if (maxed.length) {
+      const open = this.ownedOpen.has(key)
+      html += `<button type="button" class="ref-emp-link ref-emp-owned-toggle" data-owned-toggle="${key}" aria-expanded="${open}">${fmt('v4_emp_owned_toggle_fmt', { n: maxed.length })} ${open ? '▴' : '▾'}</button>`
+      if (open) html += `<div class="ref-emp-rows ref-emp-owned">${maxed.map(r => this.rowHtml(r)).join('')}</div>`
+    }
     return html
   }
 
@@ -928,7 +1013,7 @@ export class RefEmpirePage implements RefPage {
       const tc = document.createElement('div')
       tc.className = 'ref-emp-tasks'
       tc.innerHTML = `<div class="ref-emp-rec__tag">🎁 ${fmt('ref_empire_tasks_ready_fmt', { n: readyTasks.length })}</div>${readyTasks.map(d => `
-        <div class="ref-emp-task">
+        <div class="ref-emp-task" data-att="reward_department" data-att-sub="${d.id}">
           <span class="ref-emp-task__txt"><b>${d.emoji} ${departmentName(d)}</b><small>${i18n.t('ref_empire_task_reward')}</small></span>
           <button type="button" class="ref-emp-buy" data-claim-dept="${d.id}">${i18n.t('ref_empire_task_claim')}</button>
         </div>`).join('')}`
@@ -943,8 +1028,9 @@ export class RefEmpirePage implements RefPage {
     const deptCount = DEPARTMENTS.filter(d => (s.departments[d.id] ?? 0) > 0).length
     const sum = document.createElement('div')
     sum.className = 'ref-emp-chips'
+    // Aynı kaynak kabuğun üst çubuğu (dailyNetIncomeOf): iki ayrı "/gün" değeri ekranda bulunmaz.
     sum.innerHTML = `
-      <span>💰 <b>${fmtMoney(Math.round(income))}</b>${i18n.t('ref_empire_per_day_suffix')}</span>
+      <span>💰 ${i18n.t('ref_dash_total_daily_income_label')} <b>${fmtMoney(dailyNetIncomeOf(s))}</b>${i18n.t('ref_empire_per_day_suffix')}</span>
       <span>🏢 <b>${firmCount}</b></span>
       <span>🏛️ <b>${deptCount}/${DEPARTMENTS.length}</b></span>
       <span>🏙️ <b>${s.cities.unlocked.length}/${EXPANSION_CITIES.length}</b></span>`
@@ -963,13 +1049,53 @@ export class RefEmpirePage implements RefPage {
       this.rowsBody('res', res), buyableR > 0, buyableR > 0))
 
     // ── Yükseltmeler ──
+    // Hepsi alındıysa açık bir "bitti" durumu ve sonraki adım (IPO / prestij) gösterilir.
     const buyableU = upg.filter(r => r.afford).length
+    const ownedU = upg.filter(r => r.maxed).length
+    const allBought = upg.length > 0 && ownedU === upg.length
+    const allBoughtHtml = allBought ? `
+      <div class="ref-emp-allbought" role="status">
+        <div class="ref-emp-rec__tag">✓ ${i18n.t('v4_emp_all_upg_title')}</div>
+        <div class="ref-emp-rec__fx">${i18n.t('v4_emp_all_upg_desc')}</div>
+        <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="market" data-nav-sub="ins">${i18n.t('v4_emp_all_upg_go_btn')}</button>
+      </div>` : ''
     wrap.appendChild(this.section('upg', i18n.t('ref_empire_upgrades_title'),
-      buyableU > 0 ? fmt('ref_empire_sec_affordable_fmt', { n: buyableU, total: upg.length }) : `${upg.length}`,
-      this.rowsBody('upg', upg), buyableU > 0, buyableU > 0))
+      buyableU > 0 ? fmt('ref_empire_sec_affordable_fmt', { n: buyableU, total: upg.length }) : allBought ? `${ownedU}/${upg.length}` : `${upg.length}`,
+      this.rowsBody('upg', upg, allBoughtHtml), buyableU > 0 || allBought, buyableU > 0))
 
     // ── Yatırımlar (Firmalar sayfasındaki "İmparatorluk yatırımları"na yönlendirir) ──
     wrap.appendChild(this.buildInvestments(s))
+
+    // ── Kademe verimliliği (geç oyun): yatırımların altında; kilit açılmadan görünmez ──
+    const te = this.tierEffHtml(s)
+    if (te) wrap.appendChild(this.section('tier', i18n.t('v4_emp_tier_title'), te.count, te.body, false))
+  }
+
+  /** Kademe verimliliği satırları. Kilitliyse boş (bölüm hiç çizilmez). */
+  private tierEffHtml(s: GameState): { count: string; body: string } | null {
+    const tiers = [...new Set(PRODUCERS.map(p => p.tier))].sort((a, b) => a - b)
+    const sts = tiers.map(t => s.tierEfficiencyStatus(t))
+    if (sts.every(st => st.reason === 'locked')) return null
+    const rows = sts.map(st => {
+      const name = fmt('v4_emp_tier_fmt', { n: st.tier })
+      const lvl = `${st.level}/${st.max}`
+      const can = st.reason === null
+      let sub: string
+      if (st.reason === 'locked') sub = i18n.t('v4_emp_tier_locked')
+      else if (st.reason === 'maxed') sub = i18n.t('ref_empire_dept_badge_max')
+      else if (st.reason === 'no_firm') sub = i18n.t('v4_emp_tier_no_firm')
+      else if (st.reason === 'money') sub = this.missing(s, st.cost)
+      else sub = fmt('v4_emp_tier_gain_fmt', { gain: fmtMoney(st.gainPerDay) })
+      const act = st.reason === 'maxed'
+        ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`
+        : `<button type="button" class="ref-emp-buy" data-tier-eff="${st.tier}" data-quote="${st.cost}" ${can ? '' : 'disabled'}>${can ? '' : '🔒 '}${fmtMoney(st.cost)}</button>`
+      return this.lineRow({
+        key: `te:${st.tier}`, cls: can ? 'is-buy' : st.reason === 'maxed' ? 'is-max' : 'is-wait', icon: '🏭', name, lvl,
+        sub, act, more: `<div class="ref-emp-row__fx">${i18n.t('v4_emp_tier_hint')}</div>`,
+      })
+    }).join('')
+    const bought = sts.filter(st => st.level > 0).length
+    return { count: `${bought}/${sts.length}`, body: `<div class="ref-emp-meta">${i18n.t('v4_emp_tier_hint')}</div><div class="ref-emp-rows">${rows}</div>` }
   }
 
   private buildRecommendation(s: GameState, rows: Row[], income: number): HTMLElement {
@@ -1134,7 +1260,7 @@ export class RefEmpirePage implements RefPage {
         lvl: fmt('ref_empire_fb_stadium_lv_fmt', { n: club.stadiumLevel }),
         sub: sOk ? fmt('ref_empire_fb_stadium_fx_fmt', { from: fmtMoney(from), to: fmtMoney(to) }) : this.missing(s, sCost),
         act: `<button type="button" class="ref-emp-buy" data-action="fb_stadium:${club.clubId}" ${sOk ? '' : 'disabled'}>${sOk ? '' : '🔒 '}${fmtMoney(sCost)}</button>`,
-        more: `<div class="ref-emp-row__fx">${fmt('ref_empire_fb_stadium_fx_fmt', { from: fmtMoney(from), to: fmtMoney(to) })}</div>`,
+        more: sOk ? '' : `<div class="ref-emp-row__fx">${fmt('ref_empire_fb_stadium_fx_fmt', { from: fmtMoney(from), to: fmtMoney(to) })}</div>`,
       }))
       // Lig
       if (club.leagueLevel >= 4) {
@@ -1144,14 +1270,14 @@ export class RefEmpirePage implements RefPage {
         const req = leagueUpgradeRequirements(club)
         const reqOk = canUpgradeLeague(club)
         const ok = reqOk && s.money >= lCost
-        const m = this.measure(s, () => { club.leagueLevel++; return () => { club.leagueLevel-- } })
+        const dI = this.measure(s, () => { club.leagueLevel++; return () => { club.leagueLevel-- } })
         const reqTxt = fmt('ref_empire_fb_league_req_fmt', { fans: `${club.fanBase.toLocaleString()}/${req.minFans.toLocaleString()}`, wins: `${club.wins}/${req.minWins}` })
-        const sub = !reqOk ? reqTxt : s.money >= lCost ? fmt('ref_empire_fb_league_fx_fmt', { amount: fmtMoney(Math.round(m.dI)) }) : this.missing(s, lCost)
+        const sub = !reqOk ? reqTxt : s.money >= lCost ? fmt('ref_empire_fb_league_fx_fmt', { amount: fmtMoney(Math.round(dI)) }) : this.missing(s, lCost)
         rows.push(this.lineRow({
           key: `fbl:${club.clubId}`, cls: ok ? 'is-buy' : 'is-wait', icon: '📈', name: i18n.t('ref_empire_fb_league_name'),
           lvl: fmt('ref_empire_fb_league_up_fmt', { from: leagueName(club.leagueLevel), to: leagueName(club.leagueLevel + 1) }), sub,
           act: `<button type="button" class="ref-emp-buy" data-action="fb_league:${club.clubId}" ${ok ? '' : 'disabled'}>${ok ? '' : '🔒 '}${fmtMoney(lCost)}</button>`,
-          more: `<div class="ref-emp-row__fx">${fmt('ref_empire_fb_league_fx_fmt', { amount: fmtMoney(Math.round(Math.max(0, m.dI))) })}</div><div class="ref-emp-row__fx">${reqTxt}</div>`,
+          more: `<div class="ref-emp-row__fx">${fmt('ref_empire_fb_league_fx_fmt', { amount: fmtMoney(Math.round(Math.max(0, dI))) })}</div><div class="ref-emp-row__fx">${reqTxt}</div>`,
         }))
       }
     }
@@ -1201,7 +1327,7 @@ export class RefEmpirePage implements RefPage {
     const parts: string[] = []
     if (s.money < c.unlockCost) parts.push(fmtMoney(Math.ceil(c.unlockCost - s.money)))
     if (s.reputation < c.repReq) parts.push(`${Math.ceil(c.repReq - s.reputation)} ${i18n.t('ref_empire_city_kpi_reputation')}`)
-    if (s.ipoCount < c.ipoReq) parts.push(`${i18n.t('ref_empire_city_req_ipo')} ${c.ipoReq}`)
+    if (s.ipoCount < c.ipoReq) parts.push(`${i18n.t('ref_empire_city_req_ipo')} ${c.ipoReq} (${i18n.t('v4_mkt_ipo_path')})`)
     return parts.join(' · ')
   }
 
@@ -1245,6 +1371,7 @@ export class RefEmpirePage implements RefPage {
     const nextCard = document.createElement('div')
     nextCard.className = 'ref-emp-nextcity'
     if (next) {
+      if (this.attnHas('city_unlock', next.id)) { nextCard.setAttribute('data-att', 'city_unlock'); nextCard.setAttribute('data-att-sub', next.id) }
       nextCard.innerHTML = `
         <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_city_next_title')}</div>
         <div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">${next.emoji}</span><b>${cityLabel(next.id)}</b></div>
@@ -1273,7 +1400,7 @@ export class RefEmpirePage implements RefPage {
           <div class="ref-city-mgmt-card__head">
             <span class="ref-city-mgmt-card__emoji">${c.emoji}</span>
             <div class="ref-city-mgmt-card__info">
-              <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
+              <div class="ref-city-mgmt-card__name">${cityLabel(c.id)} <span class="ref-emp-own">${i18n.t('v4_emp_city_owned')}</span></div>
               <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
             </div>
             ${isActive
@@ -1288,7 +1415,7 @@ export class RefEmpirePage implements RefPage {
     const others = EXPANSION_CITIES.filter(c => !unlocked.includes(c.id) && c.id !== next?.id)
     if (others.length > 0) {
       const body = others.map(c => `
-        <div class="ref-city-mgmt-card ref-city-mgmt-card--locked">
+        <div class="ref-city-mgmt-card ref-city-mgmt-card--locked"${this.attnHas('city_unlock', c.id) ? ` data-att="city_unlock" data-att-sub="${c.id}"` : ''}>
           <div class="ref-city-mgmt-card__head">
             <span class="ref-city-mgmt-card__emoji">🔒</span>
             <div class="ref-city-mgmt-card__info">
@@ -1302,20 +1429,6 @@ export class RefEmpirePage implements RefPage {
       wrap.appendChild(this.section('others', i18n.t('ref_empire_city_other_title'), `${others.length}`, `<div class="ref-city-mgmt-list">${body}</div>`, false))
     }
 
-    // ── Bölgesel bonuslar ──
-    const regionalCities = EXPANSION_CITIES.filter(c => c.categoryBonuses)
-    const regional = regionalCities.map(c => {
-      const isOwned = unlocked.includes(c.id)
-      return `
-        <div class="ref-city-bonus-row${isOwned ? ' ref-city-bonus-row--owned' : ''}">
-          <span class="ref-city-bonus-row__ico">${c.emoji}</span>
-          <div class="ref-city-bonus-row__info">
-            <span class="ref-city-bonus-row__city">${cityLabel(c.id)}</span>
-          </div>
-          <span class="ref-city-bonus-row__val">${this.gainChips(c)}</span>
-        </div>`
-    }).join('')
-    wrap.appendChild(this.section('regional', i18n.t('ref_empire_regional_bonuses_title'), `${regionalCities.length}`, `<div class="ref-city-bonus-table">${regional}</div>`, false))
 
     // ── Torpil Ağı ──
     const torpil = TORPIL_CONTACTS.map(def => {
@@ -1487,7 +1600,7 @@ export class RefEmpirePage implements RefPage {
         </div>`
     }).join('')
     return `
-      <div class="ref-rival-offer-banner attack">
+      <div class="ref-rival-offer-banner attack" data-att="rival_event">
         <div class="ref-rival-offer-banner__head">⚔️ ${ev.headline}</div>
         <div class="ref-emp-cd" data-exp-day="${ev.expiresAtDay}"></div>
         <div class="ref-rival-offer-banner__msg">${ev.description}</div>
@@ -1540,7 +1653,7 @@ export class RefEmpirePage implements RefPage {
         </div>`
     }).join('')
     return `
-      <div class="ref-emp-enemy">
+      <div class="ref-emp-enemy" data-att="enemy">
         <div class="ref-rival-offer-banner__head">${def.emoji} ${enemyName(def)} <small>· ${enemyTitle(def)}</small></div>
         <div class="ref-rival-offer-banner__msg">${enemyBackstory(def)}</div>
         <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(s.enemyResolveOptions().incomePenaltyPct) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
@@ -1588,9 +1701,11 @@ export class RefEmpirePage implements RefPage {
       const mergeCost = mergeRivalCost(rival)
       const act = (action: string, cls: string, label: string, cost: number, desc: string, confirm = false) => {
         const can = s.money >= cost
+        // Gösterilen fiyat (tam değer) düğmede: motor eski fiyatla işlemi reddeder.
+        const quote = `data-quote="${cost}"`
         const btn = confirm
-          ? this.confirmBtn(`ref-world-btn sm ${cls}`, `${action}:${rival.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can)
-          : `<button class="ref-world-btn sm ${cls}" type="button" data-action="${action}:${rival.id}" ${can ? '' : 'disabled'}>${label}</button>`
+          ? this.confirmBtn(`ref-world-btn sm ${cls}`, `${action}:${rival.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can, quote)
+          : `<button class="ref-world-btn sm ${cls}" type="button" data-action="${action}:${rival.id}" ${quote} ${can ? '' : 'disabled'}>${label}</button>`
         return `<div class="ref-emp-act${can ? '' : ' off'}">
           ${btn}
           <div class="ref-emp-act__txt">${desc}${can ? '' : `<br><b>${this.missing(s, cost)}</b>`}</div></div>`
@@ -1630,6 +1745,7 @@ export class RefEmpirePage implements RefPage {
       const offer = s.pendingRivalOffer
       const banner = document.createElement('div')
       banner.className = 'ref-rival-offer-banner'
+      banner.setAttribute('data-att', 'rival_offer')
       banner.innerHTML = `
         <div class="ref-rival-offer-banner__head">🤝 ${offer.rivalName} — ${i18n.t('rival_offer_title')}</div>
         <div class="ref-emp-cd" data-exp-at="${offer.expiresAt}" data-fmt="offer"></div>

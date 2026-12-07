@@ -514,3 +514,39 @@
 .ref-empire-page .ref-um-wrap > .ref-rushvet-act { margin-top: var(--r-sp-3); padding: var(--r-sp-3); border: 1px solid var(--r-border-lt); border-radius: var(--r-md); }
 .ref-empire-page .ref-um.on { border-color: var(--r-success); }
 .ref-empire-page .ref-um__on { color: var(--r-success-text); font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase; }
+
+/* ── v4: prestij satırı — kazanç ve bedel ayrı değerler ── */
+.ref-empire-page .ref-emp-pair { display: flex; flex-wrap: wrap; gap: var(--r-sp-2); }
+.ref-empire-page .ref-emp-pair span {
+  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2);
+  background: var(--r-card); border: 1px solid var(--r-border-lt); border-radius: var(--r-pill); padding: var(--r-sp-1) var(--r-sp-3);
+}
+.ref-empire-page .ref-emp-pair b { color: var(--r-text); font-weight: 800; }
+
+/* ── v4: sahip olunan kalemler (sayaç + açılır liste) ── */
+.ref-empire-page .ref-emp-owned-toggle { margin-top: var(--r-sp-2); }
+.ref-empire-page .ref-emp-owned { margin-top: var(--r-sp-2); }
+.ref-empire-page .ref-emp-own {
+  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase;
+  color: var(--r-success-text); background: var(--r-success-bg); border: 1px solid var(--r-success-brd);
+  border-radius: var(--r-pill); padding: 0 var(--r-sp-2); margin-left: var(--r-sp-1); white-space: nowrap; vertical-align: middle;
+}
+
+/* ── v4: alınabilir ama etkisi yok: "değerli" gibi gösterilmez ── */
+.ref-empire-page .ref-emp-row.is-noeffect { border-style: dashed; border-color: var(--r-border); background: var(--r-card-soft); }
+.ref-empire-page .ref-emp-row.is-noeffect .ref-emp-row__sub { color: var(--r-text2); }
+
+/* ── v4: tüm yükseltmeler alındı: açık bitiş durumu + sonraki adım ── */
+.ref-empire-page .ref-emp-allbought {
+  margin: var(--r-sp-2) 0 var(--r-sp-3); padding: var(--r-card-pad); border-radius: var(--r-lg);
+  background: var(--r-card); border: 2px solid var(--r-success-brd);
+}
+.ref-empire-page .ref-emp-allbought .ref-emp-rec__tag { color: var(--r-success-text); }
+.ref-empire-page .ref-emp-allbought .ref-emp-rec__fx { font-size: var(--r-fs-md); }
+
+/* ── v4: yeni alınan satır bir kez hafifçe büyür (≤ 400 ms; reduced-motion'da kapalı) ── */
+@keyframes emp-pop { from { transform: scale(0.97); } to { transform: scale(1); } }
+.ref-empire-page .ref-emp-row.is-pop { animation: emp-pop 220ms var(--r-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .ref-empire-page .ref-emp-row.is-pop { animation: none; }
+}

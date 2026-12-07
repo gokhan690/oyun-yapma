@@ -4212,7 +4212,6 @@ export interface Translations {
   ref_empire_buy_now: string
   ref_empire_payback_fmt: string
   ref_empire_fx_income_fmt: string
-  ref_empire_fx_tap_fmt: string
   ref_empire_eta_fmt: string
   ref_empire_eta_lt_day_fmt: string
   ref_empire_eta_no_income: string
@@ -4343,6 +4342,32 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_mkt_anchor: string
+  v4_mkt_rate_earn_fmt: string
+  v4_mkt_rate_cost_fmt: string
+  v4_mkt_com_locked_title: string
+  v4_mkt_com_locked_desc: string
+  v4_mkt_pres_state_owned: string
+  v4_mkt_pres_state_buy: string
+  v4_mkt_pres_state_locked: string
+  v4_mkt_pres_count_fmt: string
+  v4_mkt_ipo_path: string
+  v4_emp_gain_lbl: string
+  v4_emp_cost_lbl: string
+  v4_emp_upg_no_effect: string
+  v4_emp_owned_toggle_fmt: string
+  v4_emp_all_upg_title: string
+  v4_emp_all_upg_desc: string
+  v4_emp_all_upg_go_btn: string
+  v4_emp_city_owned: string
+  v4_emp_raid_fmt: string
+  v4_emp_price_changed: string
+  v4_emp_tier_title: string
+  v4_emp_tier_fmt: string
+  v4_emp_tier_hint: string
+  v4_emp_tier_locked: string
+  v4_emp_tier_no_firm: string
+  v4_emp_tier_gain_fmt: string
   v4_engine2_anchor: string
   v4_att_enemy: string
   v4_att_life_event: string
