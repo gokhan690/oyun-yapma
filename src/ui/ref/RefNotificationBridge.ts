@@ -508,7 +508,12 @@ export class RefNotificationBridge {
     const risk = this.pendingRiskHeadline
     this.pendingRiskHeadline = null
     const label = plainText(optionLabel)
-    const body = risk ? `${label} — ${res.text}\n${risk}` : `${label} — ${res.text}`
+    // Sayısal değişim yoksa ama motor bir gazete satırı yazdıysa (ör. yıllık odak: gelir çarpanı) "Etkisi yok" yerine o yazılır.
+    const newHeadline = this.state.latestGazetteHeadlines(1)[0]?.headline ?? ''
+    const useHeadline = res.text === T('ref_dec_result_none') && newHeadline !== gazetteBefore && newHeadline !== ''
+    const body = useHeadline
+      ? (risk ? `${newHeadline}\n${risk}` : newHeadline)
+      : (risk ? `${label} — ${res.text}\n${risk}` : `${label} — ${res.text}`)
     showNotice({
       key: `decision-result:${spec.title}:${this.now()}`,
       emoji: spec.emoji,
