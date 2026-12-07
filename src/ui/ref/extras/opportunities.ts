@@ -631,7 +631,6 @@ export function install(ctx: ExtrasCtx): void {
     const off = offerInfo()
     const pending = s.pendingBoosts.length
     const active = activeBoosts()
-    // Sayaç (🏆) RefApp'te attentionSummary().claimTotal'dan gelir; ref-claimables artık yayınlanmaz (v4).
 
     // Açık panelin içeriği artık geçersizse kapat.
     if (panel === 'event' && !ev) panel = null
