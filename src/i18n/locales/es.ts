@@ -4524,4 +4524,10 @@ export const es: Translations = {
   hp_imp_unverified: 'No se pudo verificar la partida',
   hp_imp_unreadable: 'No se pudo leer el código',
   hp_life_rest_shared_fmt: 'Otro efecto de descanso sigue activo ({days} días); podrás comprarlo cuando termine.',
+  hp_disaster_insured_none: 'Estabas asegurado: este desastre no te costó nada.',
+  hp_disaster_nocash: 'No se descontó nada porque no tenías efectivo.',
+  hp_empire_goal_moves_title: 'Haz movimientos de carrera para abrir empresas',
+  hp_empire_goal_moves_desc: 'Departamentos, I+D y mejoras multiplican los ingresos de las empresas. Se abren al hacer movimientos de carrera o acumular ingresos de carrera.',
+  hp_empire_goal_firms_desc: 'Departamentos, I+D y mejoras multiplican los ingresos de las empresas; primero necesitas una.',
+  hp_empire_pick_title: 'Mejor opción de esta pestaña',
 }

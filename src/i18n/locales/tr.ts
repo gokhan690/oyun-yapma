@@ -4570,4 +4570,10 @@ export const tr: Translations = {
   hp_imp_unverified: 'Kayıt doğrulanamadı',
   hp_imp_unreadable: 'Kod okunamadı',
   hp_life_rest_shared_fmt: 'Başka bir dinlenme etkisi sürüyor ({days} gün); bitince bunu alabilirsin.',
+  hp_disaster_insured_none: 'Sigortalıydın: bu felaket sana hiçbir şeye mal olmadı.',
+  hp_disaster_nocash: 'Nakdin olmadığı için hiçbir tutar kesilmedi.',
+  hp_empire_goal_moves_title: 'Firmalar için kariyer hamleleri yap',
+  hp_empire_goal_moves_desc: 'Departman, Ar-Ge ve yükseltmeler firma gelirini katlar. Firmalar, kariyer hamleleri yapınca ya da kariyer geliri birikince açılır.',
+  hp_empire_goal_firms_desc: 'Departman, Ar-Ge ve yükseltmeler firma gelirini katlar; önce bir firman olmalı.',
+  hp_empire_pick_title: 'Yönet\'teki en iyi hamle',
 }

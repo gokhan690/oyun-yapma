@@ -4545,4 +4545,10 @@ export const en: Translations = {
   hp_imp_unverified: 'The save could not be verified',
   hp_imp_unreadable: 'The code could not be read',
   hp_life_rest_shared_fmt: 'Another rest effect is still running ({days} days); you can buy this when it ends.',
+  hp_disaster_insured_none: 'You were insured: this disaster cost you nothing.',
+  hp_disaster_nocash: 'Nothing was taken because you had no cash.',
+  hp_empire_goal_moves_title: 'Make career moves to open firms',
+  hp_empire_goal_moves_desc: 'Departments, R&D and upgrades multiply firm income. Firms open once you make career moves or build up career income.',
+  hp_empire_goal_firms_desc: 'Departments, R&D and upgrades multiply firm income, so you need a firm first.',
+  hp_empire_pick_title: 'Best move on this tab',
 }

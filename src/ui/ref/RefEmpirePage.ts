@@ -203,7 +203,7 @@ export class RefEmpirePage implements RefPage {
   }
 
   private paybackText(days: number): string {
-    return days < 1 ? i18n.t('ref_empire_payback_lt_day') : fmt('ref_empire_payback_fmt', { days: Math.ceil(days) })
+    return days <= 1 ? i18n.t('ref_empire_payback_lt_day') : fmt('ref_empire_payback_fmt', { days: Math.ceil(days) })
   }
 
   /** Eksik tutarı günlük gelirle kapatma süresi (oyun günü + gerçek süre). */
@@ -1160,7 +1160,7 @@ export class RefEmpirePage implements RefPage {
       const attr = best.kind === 'dept' ? `data-upgrade-dept="${best.id}"` : best.kind === 'res' ? `data-buy-research="${best.id}"` : `data-buy-upgrade="${best.id}"`
       card.classList.add('buy')
       card.innerHTML = `
-        <div class="ref-emp-rec__tag">⭐ ${i18n.t('ref_empire_next_pick_title')}</div>
+        <div class="ref-emp-rec__tag">⭐ ${i18n.t('hp_empire_pick_title')}</div>
         <div class="ref-emp-rec__name">${best.icon} ${best.name}</div>
         <div class="ref-emp-rec__fx">${best.fx}</div>
         <div class="ref-emp-rec__meta">${this.paybackText(best.payback)}</div>
@@ -1203,12 +1203,15 @@ export class RefEmpirePage implements RefPage {
     }
     // Hiç firma yok: yeni oyuncu — gelir kaynağına / ilk firmaya yönlendir
     const hasJob = s.career.jobId != null || s.career.isEntrepreneur
+    // Firmalar henüz kilitliyse "işletmelere git" kilitli bir sayfaya götürürdü: önce kariyer hamleleri.
+    const firmsOpen = s.firmsPurchaseUnlocked()
+    const toFirms = hasJob && firmsOpen
     card.classList.add('start')
     card.innerHTML = `
       <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
-      <div class="ref-emp-rec__name">${i18n.t(hasJob ? 'ref_empire_goal_firms_title' : 'ref_empire_goal_job_title')}</div>
-      <div class="ref-emp-rec__fx">${i18n.t('ref_empire_no_income_goal')}</div>
-      <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="${hasJob ? 'firms' : 'career'}">${i18n.t(hasJob ? 'ref_empire_go_firms' : 'ref_empire_go_career')}</button>`
+      <div class="ref-emp-rec__name">${i18n.t(toFirms ? 'ref_empire_goal_firms_title' : hasJob ? 'hp_empire_goal_moves_title' : 'ref_empire_goal_job_title')}</div>
+      <div class="ref-emp-rec__fx">${i18n.t(toFirms ? 'hp_empire_goal_firms_desc' : hasJob ? 'hp_empire_goal_moves_desc' : 'ref_empire_no_income_goal')}</div>
+      <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="${toFirms ? 'firms' : 'career'}">${i18n.t(toFirms ? 'ref_empire_go_firms' : 'ref_empire_go_career')}</button>`
     return card
   }
 
@@ -1730,7 +1733,7 @@ export class RefEmpirePage implements RefPage {
       const days = loss > 0 ? Math.ceil(o.cost / loss) : 0
       const payback = loss <= 0 ? '' : days > 60
         ? `<br><span class="ref-emp-payback bad">${fmt('hp_enemy_payback_bad_fmt', { days: String(days) })}</span>`
-        : `<br><span class="ref-emp-payback">${fmt('hp_enemy_payback_fmt', { days: String(days) })}</span>`
+        : `<br><span class="ref-emp-payback">${days <= 1 ? i18n.t('ref_empire_payback_lt_day') : fmt('hp_enemy_payback_fmt', { days: String(days) })}</span>`
       return `
         <div class="ref-emp-resp${can ? '' : ' off'}">
           ${this.confirmBtn('ref-world-btn', `enemy_resolve:${o.method}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')} · ${fmtMoney(o.cost)}`, !can)}

@@ -4879,4 +4879,10 @@ export interface Translations {
   hp_imp_unverified: string
   hp_imp_unreadable: string
   hp_life_rest_shared_fmt: string
+  hp_disaster_insured_none: string
+  hp_disaster_nocash: string
+  hp_empire_goal_moves_title: string
+  hp_empire_goal_moves_desc: string
+  hp_empire_goal_firms_desc: string
+  hp_empire_pick_title: string
 }

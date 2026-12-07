@@ -307,7 +307,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         if (!d || !s.departmentTaskReady(d.id)) break
         rows.push(ready({
           id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
-          title: fmt('v4_fp_dept_task_fmt', { name: departmentName(d) }), sub: i18n.t('ref_empire_task_reward'),
+          title: fmt('v4_fp_dept_task_fmt', { name: departmentName(d) }), sub: '',
           reward: i18n.t('ref_empire_task_reward'), amount: 0, subId: d.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDepartmentTask(d.id), money: 0 })),
         }))

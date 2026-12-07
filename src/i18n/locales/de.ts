@@ -4524,4 +4524,10 @@ export const de: Translations = {
   hp_imp_unverified: 'Der Spielstand konnte nicht überprüft werden',
   hp_imp_unreadable: 'Der Code konnte nicht gelesen werden',
   hp_life_rest_shared_fmt: 'Ein anderer Erholungseffekt läuft noch ({days} Tage); danach kannst du das hier kaufen.',
+  hp_disaster_insured_none: 'Du warst versichert: Diese Katastrophe hat dich nichts gekostet.',
+  hp_disaster_nocash: 'Es wurde nichts abgezogen, da du kein Bargeld hattest.',
+  hp_empire_goal_moves_title: 'Karrierezüge machen, um Firmen freizuschalten',
+  hp_empire_goal_moves_desc: 'Abteilungen, F&E und Upgrades vervielfachen das Firmeneinkommen. Firmen öffnen sich nach Karrierezügen oder genug Karriereeinkommen.',
+  hp_empire_goal_firms_desc: 'Abteilungen, F&E und Upgrades vervielfachen das Firmeneinkommen – du brauchst zuerst eine Firma.',
+  hp_empire_pick_title: 'Beste Option in diesem Tab',
 }

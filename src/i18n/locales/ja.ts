@@ -4525,4 +4525,10 @@ export const ja: Translations = {
   hp_imp_unverified: 'セーブデータを検証できませんでした',
   hp_imp_unreadable: 'コードを読み取れませんでした',
   hp_life_rest_shared_fmt: '別の休息効果が続いています（あと{days}日）。終わったら購入できます。',
+  hp_disaster_insured_none: '保険に入っていたため、この災害による損失はありませんでした。',
+  hp_disaster_nocash: '現金がなかったため、何も引かれませんでした。',
+  hp_empire_goal_moves_title: 'キャリア行動を重ねて事業を解放しよう',
+  hp_empire_goal_moves_desc: '部門・研究・アップグレードは事業収入を増やします。事業は、キャリア行動を重ねるかキャリア収入がたまると解放されます。',
+  hp_empire_goal_firms_desc: '部門・研究・アップグレードは事業収入を増やします。まず事業を持ちましょう。',
+  hp_empire_pick_title: 'このタブのおすすめ',
 }

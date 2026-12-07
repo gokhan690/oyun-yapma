@@ -4524,4 +4524,10 @@ export const pt: Translations = {
   hp_imp_unverified: 'Não foi possível verificar o save',
   hp_imp_unreadable: 'Não foi possível ler o código',
   hp_life_rest_shared_fmt: 'Outro efeito de descanso ainda está ativo ({days} dias); você poderá comprar quando acabar.',
+  hp_disaster_insured_none: 'Você tinha seguro: este desastre não custou nada.',
+  hp_disaster_nocash: 'Nada foi cobrado porque você não tinha dinheiro em caixa.',
+  hp_empire_goal_moves_title: 'Faça jogadas de carreira para liberar empresas',
+  hp_empire_goal_moves_desc: 'Departamentos, P&D e melhorias multiplicam a renda das empresas. Elas abrem após jogadas de carreira ou renda de carreira acumulada.',
+  hp_empire_goal_firms_desc: 'Departamentos, P&D e melhorias multiplicam a renda das empresas; primeiro você precisa de uma.',
+  hp_empire_pick_title: 'Melhor opção desta aba',
 }

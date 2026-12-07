@@ -4532,4 +4532,10 @@ export const ar: Translations = {
   hp_imp_unverified: 'تعذّر التحقق من الحفظ',
   hp_imp_unreadable: 'تعذّرت قراءة الرمز',
   hp_life_rest_shared_fmt: 'تأثير راحة آخر ما زال ساريًا ({days} أيام)؛ يمكنك الشراء بعد انتهائه.',
+  hp_disaster_insured_none: 'كنت مؤمَّنًا: لم تكلّفك هذه الكارثة شيئًا.',
+  hp_disaster_nocash: 'لم يُخصم شيء لأنه لم يكن لديك نقد.',
+  hp_empire_goal_moves_title: 'قم بخطوات وظيفية لفتح الشركات',
+  hp_empire_goal_moves_desc: 'الأقسام والبحث والتطوير والترقيات تضاعف دخل الشركات. تُفتح الشركات بعد خطوات وظيفية أو تراكم دخل وظيفي.',
+  hp_empire_goal_firms_desc: 'الأقسام والبحث والتطوير والترقيات تضاعف دخل الشركات، لذا تحتاج شركة أولًا.',
+  hp_empire_pick_title: 'أفضل خيار في هذا التبويب',
 }

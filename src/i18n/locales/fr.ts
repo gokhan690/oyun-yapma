@@ -4532,4 +4532,10 @@ export const fr: Translations = {
   hp_imp_unverified: 'La sauvegarde n\'a pas pu être vérifiée',
   hp_imp_unreadable: 'Le code n\'a pas pu être lu',
   hp_life_rest_shared_fmt: 'Un autre effet de repos est en cours ({days} jours) ; tu pourras l\'acheter après.',
+  hp_disaster_insured_none: 'Tu étais assuré : cette catastrophe ne t\'a rien coûté.',
+  hp_disaster_nocash: 'Rien n\'a été prélevé, car tu n\'avais pas de liquidités.',
+  hp_empire_goal_moves_title: 'Fais des actions de carrière pour débloquer les entreprises',
+  hp_empire_goal_moves_desc: 'Départements, R&D et améliorations multiplient les revenus des entreprises. Elles s\'ouvrent après des actions de carrière ou des revenus de carrière accumulés.',
+  hp_empire_goal_firms_desc: 'Départements, R&D et améliorations multiplient les revenus des entreprises ; il te faut d\'abord une entreprise.',
+  hp_empire_pick_title: 'Meilleur choix de cet onglet',
 }

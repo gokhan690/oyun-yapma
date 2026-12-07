@@ -4524,4 +4524,10 @@ export const zh: Translations = {
   hp_imp_unverified: '无法验证存档',
   hp_imp_unreadable: '无法读取代码',
   hp_life_rest_shared_fmt: '另一项休息效果仍在生效（还有 {days} 天）；结束后即可购买。',
+  hp_disaster_insured_none: '你已投保：这次灾害没有让你损失任何钱。',
+  hp_disaster_nocash: '由于你没有现金，没有扣除任何钱。',
+  hp_empire_goal_moves_title: '先完成职业行动以解锁企业',
+  hp_empire_goal_moves_desc: '部门、研发和升级会成倍提高企业收入。完成职业行动或累积足够职业收入后，企业会解锁。',
+  hp_empire_goal_firms_desc: '部门、研发和升级会成倍提高企业收入，所以你得先有一家企业。',
+  hp_empire_pick_title: '本页最佳选择',
 }
