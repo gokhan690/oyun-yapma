@@ -4028,4 +4028,13 @@ export const zh: Translations = {
   v4_home_hint_life_item: '购买一件生活用品。',
   v4_home_hint_market_action: '在股票列表中点击一只股票，选择数量并买入。',
   v4_home_hint_hire_manager: '为公司指派一名经理。',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: '待办',
+  v4_att_git: '前往',
+  v4_att_more: '还有 {n} 项',
+  v4_att_less: '收起',
+  v4_att_suggest: '建议',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}：{n} 项待办',
+  v4_att_news_aria: '通知，{n} 条未读',
 }

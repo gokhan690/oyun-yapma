@@ -4036,4 +4036,13 @@ export const fr: Translations = {
   v4_home_hint_life_item: 'Achetez un article de style de vie.',
   v4_home_hint_market_action: 'Dans la liste, touchez une action, choisissez une quantité et achetez.',
   v4_home_hint_hire_manager: 'Affectez un manager à une entreprise.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'À faire',
+  v4_att_git: 'Aller',
+  v4_att_more: '+{n} de plus',
+  v4_att_less: 'Moins',
+  v4_att_suggest: 'Suggestion',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab} : {n} à faire',
+  v4_att_news_aria: 'Notifications, {n} non lues',
 }

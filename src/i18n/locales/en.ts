@@ -4049,4 +4049,13 @@ export const en: Translations = {
   v4_home_hint_life_item: 'Buy a lifestyle item.',
   v4_home_hint_market_action: 'On the stock list, tap a stock, choose a quantity and buy.',
   v4_home_hint_hire_manager: 'Assign a manager to a firm.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'To do',
+  v4_att_git: 'Go',
+  v4_att_more: '+{n} more',
+  v4_att_less: 'Show less',
+  v4_att_suggest: 'Tip',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} to do',
+  v4_att_news_aria: 'Notifications, {n} unread',
 }

@@ -4075,4 +4075,13 @@ export const tr: Translations = {
   v4_home_hint_life_item: 'Bir yaşam eşyası satın al.',
   v4_home_hint_market_action: 'Hisse listesinde bir hisseye dokun, adet seç ve alım yap.',
   v4_home_hint_hire_manager: 'Bir firmaya yönetici ata.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'Yapılacaklar',
+  v4_att_git: 'Git',
+  v4_att_more: '+{n} daha',
+  v4_att_less: 'Daralt',
+  v4_att_suggest: 'Öneri',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} yapılacak',
+  v4_att_news_aria: 'Bildirimler, okunmamış {n}',
 }

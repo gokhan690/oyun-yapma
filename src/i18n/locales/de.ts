@@ -4028,4 +4028,13 @@ export const de: Translations = {
   v4_home_hint_life_item: 'Kaufe einen Lebensstil-Gegenstand.',
   v4_home_hint_market_action: 'Tippe in der Aktienliste auf eine Aktie, wähle eine Menge und kaufe.',
   v4_home_hint_hire_manager: 'Weise einer Firma einen Manager zu.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'To-do',
+  v4_att_git: 'Los',
+  v4_att_more: '+{n} weitere',
+  v4_att_less: 'Weniger',
+  v4_att_suggest: 'Tipp',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} offen',
+  v4_att_news_aria: 'Benachrichtigungen, {n} ungelesen',
 }

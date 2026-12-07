@@ -4036,4 +4036,13 @@ export const ar: Translations = {
   v4_home_hint_life_item: 'اشترِ عنصرًا من نمط الحياة.',
   v4_home_hint_market_action: 'في قائمة الأسهم، اضغط على سهم واختر الكمية ثم اشترِ.',
   v4_home_hint_hire_manager: 'عيّن مديرًا لإحدى الشركات.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'المهام',
+  v4_att_git: 'انتقل',
+  v4_att_more: '+{n} أخرى',
+  v4_att_less: 'إخفاء',
+  v4_att_suggest: 'اقتراح',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} مهام',
+  v4_att_news_aria: 'الإشعارات، {n} غير مقروءة',
 }

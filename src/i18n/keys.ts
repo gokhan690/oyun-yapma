@@ -4384,4 +4384,13 @@ export interface Translations {
   v4_home_hint_life_item: string
   v4_home_hint_market_action: string
   v4_home_hint_hire_manager: string
+  v4_shell_anchor: string
+  v4_att_strip_heading: string
+  v4_att_git: string
+  v4_att_more: string
+  v4_att_less: string
+  v4_att_suggest: string
+  v4_att_n: string
+  v4_att_nav_aria: string
+  v4_att_news_aria: string
 }

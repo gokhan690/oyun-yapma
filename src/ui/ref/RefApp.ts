@@ -14,9 +14,14 @@ import './pages/notifs.css'
 import './pages/settings.css'
 import './pages/onboarding.css'
 import './pages/decision.css'
+// v4 dikkat şeridi ve ortak hareket sınıfları (en son: önceki kuralları bilerek geçersiz kılabilsin).
+import './pages/attention.css'
+import './pages/motion.css'
 import { RefHeader, type HeaderData } from './RefHeader'
 import { RefTimeCard } from './RefTimeCard'
-import { RefBottomNav, computeNavBadges, isRefNavTab, type RefNavTab } from './RefBottomNav'
+import { RefBottomNav, isRefNavTab, type RefNavTab } from './RefBottomNav'
+import { attentionSummary, type AttRow, type AttSummary } from './refAttention'
+import { RefAttentionStrip, type AttStripMode } from './RefAttentionStrip'
 import { RefFirmDetailPage } from './RefFirmDetailPage'
 import { type FirmData } from './RefCard'
 import { RefFirmsPage } from './RefFirmsPage'
@@ -74,6 +79,28 @@ export interface RefPage {
 
 /** Arka planda en az bu kadar (ms) kalındıysa geri dönüşte çevrimdışı kazanç hesaplanır. */
 const AWAY_CREDIT_MIN_MS = 30_000
+
+/** Dikkat özeti: oyun-zamanı olayları (saniyede çok) en fazla 1/sn; diğer olaylar 120 ms'de birleşir (eylem sonrası hızlı). */
+const ATT_TICK_MS = 1000
+const ATT_EVENT_MS = 120
+/** Bu olaylar saniyede defalarca gelir: yalnız tick hızında yeniden hesaplanır. */
+const ATT_TICK_EVENTS: ReadonlySet<string> = new Set(['game_time', 'money_changed', 'passive_income'])
+
+/** Yalnız "Haber" (dünya/rakip/piyasa/kriz/takvim) bildirimi okunmamış sayılır; oyuncunun kendi eylem kayıtları değil. */
+const NEWS_SEEN_KEY = 'v4_gazette_seen'
+
+function readNewsSeen(): string | null {
+  try { return localStorage.getItem(NEWS_SEEN_KEY) } catch { return null }
+}
+
+function writeNewsSeen(id: string): void {
+  try { localStorage.setItem(NEWS_SEEN_KEY, id) } catch { /* depolama yok: yalnız oturum içinde */ }
+}
+
+function prefersReducedMotion(): boolean {
+  return document.documentElement.classList.contains('reduced-motion')
+    || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
 
 const PLAYER: HeaderData = {
   name: 'Mert Karahan',
@@ -133,8 +160,15 @@ export class RefApp {
   private saveManager?: SaveManager
   private onPersist?: () => void
   private onResetConfirmed?: () => void
-  private badgeTimer: number | null = null
-  private lastBadgeAt = 0
+  /** Dikkat özeti (nav rozetleri, 🏆, şerit) için tek zamanlayıcı; son hesap zamanı ve bekleyen vade. */
+  private attSummary?: AttSummary
+  private attTimer: number | null = null
+  private attDue = 0
+  private lastAttAt = 0
+  /** Son görülen haberin kimliği (bellek kopyası; kalıcı kopya localStorage'da). null = henüz kurulmadı. */
+  private newsSeen: string | null = null
+  /** Şerit: ana sayfa/sekme/gizli. Kapsam her sekme geçişinde mountBody'de belirlenir. */
+  private strip!: RefAttentionStrip
   private lastCashAt = 0
   /**
    * SHELL-18: üst katman yığını (firma detayı, profil, başarımlar, bildirimler, ayarlar). Her katman bir tarayıcı
@@ -264,9 +298,7 @@ export class RefApp {
       else if (page === 'notifs') this.showNotifs()
       else if (page === 'settings') this.showSettings()
     })
-    this.el.addEventListener('ref-claimables', (e) => {
-      this.header.setClaimables((e as CustomEvent<{ count?: number }>).detail?.count ?? 0)
-    })
+    // ref-claimables artık yok sayılır: 🏆 sayacı attentionSummary().claimTotal ile tek kaynaktan gelir (v4).
 
     // ── Shared header (gerçek veri varsa oyuncudan) ──
     const vm = this.vm
@@ -289,9 +321,12 @@ export class RefApp {
     this.content.className = 'ref-body'
     this.el.appendChild(this.content)
 
+    // ── Dikkat şeridi: sayfa gövdesinin en üstü (mountBody her sekmede kapsamı belirler) ──
+    this.strip = new RefAttentionStrip((row) => this.goAttention(row))
+
     // ── Shared bottom nav ──
     this.nav = new RefBottomNav(initial)
-    this.nav.onChange((tab) => this.show(tab))
+    this.nav.onChange((tab) => this.onNavTap(tab))
     this.el.appendChild(this.nav.el)
 
     // ── Firma detay overlay (boş; yalnızca firma açılınca render eder) ──
@@ -305,7 +340,10 @@ export class RefApp {
     this.show(initial)
     if (this.gameState) {
       this.updateCash(this.gameState, true)
-      this.updateBadges(this.gameState)
+      // Haber rozeti oturum başında da doğru olmalı (yenileme sonrası okunmamış haber kaybolmaz).
+      this.initNewsSeen(this.gameState)
+      this.header.setNewsCount(this.unreadNews(this.gameState))
+      this.updateAttention(this.gameState)
     }
 
     // ── Tek GameState aboneliği: yalnız AKTİF sayfanın para/KPI metnini tazeler ──
@@ -327,8 +365,7 @@ export class RefApp {
         if (ev.type === 'game_time' || ev.type === 'money_changed' || ev.type === 'passive_income' || ev.type === 'purchase' || ev.type === 'day_settled') {
           this.updateCash(st, ev.type !== 'game_time')
         }
-        if (ev.type === 'purchase' || ev.type === 'career_day_reset' || ev.type === 'day_settled' || ev.type === 'daily_plan_updated') this.scheduleBadges(st, 0)
-        else if (ev.type === 'game_time' || ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleBadges(st, 900)
+        this.scheduleAttention(st, ATT_TICK_EVENTS.has(ev.type))
         if (ev.type === 'purchase') this.refreshActive(st)
         else if (ev.type === 'health_changed' || ev.type === 'fame_changed' || ev.type === 'dynasty_update') this.refreshActive(st)
         else if (ev.type === 'money_changed' || ev.type === 'passive_income') this.scheduleRefresh(st)
@@ -352,9 +389,9 @@ export class RefApp {
         }
         else if (ev.type === 'daily_plan_updated') this.refreshActive(st)
         else if (ev.type === 'gazette_headline') {
-          // 🔔 rozeti + açıksa bildirim sayfasını tazele
-          if (this.mounted === this.notifs) this.notifs?.refresh(st)
-          else this.header.setNotifBadge(true)
+          // 🔔: yalnız dünya haberleri sayılır; oyuncunun kendi kayıtları ('player') zil rozetini yakmaz.
+          if (this.mounted === this.notifs) { this.notifs?.refresh(st); this.markNewsSeen(st) }
+          else if (ev.category !== 'player') this.header.setNewsCount(this.unreadNews(st))
         }
       })
       document.addEventListener('visibilitychange', this.handleVisibilityChange)
@@ -391,30 +428,105 @@ export class RefApp {
     this.header.setCash(st.money, dailyNetIncomeOf(st))
   }
 
-  /** Alt nav rozetleri: ≤ ~1/sn hesaplanır; delay=0 hemen (bir sonraki mikro-turda). */
-  private scheduleBadges(st: GameState, delay: number): void {
-    if (this.badgeTimer !== null) return
-    const wait = delay === 0 ? 0 : Math.max(0, delay - (performance.now() - this.lastBadgeAt))
-    this.badgeTimer = window.setTimeout(() => {
-      this.badgeTimer = null
-      this.updateBadges(st)
-    }, wait)
+  /**
+   * Dikkat özetini (nav rozetleri, 🏆, şerit) yeniden hesaplar. Vade: olay tipine göre.
+   *  - oyun-zamanı olayları (tick): en fazla 1/sn;
+   *  - diğer olaylar (satın alma, ödül, karar…): ~120 ms içinde (eylemden sonra 300 ms kuralı).
+   * Bekleyen bir hesap daha erken bir vadeyle birleşir; böylece bir burst tek hesap olur.
+   */
+  private scheduleAttention(st: GameState, tick: boolean): void {
+    const now = performance.now()
+    const due = tick ? Math.max(now, this.lastAttAt + ATT_TICK_MS) : now + ATT_EVENT_MS
+    if (this.attTimer !== null) {
+      if (this.attDue <= due) return
+      window.clearTimeout(this.attTimer)
+    }
+    this.attDue = due
+    this.attTimer = window.setTimeout(() => {
+      this.attTimer = null
+      this.updateAttention(st)
+    }, Math.max(0, due - now))
   }
 
-  private updateBadges(st: GameState): void {
-    this.lastBadgeAt = performance.now()
+  /** Özeti hesaplar ve nav rozetlerine, 🏆 sayacına ve (açıksa) şeride dağıtır. */
+  private updateAttention(st: GameState): void {
+    this.lastAttAt = performance.now()
     try {
-      this.nav.setBadges(computeNavBadges(st))
+      this.attSummary = attentionSummary(st)
     } catch (err) {
-      console.warn('nav badge hesabı başarısız:', err)
+      console.warn('dikkat özeti başarısız:', err)
+      return
     }
+    const sum = this.attSummary
+    this.nav.setCounts(sum.tabs)
+    this.header.setClaimables(sum.claimTotal)
+    this.strip.update(sum)
+  }
+
+  /** Nav dokunuşu: DECIDE varsa o öğenin alt sekmesini açar (ör. saldırı → Rakipler), yoksa yalnız sekmeyi. */
+  private onNavTap(tab: RefNavTab): void {
+    const decide = this.attSummary?.tabs[tab]?.decide
+    if (decide?.sub) this.navigate(tab, decide.sub)
+    else this.show(tab)
+  }
+
+  /**
+   * Şerit "Git": hedef sekmeye/alt sekmeye gider, sonra öğeyi bulup ortalar ve kısa süre vurgular.
+   * Öğe yoksa (sayfa henüz data-att koymadıysa) yalnız sekme açılır.
+   */
+  private goAttention(row: AttRow): void {
+    this.navigate(row.target.tab, row.target.sub)
+    requestAnimationFrame(() => {
+      const kind = CSS.escape(row.kind)
+      const exact = row.dataSub
+        ? this.content.querySelector<HTMLElement>(`[data-att="${kind}"][data-att-sub="${CSS.escape(row.dataSub)}"]`)
+        : null
+      const el = exact ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
+      if (!el) return
+      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      el.classList.remove('v4-flash')
+      void el.offsetWidth
+      el.classList.add('v4-flash')
+      window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
+    })
+  }
+
+  /**
+   * Görülen-haber işareti: kurulumda bir kez belirlenir (yoksa mevcut en yeni haber taban olur; böylece
+   * oturum içinde gelen ilk dünya haberi de sayılır). Bellekte de tutulur: depolama yoksa da rozet çalışır.
+   */
+  private initNewsSeen(st: GameState): void {
+    const stored = readNewsSeen()
+    if (stored !== null) { this.newsSeen = stored; return }
+    this.setNewsSeen(st.latestGazetteHeadlines(1)[0]?.id ?? '')
+  }
+
+  private setNewsSeen(id: string): void {
+    this.newsSeen = id
+    writeNewsSeen(id)
+  }
+
+  /** Okunmamış haber sayısı: görülen haberden bu yana gelen, oyuncu-dışı haberler. */
+  private unreadNews(st: GameState): number {
+    const entries = st.latestGazetteHeadlines(40)
+    if (entries.length === 0) return 0
+    const seen = this.newsSeen ?? ''
+    const idx = seen === '' ? -1 : entries.findIndex((e) => e.id === seen)
+    const fresh = idx === -1 ? entries : entries.slice(0, idx)
+    return fresh.filter((e) => e.category !== 'player').length
+  }
+
+  /** Bildirimler açıldı: en yeni haber görüldü → rozet söner ve kalıcı işaret güncellenir. */
+  private markNewsSeen(st: GameState): void {
+    this.setNewsSeen(st.latestGazetteHeadlines(1)[0]?.id ?? '')
+    this.header.setNewsCount(0)
   }
 
   /** Aktif (görünür) sayfanın canlı değerlerini tazele + header player bilgisini güncelle. */
   private refreshActive(st: GameState): void {
     this.mounted?.refresh?.(st)
     this.updateCash(st, true)
-    this.scheduleBadges(st, 0)
+    this.scheduleAttention(st, false)
     const p = playerVMFromState(st)
     this.header.updatePlayer(p.name, p.title, p.age, p.city)
   }
@@ -565,8 +677,9 @@ export class RefApp {
       this.notifs.onBack = () => this.goBack()
     }
     this.mountBody(this.notifs)
-    // Görüldü → rozet söner
-    this.header.setNotifBadge(false)
+    // Görüldü → rozet söner, en yeni haber kalıcı olarak işaretlenir (yenilemede geri gelmez).
+    if (this.gameState) this.markNewsSeen(this.gameState)
+    else this.header.setNewsCount(0)
   }
 
   private mountBody(page: RefPage): void {
@@ -587,12 +700,28 @@ export class RefApp {
       img.decoding = 'async'
     })
     this.content.innerHTML = ''
+    // Dikkat şeridi sayfa gövdesinin en üstünde; yardımcı ekranlarda (profil/ayarlar…) gizli.
+    this.strip.setMode(this.stripModeFor(page))
+    this.content.appendChild(this.strip.el)
     this.content.appendChild(page.el)
     this.content.scrollTop = 0
     this.header.setTitle(page.title, page.titleDeco ?? '⭐')
     page.onShow?.()
     // Sekme değişiminde önbellekli sayfa bayat para/KPI gösterebilir → anında tazele.
     if (this.gameState) page.refresh?.(this.gameState)
+    if (this.gameState) this.updateAttention(this.gameState)
+  }
+
+  /**
+   * Şerit kapsamı: ana sekme sayfasıysa o sekme (ana sayfa → tüm sekmelerin ilk üçü), yardımcı ekranlarda null.
+   * Sayfanın hangi sekmeye ait olduğu önbellek haritasından bulunur (show() active'i mount'tan sonra set eder).
+   */
+  private stripModeFor(page: RefPage): AttStripMode | null {
+    if (page === this.profile || page === this.achievements || page === this.notifs || page === this.settings) return null
+    let tab: RefNavTab | undefined
+    this.pages.forEach((p, t) => { if (p === page) tab = t })
+    if (!tab) return null
+    return tab === 'home' ? { kind: 'home' } : { kind: 'tab', tab }
   }
 
   mount(target: HTMLElement): void {
@@ -615,9 +744,9 @@ export class RefApp {
     }
     this.timeBar.destroy()
     this.header.destroy()
-    if (this.badgeTimer !== null) {
-      window.clearTimeout(this.badgeTimer)
-      this.badgeTimer = null
+    if (this.attTimer !== null) {
+      window.clearTimeout(this.attTimer)
+      this.attTimer = null
     }
     for (const page of this.pages.values()) {
       ;(page as { destroy?: () => void }).destroy?.()

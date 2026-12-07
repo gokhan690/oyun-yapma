@@ -4028,4 +4028,13 @@ export const ru: Translations = {
   v4_home_hint_life_item: 'Купите предмет для образа жизни.',
   v4_home_hint_market_action: 'В списке акций нажмите акцию, выберите количество и купите.',
   v4_home_hint_hire_manager: 'Назначьте менеджера на фирму.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'Дела',
+  v4_att_git: 'Открыть',
+  v4_att_more: 'ещё {n}',
+  v4_att_less: 'Свернуть',
+  v4_att_suggest: 'Совет',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: дел — {n}',
+  v4_att_news_aria: 'Уведомления, непрочитано: {n}',
 }

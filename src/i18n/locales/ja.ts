@@ -4029,4 +4029,13 @@ export const ja: Translations = {
   v4_home_hint_life_item: 'ライフスタイルのアイテムを購入します。',
   v4_home_hint_market_action: '株式リストで銘柄をタップし、数量を選んで購入します。',
   v4_home_hint_hire_manager: '会社にマネージャーを割り当てます。',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'やること',
+  v4_att_git: '開く',
+  v4_att_more: '+{n} 件',
+  v4_att_less: '閉じる',
+  v4_att_suggest: 'ヒント',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: 未処理 {n} 件',
+  v4_att_news_aria: '通知、未読 {n} 件',
 }

@@ -1,5 +1,5 @@
 import { assetUrl } from '../../utils/assetUrl'
-import { i18n } from '../../i18n'
+import { i18n, fmt } from '../../i18n'
 import { fmtMoney, formatSignedMoneyPerDay, escapeHtml } from './refShared'
 
 export interface HeaderData {
@@ -54,8 +54,7 @@ export class RefHeader {
         <div class="ref-header__actions">
           <button class="ref-hdr-btn" data-hdr="ach" type="button" title="${i18n.t('ref_achievements_title')}" aria-label="${i18n.t('ref_achievements_title')}">🏆<span class="ref-hdr-btn__count" hidden></span></button>
           <button class="ref-hdr-btn" data-hdr="notifs" type="button" title="${i18n.t('ref_header_notifs')}" aria-label="${i18n.t('ref_header_notifs')}">
-            🔔
-            ${(data.notifCount ?? 0) > 0 ? '<span class="ref-hdr-btn__dot"></span>' : ''}
+            🔔<span class="ref-hdr-btn__news" hidden></span>
           </button>
           ${data.onClose ? `<button class="ref-hdr-close" title="${i18n.t('ref_reward_close')}" aria-label="${i18n.t('ref_reward_close')}">✕</button>` : ''}
         </div>
@@ -88,18 +87,19 @@ export class RefHeader {
     if (metaItems[1]) metaItems[1].textContent = `📍 ${city}`
   }
 
-  /** 🔔 üstündeki okunmamış rozetini aç/kapat. */
-  setNotifBadge(show: boolean): void {
+  /**
+   * 🔔 üstündeki okunmamış HABER sayısı (oyuncunun kendi eylemleri hariç; bkz. RefApp). 0'da gizli.
+   * Erişilebilir ad: "Bildirimler, okunmamış 3".
+   */
+  setNewsCount(n: number): void {
     const btn = this.el.querySelector<HTMLElement>('[data-hdr="notifs"]')
-    if (!btn) return
-    const dot = btn.querySelector('.ref-hdr-btn__dot')
-    if (show && !dot) {
-      const span = document.createElement('span')
-      span.className = 'ref-hdr-btn__dot'
-      btn.appendChild(span)
-    } else if (!show && dot) {
-      dot.remove()
-    }
+    const badge = btn?.querySelector<HTMLElement>('.ref-hdr-btn__news')
+    if (!btn || !badge) return
+    const count = Math.max(0, Math.floor(Number(n) || 0))
+    badge.hidden = count <= 0
+    badge.textContent = count > 9 ? '9+' : String(count)
+    const base = i18n.t('ref_header_notifs')
+    btn.setAttribute('aria-label', count > 0 ? fmt('v4_att_news_aria', { n: count }) : base)
   }
 
   /** Kutlanmayı bekleyen ödül sayısı: 🏆 üstünde sayı rozeti (0'da gizli). */

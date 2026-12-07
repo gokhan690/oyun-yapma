@@ -4028,4 +4028,13 @@ export const es: Translations = {
   v4_home_hint_life_item: 'Compra un artículo de estilo de vida.',
   v4_home_hint_market_action: 'En la lista de acciones, toca una, elige cantidad y compra.',
   v4_home_hint_hire_manager: 'Asigna un gerente a una empresa.',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'Pendiente',
+  v4_att_git: 'Ir',
+  v4_att_more: '+{n} más',
+  v4_att_less: 'Menos',
+  v4_att_suggest: 'Sugerencia',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} pendientes',
+  v4_att_news_aria: 'Notificaciones, {n} sin leer',
 }
