@@ -15,6 +15,7 @@ import { buildRewardRows, collectAllTotal, claimAllToast, type ClaimAllResult, t
 import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { DISEASES, diseaseName } from '../../game/Diseases'
 import { buildRefViewModel } from './refAppDataAdapter'
+import { artImg } from './refArt'
 import { STREAK_MILESTONES, streakMilestoneBonus } from '../../game/DailyGoal'
 import {
   TASK_DEFS, TASK_SEQUENTIAL_DEPS,
@@ -245,18 +246,22 @@ function feedRowFromTx(tx: MoneyTransaction) {
   // Okunabilir bir ayrıntı varsa ekle (yalnızca gerçek metadata'dan; uydurma yok).
   const md = tx.metadata
   let detail = ''
+  let firmId = ''
   if (md) {
     if (typeof md.firm === 'string') {
       const def = PRODUCERS.find((p) => p.id === md.firm)
-      if (def) detail = producerName(def)
+      if (def) { detail = producerName(def); firmId = def.id }
     } else if (md.kind === 'daily_task' && typeof md.id === 'string') {
       const def = TASK_DEFS.find((d) => d.id === md.id)
       if (def) detail = taskLabel(def)
     }
   }
   if (detail) label = `${label} · ${detail}`
+  const emoji = FEED_SOURCE_ICON[tx.source] ?? (tx.direction === 'credit' ? '💰' : '💸')
   return {
-    ico: FEED_SOURCE_ICON[tx.source] ?? (tx.direction === 'credit' ? '💰' : '💸'),
+    // Firmaya bağlı hareket: o firmanın ikonu (yoksa / yüklenemezse eski emoji).
+    ico: firmId ? artImg({ group: 'firmalar', id: firmId, kind: 'icon', size: 32, fallback: emoji }) : emoji,
+    hasArt: !!firmId,
     cls: tx.direction === 'credit' ? 'up' : 'down',
     amt: amount,
     txt: label,
@@ -733,7 +738,11 @@ export class RefDashboardPage implements RefPage {
     this.coachActions = list
     const [top, next] = list
 
-    setText(this.todayIcoEl, top?.emoji ?? '🧭')
+    // Önerilen firma alımı/yükseltmesi: o firmanın ikonu; diğerleri emoji.
+    const tg = top?.target
+    const firmId = tg && (tg.kind === 'buy' || tg.kind === 'level') ? tg.producerId : ''
+    if (firmId) setHtml(this.todayIcoEl, artImg({ group: 'firmalar', id: firmId, kind: 'icon', size: 40, fallback: top?.emoji ?? '🧭' }))
+    else { htmlCache.delete(this.todayIcoEl); setText(this.todayIcoEl, top?.emoji ?? '🧭') }
     if (top) {
       const p = this.actionParams(top)
       setText(this.todayTitleEl, fmt(top.titleKey, p))
@@ -1033,7 +1042,7 @@ export class RefDashboardPage implements RefPage {
     }
     setHtml(this.feedEl, rows.map(f => `
       <div class="ref-feed-row">
-        <span class="ref-feed-ico">${f.ico}</span>
+        <span class="ref-feed-ico${f.hasArt ? ' has-art' : ''}">${f.ico}</span>
         <span class="ref-feed-main">
           <span class="ref-feed-txt ref-feed-txt--${f.cls}">${escapeHtml(f.txt)}</span>
           <span class="ref-feed-time">${escapeHtml(f.time)}</span>

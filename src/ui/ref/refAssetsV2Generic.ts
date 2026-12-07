@@ -12,12 +12,12 @@ export const REF_ASSETS_V2_GENERIC = {
   },
 
   businessIcons: {
-    barber: '/assets/ref-v2/business/icons/barber_icon.png',
-    bakery: '/assets/ref-v2/business/icons/bakery_icon.png',
-    coffee: '/assets/ref-v2/business/icons/coffee_icon.png',
-    ecommerce: '/assets/ref-v2/business/icons/ecommerce_icon.png',
-    software: '/assets/ref-v2/business/icons/software_icon.png',
-    logistics: '/assets/ref-v2/business/icons/logistics_icon.png',
+    barber: '/assets/ref-v2/fallback-svg/business/retail_icon.svg',
+    bakery: '/assets/ref-v2/fallback-svg/business/restaurant_icon.svg',
+    coffee: '/assets/ref-v2/fallback-svg/business/restaurant_icon.svg',
+    ecommerce: '/assets/ref-v2/fallback-svg/business/retail_icon.svg',
+    software: '/assets/ref-v2/fallback-svg/business/media_icon.svg',
+    logistics: '/assets/ref-v2/fallback-svg/business/factory_icon.svg',
     hotel: '/assets/ref-v2/fallback-svg/business/hotel_icon.svg',
     media: '/assets/ref-v2/fallback-svg/business/media_icon.svg',
     finance: '/assets/ref-v2/fallback-svg/business/finance_icon.svg',
@@ -31,7 +31,7 @@ export const REF_ASSETS_V2_GENERIC = {
   },
 
   businessHeroes: {
-    bakery: '/assets/ref-v2/business/heroes/bakery_hero.png',
+    bakery: '/assets/ref-v2/business/heroes/coffee_hero.svg',
     barber: '/assets/ref-v2/business/heroes/barber_hero.svg',
     coffee: '/assets/ref-v2/business/heroes/coffee_hero.svg',
     ecommerce: '/assets/ref-v2/business/heroes/ecommerce_hero.svg',

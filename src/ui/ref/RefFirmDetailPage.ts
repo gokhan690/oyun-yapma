@@ -8,7 +8,8 @@ import { fmt } from '../../i18n'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult } from '../../game/FirmLevels'
 import { hasManager } from '../../game/Managers'
 import { openManagersSheet, closeManagersSheet } from './RefManagersSheet'
-import { firmUpgradesForProducer } from '../../game/FirmUpgrades'
+import { firmUpgradesForProducer, firmTrack } from '../../game/FirmUpgrades'
+import { artImg, choiceKey } from './refArt'
 import { modernizeCost } from '../../game/TechObsolescence'
 import { FRANCHISE_CITIES, FRANCHISE_COST, FRANCHISE_UNLOCK_COUNT, type FranchiseCity } from '../../game/Franchise'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
@@ -392,7 +393,7 @@ export class RefFirmDetailPage {
   private renderLive(f: FirmData): void {
     this.el.innerHTML = `
       <div class="ref-detail-hero">
-        <div class="ref-detail-hero__emoji" aria-hidden="true">${f.emoji}</div>
+        ${artImg({ group: 'firmalar', id: f.id, kind: 'cover', eager: true, cls: 'ref-detail-hero__art', fallbackHtml: `<div class="ref-detail-hero__emoji" aria-hidden="true">${f.emoji}</div>` })}
         <div class="ref-detail-hero__scrim"></div>
         <button class="ref-detail-back" type="button" aria-label="${i18n.t('ref_detail_back_button')}">‹</button>
         <div class="ref-detail-hero__title">
@@ -593,7 +594,7 @@ export class RefFirmDetailPage {
           return `
             <div class="ref-detail-upg live ${st.purchased ? 'owned' : ''}${this.popUpgrade === u.id ? ' fd-pop' : ''}" data-upgrade-id="${u.id}">
               <div class="ref-detail-upg__head">
-                <span class="ref-detail-upg__emoji">${u.emoji}</span>
+                <span class="ref-detail-upg__emoji">${artImg({ group: 'firma-yukseltmeleri', id: choiceKey(firmTrack(def), u.id), kind: 'icon', size: 40, fallback: u.emoji })}</span>
                 <div>
                   <div class="ref-detail-upg__lbl">${u.name}</div>
                   <div class="ref-detail-upg__desc">${u.description}</div>
@@ -669,7 +670,7 @@ export class RefFirmDetailPage {
         <div class="mgr2-detail-label">${i18n.t('mgr2_detail_managed_by')}</div>
         <div class="ref-mgr-current" data-testid="firm-manager-current">
           <div class="ref-mgr-current__info">
-            <span class="ref-mgr-current__emoji">${assignedDef.emoji}</span>
+            <span class="ref-mgr-current__emoji" data-mgr-art="${assignedDef.id}">${artImg({ group: 'yoneticiler', id: assignedDef.id, kind: 'portrait', size: 48, round: true, fallback: assignedDef.emoji })}</span>
             <div>
               <div class="ref-mgr-current__name">${managerDisplayName(assignedDef)}</div>
               <div class="ref-mgr-current__bonus">${summary.grossDailyDelta > 0 ? `${i18n.t('ref_mgr_income_bonus')}: +%${summary.bonusPct} · ` : ''}${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(summary.grossDailyDelta)}</div>

@@ -747,3 +747,15 @@ html.reduced-motion .ref-detail *::after { animation: none !important; transitio
 @media (prefers-reduced-motion: reduce) {
   .ref-detail *, .ref-detail *::before, .ref-detail *::after { animation: none !important; transition: none !important; }
 }
+
+/* ── Görsel paketi: kapak (başlık bandı), menajer portresi, yükseltme ikonu ───────────────
+ * Kapak hero kutusunu doldurur (object-fit: cover). Yazı örtüsü (.ref-detail-hero__scrim) değişmedi
+ * → başlık/slogan AA. Resim yokken emoji yedeği eskisi gibi. */
+.ref-detail .ref-detail-hero__art {
+  position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover;
+}
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-detail .ref-detail-hero__art { filter: brightness(0.82) saturate(0.95); }
+.ref-detail .ref-mgr-current__emoji { display: inline-flex; flex: none; line-height: 1; }
+.ref-detail .ref-mgr-current__emoji .art-portrait { width: 48px; height: 48px; }
+.ref-detail .ref-detail-upg__emoji { display: inline-flex; flex: none; line-height: 1; }
+.ref-detail .ref-detail-upg__emoji .art-fb { width: 40px; height: 40px; font-size: 24px; }

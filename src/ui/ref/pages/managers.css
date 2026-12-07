@@ -120,3 +120,8 @@
 /* Onay düğmeleri: kendi sheet'imizde dolgu/yazı çifti tokenlardan (koyu temada da ≥ 4.5:1) */
 .mgr2-sheet .ref-confirm-ok.buy { background: var(--r-fill); border-color: var(--r-fill); color: var(--r-on-dark); }
 .mgr2-sheet .ref-confirm-ok.danger { background: var(--r-fill-danger); border-color: var(--r-fill-danger); color: var(--r-on-dark); }
+
+/* Görsel paketi: yönetici portresi avatar kutusunu doldurur (yuvarlak, kare kaynak → yüz kırpılmaz) */
+.mgr2-avatar { overflow: hidden; }
+.mgr2-avatar .art-portrait { width: 100%; height: 100%; }
+.mgr2-avatar .art-fb { width: 100%; height: 100%; font-size: 24px; }
