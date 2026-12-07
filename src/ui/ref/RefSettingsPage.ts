@@ -187,6 +187,8 @@ export class RefSettingsPage implements RefPage {
         if (code === i18n.getLang()) return
         this.opts.onPersist()
         await i18n.setLang(code as LangCode)
+        // Dil değişince sayfa yeniden yüklenir; oyuncu Ayarlar'da kalsın (ana sayfaya atılmasın).
+        try { sessionStorage.setItem('ref_reopen', 'settings') } catch { /* noop */ }
         location.reload()
       })
       wrap.appendChild(btn)

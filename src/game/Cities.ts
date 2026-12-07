@@ -61,7 +61,7 @@ export const BRANCH_SECTOR_MULT = 1.5
  * Bir firmanın şubelerinden gelen ek gelir yumuşak sınırlıdır: ek = CAP × (1 − e^(−Σpay / CAP)). Az şubede ≈ doğrusal;
  * çok şubede firmanın kendi gelirinin en çok %CAP'ı kadar ek getirir (şube hiçbir zaman ana motor olamaz).
  */
-export const BRANCH_FIRM_CAP = 0.9
+export const BRANCH_FIRM_CAP = 0.75
 export function branchExtra(sumShares: number): number {
   return sumShares <= 0 ? 0 : BRANCH_FIRM_CAP * (1 - Math.exp(-sumShares / BRANCH_FIRM_CAP))
 }

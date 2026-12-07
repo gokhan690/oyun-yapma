@@ -1144,7 +1144,9 @@ export function resolveConsequence(
     mentor_wisdom: { moneyDelta: 0, reputationDelta: 5, healthDelta: 5, headline: '🧑‍🏫 Mentorun tavsiyesi zihnini açtı — yeni perspektif kazandın' },
     talent_productivity: { moneyDelta: 500_000, reputationDelta: 8, headline: '👔 İşe aldığın direktör şirketi büyüttü — verimlilik arttı' },
   }
-  return map[consequenceId] ?? { moneyDelta: 0, reputationDelta: 0, headline: `${eventId} sonucu` }
+  const hit = map[consequenceId]
+  if (hit) return { ...hit, headline: tRaw(`life_conseq_${consequenceId}`) ?? hit.headline }
+  return { moneyDelta: 0, reputationDelta: 0, headline: `${eventId} sonucu` }
 }
 
 export function lifeEventTitle(def: LifeEventDef): string {

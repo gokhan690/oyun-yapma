@@ -2460,16 +2460,16 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-world-city-row__name small { font-size: 10px; color: var(--r-teal-dk); }
 .ref-world-city-row__req { font-size: 10px; font-weight: 700; color: var(--r-muted); margin-top: 2px; }
 .ref-world-city-row__rep { font-size: 14px; font-weight: 900; color: var(--r-teal-dk); }
-.ref-world-city-row__reason { font-size: 10px; font-weight: 700; color: var(--r-muted); white-space: nowrap; }
+.ref-world-city-row__reason { font-size: 12px; font-weight: 700; color: var(--r-muted); white-space: nowrap; }
 
 .ref-world-btn {
   border: none; cursor: pointer; border-radius: var(--r-pill);
   background: linear-gradient(180deg, var(--r-teal), var(--r-teal-dk));
-  color: #fff; font-weight: 800; font-size: 11px; padding: 7px 12px;
+  color: #fff; font-weight: 800; font-size: 12px; padding: 8px 12px;
   box-shadow: 0 2px 6px rgba(7,139,131,0.3); white-space: nowrap;
 }
 .ref-world-btn:disabled { opacity: 0.45; cursor: default; }
-.ref-world-btn.sm { font-size: 10px; padding: 6px 9px; }
+.ref-world-btn.sm { font-size: 12px; padding: 8px 10px; min-height: 36px; }
 .ref-world-btn.danger { background: linear-gradient(180deg, #EA5455, #C23637); box-shadow: 0 2px 6px rgba(234,84,85,0.3); }
 .ref-world-btn.warn { background: linear-gradient(180deg, #FFB02E, #DB8B07); box-shadow: 0 2px 6px rgba(255,176,46,0.3); }
 .ref-world-btn.gold { background: linear-gradient(180deg, var(--r-gold), var(--r-gold-dk)); box-shadow: 0 2px 6px rgba(246,200,76,0.35); }
@@ -2509,7 +2509,7 @@ body.ref-sheet-open { overflow: hidden !important; }
 }
 .ref-rushvet-actions { display: flex; gap: 8px; margin-top: 10px; }
 .ref-rushvet-actions .ref-world-btn { flex: 1; }
-.ref-rushvet-note { font-size: 9.5px; font-weight: 600; color: var(--r-muted); margin-top: 8px; }
+.ref-rushvet-note { font-size: 12px; font-weight: 600; color: var(--r-muted); margin-top: 8px; }
 
 /* ===== Rakipler ===== */
 .ref-rival-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 0; }
@@ -2530,12 +2530,12 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-rival-card__emoji { font-size: 26px; flex-shrink: 0; }
 .ref-rival-card__info { flex: 1; min-width: 0; }
 .ref-rival-card__name { font-size: 13px; font-weight: 800; color: var(--r-text); }
-.ref-rival-card__meta { font-size: 9.5px; font-weight: 700; color: var(--r-muted); margin-top: 2px; }
+.ref-rival-card__meta { font-size: 12px; font-weight: 700; color: var(--r-muted); margin-top: 2px; }
 .ref-rival-card__worth { text-align: right; font-size: 12.5px; font-weight: 900; color: var(--r-text); }
-.ref-rival-card__worth small { display: block; font-size: 9px; font-weight: 700; color: var(--r-muted); }
+.ref-rival-card__worth small { display: block; font-size: 12px; font-weight: 700; color: var(--r-muted); }
 .ref-rival-card__worth.ahead { color: var(--r-danger); }
 .ref-rival-relation { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.ref-rival-relation__lbl { font-size: 10px; font-weight: 800; color: var(--r-text2); width: 64px; flex-shrink: 0; }
+.ref-rival-relation__lbl { font-size: 12px; font-weight: 800; color: var(--r-text2); width: 72px; flex-shrink: 0; }
 .ref-rival-relation .ref-perf-track { flex: 1; }
 .ref-rival-card__actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .ref-rival-card__actions .ref-world-btn { flex: 1; min-width: 90px; }
@@ -2550,7 +2550,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   border-color: rgba(234,84,85,0.4);
 }
 .ref-rival-offer-banner__head { font-size: 12.5px; font-weight: 900; color: var(--r-text); }
-.ref-rival-offer-banner__msg { font-size: 11px; font-weight: 600; color: var(--r-text2); margin-top: 4px; }
+.ref-rival-offer-banner__msg { font-size: 12px; font-weight: 600; color: var(--r-text2); margin-top: 4px; }
 .ref-rival-offer-banner__actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .ref-rival-offer-banner__actions .ref-world-btn { flex: 1; min-width: 100px; }
 
