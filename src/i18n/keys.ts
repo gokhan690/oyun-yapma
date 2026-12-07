@@ -4343,4 +4343,22 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_fdetail_anchor: string
+  ref_detail_own_title: string
+  ref_detail_own_of_fmt: string
+  ref_detail_own_left_fmt: string
+  ref_detail_own_max_pill: string
+  ref_detail_own_next_franchise_fmt: string
+  ref_detail_own_next_max_fmt: string
+  ref_detail_own_maxed_fmt: string
+  ref_detail_buy_title: string
+  ref_detail_buy_qty_fmt: string
+  ref_detail_buy_max_qty_fmt: string
+  ref_detail_buy_max_title: string
+  ref_detail_buy_max_fmt: string
+  ref_detail_buy_toast_fmt: string
+  ref_detail_buy_maxed_toast: string
+  ref_detail_maxed_toast_fmt: string
+  ref_detail_modernize_ipo_reason: string
+  ref_detail_manage_title: string
 }
