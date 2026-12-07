@@ -80,7 +80,7 @@ export const MENTORS: MentorDef[] = [
         requiresBusinessCount: 10,
         rewardLabel: 'Pasif gelir +%8',
         rewardType: 'income_pct',
-        rewardValue: 0.08,
+        rewardValue: 0.005, // ENG3-02: eski click_pct; ~%0.5
       },
       {
         id: 'three_cities',

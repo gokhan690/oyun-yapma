@@ -36,7 +36,7 @@ export const PLAYER_SKILLS: PlayerSkillDef[] = [
     id: 'entrepreneur_spirit',
     name: 'Girişimci Ruhu',
     emoji: '👆',
-    description: '10 işletme sahibi oldun. Pasif gelir +%10.',
+    description: '10 işletme sahibi oldun. Pasif gelir +%0.5.',
     metric: 'businessesOwned',
     threshold: 10,
   },
@@ -44,7 +44,7 @@ export const PLAYER_SKILLS: PlayerSkillDef[] = [
     id: 'master_clicker',
     name: 'Kurumsal Usta',
     emoji: '⚡',
-    description: '10M₺ toplam kazanç. Pasif gelir +%20.',
+    description: '10M₺ toplam kazanç. Pasif gelir +%1.',
     metric: 'totalEarned',
     threshold: 10_000_000,
   },
@@ -129,8 +129,8 @@ export function skillPrestigeMult(state: PlayerSkillsState): number {
 export function skillPassiveMult(state: PlayerSkillsState): number {
   let mult = 1
   if (hasSkill(state, 'wealth_magnet')) mult *= 1.1
-  if (hasSkill(state, 'entrepreneur_spirit')) mult *= 1.1 // v4: eski tıklama bonusu
-  if (hasSkill(state, 'master_clicker')) mult *= 1.2 // v4: eski tıklama bonusu
+  if (hasSkill(state, 'entrepreneur_spirit')) mult *= 1.005 // v4: eski tıklama bonusu (ENG3-02: ~%0.5)
+  if (hasSkill(state, 'master_clicker')) mult *= 1.01 // v4: eski tıklama bonusu (ENG3-02: ~%1)
   return mult
 }
 

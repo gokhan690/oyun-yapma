@@ -7,7 +7,7 @@ import { FIRM_MAXED_INCOME_BONUS, maxUnitsFor, PRODUCERS, UPGRADES, producerCost
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
 import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
-import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS } from './PrestigeShop'
+import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
 import { PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, prestigeMultiplier } from './Prestige'
 import { getActiveSynergies, globalSynergyBonus, producerSynergyBonus } from './Synergies'
 import {
@@ -583,6 +583,7 @@ export interface SerializableState {
   prestigePoints: number
   lifetimePrestige: number
   lastSaveTime: number
+  offlineSettledUntil?: number
   /** Görülen en büyük cihaz saati (ENG-04): saat geri alınınca tarih anahtarları geriye gitmesin. */
   wallClockHighWater?: number
   dailyLastClaim: string | null
@@ -974,6 +975,8 @@ export class GameState {
   prestigePoints = 0
   lifetimePrestige = 0
   lastSaveTime = Date.now()
+  /** ENG3-02: son kapatılan çevrimdışı penceresinin bitişi (epoch ms); aynı pencere iki kez sayılmaz. */
+  offlineSettledUntil = 0
   dailyLastClaim: string | null = null
   dailyStreak = 0
   adIncomeBoostUntil = 0
@@ -2196,7 +2199,7 @@ export class GameState {
     const bgResearch = (backgroundDef(this.characterBackground)?.researchBonus ?? 0) + this.profileResearchBonus
     const heirResearch = (this.activeHeirRole()?.researchBonus ?? 0) + this.heirCareerEffects().research
     const argeRes = argeBonus(this.departments['arge'] ?? 0)
-    return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (this.prestigeShopPurchased.includes('passive_bonus_15') ? 1.15 : 1) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
+    return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (this.prestigeShopPurchased.includes('passive_bonus_15') ? PASSIVE_BONUS_SHOP_MULT : 1) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
   }
 
 
@@ -4411,7 +4414,11 @@ export class GameState {
   /** Offline kazanc? hesapla ? otomatik verilmez */
   applyOfflineEarnings(lastSaveTime: number): number {
     const now = Date.now()
-    const awayMs = now - lastSaveTime
+    // ENG3-02: bir yokluk penceresi yalnız bir kez sayılır. Aynı kayıt tekrar değerlendirilirse
+    // (ör. açılış yeniden denenirse) pencere ÜSTÜNE eklenip ödül her seferinde katlanıyordu
+    // (2.96B → 5.9B → 8.9B). Sayım, son kapatılan noktadan (offlineSettledUntil) başlar.
+    const from = Number.isFinite(lastSaveTime) ? Math.max(lastSaveTime, this.offlineSettledUntil) : lastSaveTime
+    const awayMs = now - from
     this.lastActiveAt = now
 
     // v4: talep edilmemiş kazanç korunur; yeni bir yokluk varsa ÜSTÜNE eklenir (eskiden erken dönüp
@@ -4450,6 +4457,7 @@ export class GameState {
     }
 
     if (offlineWindowReached) {
+      this.offlineSettledUntil = now
       const gameDaysAway = elapsed / MS_PER_GAME_DAY
       let amount = 0
       let perGameDay = 0
@@ -8356,6 +8364,7 @@ export class GameState {
       prestigePoints: this.prestigePoints,
       lifetimePrestige: this.lifetimePrestige,
       lastSaveTime: Date.now(),
+      offlineSettledUntil: this.offlineSettledUntil,
       wallClockHighWater: (setClockFloor(Date.now()), getClockFloor()),
       dailyLastClaim: this.dailyLastClaim,
       dailyStreak: this.dailyStreak,
@@ -9075,6 +9084,7 @@ export class GameState {
     this.peakIncomePerDay = data.peakIncomePerDay ?? 0
     this.prestigeShopPurchased = data.prestigeShopPurchased ?? []
     this.lastSaveTime = data.lastSaveTime
+    this.offlineSettledUntil = Number.isFinite(data.offlineSettledUntil) ? Number(data.offlineSettledUntil) : 0
     // Gelecekteki (36 saatten ileri) high-water yanlış ayarlı saatten kalmadır: güvenme.
     if (Number.isFinite(data.wallClockHighWater) && (data.wallClockHighWater as number) <= Date.now() + 36 * 3600_000) {
       setClockFloor(data.wallClockHighWater as number)

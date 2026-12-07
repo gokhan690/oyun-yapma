@@ -310,7 +310,7 @@ export const SPOUSE_OPTIONS: SpouseOption[] = [
     producerBonusIds: ['robot', 'kafe'], producerBonusPct: 0.18,
   },
   {
-    id: 'zeynep', name: 'Zeynep', emoji: '💡', gender: 'female', trait: 'innovator', bonusLabel: 'Pasif +15% · Yazılım +20%', cost: 60_000,
+    id: 'zeynep', name: 'Zeynep', emoji: '💡', gender: 'female', trait: 'innovator', bonusLabel: 'Pasif +0.5% · Yazılım +20%', cost: 60_000,
     producerBonusIds: ['holding', 'ai'], producerBonusPct: 0.2,
   },
   {
@@ -326,7 +326,7 @@ export const SPOUSE_OPTIONS: SpouseOption[] = [
     producerBonusIds: ['kacak_imalat', 'siyah_fabrika'], producerBonusPct: 0.22,
   },
   {
-    id: 'burak', name: 'Burak', emoji: '⚡', gender: 'male', trait: 'innovator', bonusLabel: 'Pasif +15% · Yazılım +18%', cost: 65_000,
+    id: 'burak', name: 'Burak', emoji: '⚡', gender: 'male', trait: 'innovator', bonusLabel: 'Pasif +0.5% · Yazılım +18%', cost: 65_000,
     producerBonusIds: ['holding', 'data_center'], producerBonusPct: 0.18,
   },
   {
@@ -495,7 +495,7 @@ export function spouseOptionsForPlayer(playerGender: PlayerGender): SpouseOption
 
 export function traitPassiveMult(trait: SpouseTrait | ChildTrait | null): number {
   if (trait === 'merchant') return 1.12
-  if (trait === 'innovator') return 1.15 // v4: eski tıklama +%15 pasif gelire çevrildi
+  if (trait === 'innovator') return 1.005 // v4: eski tıklama +%15 pasif gelire çevrildi; dönüşüm kazancı ~%0.5'e indirildi (ENG3-02)
   return 1
 }
 
