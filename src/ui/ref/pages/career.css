@@ -504,8 +504,9 @@
   font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text); line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.ref-career-page .ref-cj-daily__head { display: flex; align-items: center; gap: var(--r-sp-2); margin-bottom: var(--r-sp-1); }
-.ref-career-page .ref-cj-daily__title { flex: 1; min-width: 0; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text); }
+.ref-career-page .ref-cj-daily__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--r-sp-1) var(--r-sp-2); margin-bottom: var(--r-sp-1); }
+/* Başlık tek satır kalır ("Günlük Aksiyonlar 0/4"); sayaç/zamanlayıcı sığmazsa kendi satırına geçer. */
+.ref-career-page .ref-cj-daily__title { flex: 1 1 auto; min-width: 0; white-space: nowrap; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text); }
 .ref-career-page .ref-cj-daily__title b { color: var(--r-teal-text); }
 .ref-career-page .ref-cj-chip {
   flex-shrink: 0; padding: 0 var(--r-sp-2); border-radius: var(--r-pill);
