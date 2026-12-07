@@ -4863,4 +4863,20 @@ export interface Translations {
   v4_emp_rec_done_title: string
   v4_emp_rec_done_fx: string
   v4_emp_rec_done_btn: string
+  todo_anchor: string
+  todo_btn_open: string
+  todo_btn_decide: string
+  todo_btn_all: string
+  todo_btn_job: string
+  todo_btn_buy_fmt: string
+  todo_btn_upgrade_fmt: string
+  todo_btn_unlock_fmt: string
+  todo_eff_decide: string
+  todo_eff_chest: string
+  todo_eff_city: string
+  todo_hint_job: string
+  todo_hint_ipo: string
+  todo_hint_manager: string
+  todo_hint_card: string
+  todo_hint_afford: string
 }

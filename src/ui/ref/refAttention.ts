@@ -207,7 +207,12 @@ export function attentionSummary(s: GameState): AttSummary {
       detail: detailOf(item),
     }
     if (cls === 'suggest') suggest.push(row)
-    else counted.push(row)
+    else if (row.kind === 'reward_chest') {
+      // Her sandık bileti ayrı motor öğesi; şeritte TEK satır ("×N"), sayaçlar yine toplam bilet sayısıdır.
+      const prev = counted.find((r) => r.kind === 'reward_chest')
+      if (prev) prev.count += row.count
+      else { row.id = 'chest'; counted.push(row) }
+    } else counted.push(row)
   }
 
   // Stable sort: aynı sınıf içinde motorun sırası korunur.

@@ -130,6 +130,20 @@ export class RefRewardQueue {
     return !!this.overlay
   }
 
+  /**
+   * Yapılacaklar satırı (oyuncu dokunuşu): bekleyen ödül kartını koruma/erteleme kuralı olmadan HEMEN açar
+   * ('Sonra' ile kapatılmış olsa da). Başka bir kart açıksa veya ödül artık bekleyen değilse false.
+   */
+  openNow(id: RewardId): boolean {
+    if (this.destroyed || this.overlay || !this.isPending(id)) return false
+    const spec = this.specFor(id)
+    if (!spec) return false
+    this.dismissed.delete(id)
+    this.queue = this.queue.filter((q) => q !== id)
+    this.render(spec)
+    return true
+  }
+
   /** Bootstrap sonrası (ve kazanç hesabından sonra) çağrılır. Bekleyen ödülleri sıraya alır. */
   start(): void {
     if (this.destroyed) return
