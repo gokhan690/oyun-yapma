@@ -4196,4 +4196,6 @@ export const ar: Translations = {
   v4_home_chores_rewards_fmt: 'ويُستلم أيضًا {n} مكافأة: +{amount}.',
   v4_home_claim_total_fmt: 'الإجمالي +{amount} ({n} مكافآت). تُضاف أموال الإنجازات المفتوحة بشكل منفصل.',
   v4_home_chores_desc_fmt: 'تنفيذ الكل: {free} حركة، ≈{pay} راتب + مكافأة + XP. الضغط {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} إنجاز',
 }

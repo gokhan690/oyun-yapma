@@ -13,10 +13,9 @@ import {
   isNormalSeriousDecision,
   type EventPacingMeta,
 } from '../../game/EventPacing'
-import { fmtMoney, refToast, takeAchievementAnnouncement } from './refShared'
+import { fmtMoney, refToast, notePendingAchievement } from './refShared'
 import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
-import { achievementName } from '../../game/Achievements'
 import { diseaseDef, diseaseName } from '../../game/Diseases'
 import { SUCCESSION_START_AGE } from '../../game/Dynasty'
 import type { Translations } from '../../i18n/keys'
@@ -109,8 +108,6 @@ interface QueuedToast {
   key: string
   meta: EventPacingMeta
   sequence: number
-  /** Başarı bildirimi: talep sonucunda zaten duyurulduysa atlanır; kuyruk taşmasında asla düşmez (v4). */
-  achId?: string
 }
 
 type FocusDecisionIdentity =
@@ -616,14 +613,10 @@ export class RefNotificationBridge {
   }
   private toastParams(ev: GameEvent, meta: EventPacingMeta): QueuedToast | null {
     switch (ev.type) {
-      case 'achievement': {
-        // v4 (REW-08): başarı ödülü tutarıyla gösterilir; ödül yoksa yalnız ad.
-        const name = achievementName(ev.def)
-        const msg = ev.def.reward > 0
-          ? fmt('v4_rw_ach_toast_fmt', { name: `${ev.def.emoji} ${name}`, amount: fmtMoney(ev.def.reward) })
-          : `${ev.def.emoji} ${name}`
-        return { msg, kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++, achId: ev.def.id }
-      }
+      case 'achievement':
+        // Başarılar ayrı kuyruğa girmez: eylem sonucuna eklenir ya da kendi (toplu, dokunulabilir) satırında çıkar.
+        notePendingAchievement(ev.def)
+        return null
       case 'milestone_reached':
         return { msg: fmt('ref_toast_milestone', { amount: fmtMoney(ev.amount) }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
       case 'reputation_changed':
@@ -656,13 +649,9 @@ export class RefNotificationBridge {
     this.queuedToastKeys.add(item.key)
     this.toastQueue.sort((a, b) => a.meta.priority - b.meta.priority || a.sequence - b.sequence)
     if (this.toastQueue.length > MAX_TOAST_QUEUE) {
-      // Taşmada yalnız başarı dışındaki (en düşük öncelikli) bildirim düşer; başarılar ayrı sınırla korunur.
-      let idx = -1
-      for (let i = this.toastQueue.length - 1; i >= 0; i--) if (!this.toastQueue[i]!.achId) { idx = i; break }
-      if (idx >= 0) {
-        const dropped = this.toastQueue.splice(idx, 1)[0]!
-        this.queuedToastKeys.delete(dropped.key)
-      }
+      // Taşmada en düşük öncelikli bildirim düşer (başarılar bu kuyrukta değil).
+      const dropped = this.toastQueue.pop()!
+      this.queuedToastKeys.delete(dropped.key)
     }
     this.drainToastQueue()
   }
@@ -678,15 +667,9 @@ export class RefNotificationBridge {
       const item = this.toastQueue.shift()!
       this.queuedToastKeys.delete(item.key)
       const day = this.currentGameDay()
-      // Talep sonucunda zaten gösterilen başarı: ikinci kez değil.
-      if (item.achId && takeAchievementAnnouncement(item.achId)) {
-        this.drainToastQueue()
-        return
-      }
-      // Başarı bildirimi aralık/ritim kuralıyla düşmez (ödülü taşır); diğerleri eskisi gibi ritimlenir.
-      const paced = canConsumePacedEvent(this.state.eventPacing, item.meta, day)
-      if (paced || item.achId) {
-        if (paced) consumePacedEvent(this.state.eventPacing, item.meta, day)
+      // Bildirimler aralık/ritim kuralına tabi (başarılar bu kuyrukta değil: onlar hiç düşmez).
+      if (canConsumePacedEvent(this.state.eventPacing, item.meta, day)) {
+        consumePacedEvent(this.state.eventPacing, item.meta, day)
         const shownAt = Date.now()
         this.runtimeToast.lastToastAtMs = shownAt
         this.runtimeToast.dedupeUntilMs[item.key] = shownAt + EVENT_TOAST_DEDUPE_MS

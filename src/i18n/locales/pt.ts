@@ -4188,4 +4188,6 @@ export const pt: Translations = {
   v4_home_chores_rewards_fmt: 'Também resgata {n} recompensa(s): +{amount}.',
   v4_home_claim_total_fmt: 'Total +{amount} ({n} recompensas). O dinheiro das conquistas desbloqueadas é somado à parte.',
   v4_home_chores_desc_fmt: 'Fazer tudo: {free} ações, ≈{pay} salário + bônus + XP. Estresse {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} conquistas',
 }

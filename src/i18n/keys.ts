@@ -4544,4 +4544,6 @@ export interface Translations {
   v4_home_chores_rewards_fmt: string
   v4_home_claim_total_fmt: string
   v4_home_chores_desc_fmt: string
+  v4_last_anchor: string
+  v4_ach_many_fmt: string
 }

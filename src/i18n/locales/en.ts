@@ -4209,4 +4209,6 @@ export const en: Translations = {
   v4_home_chores_rewards_fmt: 'Also claims {n} reward(s): +{amount}.',
   v4_home_claim_total_fmt: 'Total +{amount} ({n} rewards). Money from achievements unlocked by it is added separately.',
   v4_home_chores_desc_fmt: 'Do all: {free} moves, ≈{pay} salary + bonus + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} achievements',
 }

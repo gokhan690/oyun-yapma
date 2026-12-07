@@ -1,7 +1,7 @@
 import './../pages/opportunities.css'
 import type { GameState, AttentionItem } from '../../../game/GameState'
 import { i18n, fmt, tRaw } from '../../../i18n'
-import { fmtMoney, refToast, announceAchievement } from '../refShared'
+import { fmtMoney, fmtMoneyExact, refToast, announceAchievement } from '../refShared'
 import { missionProgressLabel } from '../../../game/Missions'
 import { DEPARTMENTS, departmentName } from '../../../game/EmpireDepartments'
 import { ACHIEVEMENTS, achievementName, type AchievementDef } from '../../../game/Achievements'
@@ -124,6 +124,9 @@ export function measureClaim(s: GameState, run: () => { ok: boolean; money: numb
   const beforeAch = new Set(s.achievements)
   const r = run()
   const achievements = ACHIEVEMENTS.filter((a) => s.achievements.has(a.id) && !beforeAch.has(a.id))
+  // Bu talebin başarıları talep satırında (claimToast / claimAllToast) gösterilecek: bekleyen listeden hemen düşer,
+  // böylece talebin içindeki başka bir bildirim onları ikinci kez yazmaz.
+  for (const a of achievements) announceAchievement(a.id)
   if (!r.ok && achievements.length === 0) return null
   return {
     base: r.ok ? Math.max(0, Math.floor(r.money)) : 0,
@@ -140,7 +143,7 @@ export function claimToast(o: ClaimOutcome, fallback: string): void {
   for (const a of o.achievements) announceAchievement(a.id)
   const credited = o.base + o.achMoney
   if (o.achMoney > 0) {
-    refToast(fmt('v4_rw_claimed_ach_fmt', { amount: fmtMoney(credited), base: fmtMoney(o.base), ach: fmtMoney(o.achMoney) }))
+    refToast(fmt('v4_rw_claimed_ach_fmt', { amount: fmtMoneyExact(credited), base: fmtMoneyExact(o.base), ach: fmtMoneyExact(o.achMoney) }))
     return
   }
   if (o.achievements.length > 0) {
@@ -502,12 +505,12 @@ export function claimAllToast(r: ClaimAllResult): void {
   for (const a of r.achievements) announceAchievement(a.id)
   if (r.achMoney > 0) {
     refToast(fmt('v4_rw_claimed_ach_fmt', {
-      amount: fmtMoney(r.base + r.achMoney), base: fmtMoney(r.base), ach: fmtMoney(r.achMoney),
+      amount: fmtMoneyExact(r.base + r.achMoney), base: fmtMoneyExact(r.base), ach: fmtMoneyExact(r.achMoney),
     }))
     return
   }
   if (r.base > 0) {
-    refToast(fmt('v4_rw_collect_all_done_fmt', { amount: fmtMoney(r.base) }))
+    refToast(fmt('v4_rw_collect_all_done_fmt', { amount: fmtMoneyExact(r.base) }))
     return
   }
   refToast(fmt('ref_rw_claimed_toast_fmt', { reward: `×${r.count}` }))
@@ -682,7 +685,8 @@ export function install(ctx: ExtrasCtx): void {
       try {
         if (!localStorage.getItem('v4fp.dockHint')) {
           localStorage.setItem('v4fp.dockHint', '1')
-          refToast(i18n.t('v4_fp_dock_hint'), 'ok')
+          // Ertelenir: bu çizim bir olay aboneliğinden gelebilir (talep ortasında); eylem sonucunun başarılarını almasın.
+          setTimeout(() => refToast(i18n.t('v4_fp_dock_hint'), 'ok'), 0)
         }
       } catch { /* depolama yoksa ipucu atlanır */ }
     }
