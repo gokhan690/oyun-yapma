@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { fmt, t } from '../i18n'
 
 export const GAME_START_YEAR = 2026
 /** 12 gerçek saniye = 1 ekonomi günü (para/işletme zamanı) */
@@ -77,12 +77,20 @@ export function gameHour(_gameTimeMs: number): number {
   return 12
 }
 
-/** Örn. "15 Oca 2026 · Gün 15" */
+/**
+ * Örn. tr "15 Oca 2026 · Gün 15", ja "2026年1月15日 · 15日目". Düzen dile göre `clock_date_fmt` anahtarında
+ * (LS-19: tek sabit desen ja/zh'de "5 1月 2026 · 日 5" üretiyordu).
+ */
 export function formatGameClock(gameTimeMs: number): string {
   const day = gameDay(gameTimeMs)
   const cal = gameCalendarDate(gameTimeMs)
-  const month = localizedMonth(cal.getUTCMonth())
-  return `${cal.getUTCDate()} ${month} ${cal.getUTCFullYear()} · ${t('clock_day')} ${day}`
+  return fmt('clock_date_fmt', {
+    d: cal.getUTCDate(),
+    m: localizedMonth(cal.getUTCMonth()),
+    mo: cal.getUTCMonth() + 1,
+    y: cal.getUTCFullYear(),
+    n: day,
+  })
 }
 
 /** Oyun takviminde hafta (7 oyun günü) */

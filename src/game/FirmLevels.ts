@@ -48,6 +48,29 @@ export function firmLevelUpCost(def: ProducerDef, currentLevel: number, owned: n
   )
 }
 
+/**
+ * Sektör verimliliği (geç oyun para sink'i, tekrarlanabilir ama sınırlı): her firma tier'ı 0..100 seviye alır.
+ * Her seviye o tier'daki tüm firmalara +%0.5 gelir verir (en fazla +%50). Maliyet tier'ın mevcut günlük gelirine
+ * bağlıdır: (seviye+1) × 0.3 günlük gelir. Ödenen tutar varlık sayılır (servet değişmez, yalnız gelir artar).
+ */
+export const TIER_EFFICIENCY_MAX_LEVEL = 100
+/** Geç oyun: sektör verimliliği bu toplam kazanç eşiğinden sonra açılır (erken oyunu değiştirmez). */
+export const TIER_EFFICIENCY_UNLOCK_EARNED = 100_000_000
+export const TIER_EFFICIENCY_STEP = 0.005
+export const TIER_EFFICIENCY_COST_DAYS = 0.3
+
+/** Tier verimliliğinin gelir çarpanı */
+export function tierEfficiencyMultFor(level: number): number {
+  const lv = Math.max(0, Math.min(TIER_EFFICIENCY_MAX_LEVEL, Math.floor(level)))
+  return 1 + lv * TIER_EFFICIENCY_STEP
+}
+
+/** Bir sonraki tier verimliliği seviyesinin fiyatı (maks seviyede Infinity). */
+export function tierEfficiencyCost(tierIncomePerDay: number, currentLevel: number): number {
+  if (currentLevel >= TIER_EFFICIENCY_MAX_LEVEL) return Infinity
+  return Math.ceil(tierIncomePerDay * TIER_EFFICIENCY_COST_DAYS * (currentLevel + 1))
+}
+
 /** Firma maks seviyede mi? */
 export function isFirmMaxLevel(level: number): boolean {
   return level >= FIRM_MAX_LEVEL

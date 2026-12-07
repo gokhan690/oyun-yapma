@@ -4343,6 +4343,10 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_engine2_anchor: string
+  v4_att_enemy: string
+  v4_att_life_event: string
+  clock_date_fmt: string
   v4_home_anchor: string
   v4_home_networth_lbl: string
   v4_home_income_lbl: string
