@@ -554,6 +554,8 @@ export interface SerializableState {
   rewardedAdsDay: string
   luckyChestReady: boolean
   firmMaxedSeen?: Record<string, boolean>
+  /** EMP-11 eski kayıt geçişi yapıldı mı (yeni kayıtlarda her zaman true yazılır). */
+  upgradeTargetMigrated?: boolean
   /** v4: talep edilmemiş altın olay (id + kalan süre); yeniden yüklemede kaybolmaz */
   goldenEvent?: { id: string; remainingMs: number } | null
   research: Record<string, number>
@@ -1859,7 +1861,9 @@ export class GameState {
       if (!p.illegal || !p.riskChance) continue
       const owned = this.producers[p.id] ?? 0
       if (owned <= 0) continue
-      const chance = Math.min(0.35, p.riskChance * heatMult * (1 - raidChanceReduction(this.undergroundTree)))
+      // 'illegal_risk_down' (Avukat Ağı) baskın riskini −15% düşürür. Eskiden gelir çarpanı olarak yanlış bağlıydı (gelir −15%).
+      const lawyerMult = this.purchasedUpgrades.has('illegal_risk_down') ? (UPGRADES.find((u) => u.id === 'illegal_risk_down')?.value ?? 1) : 1
+      const chance = Math.min(0.35, p.riskChance * heatMult * lawyerMult * (1 - raidChanceReduction(this.undergroundTree)))
       if (torpilRaidWarning(this.torpil) && Math.random() < 0.35) {
         this.addGazette(requiredDomainText('gz_raid_blocked_torpil'), 'player')
         break
@@ -2019,7 +2023,9 @@ export class GameState {
   }
 
   globalMultiplier(): number {
-    let mult = prestigeMultiplier(this.prestigePoints) * (1 + prestigeMultBonus(this.prestigeTree))
+    // PRES-01: çarpan toplam KAZANILAN puana bağlı (lifetimePrestige). Harcama (dükkan, ağaç, araştırma)
+    // kalıcı geliri düşürmez; harcanabilir bakiye yalnızca satın alma için kullanılır.
+    let mult = this.prestigeIncomeMultiplier() * (1 + prestigeMultBonus(this.prestigeTree))
     mult *= Math.pow(1.15, this.ipoCount)
     for (const id of this.purchasedUpgrades) {
       const u = UPGRADES.find((x) => x.id === id)
@@ -2254,8 +2260,8 @@ export class GameState {
     if (weekly.bonus) {
       chips.push({ emoji: '🗓️', label: weekly.name, detail: `+${Math.round(weekly.bonus * 100)}% bonus` })
     }
-    if (this.prestigePoints > 0) {
-      chips.push({ emoji: '📈', label: 'IPO çarpanı', detail: `x${prestigeMultiplier(this.prestigePoints).toFixed(2)}` })
+    if (this.lifetimePrestige > 0) {
+      chips.push({ emoji: '📈', label: 'IPO çarpanı', detail: `x${this.prestigeIncomeMultiplier().toFixed(2)}` })
     }
     const torpilDisc = torpilBusinessDiscount(this.torpil)
     if (torpilDisc > 0) {
@@ -3191,6 +3197,7 @@ export class GameState {
     if (this.purchasedUpgrades.has(id)) return false
     const def = UPGRADES.find((u) => u.id === id)
     if (!def) return false
+    if (!this.upgradeTargetOwned(def)) return false
     const cost = this.upgradeCostFor(def)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'upgrade', id } })
@@ -3240,14 +3247,76 @@ export class GameState {
     return true
   }
 
+  /**
+   * EMP-09: araştırma satırı için gerçek gelir kazancı ile maliyeti AYRI verir. gainPerDay: bir seviye eklenince
+   * günlük gelir farkı (harcanan PP artık gelir çarpanını düşürmediğinden gizli maliyet yoktur). cost: sonraki
+   * seviyenin fiyatı; currency: hangi bakiyeden ödendiği ('money' veya 'prestige').
+   * Durum değişmez (geçici uygulanıp geri alınır).
+   */
+  researchEffectPreview(nodeId: string): {
+    gainPerDay: number
+    currency: 'money' | 'prestige'
+    cost: number
+    maxed: boolean
+    affordable: boolean
+  } | null {
+    const node = RESEARCH_NODES.find((n) => n.id === nodeId)
+    if (!node) return null
+    const level = this.research[nodeId] ?? 0
+    const cost = this.researchCostWithWeekly(researchCost(node, level))
+    const maxed = level >= node.maxLevel
+    const affordable = !maxed && (node.currency === 'money' ? this.canAfford(cost) : this.prestigePoints >= cost)
+    if (maxed) return { gainPerDay: 0, currency: node.currency, cost, maxed, affordable }
+    const before = this.incomePerDay()
+    this.research[nodeId] = level + 1
+    let after: number
+    try {
+      after = this.incomePerDay()
+    } finally {
+      this.research[nodeId] = level
+    }
+    return { gainPerDay: after - before, currency: node.currency, cost, maxed, affordable }
+  }
+
+  /**
+   * EMP-11: `producer_mult` yükseltmesi yalnızca hedef firmaya (producerId) sahipken geçerlidir. Sahip değilken
+   * satın alınırsa etkisiz kalır (₺29M harcanmış örnek), bu yüzden hem listede hem satın almada engellenir.
+   */
+  upgradeTargetOwned(def: UpgradeDef): boolean {
+    if (def.effect !== 'producer_mult' || !def.producerId) return true
+    return (this.producers[def.producerId] ?? 0) > 0
+  }
+
   availableUpgrades(): UpgradeDef[] {
     return UPGRADES.filter((u) => {
       if (this.purchasedUpgrades.has(u.id)) return false
       if (u.requiresTotalEarned != null && this.totalEarned < u.requiresTotalEarned) return false
       if (u.requiresProducer != null && (this.producers[u.requiresProducer] ?? 0) <= 0) return false
       if (u.requiresUpgrade != null && !this.purchasedUpgrades.has(u.requiresUpgrade)) return false
+      if (!this.upgradeTargetOwned(u)) return false
       return true
     })
+  }
+
+  /**
+   * Yükseltme satın alınırsa günlük gelirde ne değişir (EMP-11 yardımcı). deltaPerDay: anlık gelir farkı.
+   * blocked: 'bought' (zaten sahip), 'target_missing' (hedef firma yok → satın alınamaz), null.
+   * Hesap geçici olarak uygulanıp geri alınır; oyun durumu değişmez.
+   */
+  upgradeEffectPreview(id: string): { deltaPerDay: number; hasEffect: boolean; blocked: 'bought' | 'target_missing' | null } {
+    const def = UPGRADES.find((u) => u.id === id)
+    if (!def || this.purchasedUpgrades.has(id)) return { deltaPerDay: 0, hasEffect: false, blocked: 'bought' }
+    if (!this.upgradeTargetOwned(def)) return { deltaPerDay: 0, hasEffect: false, blocked: 'target_missing' }
+    const before = this.incomePerDay()
+    this.purchasedUpgrades.add(id)
+    let after: number
+    try {
+      after = this.incomePerDay()
+    } finally {
+      this.purchasedUpgrades.delete(id)
+    }
+    const deltaPerDay = after - before
+    return { deltaPerDay, hasEffect: Math.abs(deltaPerDay) > 1e-6, blocked: null }
   }
 
   buyPrestigeShopItem(itemId: string): boolean {
@@ -3259,6 +3328,63 @@ export class GameState {
     this.prestigeShopPurchased.push(itemId)
     this.emit({ type: 'money_changed' })
     return true
+  }
+
+  /**
+   * Gelir çarpanı (PRES-01): toplam KAZANILAN prestij puanına bağlıdır, harcanabilir bakiyeye değil.
+   * Dükkan/ağaç/araştırma harcaması bu değeri düşürmez.
+   */
+  prestigeIncomeMultiplier(): number {
+    return prestigeMultiplier(this.lifetimePrestige)
+  }
+
+  /** Şu ana kadar harcanmış prestij puanı (sahip olunan dükkan, ağaç ve PP araştırma seviyelerinin toplam maliyeti). */
+  prestigeSpentOnOwned(): number {
+    let spent = 0
+    for (const id of this.prestigeShopPurchased) {
+      spent += PRESTIGE_SHOP_ITEMS.find((i) => i.id === id)?.cost ?? 0
+    }
+    for (const node of PRESTIGE_TREE_NODES) {
+      if (this.prestigeTree[node.id] === true) spent += node.cost
+    }
+    for (const r of RESEARCH_NODES) {
+      if (r.currency !== 'prestige') continue
+      const level = this.research[r.id] ?? 0
+      for (let k = 0; k < level; k++) spent += researchCost(r, k)
+    }
+    return spent
+  }
+
+  /**
+   * PRES-01 eski kayıt geçişi: kazanılan puan = harcanabilir + harcanmış. Kayıtta lifetimePrestige yoksa veya
+   * tutarsızsa en büyük değer alınır, böylece hiçbir kayıtta toplam azalmaz.
+   */
+  /** IPO sonrası başlangıç parası: önizleme ile gerçek IPO aynı formülü kullanır (PRES-01 / EMP-09 tutarlılığı). */
+  ipoStartingCashFor(pointsEarned: number, liquidationNet: number): number {
+    const base = calcIpoStartingCash(pointsEarned, this.lifetimePrestige, liquidationNet)
+    const hasStartCash2x = this.prestigeShopPurchased.includes('start_cash_2x')
+    return (hasStartCash2x ? base * 2 : base) + legacyWealthBonus(this.dynasty)
+  }
+
+  /**
+   * EMP-11 eski kayıt geçişi (bir kez; yeni kayıtlar upgradeTargetMigrated taşır): hedef firması şu an olmayan
+   * `producer_mult` yükseltmeleri, geçersiz kalmış satın almalardır. Ödenen tutar iade edilir ve yükseltme tekrar
+   * alınabilir olur (firma sahibi olunca).
+   */
+  private migrateUnownedTargetUpgrades(): void {
+    for (const id of [...this.purchasedUpgrades]) {
+      const def = UPGRADES.find((u) => u.id === id)
+      if (!def || this.upgradeTargetOwned(def)) continue
+      this.purchasedUpgrades.delete(id)
+      const paid = this.assetPaid[`g:${id}`] ?? Math.floor(def.cost * ECONOMY_UPGRADE_COST_SCALE)
+      this.money += paid
+      delete this.assetPaid[`g:${id}`]
+    }
+  }
+
+  private migrateLifetimePrestige(): void {
+    const derived = this.prestigePoints + this.prestigeSpentOnOwned()
+    this.lifetimePrestige = Math.max(this.lifetimePrestige || 0, derived)
   }
 
   prestigeEligible(): boolean {
@@ -3280,7 +3406,8 @@ export class GameState {
     const pointsToEarn = this.pendingPrestigePoints()
     const portfolio = portfolioValue(this.stock)
     const liquidationNet = portfolio + this.bank.deposit + this.bank.bonds - this.bank.loan
-    const newTotal = this.prestigePoints + pointsToEarn
+    // newTotal: IPO sonrası toplam KAZANILAN puan (çarpanın okuduğu değer). Harcanmış puanlar düşülmez.
+    const newTotal = this.lifetimePrestige + pointsToEarn
     return {
       pointsToEarn,
       newTotal,
@@ -3290,7 +3417,7 @@ export class GameState {
       bondValue: this.bank.bonds,
       loanDebt: this.bank.loan,
       liquidationNet,
-      startingCash: calcIpoStartingCash(pointsToEarn, this.prestigePoints, liquidationNet),
+      startingCash: this.ipoStartingCashFor(pointsToEarn, liquidationNet),
       businessesOwned: Object.values(this.producers).reduce((s, n) => s + (n > 0 ? 1 : 0), 0),
       upgradesOwned: this.purchasedUpgrades.size,
       managersOwned: Object.values(this.managers).filter(Boolean).length,
@@ -3307,18 +3434,15 @@ export class GameState {
     const bankCash = this.bank.deposit + this.bank.bonds
     const loanDebt = this.bank.loan
     const liquidationNet = stockCash + bankCash - loanDebt
-    const startingCash = calcIpoStartingCash(points, this.prestigePoints, liquidationNet)
+    const finalStartingCash = this.ipoStartingCashFor(points, liquidationNet)
 
     const dynastyBoostRate = this.prestigeShopPurchased.includes('dynasty_income_boost') ? 0.015 : 0.01
     this.dynastyPassiveIncome += Math.floor(this.peakIncomePerDay * dynastyBoostRate)
     this.peakIncomePerDay = 0
 
-    const hasStartCash2x = this.prestigeShopPurchased.includes('start_cash_2x')
     // Miras kalemleri bonusları
-    const legacyWealth = legacyWealthBonus(this.dynasty)
     const legacyRep = legacyReputationBonus(this.dynasty)
     const hasFamilyBiz = legacyHasFamilyBusiness(this.dynasty)
-    const finalStartingCash = (hasStartCash2x ? startingCash * 2 : startingCash) + legacyWealth
 
     this.prestigePoints += points
     this.lifetimePrestige += points
@@ -3367,7 +3491,7 @@ export class GameState {
     syncEmpireFromProducers(this.empire, this.producers)
 
     this.addSeasonXp(points * 50)
-    this.emit({ type: 'prestige', points, startingCash })
+    this.emit({ type: 'prestige', points, startingCash: finalStartingCash })
     this.emit({ type: 'money_changed' })
     if (this.reputation !== prevRep) {
       this.emit({ type: 'reputation_changed', reputation: this.reputation, delta: this.reputation - prevRep })
@@ -8008,6 +8132,7 @@ export class GameState {
       rewardedAdsDay: this.rewardedAdsDay,
       luckyChestReady: this.luckyChestReady,
       firmMaxedSeen: { ...this.firmMaxedSeen },
+      upgradeTargetMigrated: true,
       goldenEvent: this.activeEvent ? { id: this.activeEvent.id, remainingMs: this.goldenEventRemainingMs() } : null,
       research: { ...this.research },
       achievements: [...this.achievements],
@@ -8670,6 +8795,8 @@ export class GameState {
     this.ensureSeason()
     this.ensureDailyPlan()
     this.migrateV4RemovedContent(data)
+    this.migrateLifetimePrestige()
+    if (data.upgradeTargetMigrated === undefined) this.migrateUnownedTargetUpgrades()
     const ge = data.goldenEvent
     const geDef = ge ? EVENT_DEFS.find((e) => e.id === ge.id) : undefined
     if (ge && geDef && ge.remainingMs > 0) {
