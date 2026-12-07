@@ -213,10 +213,20 @@
   color: var(--r-text);
   line-height: 1.4;
 }
-.ref-undo-banner .ref-rival-offer-banner__actions { gap: var(--r-sp-2, 8px); margin-top: var(--r-sp-3, 12px); flex-wrap: nowrap; }
+/* V4 LS-15: düğme metni kırpılmasın — iki düğme de sarar; döküm satırı okunur. */
+.ref-undo-banner .ref-rival-offer-banner__sub {
+  margin-top: var(--r-sp-1, 4px);
+  font-size: var(--r-fs-sm, 12.5px);
+  color: var(--r-text2);
+  line-height: 1.4;
+}
+.ref-undo-banner .ref-rival-offer-banner__actions { gap: var(--r-sp-2, 8px); margin-top: var(--r-sp-3, 12px); flex-wrap: wrap; }
 .ref-undo-banner .ref-world-btn {
   min-height: 44px;
   min-width: 0;
+  flex: 1 1 auto;
+  white-space: normal;
+  line-height: 1.25;
   padding: var(--r-sp-2, 8px) var(--r-sp-3, 12px);
   border-radius: var(--r-md);
   font-size: var(--r-fs-sm, 12.5px);

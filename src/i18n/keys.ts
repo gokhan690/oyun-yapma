@@ -4393,4 +4393,16 @@ export interface Translations {
   v4_att_n: string
   v4_att_nav_aria: string
   v4_att_news_aria: string
+  v4_life_anchor: string
+  ref_dec_capped_note: string
+  ref_dec_parked_body: string
+  ref_dec_parked_now: string
+  ref_dec_result_none: string
+  ref_dec_cash_label: string
+  ref_undo_breakdown_fmt: string
+  ref_settings_sound_needed: string
+  ref_life_dynasty_generation_one_fmt: string
+  ref_profile_units: string
+  ref_profile_types: string
+  ref_life_decide_btn: string
 }
