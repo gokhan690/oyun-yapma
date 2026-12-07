@@ -2248,9 +2248,11 @@ export class GameState {
       const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
     }
-    if (Date.now() < this.adIncomeBoostUntil) mult *= 2
-    if (Date.now() < this.shopBoostUntil) mult *= 1.5
-    if (this.getEventBoostActive()) mult *= 3
+    if (this.baselineProjection === 0) {
+      if (Date.now() < this.adIncomeBoostUntil) mult *= 2
+      if (Date.now() < this.shopBoostUntil) mult *= 1.5
+      if (this.getEventBoostActive()) mult *= 3
+    }
     mult *= 1 + globalSynergyBonus(this.producers) * researchSynergyMultiplier(this.research) * this.weeklySynergyMult()
     mult *= 1 + passiveBonus(this.prestigeTree)
     if (this.hasCodexLegalComplete()) mult *= 1.05
@@ -2269,7 +2271,7 @@ export class GameState {
     }
     mult *= 1 + this.legacyMonuments.length * 0.004
     mult *= this.crisisIncomeFactor()
-    if (Date.now() < this.crisisHoldBonusUntil) mult *= 1.4
+    if (this.baselineProjection === 0 && Date.now() < this.crisisHoldBonusUntil) mult *= 1.4
     mult *= calendarPassiveMult()
     mult *= 1 + franchiseIncomeBonus(this.franchises)
     // TUR14 P5: isimli menajer gelir etkisi artık GLOBAL değil; yalnız atandığı
@@ -2428,7 +2430,21 @@ export class GameState {
    * Saftır: adet alanını geçici olarak değiştirir ve okuma bittikten sonra geri alır
    * (senkron; aradan başka iş geçmez).
    */
+  /**
+   * H1-06: süreli artışlar (reklam ×2, mağaza ×1.5, altın olay ×3, kriz bonusu) önizleme/geri dönüş hesabına
+   * SIZMAZ — "Satın alınca +₺818/gün, ≈5 gün" artış bitince yanlış çıkıyordu. `baseline` içinde bu çarpanlar yok sayılır.
+   */
+  private baselineProjection = 0
+  baseline<T>(fn: () => T): T {
+    this.baselineProjection++
+    try { return fn() } finally { this.baselineProjection-- }
+  }
+
   projectedProducerIncome(def: ProducerDef, addedQty: number): number {
+    return this.baseline(() => this.projectedProducerIncomeRaw(def, addedQty))
+  }
+
+  private projectedProducerIncomeRaw(def: ProducerDef, addedQty: number): number {
     const owned = this.producers[def.id] ?? 0
     const target = Math.max(0, owned + addedQty)
     if (target === 0) return 0
@@ -2455,13 +2471,13 @@ export class GameState {
 
   /** `qty` adet satın almanın bu firmanın günlük gelirine ekleyeceği gerçek artış. */
   producerIncomeBuyDelta(def: ProducerDef, qty: number): number {
-    return this.projectedProducerIncome(def, qty) - this.producerIncome(def)
+    return this.baseline(() => this.projectedProducerIncomeRaw(def, qty) - this.producerIncome(def))
   }
 
   /** Bu firmanın tek bir biriminin (tüm çarpanlar dahil) günlük geliri. */
   producerUnitIncome(def: ProducerDef): number {
     const owned = this.producers[def.id] ?? 0
-    if (owned > 0) return this.producerIncome(def) / owned
+    if (owned > 0) return this.baseline(() => this.producerIncome(def)) / owned
     return this.projectedProducerIncome(def, 1)
   }
 
@@ -3692,14 +3708,17 @@ export class GameState {
     const def = UPGRADE_BY_ID.get(id)
     if (!def || this.purchasedUpgrades.has(id)) return { deltaPerDay: 0, hasEffect: false, blocked: 'bought' }
     if (!this.upgradeTargetOwned(def)) return { deltaPerDay: 0, hasEffect: false, blocked: 'target_missing' }
-    const before = this.incomePerDay()
-    this.purchasedUpgrades.add(id)
-    let after: number
-    try {
-      after = this.incomePerDay()
-    } finally {
-      this.purchasedUpgrades.delete(id)
-    }
+    let before = 0
+    let after = 0
+    this.baseline(() => {
+      before = this.incomePerDay()
+      this.purchasedUpgrades.add(id)
+      try {
+        after = this.incomePerDay()
+      } finally {
+        this.purchasedUpgrades.delete(id)
+      }
+    })
     const deltaPerDay = after - before
     return { deltaPerDay, hasEffect: Math.abs(deltaPerDay) > 1e-6, blocked: null }
   }
@@ -4117,6 +4136,40 @@ export class GameState {
       for (let l = 0; l < Number(lv); l++) total += this.assetPaid[`t:${tierKey}:${l}`] ?? 0
     }
     return total
+  }
+
+  /**
+   * H2-02 — Net servetin KALEMLERİ; toplamları `empireNetWorth()` ile birebir eşittir (kalem toplamı = başlık).
+   * UI satırları buradan yazar: Nakit / Mevduat / Tahvil / Hisse / Emtia / Firmalar (alış bedeli) / −Borç.
+   */
+  netWorthBreakdown(): { cash: number; deposit: number; bonds: number; stocks: number; commodities: number; firms: number; debt: number; total: number } {
+    let commodities = 0
+    for (const c of COMMODITIES) commodities += (this.commodities.holdings[c.id] ?? 0) * (this.commodities.prices[c.id] ?? 0)
+    const cash = this.money, deposit = this.bank.deposit, bonds = this.bank.bonds
+    const stocks = portfolioValue(this.stock), firms = this.empireAssetValue(), debt = this.bank.loan
+    return { cash, deposit, bonds, stocks, commodities, firms, debt, total: cash + deposit + bonds + stocks + commodities + firms - debt }
+  }
+
+  /**
+   * H3-11 — "Kaç günde yeter?" TEK hesap: eksik tutar / başlıktaki günlük NET gelir (`dailySettlementBreakdown().total`).
+   * Firmalar, Yaşam ve başlık aynı sayıyı kullanır. Gelir ≤ 0 ise null.
+   */
+  daysToAfford(cost: number): number | null {
+    const missing = Math.max(0, cost - this.money)
+    if (missing <= 0) return 0
+    const net = this.dailySettlementBreakdown().total
+    if (!(net > 0)) return null
+    return Math.max(1, Math.ceil(missing / net))
+  }
+
+  /**
+   * H1-13 — Patron moduna geçişin gelir etkisi: kariyer maaşı + işe bağlı bonuslar biter, gelir yalnız firmalardan
+   * gelir. `delta` < 0 ise geçiş kazancı düşürür (UI uyarır/engeller).
+   */
+  bossModeIncomeChange(): { before: number; after: number; delta: number; wage: number } {
+    const bd = this.dailySettlementBreakdown()
+    const wage = bd.careerWage
+    return { before: bd.total, after: bd.total - wage, delta: -wage, wage }
   }
 
   /** TEK servet tanımı ("Net servet"): likit + firma/yükseltme değeri − borç. */
@@ -8814,13 +8867,13 @@ export class GameState {
     const level = this.producerLevel(def.id)
     const atMax = level >= FIRM_MAX_LEVEL
     const cost = owned && !atMax ? this.firmLevelUpCostFor(def) : 0
-    const currentIncome = this.producerIncome(def)
+    const currentIncome = this.baseline(() => this.producerIncome(def))
     let nextIncome = currentIncome
     if (owned && !atMax) {
       const had = Object.prototype.hasOwnProperty.call(this.producerLevels, def.id)
       const prev = this.producerLevels[def.id]
       this.producerLevels[def.id] = level + 1
-      try { nextIncome = this.producerIncome(def) }
+      try { nextIncome = this.baseline(() => this.producerIncome(def)) }
       finally { if (had) this.producerLevels[def.id] = prev!; else delete this.producerLevels[def.id] }
     }
     const incomePct = currentIncome > 0 ? Math.round((nextIncome / currentIncome - 1) * 100) : 0
