@@ -545,7 +545,7 @@ export class RefCareerPage implements RefPage {
   /** Patron moduna geç: yalnız gerçekten çalışabiliyorsa düğme; değilse eksik tutar. */
   private entrepreneurBlockHtml(s: GameState): string {
     if (this.confirm === 'entre') return this.confirmHtml('entre')
-    const missing = Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth())
+    const missing = Math.ceil(FIRST_GOAL_TARGET - s.empireNetWorth())
     if (missing > 0) {
       return `<div class="ref-entre-note" data-career-entre-missing>${fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(missing) })}</div>`
     }
@@ -598,7 +598,7 @@ export class RefCareerPage implements RefPage {
     if (!s) return ''
     const firmCount = s.ownedBusinessTiers()
     const dailyIncome = Math.round(s.incomePerDay())
-    const netWorth = Math.round(s.financeNetWorth())
+    const netWorth = Math.round(s.empireNetWorth())
     const cash = Math.round(s.money)
 
     let best: { name: string; emoji: string; income: number } | null = null
@@ -983,12 +983,12 @@ export class RefCareerPage implements RefPage {
     // Girişimci panelinde nakit/net değer canlı; yalnız o modda imzaya ekle
     // (çalışan modda gereksiz rebuild olmasın).
     const entrePart = career?.isEntrepreneur
-      ? `|${Math.round(this.state?.money ?? 0)}|${Math.round(this.state?.financeNetWorth() ?? 0)}`
+      ? `|${Math.round(this.state?.money ?? 0)}|${Math.round(this.state?.empireNetWorth() ?? 0)}`
       : ''
     // TUR15-C1 — İlk Firma Hedefi bloğu bu değerlere bağlı; bayat kalmasın.
     const lock = this.state?.firmsPurchaseLockStatus()
     const lockPart = lock ? `|${lock.locked}|${lock.actions}|${lock.income}` : ''
-    const nwPart = career && !career.isEntrepreneur ? `|${Math.max(0, Math.ceil(FIRST_GOAL_TARGET - (this.state?.financeNetWorth() ?? 0)))}` : ''
+    const nwPart = career && !career.isEntrepreneur ? `|${Math.max(0, Math.ceil(FIRST_GOAL_TARGET - (this.state?.empireNetWorth() ?? 0)))}` : ''
     const flashPart = `|${this.confirm ?? ''}${nwPart}|${this.flash && this.flash.until > Date.now() ? this.flash.id : 0}|${this.justDone ?? ''}`
     return `${c.jobTitle}|${c.level}|${Math.round(c.salaryDaily)}|${c.stress}|${c.xpPct}|${c.nextRank}|${career?.jobId ?? '-'}|${career?.level ?? 0}|${career?.xp ?? 0}|${career?.isEntrepreneur ?? false}|${acts}${entrePart}${lockPart}${flashPart}`
   }
@@ -1186,7 +1186,7 @@ export class RefCareerPage implements RefPage {
         const ok = s.career.isEntrepreneur
         this.rerender()
         if (ok) this.onPersist?.()
-        refToast(ok ? i18n.t('ref_career_entre_done') : fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth()))) }), ok ? 'ok' : 'err')
+        refToast(ok ? i18n.t('ref_career_entre_done') : fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(FIRST_GOAL_TARGET - s.empireNetWorth()))) }), ok ? 'ok' : 'err')
       }
       return
     }

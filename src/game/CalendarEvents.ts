@@ -1,3 +1,4 @@
+import { requiredDomainText } from '../i18n'
 export type CalendarEventId =
   | 'new_year'
   | 'republic_day'
@@ -22,6 +23,11 @@ export interface CalendarEventDef {
   textileMult?: number
   firstPurchaseDiscount?: number
   freeChest?: boolean
+}
+
+/** Haber başlığı: oyuncunun diliyle (veri tablosundaki Türkçe `headline` yalnız yedektir). */
+export function calendarHeadline(def: CalendarEventDef): string {
+  return requiredDomainText(`cal_${def.id}_headline`)
 }
 
 export function activeCalendarEvents(now = new Date()): CalendarEventDef[] {

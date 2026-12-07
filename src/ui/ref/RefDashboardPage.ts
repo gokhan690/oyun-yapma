@@ -346,6 +346,8 @@ export class RefDashboardPage implements RefPage {
   private performAction(a: NextAction): void {
     const t = a.target
     const s = this.state
+    const ack = this.coachAckKey(a)
+    if (ack) this.coachAcked.add(ack)
     switch (t.kind) {
       case 'tab': this.navigate(t.tab, t.sub); break
       // Alt sekmeyi (ref-nav) önce seç; ardından kart kaydırma davranışı callback'te.
@@ -520,8 +522,19 @@ export class RefDashboardPage implements RefPage {
   }
 
   /** Öneri listesini state'ten kurar; yapı değişmediyse DOM'u yeniden kurmadan metinleri tazeler. */
+  /**
+   * Süreli dış olaylar (rakip saldırısı / ittifak teklifi) için "açıldı" işareti: koç kartı oyuncuyu olayın sayfasına
+   * BİR kez götürür; döndükten sonra aynı olay kartı yeniden önermez (aksi halde koçu izleyen oyuncu aynı karta
+   * dokunup geri dönerek döngüye girer — ölçüm: 5 dk'da 28 dokunuş + 27 "ana sayfa" dokunuşu).
+   */
+  private readonly coachAcked = new Set<string>()
+  private coachAckKey(a: NextAction): string | null {
+    if (a.id !== 'rival_event' && a.id !== 'rival_offer') return null
+    return `${a.id}:${a.params.name ?? ''}:${a.params.headline ?? ''}`
+  }
+
   private renderCoach(s: GameState): void {
-    const list = computeNextActions(s).slice(0, 3)
+    const list = computeNextActions(s).filter((a) => { const k = this.coachAckKey(a); return !k || !this.coachAcked.has(k) }).slice(0, 3)
     this.coachActions = list
     const sig = list.map((a) => `${a.id}|${a.ready ? 1 : 0}|${a.inPlace ? 1 : 0}|${a.ctaKey}|${a.missing?.kind ?? ''}`).join(';')
     if (sig !== this.coachSig) {

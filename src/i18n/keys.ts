@@ -1229,6 +1229,46 @@ export interface Translations {
   ref_time_next_day: string
   ref_time_resume: string
   ref_time_pause: string
+  gz_travel_trip: string
+  gz_child_crisis_scandal: string
+  gz_child_crisis_illegal: string
+  gz_child_crisis_gambler: string
+  disaster_storm_title: string
+  disaster_flood_title: string
+  disaster_earthquake_title: string
+  gz_disaster_insured: string
+  gz_disaster: string
+  gz_city_conquered: string
+  gz_weekly_summary_top: string
+  gz_weekly_summary: string
+  skill_wealth_magnet_desc: string
+  skill_wealth_magnet_name: string
+  skill_life_experience_desc: string
+  skill_life_experience_name: string
+  skill_veteran_baron_desc: string
+  skill_veteran_baron_name: string
+  skill_master_clicker_desc: string
+  skill_master_clicker_name: string
+  skill_entrepreneur_spirit_desc: string
+  skill_entrepreneur_spirit_name: string
+  skill_businessman_desc: string
+  skill_businessman_name: string
+  cal_monday_market_headline: string
+  cal_winter_headline: string
+  cal_summer_headline: string
+  cal_bayram_headline: string
+  cal_ramadan_headline: string
+  cal_republic_day_headline: string
+  cal_labor_day_headline: string
+  cal_childrens_day_headline: string
+  cal_new_year_headline: string
+  ref_pres_autobuy_desc: string
+  ref_pres_autobuy_name: string
+  ref_pres_night_10_desc: string
+  ref_pres_manager_25_desc: string
+  ref_pres_manager_25_name: string
+  ref_pres_manager_discount_desc: string
+  ref_pres_manager_discount_name: string
   ref_empire_um_intel_leak: string
   ref_empire_um_fake_docs: string
   ref_notice_open_empire: string

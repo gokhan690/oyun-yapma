@@ -309,7 +309,7 @@ export class RefEmpirePage implements RefPage {
   }
 
   private rivalsSig(s: GameState): string {
-    const nw = s.financeNetWorth()
+    const nw = s.empireNetWorth()
     const coop = this.coopCost(s)
     const rivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned)).map(r => {
       const lobby = this.lobbyCost(s, r.id)
@@ -1673,7 +1673,7 @@ export class RefEmpirePage implements RefPage {
     }
     const list = document.createElement('div')
     list.className = 'ref-rival-list'
-    const playerNW = s.financeNetWorth()
+    const playerNW = s.empireNetWorth()
     const lobby = this.lobbyCost(s)
     const coop = this.coopCost(s)
     const sorted = [...activeRivals].sort((a, b) => {

@@ -273,11 +273,13 @@ import {
   type ActiveCrisis,
   type CrisisId,
   crisisDef,
+  crisisTitle,
   pickRandomCrisis,
 } from './CrisisEvents'
 import { computePlayerTitle, type PlayerTitleDef } from './PlayerTitle'
 import {
   activeCalendarEvents,
+  calendarHeadline,
   calendarPassiveMult,
   calendarClickMult,
 } from './CalendarEvents'
@@ -419,6 +421,8 @@ import {
 import {
   createPlayerSkillsState,
   newlyUnlockedSkills,
+  skillName,
+  skillDesc,
   skillCostMult,
   skillClickMult,
   skillPrestigeMult,
@@ -453,6 +457,9 @@ import {
   completeMentorQuest,
   enemyIncomePenalty,
   enemyDef,
+  enemyName,
+  enemyTitle,
+  mentorQuestLabel,
   mentorIncomeMult,
   mentorCostMult,
   mentorClickMult,
@@ -495,6 +502,7 @@ import {
 import {
   createCityState,
   canUnlockCity,
+  cityLabel,
   cityDef,
   cityProducerBonus,
   EXPANSION_CITIES,
@@ -3044,7 +3052,7 @@ export class GameState {
     if (owned === 0) {
       this.recordChronicle('business', def.emoji, `${def.name} kuruldu`)
     }
-    this.addGazette(headlinePurchase(this.playerName, def.name, owned + count), 'player')
+    this.addGazette(headlinePurchase(this.playerName, producerName(def), owned + count), 'player')
     if ((this.producers[id] ?? 0) >= FRANCHISE_UNLOCK_COUNT) {
       this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(FRANCHISE_UNLOCK_COUNT) }), 'player')
     }
@@ -5105,9 +5113,9 @@ export class GameState {
     this.childCrises.push({ childId: child.id, type })
     this.baronLifeChildCrises++
     const messages = {
-      gambler: `${child.name} kumar borçları biriktiriyor!`,
-      illegal: `${child.name} illegal işlere bulaştı — heat artıyor!`,
-      scandal: `${child.name} skandala karıştı — itibar düşüyor!`,
+      gambler: fmt('gz_child_crisis_gambler', { name: child.name }),
+      illegal: fmt('gz_child_crisis_illegal', { name: child.name }),
+      scandal: fmt('gz_child_crisis_scandal', { name: child.name }),
     }
     this.recordChronicle('crisis', '⚠️', messages[type])
     this.addGazette(`⚠️ ${messages[type]}`, 'crisis') // SHELL-07: oyuncu görebilsin
@@ -5306,11 +5314,11 @@ export class GameState {
       const topProducer = PRODUCERS
         .filter((p) => (this.producers[p.id] ?? 0) > 0)
         .sort((a, b) => this.producerIncome(b) - this.producerIncome(a))[0]
-      const topName = topProducer ? topProducer.name : null
+      const topName = topProducer ? producerName(topProducer) : null
       const who = this.playerName.trim() || 'Baron'
       const weeklyHeadline = topName
-        ? `📊 ${who} bu hafta ${weeklyIncome} kazandı — en iyi sektör: ${topName}`
-        : `📊 ${who} bu hafta ${weeklyIncome} kazandı`
+        ? fmt('gz_weekly_summary_top', { who, income: weeklyIncome, sector: topName })
+        : fmt('gz_weekly_summary', { who, income: weeklyIncome })
       this.addGazette(weeklyHeadline, 'player')
       // Rotating market & politics headlines for variety
       if (day % 14 === 0) {
@@ -5624,7 +5632,7 @@ export class GameState {
     for (const quest of completable) {
       const reward = completeMentorQuest(this.mentorEnemy, quest.id)
       if (reward) {
-        this.emit({ type: 'mentor_quest_completed', questLabel: quest.label, rewardLabel: reward })
+        this.emit({ type: 'mentor_quest_completed', questLabel: this.mentorEnemy.mentorId ? mentorQuestLabel(this.mentorEnemy.mentorId, quest) : quest.label, rewardLabel: reward })
       }
     }
   }
@@ -5632,13 +5640,8 @@ export class GameState {
   private emitEnemyAppeared(): void {
     if (!this.mentorEnemy.enemyId) return
     // Import is synchronous (already loaded), just use the pre-imported function
-    const enemies: Record<string, { name: string; title: string }> = {
-      corrupt_rival: { name: 'Necdet Avcı', title: 'Yolsuz Rakip' },
-      jealous_partner: { name: 'Sinan Koray', title: 'Kıskançlıktan Dönen Ortak' },
-      hostile_regulator: { name: 'Müfettiş Cemal', title: 'Düşman Denetçi' },
-    }
-    const e = enemies[this.mentorEnemy.enemyId] ?? { name: '?', title: '?' }
-    this.emit({ type: 'enemy_appeared', enemyName: e.name, title: e.title })
+    const def = enemyDef(this.mentorEnemy.enemyId)
+    this.emit({ type: 'enemy_appeared', enemyName: enemyName(def), title: enemyTitle(def) })
   }
 
   /** Salt-okunur: bu arkadaşla bugün vakit geçirilebilir mi? */
@@ -5737,7 +5740,7 @@ export class GameState {
     this.health.health = Math.min(100, this.health.health + healthGain)
     this.emit({ type: 'health_changed', health: this.health.health })
     this.emit({ type: 'money_changed' })
-    this.addGazette(`✈️ ${def.name} tatiline gidildi — stres eridi, bonuslar aktif`, 'player')
+    this.addGazette(fmt('gz_travel_trip', { dest: requiredDomainText(`travel_${def.id}_name`) }), 'player')
     return true
   }
 
@@ -5964,7 +5967,7 @@ export class GameState {
     for (const skill of unlocked) {
       this.playerSkills.unlocked.push(skill.id)
       this.emit({ type: 'skill_unlocked', skill })
-      this.addGazette(fmt('gz_new_skill', { emoji: skill.emoji, skill: skill.name, desc: skill.description }), 'player')
+      this.addGazette(fmt('gz_new_skill', { emoji: skill.emoji, skill: skillName(skill), desc: skillDesc(skill) }), 'player')
     }
   }
 
@@ -6408,8 +6411,9 @@ export class GameState {
     const dayKey = localDayKey()
     if (this.lastCalendarEmitDay === dayKey) return
     for (const ev of activeCalendarEvents()) {
-      this.addGazette(ev.headline, 'calendar')
-      this.emit({ type: 'calendar_event', headline: ev.headline, emoji: ev.emoji })
+      const headline = calendarHeadline(ev)
+      this.addGazette(headline, 'calendar')
+      this.emit({ type: 'calendar_event', headline, emoji: ev.emoji })
     }
     this.lastCalendarEmitDay = dayKey
   }
@@ -6534,8 +6538,8 @@ export class GameState {
       resolved: false,
     }
     this.lastCrisisGameDay = day
-    this.addGazette(headlineCrisis(this.playerName, def.title), 'crisis')
-    this.emit({ type: 'crisis_started', crisisId: id, title: def.title })
+    this.addGazette(headlineCrisis(this.playerName, crisisTitle(def)), 'crisis')
+    this.emit({ type: 'crisis_started', crisisId: id, title: crisisTitle(def) })
   }
 
   private tickCrisisExpiry(): void {
@@ -7287,7 +7291,7 @@ export class GameState {
     this.debitMoney(def.unlockCost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
     this.cities.unlocked.push(id)
     this.cities.cityReputation[id] = Math.max(def.repReq, 40)
-    this.addGazette(`${this.playerName.trim() || 'Baron'} ${def.label}'yi fethetti`, 'player')
+    this.addGazette(fmt('gz_city_conquered', { who: this.playerName.trim() || 'Baron', city: cityLabel(id) }), 'player')
     this.emit({ type: 'money_changed' })
     this.recordDailyEvent('city_unlocked')
     return true
@@ -7364,16 +7368,19 @@ export class GameState {
     if (damage > 0) {
       this.debitMoney(damage, { source: 'expense', metadata: { kind: 'disaster' } })
     }
-    const cityLabel = cityDef(this.cities.activeCity).label
+    const hitCity = cityLabel(this.cities.activeCity)
+    const disasterTitle = requiredDomainText(`disaster_${disaster.id}_title`)
     this.addGazette(
-      `${disaster.emoji} ${disaster.title} — ${cityLabel}'i etkiledi${insured ? ' (sigorta devrede)' : ` — ${formatMoney(damage)} zarar`}`,
+      insured
+        ? fmt('gz_disaster_insured', { emoji: disaster.emoji, title: disasterTitle, city: hitCity })
+        : fmt('gz_disaster', { emoji: disaster.emoji, title: disasterTitle, city: hitCity, damage: formatMoney(damage) }),
       'crisis',
     )
     this.emit({
       type: 'disaster_hit',
-      title: disaster.title,
+      title: disasterTitle,
       emoji: disaster.emoji,
-      city: cityLabel,
+      city: hitCity,
       damage,
       insured,
     })
