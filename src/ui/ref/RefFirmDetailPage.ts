@@ -146,25 +146,27 @@ export function openConfirmSheet(opts: {
   document.body.appendChild(overlay)
 }
 
-/** Menajerin gerçek katkısı: atama GEÇİCİ olarak kaldırılıp motorun kendi
- *  fonksiyonları okunur (olay yok, senkron, finally ile geri yüklenir). */
-function withoutManager<T>(s: GameState, firmId: string, fn: () => T): T {
-  const prev = s.firmManagerAssignments[firmId]
-  if (!prev) return fn()
-  delete s.firmManagerAssignments[firmId]
-  try { return fn() } finally { s.firmManagerAssignments[firmId] = prev }
-}
-
 type MgrStatus = ReturnType<GameState['managerHireStatus']>
 
-/** Panelde gösterilen yönetici ekonomisi — motorun managerHireStatus'ı, firmada yönetici
- *  YOKMUŞ gibi ölçülür (atanmış yöneticinin katkısı sıfır görünmesin; adaylar mevcut
- *  yöneticiye göre değil boş firmaya göre karşılaştırılsın). Atanabilirlik gerçek durumdan. */
-function mgrEconomics(s: GameState, firmId: string, managerId: NamedManagerId): MgrStatus {
-  const real = s.managerHireStatus(firmId, managerId)
-  if (!s.firmAssignedManager(firmId)) return real
-  const econ = withoutManager(s, firmId, () => s.managerHireStatus(firmId, managerId))
-  return { ...econ, reason: real.reason, code: real.code, canAssign: real.canAssign, canHire: real.canHire, assignedFirmId: real.assignedFirmId, missingMoney: real.missingMoney }
+/**
+ * Otomatik alım anahtarı motor tarafından kabul edilir mi? Motorun kendi `toggleManagerAutoBuy` kuralı, yan etkileri
+ * (emit/görev/gazete) susturulmuş ve `managerAutoBuy` kopyası üzerinde kuru çalıştırılır: oyun durumu DEĞİŞMEZ.
+ * Böylece motor kuralı arayüzde kopyalanmaz; motor düzelince (isimli yönetici) kontrol kendiliğinden açılır.
+ */
+function autoBuyAccepted(s: GameState, producerId: string): boolean {
+  try {
+    const fn = (Object.getPrototypeOf(s) as { toggleManagerAutoBuy?: (id: string) => void }).toggleManagerAutoBuy
+    if (typeof fn !== 'function') return true
+    const probe = Object.create(s) as GameState
+    const noop = (): void => {}
+    for (const k of ['emit', 'updateMissionProgress', 'recordDailyEvent', 'addGazette', 'ensureDailyPlan']) {
+      Object.defineProperty(probe, k, { value: noop, writable: true })
+    }
+    Object.defineProperty(probe, 'managerAutoBuy', { value: { ...s.managerAutoBuy }, writable: true })
+    const before = !!probe.managerAutoBuy[producerId]
+    fn.call(probe, producerId)
+    return !!probe.managerAutoBuy[producerId] !== before
+  } catch { return true }
 }
 
 /** Modernize sonrası günlük gelir (motorun producerIncome'u; bayrak geçici açılır). */
@@ -451,22 +453,18 @@ export class RefFirmDetailPage {
         </button>${afford ? '' : `<span class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })}</span></span>`}</div>`
     }
 
-    // Yönetici bloğu — gerçek katkı/maaş (atama geçici kaldırılarak ölçülür)
+    // Yönetici bloğu — motorun assignedManagerSummary'si (maaş, brüt/net katkı, gelir bonusu: tek kaynak)
     let manBlock: string
-    if (assignedDef) {
-      const ec = mgrEconomics(s, def.id, assignedDef.id)
-      const salary = s.managerDailySalaryFor(def.id)
-      const gross = ec.grossDailyDelta
-      const pct = ec.incomeBefore > 0 ? Math.round((gross / ec.incomeBefore) * 100) : 0
-      const net = gross - salary
+    const summary = assignedDef ? s.assignedManagerSummary(def.id) : null
+    if (assignedDef && summary) {
       manBlock = `
         <div class="ref-mgr-current">
           <div class="ref-mgr-current__info">
             <span class="ref-mgr-current__emoji">${assignedDef.emoji}</span>
             <div>
               <div class="ref-mgr-current__name">${managerDisplayName(assignedDef)}</div>
-              <div class="ref-mgr-current__bonus">${gross > 0 ? `${i18n.t('ref_mgr_income_bonus')}: +%${pct} · ` : ''}${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(gross)}</div>
-              <div class="ref-mgr-current__bonus ref-mgr-current__salary">${i18n.t('ref_mgr_daily_salary')}: −${fmtMoneyTrim(salary)}/${i18n.t('time_day')} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(net)}</div>
+              <div class="ref-mgr-current__bonus">${summary.grossDailyDelta > 0 ? `${i18n.t('ref_mgr_income_bonus')}: +%${summary.bonusPct} · ` : ''}${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(summary.grossDailyDelta)}</div>
+              <div class="ref-mgr-current__bonus ref-mgr-current__salary">${i18n.t('ref_mgr_daily_salary')}: −${fmtMoneyTrim(summary.salaryPerDay)}/${i18n.t('time_day')} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(summary.netDailyDelta)}</div>
             </div>
           </div>
           <div class="ref-mgr-current__actions">
@@ -511,17 +509,21 @@ export class RefFirmDetailPage {
       ${incomeBreakdown}`
   }
 
-  /** Otomatik alım (yönetici atanmış firma). */
+  /** Otomatik alım (yönetici atanmış firma). Motor reddediyorsa düğme kapalı ve neden yazılı. */
   private liveAutoBuyHtml(s: GameState, def: ProducerDef): string {
     if ((s.producers[def.id] ?? 0) <= 0) return ''
     const hasMgr = !!s.firmAssignedManager(def.id) || hasManager(s.managers, def.id)
     const on = !!s.managerAutoBuy[def.id]
+    const engineOk = hasMgr && autoBuyAccepted(s, def.id)
     const price = fmtMoney(s.producerCostFor(def, s.producers[def.id] ?? 0, 1))
+    const txt = !hasMgr
+      ? i18n.t('firmx_autobuy_needs_mgr')
+      : !engineOk ? i18n.t('firmx_autobuy_named_refused') : fmt('firmx_autobuy_desc', { price })
     return `
       <div class="ref-detail-section-title">${i18n.t('firmx_autobuy_title')}</div>
       <div class="ref-detail-card ref-autobuy" data-autobuy-section>
-        <div class="ref-detail-card__txt">${hasMgr ? fmt('firmx_autobuy_desc', { price }) : i18n.t('firmx_autobuy_needs_mgr')}</div>
-        <button class="ref-btn manager" type="button" data-act="autobuy" aria-pressed="${on}" ${hasMgr ? '' : 'disabled'}>${on ? i18n.t('firmx_autobuy_turn_off') : i18n.t('firmx_autobuy_turn_on')}</button>
+        <div class="ref-detail-card__txt">${txt}</div>
+        <button class="ref-btn manager" type="button" data-act="autobuy" aria-pressed="${on}" ${engineOk ? '' : 'disabled'}>${on ? i18n.t('firmx_autobuy_turn_off') : i18n.t('firmx_autobuy_turn_on')}</button>
       </div>`
   }
 
@@ -739,7 +741,7 @@ export class RefFirmDetailPage {
     return i18n.t('ref_detail_manager_failed')
   }
 
-  /** Tek bir menajer kartı. `pv` = mgrEconomics (firma yönetici YOKMUŞ gibi ölçülmüş). */
+  /** Tek bir menajer kartı. `pv` = motorun managerHireStatus'ı (taban: firmada yönetici YOKMUŞ gibi). */
   private managerCardHtml(def: ProducerDef, m: typeof NAMED_MANAGERS[number], pv: MgrStatus, isCurrent = false): string {
     let statusLbl: string, statusCls: string
     if (isCurrent) { statusLbl = i18n.t('ref_mgr_status_here'); statusCls = 'here' }
@@ -791,13 +793,15 @@ export class RefFirmDetailPage {
     const assignedId = s.firmAssignedManager(def.id)
     const m = assignedId ? namedManagerDef(assignedId) : undefined
     if (!m) return ''
-    const pv = mgrEconomics(s, def.id, m.id)
+    const sum = s.assignedManagerSummary(def.id)
+    if (!sum) return ''
+    const pv = s.managerHireStatus(def.id, m.id)
     const dismissLabel = confirmingDismiss ? i18n.t('ref_mgr_dismiss_confirm') : i18n.t('ref_mgr_dismiss')
     // Görevden almanın gerçek günlük sonucu: gelir düşer, maaş kesilmez → net değişim = −pv.netDailyDelta.
     const effect = `<div class="ref-mgr-dismiss-effect${confirmingDismiss ? ' strong' : ''}">${fmt('firmx_mgr_dismiss_effect', {
-      gross: fmtMoneyTrim(Math.max(0, pv.grossDailyDelta)),
-      salary: fmtMoneyTrim(pv.salaryPerDay),
-      net: formatSignedMoneyPerDay(-pv.netDailyDelta),
+      gross: fmtMoneyTrim(Math.max(0, sum.grossDailyDelta)),
+      salary: fmtMoneyTrim(sum.salaryPerDay),
+      net: formatSignedMoneyPerDay(-sum.netDailyDelta),
     })}</div>`
     return `
       <div class="ref-mgr-current-section" data-testid="manager-current-section">
@@ -812,7 +816,7 @@ export class RefFirmDetailPage {
   private hireConfirmHtml(s: GameState, def: ProducerDef, mid: NamedManagerId): string {
     const m = namedManagerDef(mid)
     if (!m) return ''
-    const pv = mgrEconomics(s, def.id, mid)
+    const pv = s.managerHireStatus(def.id, mid)
     const netCls = pv.netDailyDelta > 0 ? 'up' : pv.netDailyDelta < 0 ? 'down' : 'muted'
     return `
       <div class="ref-mgr-confirm">
@@ -843,7 +847,7 @@ export class RefFirmDetailPage {
     if (confirmingHire) return head + `<div class="ref-mgr-list">${this.hireConfirmHtml(s, def, confirmingHire)}</div>`
 
     const entries = NAMED_MANAGERS
-      .map((m) => ({ m, pv: mgrEconomics(s, def.id, m.id) }))
+      .map((m) => ({ m, pv: s.managerHireStatus(def.id, m.id) }))
       .filter((e) => e.pv.appliesToFirm)
       .filter((e) => e.m.id !== assignedId)
     const specific = entries.filter((e) => e.pv.applicabilityType === 'specific')

@@ -9,6 +9,7 @@ import { reputationPoliticsBlocked } from '../../game/Reputation'
 import { openConfirmSheet } from './RefFirmDetailPage'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult, isFirmMaxLevel } from '../../game/FirmLevels'
 import { hasManager } from '../../game/Managers'
+import { bestPurchaseMove, isEmpireProducer } from '../../game/NextBestAction'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 import { modernizeCost } from '../../game/TechObsolescence'
 import type { FirmEconomyBreakdown, InvestmentLabel } from '../../game/CompanyEconomy'
@@ -24,13 +25,8 @@ const MOCK_FIRMS: FirmData[] = [
   { id: 'lojistik_1', name: 'Hızlı Kargo', category: 'logistics', sector: 'hizmet', emoji: '🚚', level: 4, stars: 2, status: 'riskli', income: 1_050_000, expense: 180_000, growth: 7.6, city: 'Mersin', performance: 48, riskLevel: 65 },
 ]
 
-/* ── Kategori ayrımı: İmparatorluk yatırımları normal listeden ayrılır ──── */
-const EMPIRE_PRODUCER_IDS = new Set(
-  PRODUCERS
-    .filter(p => p.category === 'sport' || p.category === 'politics' || p.category === 'dark' || p.category === 'luxury' || p.category === 'science' || p.category === 'finance' || p.illegal)
-    .map(p => p.id)
-)
-const NORMAL_PRODUCERS = PRODUCERS.filter(p => !EMPIRE_PRODUCER_IDS.has(p.id))
+/* ── Kategori ayrımı: İmparatorluk yatırımları normal listeden ayrılır (koçla AYNI kural: NextBestAction.isEmpireProducer) ──── */
+const NORMAL_PRODUCERS = PRODUCERS.filter(p => !isEmpireProducer(p))
 
 /* ── B3: Firma sıralaması — yalnız görüntü sırası, PRODUCERS/state mutate edilmez ── */
 const FIRM_SORT_STORAGE_KEY = 'tur15b_firm_sort'
@@ -203,11 +199,42 @@ export class RefFirmsPage implements RefPage {
     return wrap
   }
 
-  /** Shell `ref-nav` { sub } sözleşmesi: alt sekmeyi aç ve en üste kaydır. */
+  /**
+   * Shell `ref-nav` { sub } sözleşmesi: alt sekmeyi aç ve en üste kaydır.
+   * Derin bağlantılar (ana sayfa koçu): `normal:focus:<firmaId>` → satıra kaydır + vurgula,
+   * `normal:manager:<firmaId>` → o firmanın yönetici panelini aç.
+   */
   openSub(sub: string): void {
-    if (sub !== 'normal' && sub !== 'empire') return
-    this.switchMainTab(sub)
+    const [main, kind, id] = sub.split(':')
+    if (main !== 'normal' && main !== 'empire') return
+    this.switchMainTab(main)
+    const def = id ? PRODUCERS_BY_ID.get(id) : undefined
+    if (def && kind === 'manager' && this.state && (this.state.producers[def.id] ?? 0) > 0) {
+      this.el.closest('.ref-body')?.scrollTo({ top: 0 })
+      this.openDetail(def, 'manager')
+      return
+    }
+    if (def && kind === 'focus') { this.focusRow(def.id); return }
     this.el.closest('.ref-body')?.scrollTo({ top: 0 })
+  }
+
+  /** Koçun işaret ettiği firma satırına kaydır (süzgeç gizliyorsa kaldır) ve kısa süre vurgula. */
+  private focusRow(id: string): void {
+    const def = PRODUCERS_BY_ID.get(id)
+    if (def && !this.tierVisible(def)) {
+      this.tierFilter = 'tumu'
+      this.tierFilterRow?.querySelectorAll('.ref-tier-btn').forEach(b => b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === 'tumu'))
+      this.applyTierFilter()
+      this.updateFilterSummary()
+    }
+    const go = () => {
+      const card = this.producerCards.get(id)
+      if (!card || !card.isConnected) return
+      card.scrollIntoView({ block: 'center' })
+      card.classList.add('ref-prod-card--focus')
+      window.setTimeout(() => card.classList.remove('ref-prod-card--focus'), 1800)
+    }
+    requestAnimationFrame(() => requestAnimationFrame(go))
   }
 
   private switchMainTab(id: MainTab): void {
@@ -552,7 +579,8 @@ export class RefFirmsPage implements RefPage {
     if (d < 1) return i18n.t('firms_eta_lt_day')
     if (d >= 730) {
       const y = d / 365
-      return fmt('firms_eta_years_fmt', { n: y >= 10 ? String(Math.round(y)) : y.toFixed(1) })
+      // 100× gibi uç hedeflerde "21121290 yıl" yerine sınırlı gösterim
+      return fmt('firms_eta_years_fmt', { n: y >= 1000 ? '1000+' : y >= 10 ? String(Math.round(y)) : y.toFixed(1) })
     }
     return fmt('firms_eta_days_fmt', { n: String(Math.ceil(d)) })
   }
@@ -591,36 +619,14 @@ export class RefFirmsPage implements RefPage {
   }
 
   /**
-   * Aday = (+1 alım) ve (seviye yükseltme). Geri dönüş = maliyet / günlük gelir artışı
-   * (producerCostFor + producerIncomeBuyDelta, firmLevelUpStatus). Alınabilir aday varsa en
-   * kısa geri dönüş; yoksa "hedef" = ulaşma süresi + geri dönüş toplamı en küçük olan.
+   * "En iyi hamle" = koçla AYNI hesap (NextBestAction.bestPurchaseMove): tek cevap.
+   * Alınabilir aday varsa en kısa geri dönüş; yoksa hedef = bekleme + geri dönüş toplamı en küçük aday.
    */
   private computeBest(s: GameState): BestPick | null {
-    if (!s.firmsPurchaseUnlocked()) return null
-    const perDay = Math.max(0, s.incomePerDay())
-    let bestAff: BestPick | null = null
-    let bestGoal: BestPick | null = null
-    const consider = (kind: 'buy' | 'level', def: ProducerDef, cost: number, gain: number, level: number) => {
-      if (!(gain > 0) || !(cost > 0)) return
-      const payback = cost / gain
-      const affordable = s.money >= cost
-      const eta = affordable ? 0 : (perDay > 0 ? (cost - s.money) / perDay : Infinity)
-      const cand: BestPick = { kind, def, cost, gain, payback, affordable, eta, level }
-      if (affordable) { if (!bestAff || payback < bestAff.payback) bestAff = cand }
-      else if (Number.isFinite(eta)) {
-        if (!bestGoal || eta + payback < bestGoal.eta + bestGoal.payback) bestGoal = cand
-      }
-    }
-    for (const def of NORMAL_PRODUCERS) {
-      if (!isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)) continue
-      const owned = s.producers[def.id] ?? 0
-      consider('buy', def, s.producerCostFor(def, owned, 1), s.producerIncomeBuyDelta(def, 1), 0)
-      if (owned > 0) {
-        const lv = s.firmLevelUpStatus(def)
-        if (!lv.atMax) consider('level', def, lv.cost, lv.nextIncome - lv.currentIncome, lv.nextLevel)
-      }
-    }
-    return bestAff ?? bestGoal
+    const m = bestPurchaseMove(s)
+    const def = m ? PRODUCERS_BY_ID.get(m.producerId) : undefined
+    if (!m || !def) return null
+    return { kind: m.kind, def, cost: m.cost, gain: m.gain, payback: m.payback, affordable: m.affordable, eta: m.affordable ? 0 : (m.etaDays ?? Infinity), level: m.level }
   }
 
   /** Sabit "en iyi hamle" kartını (yalnız imza değişince) yeniden kurar; çubuk/ETA her seferinde tazelenir. */

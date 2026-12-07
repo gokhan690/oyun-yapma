@@ -1,6 +1,6 @@
 import './pages/dashboard.css'
 import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
-import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney, fmtMoneyTrim } from './refShared'
+import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney, fmtMoneyTrim, refToast } from './refShared'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
@@ -10,7 +10,12 @@ import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
 import { PRODUCERS, producerName } from '../../game/Economy'
-import { computeNextActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { computeNextActions, readyDailyTaskIds, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { runRemainingCareerChores, buyWellbeingWithToast } from './RefCareerPage'
+import { openConfirmSheet } from './RefFirmDetailPage'
+import { claimAllReady } from './extras/opportunities'
+import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
+import { DISEASES, diseaseName } from '../../game/Diseases'
 import { buildRefViewModel } from './refAppDataAdapter'
 import {
   TASK_DEFS, TASK_SEQUENTIAL_DEPS,
@@ -29,7 +34,7 @@ const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, { tab: RefNavTab; sub?: string
   visit_career: { tab: 'career' },
   visit_firms: { tab: 'firms' }, visit_market: { tab: 'market' },
   visit_empire: { tab: 'empire' }, visit_life: { tab: 'life' },
-  unlock_city: { tab: 'empire', sub: 'world' }, upgrade_department: { tab: 'empire', sub: 'manage' },
+  unlock_city: { tab: 'empire', sub: 'city' }, upgrade_department: { tab: 'empire', sub: 'manage' },
   wellbeing: { tab: 'career', sub: 'health' }, life_item: { tab: 'life', sub: 'property' },
   market_action: { tab: 'market', sub: 'stocks' },
   hire_manager: { tab: 'firms', sub: 'normal' },
@@ -52,6 +57,11 @@ function wealthOf(state: GameState): number {
     if (owned > 0) firms += state.producerCostFor(p, 0, owned)
   }
   return Math.round(state.financeNetWorth() + firms)
+}
+
+/** "Günlük net gelir": motorun günlük yerleşimde KREDİLEDİĞİ tutar (başlıktakiyle aynı kaynak: dailySettlementBreakdown().total). */
+function dailyNetIncome(state: GameState): number {
+  try { return Math.round(state.dailySettlementBreakdown().total) } catch { return Math.round(state.incomePerDay()) }
 }
 
 const WEALTH_MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000, 100_000_000_000, 1_000_000_000_000]
@@ -203,6 +213,8 @@ export class RefDashboardPage implements RefPage {
   onQuickNewFirm?: () => void
   /** Empire sekmesine git + şehir genişleme bölümüne kaydır (varsa). */
   onQuickOpenCity?: () => void
+  /** Yerinde yapılan eylemlerden (görevler, ödüller, alım) sonra kaydet — RefApp bağlarsa; yoksa otomatik kayıt devrede. */
+  onPersist?: () => void
 
   private kpi!: RefKpiStrip
   private heroValEl?: HTMLElement
@@ -223,9 +235,12 @@ export class RefDashboardPage implements RefPage {
   private vmTimer = 0
   private lastTapKey = ''
   private lastTapAt = 0
+  /** Harcamalı yerinde eylemden sonra kısa süre ikinci dokunuş yok sayılır (liste yeniden kurulunca aynı düğmeye kazara basmayı önler). */
+  private busyUntil = 0
 
-  constructor(vm?: RefDashboardVM, state?: GameState) {
+  constructor(vm?: RefDashboardVM, state?: GameState, onPersist?: () => void) {
     this.state = state
+    this.onPersist = onPersist
     const d = vm ?? buildMockDashboard()
     this.el = document.createElement('div')
     this.el.className = 'ref-page ref-dash-page'
@@ -239,6 +254,7 @@ export class RefDashboardPage implements RefPage {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-nba]')
       if (!btn) return
       const a = this.coachActions[Number(btn.dataset.nba)]
+      if (Date.now() < this.busyUntil) return
       if (a && this.tapOk('nba:' + a.id)) this.performAction(a)
     })
 
@@ -347,30 +363,157 @@ export class RefDashboardPage implements RefPage {
     const s = this.state
     switch (t.kind) {
       case 'tab': this.navigate(t.tab, t.sub); break
-      // Kart kaydırma davranışı callback'te; ardından doğru alt sekmeyi seç.
-      // (Önce alt sekme olayı: callback sayfayı değiştirince bu sayfa DOM'dan ayrılır, olay shell'e ulaşmaz.)
-      case 'newFirm':
-        this.navigate('firms', 'normal')
-        this.onQuickNewFirm?.()
-        break
+      // Alt sekmeyi (ref-nav) önce seç; ardından kart kaydırma davranışı callback'te.
       case 'openCity':
         this.navigate('empire', 'city')
         this.onQuickOpenCity?.()
         break
       case 'open': this.el.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: t.page } })); break
-      case 'claimDaily': if (s) s.claimDailyTask(t.taskId as DailyTaskId); break
-      case 'claimDailyBonus': if (s) s.claimDailyCompletionBonus(); break
+      // Aşağıdakiler sayfa değiştirmeden YERİNDE yapılır (aynı motor çağrıları).
+      case 'careerAll': this.doChores(); break
+      case 'claimAll': this.doClaimAll(); break
+      case 'buy': this.doBuy(t.producerId); break
+      case 'level': this.doLevel(t.producerId); break
+      case 'rest': this.doRest(t.activityId); break
+      case 'treat': this.doTreat(t.diseaseId); break
     }
     if (s) {
       this.lastDailyPanelSig = ''
       this.refreshDailyPanel()
       this.renderCoach(s)
+      this.renderFeed()
     }
+  }
+
+  /** Alınabilir günlük görev ödülleri (+ hepsi alınınca günün bonusu): bedelsiz, karar gerektirmez. Kaç ödül alındığını döndürür. */
+  private claimReadyDaily(s: GameState): number {
+    let n = 0
+    for (let guard = 0; guard < 8; guard++) {
+      const id = readyDailyTaskIds(s)[0]
+      if (!id || !s.claimDailyTask(id)) break
+      n++
+    }
+    const plan = s.dailyPlan
+    if (plan && plan.taskIds.length === 4 && !plan.completionBonusClaimed && plan.taskIds.every((i) => plan.claimed.includes(i))) {
+      if (s.claimDailyCompletionBonus()) n++
+    }
+    return n
+  }
+
+  /**
+   * Bugün kalan kariyer hamlelerinin hepsi (Kariyer sayfasındaki "Kalan N aksiyonu yap" ile aynı yardımcı).
+   * Hamleler biter bitmez bekleyen ödüller (günlük görevler, günün bonusu, ödül merkezi) de aynı dokunuşta alınır: bedelsiz,
+   * karar gerektirmeyen "Al" dokunuşları ayrı bir adım olmaz.
+   */
+  private doChores(): void {
+    const s = this.state
+    if (!s) return
+    const res = runRemainingCareerChores(s)
+    if (res.n > 0 && res.toast) {
+      let claimed = this.claimReadyDaily(s)
+      try { claimed += claimAllReady(s) } catch { /* ödül merkezi okunamadı */ }
+      refToast(claimed > 0 ? `${res.toast} · 🎁 ×${claimed}` : res.toast, 'ok')
+      this.onPersist?.()
+    } else refToast('⚠️ ' + i18n.t('ref_career_toast_action_used'), 'err')
+  }
+
+  /** Günlük görev ödülleri + günün bonusu + ödül merkezi: hepsini tek dokunuşta al. Hiçbiri alınamazsa ödül sayfasını aç. */
+  private doClaimAll(): void {
+    const s = this.state
+    if (!s) return
+    const m0 = s.money
+    let n = this.claimReadyDaily(s)
+    try { n += claimAllReady(s) } catch { /* ödül merkezi okunamadı */ }
+    if (n > 0) {
+      const gain = Math.round(s.money - m0)
+      refToast(fmt('ref_rw_claimed_toast_fmt', { reward: gain > 0 ? `×${n} · +${fmtMoney(gain)}` : `×${n}` }), 'ok')
+      this.onPersist?.()
+    } else {
+      this.el.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } }))
+    }
+  }
+
+  /** En iyi hamle: 1 adet satın al (tek adet → Firmalar sayfasındaki gibi onay yok; çoklu alım orada onaylı kalır). */
+  private doBuy(producerId: string): void {
+    const s = this.state
+    const def = PRODUCERS.find((p) => p.id === producerId)
+    if (!s || !def) return
+    this.busyUntil = Date.now() + 600
+    if (s.buyProducer(def.id, 1)) {
+      refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: '1' })}`, 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t('firms_toast_buy_failed'), 'err')
+  }
+
+  private doLevel(producerId: string): void {
+    const s = this.state
+    const def = PRODUCERS.find((p) => p.id === producerId)
+    if (!s || !def) return
+    this.busyUntil = Date.now() + 600
+    if (s.levelUpFirm(def.id)) {
+      refToast(`⬆️ ${def.emoji} ${fmt('firms_toast_levelup_fmt', { name: producerName(def), level: String(s.producerLevel(def.id)) })}`, 'ok')
+      this.onPersist?.()
+    } else {
+      const r = s.firmLevelUpStatus(def).reason
+      refToast(r === 'insufficient' ? i18n.t('firms_insufficient') : i18n.t('firms_toast_levelup_failed'), 'err')
+    }
+  }
+
+  /** Hastalık tedavisi: bedel + günlük sağlık kaybı önizlemesiyle onay, sonra motorun treatDisease'i (Kariyer > Sağlık ile aynı). */
+  private doTreat(id: string): void {
+    const s = this.state
+    const def = DISEASES.find((d) => d.id === id)
+    if (!s || !def) return
+    if (!s.canAfford(def.treatCost)) { refToast('💸 ' + i18n.t('ref_career_toast_insufficient_funds'), 'err'); return }
+    openConfirmSheet({
+      title: `${def.emoji} ${diseaseName(def)}`,
+      rows: [
+        { label: i18n.t('firms_stat_cost'), value: fmtMoney(def.treatCost), strong: true },
+        { label: i18n.t('ref_career_health_score_label'), value: `−${def.dailyHealthDamage} ${i18n.t('ref_career_health_per_day_unit')}` },
+        { label: i18n.t('firmx_cash_after'), value: fmtMoney(Math.max(0, s.money - def.treatCost)) },
+      ],
+      confirmLabel: `${i18n.t('ref_career_treat_button')} · ${fmtMoney(def.treatCost)}`,
+      onConfirm: () => {
+        const ok = s.treatDisease(def.id)
+        refToast(ok ? '💊 ' + i18n.t('ref_career_toast_treatment_done') : '💸 ' + i18n.t('ref_career_toast_insufficient_funds'), ok ? 'ok' : 'err')
+        if (ok) this.onPersist?.()
+        this.lastDailyPanelSig = ''
+        this.refresh(s)
+      },
+    })
+  }
+
+  /** Stres tedavisi: para harcar → önce gerçek bedel + stres önizlemesiyle onay sayfası (Kariyer > Sağlık ile aynı kural/çağrı). */
+  private doRest(id: WellbeingActivityId): void {
+    const s = this.state
+    const act = WELLBEING_ACTIVITIES.find((x) => x.id === id)
+    if (!s || !act) return
+    const ws = s.wellbeingStatus(id)
+    if (!ws.canBuy) { refToast(ws.reason === 'cost' ? i18n.t('ref_career_toast_insufficient_funds') : i18n.t('ref_career_well_active_btn'), 'err'); return }
+    const from = Math.round(s.career.stress)
+    const to = Math.max(0, from - act.stressReduction)
+    openConfirmSheet({
+      title: `${act.emoji} ${wellbeingName(act)}`,
+      rows: [
+        { label: i18n.t('firms_stat_cost'), value: fmtMoney(ws.cost), strong: true },
+        { label: i18n.t('ref_career_stress_label'), value: fmt('ref_career_stress_to_fmt', { from: String(from), to: String(to) }) },
+        { label: i18n.t('firmx_cash_after'), value: fmtMoney(Math.max(0, s.money - ws.cost)) },
+      ],
+      note: fmt('ref_career_well_duration_fmt', { days: String(act.durationDays) }),
+      confirmLabel: `${wellbeingName(act)} · ${fmtMoney(ws.cost)}`,
+      onConfirm: () => {
+        if (buyWellbeingWithToast(s, id)) this.onPersist?.()
+        this.lastDailyPanelSig = ''
+        this.refresh(s)
+      },
+    })
   }
 
   private actionParams(a: NextAction): Record<string, string | number> {
     const p: Record<string, string | number> = { ...a.params }
     for (const [k, v] of Object.entries(a.money)) p[k] = fmtMoney(v)
+    // Stres önizlemesi: eşik aşılıyorsa gelir cezası uyarısı
+    if ('penaltyPct' in p) p.warn = Number(p.penaltyPct) > 0 ? ` ⚠ ${fmt('ref_career_penalty_now_fmt', { pct: String(p.penaltyPct) })}` : ''
     return p
   }
 
@@ -395,7 +538,7 @@ export class RefDashboardPage implements RefPage {
   private renderCoach(s: GameState): void {
     const list = computeNextActions(s).slice(0, 3)
     this.coachActions = list
-    const sig = list.map((a) => `${a.id}|${a.ready ? 1 : 0}|${a.ctaKey}|${a.missing?.kind ?? ''}`).join(';')
+    const sig = list.map((a) => `${a.id}|${a.ready ? 1 : 0}|${a.inPlace ? 1 : 0}|${a.ctaKey}|${a.missing?.kind ?? ''}`).join(';')
     if (sig !== this.coachSig) {
       this.coachSig = sig
       const [p, ...rest] = list
@@ -414,15 +557,19 @@ export class RefDashboardPage implements RefPage {
           ? `<button type="button" class="ref-btn ref-dash-coach__cta" data-nba="0">${esc(i18n.t(p.ctaKey))}</button>`
           : `<div class="ref-dash-coach__wait" role="status">⏳ ${esc(i18n.t('ref_dash_nba_waiting'))}</div>`}
         ${rest.length ? `<div class="ref-dash-coach__then">${i18n.t('ref_dash_nba_next_up')}</div>` : ''}
-        ${rest.map((a, i) => `
-          <button type="button" class="ref-dash-coach__row" data-nba="${i + 1}">
+        ${rest.map((a, i) => {
+          const act = a.inPlace && a.ready
+          return `
+          <button type="button" class="ref-dash-coach__row${act ? ' is-act' : ''}" data-nba="${i + 1}">
             <span class="ref-dash-coach__rico" aria-hidden="true">${a.emoji}</span>
             <span class="ref-dash-coach__rtxt">
               <span class="ref-dash-coach__rtitle" data-f="title${i + 1}"></span>
+              ${act ? `<span class="ref-dash-coach__rdesc" data-f="desc${i + 1}"></span>` : ''}
               <span class="ref-dash-coach__rneed" data-f="need${i + 1}"></span>
             </span>
-            <span class="ref-dash-coach__go" aria-hidden="true">›</span>
-          </button>`).join('')}
+            ${act ? `<span class="ref-dash-coach__pill">${esc(i18n.t(a.ctaKey))}</span>` : '<span class="ref-dash-coach__go" aria-hidden="true">›</span>'}
+          </button>`
+        }).join('')}
       `
     }
     list.forEach((a, i) => {
@@ -476,7 +623,7 @@ export class RefDashboardPage implements RefPage {
     donutCard.innerHTML = `
       <div class="ref-card-soft__title-row">
         <span class="ref-card-soft__title">${i18n.t('ref_dash_income_sources')}</span>
-        <span class="ref-dash-donut__total">${fmtMoney(d.dailyIncome)} ${i18n.t('ref_dash_per_day_unit')}</span>
+        <span class="ref-dash-donut__total">${fmtMoney(this.state ? dailyNetIncome(this.state) : d.dailyIncome)} ${i18n.t('ref_dash_per_day_unit')}</span>
       </div>
       <div class="ref-dash-donut__body">
         ${donutSvg(d.incomeSources, 96, 17)}
@@ -571,7 +718,7 @@ export class RefDashboardPage implements RefPage {
     return [
       { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: fmtMoney(this.state ? wealthOf(this.state) : d.netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '💵', label: i18n.t('ref_dash_cash_label'),      value: fmtMoney(d.cash),     sub: i18n.t('ref_dash_cash_sub'),      subDir: 'muted' },
-      { icon: '📈', label: i18n.t('ref_dash_total_daily_income_label'), value: fmtMoney(d.dailyIncome), sub: i18n.t('ref_dash_income_sub'), subDir: 'up' },
+      { icon: '📈', label: i18n.t('ref_dash_total_daily_income_label'), value: fmtMoney(this.state ? dailyNetIncome(this.state) : d.dailyIncome), sub: i18n.t('ref_dash_income_sub'), subDir: 'up' },
       { icon: '⭐', label: i18n.t('ref_dash_reputation_label'), value: String(d.reputation), sub: d.reputationLabel, subDir: 'muted' },
     ]
   }
@@ -581,7 +728,7 @@ export class RefDashboardPage implements RefPage {
     this.state = state
     const netWorth   = wealthOf(state)
     const cash       = Math.round(state.money)
-    const income     = Math.round(state.incomePerDay())
+    const income     = dailyNetIncome(state)
     const reputation = Math.round(state.reputation)
     const firmCount  = Object.values(state.producers).filter((c) => c > 0).length
     const cityCount  = state.cities?.unlocked.length ?? 0
