@@ -7521,7 +7521,7 @@ export class GameState {
   private runCareerAction(actionId: CareerActionId, auto: boolean): { money: number; xp: number; stressDelta: number; levelUp: boolean } {
     this.ensureDailyPlan()
     const currentDay = gameDay(this.gameTimeMs)
-    const result = applyCareerAction(this.career, actionId, currentDay)
+    const result = applyCareerAction(this.career, actionId, currentDay, this.incomePerDay())
     this.setStress(this.career.stress)
     // Satışçı geçmişi: 'Aktif gelir +%12' sözü kariyer aksiyonu gelirine uygulanır (eskiden yalnız ölü tıklama yolundaydı).
     const activeBonus = backgroundDef(this.characterBackground)?.clickBonus ?? 0

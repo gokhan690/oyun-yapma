@@ -71,7 +71,7 @@ const CAREER_PATH_LABEL_KEY: Record<string, string> = {
 
 /** Tek kariyer aksiyonu: motor çağrısı + gerçek sonuç (önizleme farkından prim). */
 export function runCareerAction(s: GameState, id: CareerActionId): { ok: boolean; money: number; bonus: number; xp: number; stress: number; levelUp: boolean } {
-  const pre = careerActionPreview(s.career, id)
+  const pre = careerActionPreview(s.career, id, s.incomePerDay())
   const r = s.doCareerAction(id)
   const ok = r.money > 0 || r.xp > 0
   return { ok, money: r.money, bonus: Math.max(0, r.money - pre.pay), xp: r.xp, stress: r.stressDelta, levelUp: r.levelUp }
@@ -430,7 +430,7 @@ export class RefCareerPage implements RefPage {
     const career = s.career
     const meta = buildCareerActionMeta()[actId]!
     const used = career.actionsUsedToday.includes(actId)
-    const preview = careerActionPreview(career, actId)
+    const preview = careerActionPreview(career, actId, s.incomePerDay())
     const stressChip = (n: number) => n > 0 ? `😤 +${n}` : n < 0 ? `😌 −${Math.abs(n)}` : ''
     let sub: string
     if (used) {

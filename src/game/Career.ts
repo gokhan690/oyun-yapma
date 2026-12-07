@@ -433,6 +433,23 @@ const ACTION_WAGE_MULT: Record<CareerActionId, number> = {
 }
 
 /**
+ * Dengeleme (entegrasyon): kariyer maaşı (günde yüzlerce ₺) üretim hattı geliri (günde yüz binlerce ₺) yanında
+ * sıfırlandığı için oyun ilerledikçe "günlük işleri yapmak" bir ödül olmaktan çıkıyordu (ölçüm: işsiz izleyici
+ * 20 dk'da dikkatli oyuncunun %88'ini kazanıyordu). Aksiyon, günlük iş gelirinin sabit bir PAYINI da öder; böylece
+ * ödül gelirle ölçeklenir ve sınırlıdır (günde en çok her aksiyon bir kez; ağır üç aksiyon ≈ günlük gelirin %12'si).
+ * Hafif (otomatik çalışan) aksiyonların payı küçüktür; ağır ve elle yapılanlar anlamlı kazandırır.
+ */
+export const ACTION_INCOME_SHARE: Record<CareerActionId, number> = {
+  mesai: 0.01,
+  ek_mesai: 0.04,
+  musteri_bul: 0.03,
+  satis_kapat: 0.05,
+  egitim_al: 0,
+  networking: 0.005,
+  isten_ayril: 0,
+}
+
+/**
  * ENG2-11 — Kariyer seviyesine bağlı OTOMATİK ÇALIŞMA: seviye eşiğine ulaşan hafif aksiyonlar her oyun günü
  * dokunmadan yapılır (tam ücret/XP/stres). Ağır aksiyonlar (ek mesai, müşteri bul, satış kapat) elle kalır;
  * böylece koçu izleyen oyuncunun günlük dokunuşu 4'ten ~1-2'ye iner, ama anlamlı kararlar sende kalır.
@@ -450,9 +467,9 @@ export function autoWorkActions(career: CareerState): CareerActionId[] {
 }
 
 /** UI tahmini — mesai/ek mesai gelir önizlemesi (prim hariç). */
-export function estimatedCareerActionPay(career: CareerState, actionId: CareerActionId): number {
+export function estimatedCareerActionPay(career: CareerState, actionId: CareerActionId, businessIncomePerDay = 0): number {
   if (!career.jobId || career.isEntrepreneur) return 0
-  return Math.floor(dailyCareerWage(career) * ACTION_WAGE_MULT[actionId])
+  return Math.floor(dailyCareerWage(career) * ACTION_WAGE_MULT[actionId]) + Math.floor(Math.max(0, businessIncomePerDay) * ACTION_INCOME_SHARE[actionId])
 }
 
 /**
@@ -462,9 +479,10 @@ export function estimatedCareerActionPay(career: CareerState, actionId: CareerAc
 export function careerActionPreview(
   career: CareerState,
   actionId: CareerActionId,
+  businessIncomePerDay = 0,
 ): { pay: number; xp: number; stress: number } {
   return {
-    pay: estimatedCareerActionPay(career, actionId),
+    pay: estimatedCareerActionPay(career, actionId, businessIncomePerDay),
     xp: ACTION_XP[actionId],
     stress: ACTION_STRESS[actionId],
   }
@@ -496,6 +514,7 @@ export function applyCareerAction(
   career: CareerState,
   actionId: CareerActionId,
   currentDay: number,
+  businessIncomePerDay = 0,
 ): { money: number; xp: number; stressDelta: number; levelUp: boolean } {
   if (career.isEntrepreneur) return { money: 0, xp: 0, stressDelta: 0, levelUp: false }
   // Savunma amaçlı gün sıfırlaması (tek kaynak ensureCareerDay)
@@ -506,7 +525,7 @@ export function applyCareerAction(
   }
 
   const job = careerJobDef(career.jobId)
-  const basePay = job ? Math.floor(dailyCareerWage(career) * ACTION_WAGE_MULT[actionId]) : 0
+  const basePay = job ? estimatedCareerActionPay(career, actionId, businessIncomePerDay) : 0
   const bonus = basePay > 0 ? rollCareerBonus(career) : 0
   const money = basePay + bonus
 
