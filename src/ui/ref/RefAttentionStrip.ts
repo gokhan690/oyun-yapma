@@ -111,6 +111,15 @@ export class RefAttentionStrip {
       const row = this.rows[Number(go.dataset.go)]
       if (row) this.onGo(row)
     })
+    // Klavye: satır odaklıyken Enter / Boşluk aynı işi yapar.
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')
+      if (!go) return
+      e.preventDefault()
+      const row = this.rows[Number(go.dataset.go)]
+      if (row) this.onGo(row)
+    })
   }
 
   /** Şeridin kapsamını değiştirir (sekme/ana sayfa/gizli). Kapsam değişince açık/kapalı durumu sıfırlanır. */
@@ -168,9 +177,12 @@ export class RefAttentionStrip {
     this.listEl.innerHTML = ''
     shown.forEach((row, index) => {
       const item = document.createElement('div')
+      // Tüm satır tek dokunma hedefi (metin, ikon, sağ kenar): yalnız "Git" düğmesi değil.
       item.className = `v4-att__row v4-att__row--${row.cls}`
       item.dataset.kind = row.kind
-      item.setAttribute('role', 'listitem')
+      item.dataset.go = String(index) // `shown` her zaman rows'un başıdır
+      item.setAttribute('role', 'button')
+      item.tabIndex = 0
 
       const ico = document.createElement('span')
       ico.className = 'v4-att__ico'
@@ -205,10 +217,10 @@ export class RefAttentionStrip {
         txt.appendChild(detail)
       }
 
-      const go = document.createElement('button')
+      // Görsel ipucu; dokunma hedefi satırın tamamıdır (tıklama satıra bağlı).
+      const go = document.createElement('span')
       go.className = 'v4-att__go'
-      go.type = 'button'
-      go.dataset.go = String(index) // `shown` her zaman rows'un başıdır
+      go.setAttribute('aria-hidden', 'true')
       go.textContent = i18n.t('v4_att_git')
 
       item.append(ico, txt, go)

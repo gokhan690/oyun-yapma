@@ -601,7 +601,7 @@ export class RefCareerPage implements RefPage {
     if (!status.locked) {
       return `
         <div class="ref-cj-goal is-open">
-          <div class="ref-firm-goal__unlocked-text">✅ ${i18n.t('ref_career_first_firm_unlocked')}</div>
+          <div class="ref-firm-goal__unlocked-text">✅ ${i18n.t(s.anyProducerOwned() ? 'v4_career_firms_open' : 'ref_career_first_firm_unlocked')}</div>
           <button class="ref-entre-cta" type="button" data-career-goto-firms>${i18n.t('ref_career_entrepreneur_cta')}</button>
           ${this.entrepreneurBlockHtml(s)}
           ${rankLine}

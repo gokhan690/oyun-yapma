@@ -29,8 +29,9 @@
   text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 60%, transparent);
 }
 .ref-header__title {
-  /* Unvan kesilmez: en çok 2 satır (dar ekranda "Conglomerate Owner" gibi uzun unvanlar ellipsis'e düşmesin) */
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  /* Unvan kelime sınırında en çok 2 satıra kırılır; kelime ortasından kırılmaz (hyphens kapalı). Tam ad başlık ipucunda. */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  overflow-wrap: normal; word-break: normal; hyphens: none; min-width: 0; max-width: 100%;
   font-size: var(--r-fs-xs); font-weight: 700; line-height: 1.15; color: var(--r-gold-lt);
   text-shadow: none; margin-top: 0;
 }
@@ -273,12 +274,12 @@
   /* Eşit sütunlar; uzun etiket (İmparatorluk/Entreprises) sığmazsa sütun içeriğe göre genişler → kırpma yok */
   display: grid; grid-template-columns: repeat(6, minmax(max-content, 1fr));
   align-items: stretch; justify-content: stretch;
-  gap: 0;
+  gap: var(--r-sp-2); /* sekme dokunma alanları arası 8 px */
   padding: var(--r-sp-1) var(--r-sp-1) calc(var(--r-sp-1) + env(safe-area-inset-bottom, 0px));
 }
 .ref-nav-btn {
   min-width: 0; min-height: 48px;
-  gap: 2px; padding: var(--r-sp-1) 3px;
+  gap: 2px; padding: var(--r-sp-1) 1px; /* yatay iç boşluk 1 px: uzun etiketler (TR/RU) 360 px'te de sığar */
   border-radius: var(--r-md);
   transition: background var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
@@ -315,7 +316,7 @@
 /* ───────── Alt sekmeler (segmented) ───────── */
 .ref-main-tabs {
   margin: var(--r-sp-3) var(--r-page-x) 0;
-  padding: 3px; gap: 3px;
+  padding: 4px; gap: 8px; /* sekmeler arası ≥ 8 px */
   background: var(--r-card-soft);
   border: 1px solid var(--r-border-lt);
   border-radius: var(--r-lg);
@@ -324,8 +325,10 @@
 }
 .ref-subtabs { margin: var(--r-sp-3) var(--r-page-x) var(--r-sp-1); }
 .ref-main-tab {
-  min-width: 0; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-1);
+  /* Sekmeler içeriği kadar yer alır (uzun etiket daha çok yer), etiket yalnız boşlukta kırılır; kelime ortası yok. */
+  flex: 1 1 auto; min-width: 0; min-height: 44px; padding: var(--r-sp-2) var(--r-sp-1);
   gap: var(--r-sp-1); text-align: center; line-height: 1.15;
+  white-space: normal; overflow-wrap: normal; hyphens: none;
   font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2);
   background: transparent; border: none; border-radius: var(--r-md);
   transition: background var(--r-dur) var(--r-ease), color var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
@@ -404,3 +407,10 @@ html.reduced-motion .ref-timebar__progress-fill { transition: none; }
 }
 .ref-tabconflict__primary { background: var(--r-fill); color: var(--r-on-dark); border: none; }
 .ref-tabconflict__secondary { background: transparent; color: var(--r-text); border: 1px solid var(--r-border); }
+
+/* Dar ekranda (≤ 390 px) unvan sütunu daha geniş kalsın: nakit bloğu ve düğme aralığı daralır (düğmeler 44 px kalır). */
+@media (max-width: 390px) {
+  .ref-hdr-cash { width: 92px; }
+  .ref-header__actions { gap: 6px; }
+  .ref-header__left { gap: 8px; }
+}

@@ -1045,7 +1045,7 @@ export class RefEmpirePage implements RefPage {
     if (!s) { wrap.appendChild(demoBanner(i18n.t('ref_empire_rnd_preview_note'))); return }
 
     const { depts, res, upg } = this.collectRows(s)
-    const income = s.incomePerDay()
+    const income = dailyNetIncomeOf(s) // aynı kaynak kabuk üst çubuğu (Günlük net gelir)
 
     // ── Son satın alma onayı ──
     if (this.lastResult && Date.now() < this.lastResult.until) {
@@ -1168,10 +1168,12 @@ export class RefEmpirePage implements RefPage {
         <button type="button" class="ref-emp-buy ref-emp-buy--lg" ${attr}>${i18n.t('ref_empire_buy_now')} · ${fmtMoney(best.cost)}</button>`
       return card
     }
-    // Karşılanabilir bir öneri yok → en yakın hedef (gelir artıran, en erken alınabilir)
+    // Karşılanabilir bir öneri yok → en yakın hedef (gelir artıran, en erken alınabilir).
+    // Sahip olunan firma varken "ilk işletmeni kur" asla gösterilmez: gelir 0 olsa bile hedef/sonraki adım gösterilir.
+    const ownsFirm = Object.values(s.producers).some(c => c > 0)
     const goals = live.filter(r => !r.afford && r.delta > 0.5).sort((a, b) => a.cost - b.cost)
     const goal = goals[0]
-    if (goal && income > 0) {
+    if (goal && (income > 0 || ownsFirm)) {
       card.classList.add('goal')
       card.innerHTML = `
         <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
@@ -1180,7 +1182,26 @@ export class RefEmpirePage implements RefPage {
         ${this.progHtml('m', goal.cost)}`
       return card
     }
-    // Hiç gelir yok: yeni oyuncu — gelir kaynağına yönlendir
+    if (ownsFirm) {
+      // Firma var, bu sekmede alınacak bir şey kalmadı: gerçek bir sonraki adımı göster.
+      const ipo = s.ipoAdvice()
+      card.classList.add('goal')
+      if (ipo.recommended) {
+        card.innerHTML = `
+          <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
+          <div class="ref-emp-rec__name">📈 ${i18n.t('v4_emp_rec_ipo_title')}</div>
+          <div class="ref-emp-rec__fx">${fmt('v4_emp_rec_ipo_fx_fmt', { pct: String(Math.round(ipo.gainPct)) })}</div>
+          <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="market" data-nav-sub="ins">${i18n.t('v4_emp_rec_ipo_btn')}</button>`
+        return card
+      }
+      card.innerHTML = `
+        <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
+        <div class="ref-emp-rec__name">${i18n.t('v4_emp_rec_done_title')}</div>
+        <div class="ref-emp-rec__fx">${i18n.t('v4_emp_rec_done_fx')}</div>
+        <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="firms">${i18n.t('v4_emp_rec_done_btn')}</button>`
+      return card
+    }
+    // Hiç firma yok: yeni oyuncu — gelir kaynağına / ilk firmaya yönlendir
     const hasJob = s.career.jobId != null || s.career.isEntrepreneur
     card.classList.add('start')
     card.innerHTML = `

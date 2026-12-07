@@ -359,7 +359,7 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-ach-chip.active { background: var(--r-fill); }
 
 /* pages/achievements.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-badge { background: var(--r-fill-danger); }
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-badge { background: var(--r-fill-danger); color: var(--r-on-dark); }
 
 /* pages/achievements.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-claim { background: var(--r-fill); }

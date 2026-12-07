@@ -1,5 +1,13 @@
 import { requiredDomainText, fmt } from '../i18n'
 
+type HeadlineKey = Parameters<typeof fmt>[0]
+
+/** Piyasa haberinin o anki dildeki metni (anahtar varsa); eski kayıtlarda kayıtlı metin. */
+export function macroHeadlineText(state: StockState): string {
+  if (state.macroKey) return fmt(state.macroKey as HeadlineKey, state.macroParams ?? {})
+  return state.macroHeadline
+}
+
 export interface StockTicker {
   id: string
   name: string
@@ -23,6 +31,9 @@ export interface StockState {
   centralBankRate: number
   marketFear: number
   macroHeadline: string
+  /** Başlığın yerel metin anahtarı + değerleri: ekranda o anki dilde yazılır (kayıtta dil donmasın). */
+  macroKey: string | null
+  macroParams: Record<string, string | number> | null
   bankruptTickerId: string | null
   bankruptUntil: number
   lastMacroTick: number
@@ -82,6 +93,8 @@ export function createStockState(): StockState {
     centralBankRate: 0.055,
     marketFear: 28,
     macroHeadline: fmt('stock_initial_rate', { rate: '5.5' }),
+    macroKey: 'stock_initial_rate',
+    macroParams: { rate: '5.5' },
     bankruptTickerId: null,
     bankruptUntil: 0,
     // performance.now() ölçeğiyle karşılaştırılır (tickMacro'ya rAF `now` gelir),
@@ -121,6 +134,11 @@ export function migrateStockState(raw: StockState): StockState {
   state.centralBankRate = typeof raw.centralBankRate === 'number' ? raw.centralBankRate : 0.055
   state.marketFear = typeof raw.marketFear === 'number' ? raw.marketFear : 28
   state.macroHeadline = raw.macroHeadline ?? fmt('stock_initial_rate', { rate: (state.centralBankRate * 100).toFixed(1) })
+  // Eski kayıtlarda anahtar yok: başlık kayıtlı (tek dilli) metin olarak kalmasın; güncel faiz oranıyla yeniden yazılır.
+  state.macroKey = typeof raw.macroKey === 'string' ? raw.macroKey : 'stock_initial_rate'
+  state.macroParams = raw.macroParams && typeof raw.macroParams === 'object'
+    ? raw.macroParams
+    : { rate: (state.centralBankRate * 100).toFixed(1) }
   state.bankruptTickerId = raw.bankruptTickerId ?? null
   // Eski sürümler performance.now() ölçeğinde yazmıştı (< 1e11) → anlamsız, temizle.
   state.bankruptUntil = (raw.bankruptUntil ?? 0) > 1e11 ? raw.bankruptUntil : 0
@@ -213,9 +231,10 @@ export function tickMacro(state: StockState, now: number): MacroTickResult | nul
     const hike = Math.random() < 0.55
     const delta = hike ? 0.005 + Math.random() * 0.01 : -(0.005 + Math.random() * 0.008)
     state.centralBankRate = Math.max(0.02, Math.min(0.14, state.centralBankRate + delta))
-    state.macroHeadline = hike
-      ? fmt('stock_rate_hike', { rate: (state.centralBankRate * 100).toFixed(1) })
-      : fmt('stock_rate_cut', { rate: (state.centralBankRate * 100).toFixed(1) })
+    const rate = (state.centralBankRate * 100).toFixed(1)
+    state.macroKey = hike ? 'stock_rate_hike' : 'stock_rate_cut'
+    state.macroParams = { rate }
+    state.macroHeadline = fmt(state.macroKey as HeadlineKey, state.macroParams)
     for (const t of Object.values(state.tickers)) {
       t.price *= 1 + sectorRateEffect(t.sector, delta) * 0.5
       t.price = Math.max(8, t.price)
@@ -236,7 +255,9 @@ export function tickMacro(state: StockState, now: number): MacroTickResult | nul
     // Epoch (Date.now) ile yazılır: okuyanlar Date.now() ile karşılaştırır (ENG-03).
     state.bankruptUntil = Date.now() + 180_000
     state.marketFear = Math.min(95, state.marketFear + 12)
-    state.macroHeadline = fmt('stock_bankruptcy', { name: stockTickerName(victimId), drop: Math.round(drop * 100) })
+    state.macroKey = 'stock_bankruptcy'
+    state.macroParams = { name: stockTickerName(victimId), drop: Math.round(drop * 100) }
+    state.macroHeadline = fmt(state.macroKey as HeadlineKey, state.macroParams)
     return { headline: state.macroHeadline, kind: 'bankruptcy', crash: true }
   }
 

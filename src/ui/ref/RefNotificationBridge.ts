@@ -2,7 +2,7 @@ import type { GameState, GameEvent } from '../../game/GameState'
 import { crisisDef, crisisTitle, crisisDesc, crisisChoiceLabel, crisisChoiceDesc } from '../../game/CrisisEvents'
 import { LIFE_EVENTS, lifeEventTitle, lifeEventDesc, lifeChoiceLabel } from '../../game/LifeEvents'
 import type { LifeEventChoice, LifeEventId } from '../../game/LifeEvents'
-import { gameDay, MS_PER_GAME_DAY } from '../../game/GameClock'
+import { gameDay } from '../../game/GameClock'
 import {
   canConsumePacedEvent,
   consumePacedEvent,
@@ -10,7 +10,6 @@ import {
   EVENT_TOAST_DEDUPE_MS,
   EVENT_TOAST_MIN_INTERVAL_MS,
   getEventPacingMeta,
-  isNormalSeriousDecision,
   type EventPacingMeta,
 } from '../../game/EventPacing'
 import { fmtMoney, refToast, notePendingAchievement } from './refShared'
@@ -121,28 +120,21 @@ type FocusDecisionIdentity =
 
 const MAX_TOAST_QUEUE = 8
 /**
- * ENG-09: hiçbir karar oyuncu görmeden sonuçlanmaz. Tempo kuralları (oturum başı bekleme, modal arası boşluk,
- * günlük pacing) kararı GECİKTİRİR, asla düşürmez; bir karar bu süreden uzun beklediyse ya da süresi dolmak
- * üzereyse kapılar atlanır ve gösterilir.
+ * ENG-09: hiçbir karar oyuncu görmeden sonuçlanmaz. Kararlar kendiliğinden açılır (bekleyen karar sayfanın
+ * üstüne, tek tek sıraya girerek açılır); bir açık sheet/onay/ödül kartı varken ise kapanana kadar bekler.
  */
-const DECISION_URGENT_MS = 40_000
 const DECISION_INPUT_LOCK_MS = 700
 const DECISION_WATCHDOG_MS = 700
-/** V4 LS-03: "Sonra karar ver" ile ertelenen karar bu kadar süre sonra yeniden sorulur (kapatma = sonsuz engel değil). */
+/** V4 LS-03: "Sonra karar ver" ile ertelenen karar bu kadar süre sonra kendiliğinden geri gelir. */
 const DECISION_PARK_MS = 90_000
-/** V4: gezinme dokunuşundan sonra 2 sn içinde hiçbir karar modalı açılmaz. UI-FIX: artık HER dokunuştan sonra. */
-const NAV_OPEN_GUARD_MS = 2000
-/**
- * UI-FIX: rakip/düşman kararı 10 oyun günü sürer. Bu süreden önce sayfanın üstüne AÇILMAZ; DECIDE şeridinde
- * bekler (oyuncu oradan açar). Son 2 oyun günü kala "son çağrı" olarak açılır (sheet/dokunuş korumalarıyla).
- */
-const RIVAL_LAST_CALL_GAME_DAYS = 2
+/** Her dokunuştan sonra ~1.5 sn içinde hiçbir karar modalı açılmaz (oyuncu ne yaptığını görsün). */
+const NAV_OPEN_GUARD_MS = 1500
 /** Açılamayan (başka modal açık / gezinme koruması) karar için yeniden deneme aralığı. */
 const DECISION_RETRY_MS = 1000
 /** Bu seçicilerden biri görünürse başka bir katman açıktır: karar modalı onun üstüne binmez. */
 const OTHER_MODAL_SELECTOR = [
   '.ref-trade-overlay', '.ref-ach-detail-scrim', '.ref-opps__scrim:not([hidden])', '.ref-reward-overlay',
-  '.ref-tabconflict', '.ref-reset-modal-overlay', '.onboarding-overlay',
+  '.ref-tabconflict', '.ref-reset-modal-overlay', '.onboarding-overlay', '.ref-shell.ref-detail',
 ].join(', ')
 
 export interface RefDecisionGateOptions {
@@ -182,6 +174,7 @@ export class RefNotificationBridge {
   private watchdogTimer: ReturnType<typeof setInterval> | null = null
   /** Ertelenen kararlar: dedupeKey → yeniden sorulacağı an (ms). */
   private parkedUntil = new Map<string, number>()
+  private parkTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   /** Son gezinme dokunuşu (alt sekme / sayfa geçişi): bu andan NAV_OPEN_GUARD_MS sonrasına kadar karar açılmaz. */
   private lastNavTapAt = Number.NEGATIVE_INFINITY
@@ -395,20 +388,6 @@ export class RefNotificationBridge {
     this.pump()
   }
 
-  /** Kararın motordaki son kullanma anına kalan süre (ms); süresiz kararlarda Infinity. */
-  private remainingMs(ev: GameEvent): number {
-    const s = this.state
-    if (ev.type === 'crisis_started') {
-      const c = s.activeCrisis
-      return c && !c.resolved ? Math.max(0, c.expiresAt - Date.now()) : 0
-    }
-    if (ev.type === 'rival_event') {
-      const e = s.activeRivalEvents.find((x) => x.id === ev.event.id)
-      return e ? Math.max(0, (e.expiresAtDay - this.currentGameDay()) * MS_PER_GAME_DAY) : 0
-    }
-    return Infinity
-  }
-
   private pump(): void {
     if (this.destroyed || this.overlay || this.pumping) return
     this.pumping = true
@@ -432,19 +411,9 @@ export class RefNotificationBridge {
         continue
       }
       if (!this.canShowDecision()) { this.scheduleRetry(DECISION_RETRY_MS); return }
-      // UI-FIX (V4 UI-FIX-2): yalnız ÖLÜM ve SÜRESİ DOLMAK ÜZERE olan karar kendiliğinden açılır.
-      // Sıradan kararlar (yaşam olayı, rakip, yıllık özet…) sayfa listesinin üstüne binmez: DECIDE şeridinde
-      // bekler ve oradan (Git) açılır. Rakip kararı 10 oyun günü sürer; son 2 oyun günü kala "son çağrı" olur.
-      const remaining = this.remainingMs(item.ev)
-      const urgentMs = isNormalSeriousDecision(item.meta) ? RIVAL_LAST_CALL_GAME_DAYS * MS_PER_GAME_DAY : DECISION_URGENT_MS
-      const mayPop = item.bypass || remaining <= urgentMs
-      if (!mayPop) continue
       if (item.bypass || item.restored) { this.removeQueued(item); this.render(spec, item.key, item); return }
-      const forced = true
       const pacingOpts = this.decisionPacingOptions(item)
-      const paced = canConsumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
-      if (!paced && !forced) continue
-      if (paced) consumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
+      if (canConsumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)) consumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
       this.removeQueued(item)
       this.render(spec, item.key, item)
       return
@@ -543,6 +512,8 @@ export class RefNotificationBridge {
    */
   private postpone(item: QueuedDecision, spec: DecisionSpec): void {
     this.parkedUntil.set(item.key, this.now() + DECISION_PARK_MS)
+    this.clearParkTimer(item.key)
+    this.parkTimers.set(item.key, setTimeout(() => this.unpark(item), DECISION_PARK_MS))
     this.close(false)
     showNotice({
       key: `parked:${item.key}`,
@@ -554,6 +525,20 @@ export class RefNotificationBridge {
       autoMs: 20000,
       action: { label: T('ref_dec_parked_now'), run: () => { this.reopenNow(item.ev, item.meta); return true } },
     })
+  }
+
+  /** Ertelenen karar süresi dolunca kendiliğinden yeniden sıraya girer (şeritte zaten görünüyordu). */
+  private unpark(item: QueuedDecision): void {
+    this.parkTimers.delete(item.key)
+    if (this.destroyed) return
+    this.parkedUntil.delete(item.key)
+    this.enqueueDecision(item.ev, item.meta)
+  }
+
+  private clearParkTimer(key: string): void {
+    const t = this.parkTimers.get(key)
+    if (t !== undefined) clearTimeout(t)
+    this.parkTimers.delete(key)
   }
 
   /**
@@ -1316,6 +1301,8 @@ export class RefNotificationBridge {
       clearTimeout(this.decisionUnlockTimer)
       this.decisionUnlockTimer = null
     }
+    for (const t of this.parkTimers.values()) clearTimeout(t)
+    this.parkTimers.clear()
     this.clearUndoBanner()
     if (this.watchdogTimer !== null) {
       clearInterval(this.watchdogTimer)

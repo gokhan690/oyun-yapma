@@ -36,8 +36,13 @@
   display: flex; align-items: center; gap: var(--r-sp-2);
   min-height: 52px; padding: var(--r-sp-1) 0;
   border-top: 1px solid var(--r-border-lt);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  border-radius: var(--r-md);
 }
 .v4-att__row:first-child { border-top: none; }
+/* Tüm satır dokunma hedefi (en az 48 px); basınca geri bildirim, odak halkası klavye için. */
+.v4-att__row:active { filter: var(--r-pressed); }
+.v4-att__row:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .v4-att__ico { flex: 0 0 auto; width: 28px; font-size: var(--r-fs-xl); line-height: 1; text-align: center; }
 .v4-att__txt {
   flex: 1 1 auto; min-width: 0;
