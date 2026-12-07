@@ -117,7 +117,7 @@ import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getCloc
 import { lifeGameDay, gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
-import { BINDABLE_CAREER_ACTION_IDS } from './Career'
+import { BINDABLE_CAREER_ACTION_IDS, careerXpToNextLevel } from './Career'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
 import { departmentName, createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
 import {
@@ -9268,6 +9268,10 @@ export class GameState {
         undergroundLawyerUsed: this.undergroundLawyerUsed,
         dynastyMarried: !!this.dynasty.spouseName,
         advisorBuys: this.advisorBuys,
+        // Kariyer başarıları (İşe Giriş, Yükselen Çalışan, Girişimci): bağlam eskiden bunları hiç vermiyordu → hiçbir zaman açılmıyordu.
+        hasJob: this.career.jobId != null,
+        careerLevel: this.career.level,
+        isEntrepreneur: this.career.isEntrepreneur,
       }
   }
 
@@ -9301,6 +9305,9 @@ export class GameState {
         const pay = achievementPayout(a.reward, dayIncome)
         this.achievementPaidTotal += pay
         this.creditMoney(pay, { source: 'achievement_reward', countsAsEarned: false, metadata: { id: a.id } })
+        // Ödül etiketinde yazan itibar / kariyer XP'si (para ödülü 0 olan başarılar yalnız bunu verir): gösterilen = verilen.
+        if (a.rewardReputation) this.reputation = Math.min(100, this.reputation + a.rewardReputation)
+        if (a.rewardCareerXp) this.addCareerXp(a.rewardCareerXp)
         this.emit({ type: 'achievement', def: a, payout: pay })
       }
     } finally {
@@ -9311,6 +9318,17 @@ export class GameState {
   }
 
   // ── Kariyer metodları ──────────────────────────────────────────────────────
+
+  /** Kariyer XP'si ekler (seviye atlama aksiyonlardakiyle aynı döngü). İşsiz ya da girişimciyse yok sayılır. */
+  private addCareerXp(amount: number): void {
+    if (!(amount > 0) || this.career.jobId == null || this.career.isEntrepreneur) return
+    this.career.xp += amount
+    while (this.career.xp >= this.career.xpToNext && this.career.level < 10) {
+      this.career.xp -= this.career.xpToNext
+      this.career.level++
+      this.career.xpToNext = careerXpToNextLevel(this.career.level)
+    }
+  }
 
   private careerEligibilityContext(): { totalEarned: number; characterBackgroundId: CharacterBackgroundId | null } {
     return {
