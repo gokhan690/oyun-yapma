@@ -402,11 +402,11 @@ export class RefAchievementsPage implements RefPage {
     const waiting = rows.filter(r => !r.ready)
     // Sayı = CLAIM öğeleri (state.attentionItems); sayaç/rozet ile birebir aynı.
     const readyCount = countClaimables(s)
-    const all = collectAllTotal(rows)
+    const all = collectAllTotal(rows, s)
     const goTab = s.anyProducerOwned() ? 'firms' : 'career'
     // Yapı imzaları: değişmedikçe DOM'a dokunulmaz, yalnız ilerleme değerleri yamalanır.
     const sigOf = (list: RewardRow[]): string => list.map(r => `${r.id}:${r.ready ? 1 : 0}:${r.claimed ? 1 : 0}:${r.amount}:${r.title}:${r.reward}:${r.sub}`).join('|')
-    const topSig = sigOf(ready) + `#${goTab}#${all.count}#${all.amount}#${readyCount}`
+    const topSig = sigOf(ready) + `#${goTab}#${all.count}#${all.total}#${readyCount}`
     const waitSig = sigOf(waiting)
     if (!hub.querySelector('[data-z="top"]')) {
       hub.innerHTML = `<div data-z="top"></div>
@@ -423,8 +423,8 @@ export class RefAchievementsPage implements RefPage {
     if (topSig !== this.lastHubSig) {
       this.lastHubSig = topSig
       const allBtn = all.count > 1
-        ? `<button type="button" class="ref-rw-claim ref-rw-claim--all" data-hub="all">${all.amount > 0
-          ? fmt('v4_rw_collect_all_fmt', { amount: fmtMoney(all.amount) })
+        ? `<button type="button" class="ref-rw-claim ref-rw-claim--all" data-hub="all">${all.total > 0
+          ? fmt('v4_rw_collect_all_fmt', { amount: fmtMoney(all.total) })
           : fmt('ref_rw_claim_all_fmt', { n: String(all.count) })}</button>`
         : ''
       hub.querySelector('[data-z="top"]')!.innerHTML = `

@@ -800,7 +800,20 @@ export class RefMarketPage implements RefPage {
   /* ── IPO ── */
   private ipoSig(s: GameState): string {
     const ipo = s.ipoProgress()
-    return `${s.prestigePoints}|${s.ipoCount}|${Math.round(ipo.pct)}|${ipo.ready}|${this.ipoConfirming}|${ipo.ready ? Math.round(s.money) : 0}`
+    const advice = ipo.ready ? s.ipoAdvice().recommended : false
+    return `${s.prestigePoints}|${s.ipoCount}|${Math.round(ipo.pct)}|${ipo.ready}|${this.ipoConfirming}|${ipo.ready ? Math.round(s.money) : 0}|${advice}`
+  }
+
+  /** UI-FIX 8: IPO tavsiyesi (engine ipoAdvice). Öneri: "Şimdi IPO mantıklı"; değilse "Bekle" + neden + sonraki eşik. */
+  private ipoAdviceHtml(s: GameState): string {
+    const a = s.ipoAdvice()
+    const gain = `<span>${fmt('v4_ipo_gain_line_fmt', { pct: String(a.gainPct) })}</span>`
+    if (a.recommended) {
+      return `<div class="mk-ipo__advice mk-ipo__advice--now" role="status"><b>✅ ${i18n.t('v4_ipo_now_title')}</b>${gain}</div>`
+    }
+    const reason = i18n.t(`v4_ipo_reason_${a.reasonKey}` as Parameters<typeof i18n.t>[0])
+    const next = a.nextBetterAt !== undefined ? ` · ${fmt('v4_ipo_next_fmt', { amount: m(a.nextBetterAt) })}` : ''
+    return `<div class="mk-ipo__advice mk-ipo__advice--wait" role="status"><b>⏳ ${i18n.t('v4_ipo_wait_title')}</b>${gain}<span>${reason}${next}</span></div>`
   }
 
   private ipoHtml(s: GameState): string {
@@ -820,10 +833,13 @@ export class RefMarketPage implements RefPage {
       const gainPct = nowMult > 0 ? Math.round((pv.newMultiplier / nowMult - 1) * 100) : 0
       const base = calcPrestigePoints(s.totalEarned, s.ipoCount)
       const waitPts = base > 0 ? Math.floor(calcPrestigePoints(s.totalEarned * 2, s.ipoCount) * (pv.pointsToEarn / base)) : 0
-      const summary = `
+      // UI-FIX 8: tavsiye hem özet hem onay adımında görünür (hazır olmak tek başına satın almayı engellemez).
+      const adviceHtml = this.ipoAdviceHtml(s)
+      const summary = `${adviceHtml}
         <div class="mk-ipo__list">
           <div class="lose"><b>−</b><span>${fmt('ref_mk_ipo_lose_fmt', { firms: String(pv.businessesOwned), upgrades: String(pv.upgradesOwned), managers: String(pv.managersOwned) })}</span></div>
           <div class="gain"><b>+</b><span>${fmt('v4_fp_ipo_gain_min_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(startCash) })}</span></div>
+          ${pv.firstIpoBonus > 0 ? `<div class="gain"><b>+</b><span>${fmt('v4_ipo_first_bonus_fmt', { amount: m(pv.firstIpoBonus) })}</span></div>` : ''}
           <div class="info"><b>≈</b><span>${fmt('ref_mkx_ipo_mult_fmt', { from: nowMult.toFixed(2), to: pv.newMultiplier.toFixed(2), gain: String(gainPct) })}${gainPct < 10 ? ` ${fmt('ref_mkx_ipo_small_fmt', { gain: String(gainPct) })}` : ''}</span></div>
           ${waitPts > pv.pointsToEarn ? `<div class="info"><b>⏳</b><span>${fmt('ref_mkx_ipo_wait_fmt', { pts: String(waitPts), now: String(pv.pointsToEarn) })}</span></div>` : ''}
           <div class="keep"><b>=</b><span>${i18n.t('ref_mk_ipo_keep')}</span></div>

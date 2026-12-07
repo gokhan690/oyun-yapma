@@ -29,6 +29,14 @@
 
 /* Yön rozeti (renk tek başına taşımaz: ok işareti de var) */
 .ref-market-page .mk-chg,
+/* UI-FIX 8: IPO tavsiyesi (şimdi mantıklı / bekle) — renk yalnız tokenlarla. */
+.mk-ipo__advice { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); margin-bottom: var(--r-sp-2); }
+.mk-ipo__advice b { font-weight: 800; font-size: var(--r-fs-md); }
+.mk-ipo__advice span { font-weight: 600; font-size: var(--r-fs-md); line-height: 1.4; color: var(--r-text2); }
+.mk-ipo__advice--now { background: var(--r-success-bg); }
+.mk-ipo__advice--now b { color: var(--r-success-text); }
+.mk-ipo__advice--wait { background: var(--r-border-lt); }
+.mk-ipo__advice--wait b { color: var(--r-text); }
 .ref-trade-sheet .mk-chg {
   font-size: var(--r-fs-sm);
   font-weight: 800;

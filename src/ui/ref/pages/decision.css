@@ -76,6 +76,8 @@
   overflow-wrap: anywhere;
 }
 .ref-reward-card--bankruptcy .ref-reward-amount { border-color: var(--r-danger-brd); background: var(--r-danger-bg); }
+/* UI-FIX 8: talepte açılacak başarıların payı ("ödül ₺A + başarı ₺B = ₺T") — talepten önce görünür. */
+.ref-reward-overlay .ref-reward-ach { margin: 4px 0 10px; font-size: var(--r-fs-md, 15px); font-weight: 700; color: var(--r-success-text); line-height: 1.4; }
 .ref-reward-overlay .ref-reward-desc { font-size: var(--r-fs-md, 14px); color: var(--r-text2); line-height: 1.45; }
 .ref-reward-overlay .ref-reward-warn {
   margin: var(--r-sp-2, 8px) 0 0;

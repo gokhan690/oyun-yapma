@@ -4560,4 +4560,24 @@ export interface Translations {
   v4_chest_lucky_title: string
   v4_career_done_reason: string
   v4_career_goal_rule_fmt: string
+  v4_mig_card_desc: string
+  v4_mig_pp_fmt: string
+  v4_mig_total_fmt: string
+  v4_mig_ack: string
+  v4_rw_pre_ach_fmt: string
+  v4_ipo_now_title: string
+  v4_ipo_wait_title: string
+  v4_ipo_gain_line_fmt: string
+  v4_ipo_next_fmt: string
+  v4_ipo_first_bonus_fmt: string
+  v4_tm_title: string
+  v4_tm_golden_event: string
+  v4_tm_ad_boost: string
+  v4_tm_shop_boost: string
+  v4_tm_crisis_income: string
+  v4_tm_crisis_hold: string
+  v4_tm_market_news: string
+  v4_tm_weekly_event: string
+  v4_tm_weekly_synergy: string
+  v4_tm_calendar_event: string
 }
