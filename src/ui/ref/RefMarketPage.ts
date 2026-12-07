@@ -500,7 +500,7 @@ export class RefMarketPage implements RefPage {
     row.className = 'mk-row'
     row.dataset.stockTrade = t.id
     row.innerHTML = `
-      <span class="mk-row__ico" aria-hidden="true">${ico('borsa', t.id, 36, t.emoji)}</span>
+      <span class="mk-row__ico" aria-hidden="true">${ico('borsa', t.id, 40, t.emoji)}</span>
       <span class="mk-row__id"><b class="mk-row__name">${stockTickerName(t.id)}<em class="mk-row__tag"></em></b><span class="mk-row__sub"></span></span>
       <span class="mk-row__spark"></span>
       <span class="mk-row__num"><b class="mk-row__price"></b><span class="mk-chg"></span></span>`

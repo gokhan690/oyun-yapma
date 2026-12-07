@@ -598,14 +598,13 @@
 }
 
 /* ── Görsel paketi (refArt): madalyon ikonlar ── */
-.ref-market-page .art-icon, .ref-trade-sheet .art-icon { opacity: 1; transition: none; animation: none; }
 .ref-market-page .mk-tabico { display: inline-block; vertical-align: middle; }
-.ref-market-page .mk-tabico, .ref-market-page .art-fb.mk-tabico { width: 24px; height: 24px; }
+.ref-market-page .art-fb.mk-tabico { width: 24px; height: 24px; }
 .mk-inl { display: inline-block; vertical-align: middle; margin-inline-end: var(--r-sp-2); }
 .ref-market-page .mk-ipo-block .ref-sec-title > span:first-child { display: inline-flex; align-items: center; }
 .ref-market-page .mk-ipo-block .ref-sec-title .mk-inl { margin-inline-end: var(--r-sp-2); }
-.ref-market-page .mk-row { grid-template-columns: 36px minmax(0, 1fr) 56px auto; }
-.ref-market-page .mk-row__ico { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; }
+.ref-market-page .mk-row { grid-template-columns: 40px minmax(0, 1fr) 56px auto; }
+.ref-market-page .mk-row__ico { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; }
 .ref-market-page .mk-row__ico .art-fb { border-radius: 50%; }
 .ref-market-page .mk-pres__name, .ref-market-page .mk-ins__name, .ref-market-page .mk-card__title { display: inline-flex; align-items: center; min-width: 0; }
 .ref-market-page .mk-com__id b { display: flex; align-items: center; }

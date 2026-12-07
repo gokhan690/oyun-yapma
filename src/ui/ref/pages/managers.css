@@ -31,7 +31,7 @@
 .mgr2-card__head, .mgr2-pickhead { display: flex; align-items: center; gap: var(--r-sp-3); min-width: 0; }
 .mgr2-pickhead { margin-bottom: var(--r-sp-3); }
 .mgr2-avatar {
-  width: 44px; height: 44px; flex-shrink: 0; border-radius: var(--r-pill);
+  width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--r-pill);
   display: inline-flex; align-items: center; justify-content: center; font-size: 24px;
   background: var(--r-surface); border: 1px solid var(--r-border-lt);
 }
