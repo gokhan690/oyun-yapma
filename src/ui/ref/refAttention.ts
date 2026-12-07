@@ -3,6 +3,7 @@ import { PRODUCERS, producerName } from '../../game/Economy'
 import { DEPARTMENTS, departmentName } from '../../game/EmpireDepartments'
 import { EXPANSION_CITIES } from '../../game/ExpansionMap'
 import { TASK_DEFS, taskLabel } from '../../game/DailyPlan'
+import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 
 /**
  * Dikkat sınıfları (WAVE2 sözleşmesi). Tek kaynak: motorun `attentionItems()` listesi.
@@ -47,6 +48,7 @@ const KIND_CLASS: Readonly<Record<string, AttClass>> = {
   city_unlock: 'milestone',
   firm_buy: 'suggest',
   firm_levelup: 'suggest',
+  manager_idle: 'suggest',
   department_upgrade: 'suggest',
 }
 
@@ -112,6 +114,10 @@ function detailOf(item: AttentionItem): string | undefined {
       const def = PRODUCERS.find((p) => p.id === item.sub)
       return def ? producerName(def) : undefined
     }
+    case 'manager_idle': {
+      const m = namedManagerDef(item.sub)
+      return m ? managerDisplayName(m) : undefined
+    }
     case 'reward_department':
     case 'department_upgrade': {
       const d = DEPARTMENTS.find((x) => x.id === item.sub)
@@ -161,6 +167,8 @@ function targetOf(item: AttentionItem): AttTarget {
     case 'firm_buy':
     case 'firm_levelup':
       return { tab: 'firms', sub: item.sub ? `normal:focus:${item.sub}` : undefined }
+    case 'manager_idle':
+      return { tab: 'firms', sub: item.sub ? `normal:roster:${item.sub}` : 'normal:roster' }
     case 'career_job':
     case 'career_action':
       return { tab: 'career', sub: 'job' }

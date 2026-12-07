@@ -11,6 +11,7 @@ import { FIRM_MAX_LEVEL, firmLevelIncomeMult, isFirmMaxLevel } from '../../game/
 import { hasManager } from '../../game/Managers'
 import { bestPurchaseMove, isEmpireProducer } from '../../game/NextBestAction'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
+import { openManagersSheet } from './RefManagersSheet'
 import { modernizeCost } from '../../game/TechObsolescence'
 import type { FirmEconomyBreakdown, InvestmentLabel } from '../../game/CompanyEconomy'
 
@@ -75,6 +76,9 @@ interface RowView {
   att: string
   best: boolean
   cash: boolean
+  /** Menajer çipi: '' = yok; aksi halde emoji + ad baş harfi (a11y adı mgrName). */
+  mgr: string
+  mgrName: string
 }
 
 interface RowParts {
@@ -84,6 +88,7 @@ interface RowParts {
   name: HTMLElement
   best: HTMLElement
   chip: HTMLElement
+  mgr: HTMLElement
   lv: HTMLElement
   inc: HTMLElement
   meter: HTMLElement
@@ -355,10 +360,35 @@ export class RefFirmsPage implements RefPage {
     const income = tile(i18n.t('firms_sum_income'), 'income')
     const maxed = tile(i18n.t('firms_sum_max'), 'maxed')
     this.summaryVals = { types: types.val, units: types.sub, income: income.val, incomeSub: income.sub, maxed: maxed.val }
+    const mgrBtn = mk('button', 'ref-firms-sum__mgr') as HTMLButtonElement
+    mgrBtn.type = 'button'
+    mgrBtn.setAttribute('aria-label', i18n.t('mgr2_firms_btn_aria'))
+    mgrBtn.addEventListener('click', () => this.openRoster())
+    this.mgrBtn = mgrBtn
+    wrap.appendChild(mgrBtn)
     return wrap
   }
 
+  private mgrBtn: HTMLButtonElement | null = null
+
+  /** Menajer kadrosu (alt sayfa). `focusManagerId` verilirse doğrudan o menajerin firma seçimi açılır. */
+  private openRoster(focusManagerId?: string): void {
+    const s = this.state
+    if (!s) return
+    openManagersSheet({
+      state: s,
+      focusManagerId,
+      openFirm: (id) => { const d = PRODUCERS_BY_ID.get(id); if (d) this.openDetail(d) },
+    })
+  }
+
   private paintSummary(s: GameState): void {
+    if (this.mgrBtn) {
+      const t = s.managerTotals()
+      const sub = t.hired > 0 ? fmt('mgr2_firms_btn_sub_fmt', { working: String(t.working), idle: String(t.idle) }) : i18n.t('mgr2_firms_btn_none')
+      const html = `<span>👔 ${i18n.t('mgr2_firms_btn')}</span><small>${sub}</small>`
+      if (this.mgrBtn.innerHTML !== html) this.mgrBtn.innerHTML = html
+    }
     if (!this.summaryVals) return
     let types = 0, units = 0, income = 0, maxed = 0
     for (const def of PRODUCERS) {
@@ -420,6 +450,8 @@ export class RefFirmsPage implements RefPage {
       return
     }
     if (def && kind === 'focus') { this.focusRow(def.id); return }
+    if (def && kind === 'detail' && this.state && (this.state.producers[def.id] ?? 0) > 0) { this.openDetail(def); return }
+    if (kind === 'roster') { this.openRoster(id && namedManagerDef(id) ? id : undefined); return }
     this.el.closest('.ref-body')?.scrollTo({ top: 0 })
   }
 
@@ -647,7 +679,9 @@ export class RefFirmsPage implements RefPage {
     best.hidden = true
     const chip = mk('span', 'ref-prod-chip')
     chip.hidden = true
-    nameRow.append(name, best, chip)
+    const mgr = mk('span', 'ref-prod-mgr')
+    mgr.hidden = true
+    nameRow.append(name, best, chip, mgr)
     const sub = mk('div', 'ref-prod-sub')
     const lv = mk('span', 'ref-prod-lv')
     lv.hidden = true
@@ -685,7 +719,7 @@ export class RefFirmsPage implements RefPage {
     details.hidden = true
     card.append(main, details)
 
-    const p: RowParts = { card, head, emoji, name, best, chip, lv, inc, meter, bar, fill, meterTxt, actions, buy, buyTop, buyPrice, maxTxt, sec, details }
+    const p: RowParts = { card, head, emoji, name, best, chip, mgr, lv, inc, meter, bar, fill, meterTxt, actions, buy, buyTop, buyPrice, maxTxt, sec, details }
     return { def, p, bucket: null, owned: undefined, sig: '', open: this.expanded.has(def.id), detailsHtml: '' }
   }
 
@@ -697,7 +731,7 @@ export class RefFirmsPage implements RefPage {
     const v: RowView = {
       bucket, mode: bucket, chip: '', chipKind: '', lv: '', lvMax: false, inc: '', incTone: '',
       meter: '', meterPct: null, meterTone: '', buyKind: 'none', buyTop: '', buyPrice: '', maxTxt: '',
-      secKind: 'expand', secTxt: '', att: '', best: isBestHere, cash: false,
+      secKind: 'expand', secTxt: '', att: '', best: isBestHere, cash: false, mgr: '', mgrName: '',
     }
 
     if (bucket === 'locked') {
@@ -733,6 +767,9 @@ export class RefFirmsPage implements RefPage {
     v.cash = canBuy
 
     if (owned > 0) {
+      const mgrId = s.firmAssignedManager(def.id)
+      const mgrDef = mgrId ? namedManagerDef(mgrId) : undefined
+      if (mgrDef) { v.mgr = `${mgrDef.emoji} ${managerDisplayName(mgrDef).charAt(0)}`; v.mgrName = managerDisplayName(mgrDef) }
       const firmLv = s.producerLevel ? s.producerLevel(def.id) : 1
       const lvs = s.firmLevelUpStatus(def)
       const totalIncome = this.incomeById.get(def.id) ?? 0
@@ -1045,6 +1082,9 @@ export class RefFirmsPage implements RefPage {
     setHidden(p.chip, v.chip === '')
     setText(p.chip, v.chip)
     setAttr(p.chip, 'data-kind', v.chipKind)
+    setHidden(p.mgr, v.mgr === '')
+    setText(p.mgr, v.mgr)
+    setAttr(p.mgr, 'aria-label', v.mgr === '' ? '' : fmt('mgr2_chip_aria_fmt', { name: v.mgrName }))
 
     setHidden(p.lv, v.lv === '')
     setText(p.lv, v.lv)

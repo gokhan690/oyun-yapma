@@ -7,13 +7,11 @@ import { FIRM_MAXED_INCOME_BONUS, PRODUCERS, producerName, type ProducerDef } fr
 import { fmt } from '../../i18n'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult } from '../../game/FirmLevels'
 import { hasManager } from '../../game/Managers'
+import { openManagersSheet, closeManagersSheet } from './RefManagersSheet'
 import { firmUpgradesForProducer } from '../../game/FirmUpgrades'
 import { modernizeCost } from '../../game/TechObsolescence'
 import { FRANCHISE_CITIES, FRANCHISE_COST, FRANCHISE_UNLOCK_COUNT, type FranchiseCity } from '../../game/Franchise'
-import {
-  NAMED_MANAGERS, namedManagerDef, namedManagerFirmBonus,
-  managerDisplayName, managerSpecialty, type NamedManagerId,
-} from '../../game/NamedManagers'
+import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 
 type TickKind = 'int' | 'money'
 type FirmBreakdownLite = ReturnType<GameState['companyEconomySnapshot']>['firmBreakdowns'][number]
@@ -173,8 +171,6 @@ export function openConfirmSheet(opts: {
   document.body.appendChild(overlay)
 }
 
-type MgrStatus = ReturnType<GameState['managerHireStatus']>
-
 /** Modernize sonrası günlük gelir (motorun producerIncome'u; bayrak geçici açılır). */
 function modernizedIncome(s: GameState, def: ProducerDef): number {
   const prev = s.producerModernized[def.id]
@@ -331,7 +327,6 @@ export class RefFirmDetailPage {
     this.popUpgrade = null
     this.celebrate = false
     this.el.scrollTop = top
-    this.mgrRerender?.()
   }
 
   private motionOk(): boolean {
@@ -555,7 +550,7 @@ export class RefFirmDetailPage {
   hide(): void {
     this.el.hidden = true
     this.detach()
-    this.closeManagerPanel()
+    closeManagersSheet()
     this.closeSalePanel()
   }
 
@@ -665,12 +660,14 @@ export class RefFirmDetailPage {
         </button>${afford ? '' : `<span class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })}</span></span>`}</div>`
     }
 
-    // Yönetici bloğu — motorun assignedManagerSummary'si (maaş, brüt/net katkı, gelir bonusu: tek kaynak)
+    // Yönetici bloğu — kim yönetiyor + motorun assignedManagerSummary'si (maaş, brüt/net katkı: tek kaynak)
     let manBlock: string
     const summary = assignedDef ? s.assignedManagerSummary(def.id) : null
+    const allBtn = `<button class="ref-btn manager sm" type="button" data-act="manager-all">${i18n.t('mgr2_detail_all')}</button>`
     if (assignedDef && summary) {
       manBlock = `
-        <div class="ref-mgr-current">
+        <div class="mgr2-detail-label">${i18n.t('mgr2_detail_managed_by')}</div>
+        <div class="ref-mgr-current" data-testid="firm-manager-current">
           <div class="ref-mgr-current__info">
             <span class="ref-mgr-current__emoji">${assignedDef.emoji}</span>
             <div>
@@ -679,9 +676,11 @@ export class RefFirmDetailPage {
               <div class="ref-mgr-current__bonus ref-mgr-current__salary">${i18n.t('ref_mgr_daily_salary')}: −${fmtMoneyTrim(summary.salaryPerDay)}/${i18n.t('time_day')} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(summary.netDailyDelta)}</div>
             </div>
           </div>
-          <div class="ref-mgr-current__actions">
-            <button class="ref-btn manager sm" type="button" data-act="manager-panel">${i18n.t('ref_mgr_change')}</button>
-          </div>
+        </div>
+        <div class="mgr2-detail-row">
+          <button class="ref-btn manager sm" type="button" data-act="manager-takeback">${i18n.t('mgr2_act_takeback')}</button>
+          <button class="ref-btn manager sm" type="button" data-act="manager-panel">${i18n.t('ref_mgr_change')}</button>
+          ${allBtn}
         </div>`
     } else if (genericManager) {
       manBlock = `
@@ -692,10 +691,18 @@ export class RefFirmDetailPage {
               <div class="ref-mgr-current__name">${i18n.t('ref_mgr_generic_name')}</div>
             </div>
           </div>
+        </div>
+        <div class="mgr2-detail-row">
           <button class="ref-btn manager sm" type="button" data-act="manager-panel">${i18n.t('ref_mgr_assign_named')}</button>
+          ${allBtn}
         </div>`
     } else {
-      manBlock = `<button class="ref-btn manager" type="button" data-act="manager-panel">${i18n.t('ref_mgr_assign_button')}</button>`
+      manBlock = `
+        <div class="mgr2-detail-label">${i18n.t('mgr2_detail_none')}</div>
+        <div class="mgr2-detail-row">
+          <button class="ref-btn manager sm" type="button" data-act="manager-panel">${i18n.t('ref_mgr_assign_button')}</button>
+          ${allBtn}
+        </div>`
     }
 
     return `
@@ -820,6 +827,10 @@ export class RefFirmDetailPage {
       } else refToast(this.modernizeFailReason(s, def), 'err')
     } else if (act === 'manager-panel') {
       this.openManagerPanel(s, def)
+    } else if (act === 'manager-takeback') {
+      this.openManagerPanel(s, def, true)
+    } else if (act === 'manager-all') {
+      openManagersSheet({ state: s, onPersist: () => ctx.onPersist?.(), openFirm: (id) => this.navigateToFirm(id) })
     } else if (act === 'sell') {
       this.openSalePanel(s, def)
     } else if (act === 'autobuy') {
@@ -876,219 +887,21 @@ export class RefFirmDetailPage {
     })
   }
 
-  /* ── İsimli menajer seçim paneli ── */
-  private mgrOverlay: HTMLElement | null = null
-  private mgrDismiss: (() => void) | null = null
-  private mgrRerender: (() => void) | null = null
-
-  private closeManagerPanel(): void {
-    if (this.mgrOverlay) { this.mgrOverlay.remove(); this.mgrOverlay = null }
-    this.mgrDismiss?.(); this.mgrDismiss = null
-    this.mgrRerender = null
-  }
-
-  private openManagerPanel(s: GameState, def: ProducerDef): void {
-    this.closeManagerPanel()
-    const overlay = document.createElement('div')
-    overlay.className = 'ref-trade-overlay ref-firm-overlay'
-    const sheet = document.createElement('div')
-    sheet.className = 'ref-trade-sheet ref-mgr-sheet ref-firm-sheet'
-    overlay.appendChild(sheet)
-    this.mgrOverlay = overlay
-    this.mgrDismiss = registerSheetDismiss(() => this.closeManagerPanel())
-    let confirmingDismiss = false
-    let confirmingHire: NamedManagerId | null = null
-    let lastHtml = ''
-    const render = () => {
-      const html = this.managerPanelHtml(s, def, confirmingDismiss, confirmingHire)
-      if (html === lastHtml) return
-      lastHtml = html
-      const top = sheet.scrollTop
-      sheet.innerHTML = html
-      sheet.scrollTop = top
-    }
-    // Para/durum değişince panel de güncel kalsın (parmak basılıyken ertelenir).
-    this.mgrRerender = () => { if (!this.touching) render() }
-    overlay.addEventListener('click', (ev) => {
-      const target = ev.target as HTMLElement
-      if (target === overlay || target.closest('[data-mgr-close]')) { this.closeManagerPanel(); return }
-      if (target.closest('[data-mgr-back]')) { confirmingHire = null; confirmingDismiss = false; render(); return }
-      const dismissBtn = target.closest<HTMLButtonElement>('[data-mgr-dismiss]')
-      if (dismissBtn && !dismissBtn.disabled) {
-        if (!confirmingDismiss) { confirmingDismiss = true; render(); return }
-        if (!this.gate('mgr-dismiss')) return
-        if (s.unassignFirmManager(def.id)) {
-          confirmingDismiss = false
-          this.refreshLive()
-          this.live?.onPersist?.()
-          render()
-          refToast(i18n.t('ref_mgr_dismissed_toast'), 'ok')
-        }
-        return
-      }
-      const assignBtn = target.closest<HTMLButtonElement>('[data-mgr-assign]')
-      if (assignBtn && !assignBtn.disabled) {
-        const mid = assignBtn.dataset.mgrAssign as NamedManagerId
-        const pv = s.managerHireStatus(def.id, mid)
-        // Ücretli işe alım → önce gerçek günlük etkiyle onay.
-        if (pv.hireCost > 0 && confirmingHire !== mid) { confirmingHire = mid; render(); return }
-        if (!this.gate(`mgr-assign:${mid}`, 700)) return
-        const r = s.assignFirmManager(def.id, mid)
-        if (r.ok) {
-          confirmingHire = null
-          this.closeManagerPanel()
-          this.refreshLive()
-          this.live?.onPersist?.()
-          refToast(i18n.t('ref_mgr_assigned_toast'), 'ok')
-        } else {
-          confirmingHire = null
-          refToast(this.managerReasonText(r.reason), 'err')
-          render()
-        }
-      }
+  /* ── Menajer seçimi / geri çekme: ortak kadro sheet'i (RefManagersSheet) ── */
+  private openManagerPanel(s: GameState, def: ProducerDef, takeBack = false): void {
+    openManagersSheet({
+      state: s,
+      forFirmId: def.id,
+      startTakeBack: takeBack,
+      onPersist: () => this.live?.onPersist?.(),
+      openFirm: (id) => this.navigateToFirm(id),
     })
-    document.body.appendChild(overlay)
-    render()
   }
 
-  private managerReasonText(reason: string): string {
-    if (reason === 'insufficient') return i18n.t('ref_mgr_reason_insufficient')
-    if (reason === 'not_owned') return i18n.t('ref_mgr_reason_not_owned')
-    if (reason === 'already_here') return i18n.t('ref_mgr_reason_already_here')
-    if (reason === 'not_eligible') return i18n.t('ref_mgr_reason_not_eligible')
-    if (reason === 'firm_level_required') return i18n.t('ref_mgr_reason_firm_level')
-    if (reason === 'firm_has_manager') return i18n.t('ref_mgr_reason_firm_has_manager')
-    if (reason === 'assigned_elsewhere') return i18n.t('ref_mgr_reason_assigned_elsewhere')
-    return i18n.t('ref_detail_manager_failed')
-  }
-
-  /** Tek bir menajer kartı. `pv` = motorun managerHireStatus'ı (taban: firmada yönetici YOKMUŞ gibi). */
-  private managerCardHtml(def: ProducerDef, m: typeof NAMED_MANAGERS[number], pv: MgrStatus, isCurrent = false): string {
-    let statusLbl: string, statusCls: string
-    if (isCurrent) { statusLbl = i18n.t('ref_mgr_status_here'); statusCls = 'here' }
-    else if (pv.assignedFirmId) { statusLbl = i18n.t('ref_mgr_status_other'); statusCls = 'other' }
-    else if (pv.alreadyHired) { statusLbl = i18n.t('ref_mgr_status_idle'); statusCls = 'idle' }
-    else { statusLbl = i18n.t('ref_mgr_status_new'); statusCls = 'new' }
-
-    const applLbl = pv.applicabilityType === 'specific' ? i18n.t('ref_mgr_appl_specific') : i18n.t('ref_mgr_appl_general')
-    const firmBonus = namedManagerFirmBonus(m, def.id)
-    const bonusLine = firmBonus > 0
-      ? fmt('ref_mgr_firm_income_fmt', { from: fmtMoneyTrim(pv.incomeBefore), to: fmtMoneyTrim(pv.incomeAfter) })
-      : `<span class="ref-mgr-nobonus">${i18n.t('ref_mgr_no_firm_bonus')}</span>`
-    const netCls = pv.netDailyDelta > 0 ? 'up' : pv.netDailyDelta < 0 ? 'down' : 'muted'
-    const hireLine = pv.alreadyHired
-      ? i18n.t('ref_mgr_already_hired')
-      : fmt('ref_mgr_hire_cost_fmt', { cost: fmtMoneyTrim(pv.hireCost) })
-    const paybackLine = pv.paybackDays == null
-      ? i18n.t(pv.netDailyDelta <= 0 ? 'ref_mgr_inefficient' : 'ref_mgr_payback_none')
-      : fmt('ref_mgr_payback_fmt', { days: String(pv.paybackDays) })
-    const lossWarn = pv.netDailyDelta < 0
-      ? `<div class="ref-mgr-card__loss">${fmt('ref_mgr_loss_warn', { amount: fmtMoneyTrim(Math.abs(pv.netDailyDelta)) })}</div>` : ''
-    const reasonNote = (!isCurrent && !pv.canAssign && pv.reason !== 'already_here')
-      ? `<div class="ref-mgr-card__reason">${this.managerReasonText(pv.reason)}</div>` : ''
-    const btnLbl = i18n.t('ref_mgr_assign_here')
-    return `
-      <div class="ref-mgr-card">
-        <div class="ref-mgr-card__head">
-          <span class="ref-mgr-card__emoji">${m.emoji}</span>
-          <div class="ref-mgr-card__id">
-            <div class="ref-mgr-card__name">${managerDisplayName(m)}</div>
-            <div class="ref-mgr-card__spec">${managerSpecialty(m)} · <span class="ref-mgr-appl ${pv.applicabilityType}">${applLbl}</span></div>
-          </div>
-          <span class="ref-mgr-card__status ${statusCls}">${statusLbl}</span>
-        </div>
-        <div class="ref-mgr-card__rows">
-          <div class="ref-mgr-row"><span>${isCurrent ? '' : hireLine}</span><span>${i18n.t('ref_mgr_daily_salary')}: ${fmtMoneyTrim(pv.salaryPerDay)}</span></div>
-          <div class="ref-mgr-row firm">${bonusLine}</div>
-          <div class="ref-mgr-row gross"><span>${i18n.t('ref_mgr_gross_daily')}</span><b>${formatSignedMoneyPerDay(pv.grossDailyDelta)}</b></div>
-          <div class="ref-mgr-row net"><span>${i18n.t('ref_mgr_net_daily')}</span><b class="ref-pl-${netCls}">${formatSignedMoneyPerDay(pv.netDailyDelta)}</b></div>
-          ${isCurrent ? '' : `<div class="ref-mgr-row payback"><span>${i18n.t('ref_mgr_payback_label')}</span><span>${paybackLine}</span></div>`}
-        </div>
-        ${lossWarn}
-        ${reasonNote}
-        ${isCurrent ? '' : `<button class="ref-btn manager mgr-assign" type="button" data-mgr-assign="${m.id}" ${pv.canAssign ? '' : 'disabled'}>${btnLbl}${!pv.alreadyHired && pv.hireCost > 0 ? ` · ${fmtMoneyTrim(pv.hireCost)}` : ''}</button>`}
-      </div>`
-  }
-
-  private currentManagerHtml(s: GameState, def: ProducerDef, confirmingDismiss: boolean): string {
-    const assignedId = s.firmAssignedManager(def.id)
-    const m = assignedId ? namedManagerDef(assignedId) : undefined
-    if (!m) return ''
-    const sum = s.assignedManagerSummary(def.id)
-    if (!sum) return ''
-    const pv = s.managerHireStatus(def.id, m.id)
-    const dismissLabel = confirmingDismiss ? i18n.t('ref_mgr_dismiss_confirm') : i18n.t('ref_mgr_dismiss')
-    // Görevden almanın gerçek günlük sonucu: gelir düşer, maaş kesilmez → net değişim = −pv.netDailyDelta.
-    const effect = `<div class="ref-mgr-dismiss-effect${confirmingDismiss ? ' strong' : ''}">${fmt('firmx_mgr_dismiss_effect', {
-      gross: fmtMoneyTrim(Math.max(0, sum.grossDailyDelta)),
-      salary: fmtMoneyTrim(sum.salaryPerDay),
-      net: formatSignedMoneyPerDay(-sum.netDailyDelta),
-    })}</div>`
-    return `
-      <div class="ref-mgr-current-section" data-testid="manager-current-section">
-        <div class="ref-mgr-group-title">${i18n.t('ref_mgr_current_section')}</div>
-        ${this.managerCardHtml(def, m, pv, true)}
-        ${effect}
-        <button class="ref-btn manager mgr-dismiss" type="button" data-mgr-dismiss>${dismissLabel}</button>
-      </div>`
-  }
-
-  /** Ücretli işe alım onayı: gerçek günlük etki + tek seferlik bedel + kalan nakit. */
-  private hireConfirmHtml(s: GameState, def: ProducerDef, mid: NamedManagerId): string {
-    const m = namedManagerDef(mid)
-    if (!m) return ''
-    const pv = s.managerHireStatus(def.id, mid)
-    const netCls = pv.netDailyDelta > 0 ? 'up' : pv.netDailyDelta < 0 ? 'down' : 'muted'
-    return `
-      <div class="ref-mgr-confirm">
-        <div class="ref-mgr-group-title">${fmt('firmx_mgr_hire_title', { name: managerDisplayName(m) })}</div>
-        <div class="ref-trade-preview">
-          <div class="ref-trade-row"><span>${i18n.t('firmx_mgr_hire_once')}</span><b>${fmtMoney(pv.hireCost)}</b></div>
-          <div class="ref-trade-row"><span>${i18n.t('ref_mgr_gross_daily')}</span><b>${formatSignedMoneyPerDay(pv.grossDailyDelta)}</b></div>
-          <div class="ref-trade-row"><span>${i18n.t('ref_mgr_daily_salary')}</span><b>−${fmtMoneyTrim(pv.salaryPerDay)}/${i18n.t('time_day')}</b></div>
-          <div class="ref-trade-row strong"><span>${i18n.t('ref_mgr_net_daily')}</span><b class="ref-pl-${netCls}">${formatSignedMoneyPerDay(pv.netDailyDelta)}</b></div>
-          <div class="ref-trade-row"><span>${i18n.t('firmx_cash_after')}</span><b>${fmtMoney(Math.max(0, s.money - pv.hireCost))}</b></div>
-        </div>
-        ${pv.netDailyDelta < 0 ? `<div class="ref-sale-warn">⚠️ ${fmt('ref_mgr_loss_warn', { amount: fmtMoneyTrim(Math.abs(pv.netDailyDelta)) })}</div>` : ''}
-        ${pv.paybackDays != null && pv.paybackDays > 365 ? `<div class="ref-sale-warn">⚠️ ${fmt('ref_mgr_long_payback_warn_fmt', { days: String(pv.paybackDays) })}</div>` : ''}
-        <div class="ref-confirm-actions">
-          <button class="ref-confirm-cancel" type="button" data-mgr-back>${i18n.t('firmx_confirm_cancel')}</button>
-          <button class="ref-confirm-ok buy" type="button" data-mgr-assign="${mid}" ${pv.canAssign ? '' : 'disabled'}>${fmt('firmx_mgr_hire_confirm', { cost: fmtMoneyTrim(pv.hireCost) })}</button>
-        </div>
-      </div>`
-  }
-
-  private managerPanelHtml(s: GameState, def: ProducerDef, confirmingDismiss = false, confirmingHire: NamedManagerId | null = null): string {
-    const assignedId = s.firmAssignedManager(def.id)
-    const head = `
-      <div class="ref-trade-handle"></div>
-      <div class="ref-trade-head">
-        <div class="ref-trade-title">👔 ${i18n.t('ref_mgr_panel_title')} — ${producerName(def)}</div>
-        <button class="ref-trade-close" type="button" data-mgr-close>✕</button>
-      </div>`
-    if (confirmingHire) return head + `<div class="ref-mgr-list">${this.hireConfirmHtml(s, def, confirmingHire)}</div>`
-
-    const entries = NAMED_MANAGERS
-      .map((m) => ({ m, pv: s.managerHireStatus(def.id, m.id) }))
-      .filter((e) => e.pv.appliesToFirm)
-      .filter((e) => e.m.id !== assignedId)
-    const specific = entries.filter((e) => e.pv.applicabilityType === 'specific')
-    const general = entries.filter((e) => e.pv.applicabilityType === 'general')
-    // Küçük firma uyarısı: yalnız atanmış yönetici YOKKEN ve tüm seçenekler net-negatifken.
-    const allNegative = !assignedId && entries.length > 0 && entries.every((e) => e.pv.netDailyDelta < 0)
-    const smallWarn = allNegative ? `<div class="ref-mgr-toosmall">⚠️ ${i18n.t('ref_mgr_firm_too_small')}</div>` : ''
-    const group = (title: string, testId: string, list: typeof entries) => list.length === 0 ? '' : `
-      <div class="ref-mgr-group" data-testid="${testId}">
-      <div class="ref-mgr-group-title">${title}</div>
-      ${list.map((e) => this.managerCardHtml(def, e.m, e.pv)).join('')}`
-      + '</div>'
-    const cur = this.currentManagerHtml(s, def, confirmingDismiss)
-    const body = (entries.length === 0 && !cur)
-      ? `<div class="ref-mgr-empty">${i18n.t('ref_mgr_none_applicable')}</div>`
-      : cur
-        + group(i18n.t('ref_mgr_group_specific'), 'manager-group-specific', specific)
-        + group(i18n.t('ref_mgr_group_general'), 'manager-group-general', general)
-    return `${head}${smallWarn}<div class="ref-mgr-list">${body}</div>`
+  /** Başka bir firmanın ayrıntısına geç (kabuk ref-nav sözleşmesi; açık ayrıntı katmanı kapanır). */
+  private navigateToFirm(id: string): void {
+    const shell = document.querySelector('.ref-shell')
+    shell?.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'firms', sub: `normal:detail:${id}` } }))
   }
 
   /* ── Firma satış paneli (1 / 10 / Tümü) ── */
