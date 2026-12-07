@@ -316,8 +316,9 @@ export function buyShares(state: StockState, tickerId: string, amount: number, m
   const cost = baseCost + commission
   const totalShares = ticker.shares + bought
   const prevAvg = Number.isFinite(ticker.avgBuyPrice) ? ticker.avgBuyPrice : 0
+  // H2-12: maliyet bazı KOMİSYONU içerir (ödenen para / adet) — K/Z gerçekte ödenene göre hesaplanır.
   ticker.avgBuyPrice = totalShares > 0
-    ? (prevAvg * ticker.shares + ticker.price * bought) / totalShares
+    ? (prevAvg * ticker.shares + cost) / totalShares
     : 0
   ticker.shares = totalShares
   return { cost, bought, commission }
@@ -378,7 +379,7 @@ export function previewStockBuy(state: StockState, tickerId: string, amount: num
   const total = gross + commission
   const totalShares = ticker.shares + qty
   const prevAvg = Number.isFinite(ticker.avgBuyPrice) ? ticker.avgBuyPrice : 0
-  const newAvgBuyPrice = totalShares > 0 ? (prevAvg * ticker.shares + ticker.price * qty) / totalShares : 0
+  const newAvgBuyPrice = totalShares > 0 ? (prevAvg * ticker.shares + total) / totalShares : 0
   return { unitPrice: ticker.price, qty, gross, commission, total, afterCash: money - total, afterShares: totalShares, newAvgBuyPrice, affordable: true }
 }
 
@@ -402,9 +403,13 @@ export function previewStockSell(state: StockState, tickerId: string, amount: nu
   return { unitPrice: ticker.price, qty, gross, commission, net, afterCash: money + net, afterShares: ticker.shares - qty, avgBuyPrice, costBasis, realizedPl }
 }
 
+/**
+ * H2-12: gerçekleşmemiş K/Z = şimdi satsaydın eline geçecek (satış komisyonu düşülmüş) − ödediğin
+ * (alış komisyonu dahil maliyet). Al-sat hemen yapılırsa ekranda ≈ −%2 görünür, "kâr" görünmez.
+ */
 export function profitLoss(ticker: StockTicker): number {
   if (ticker.shares <= 0) return 0
-  return (ticker.price - ticker.avgBuyPrice) * ticker.shares
+  return ticker.price * (1 - STOCK_COMMISSION) * ticker.shares - ticker.avgBuyPrice * ticker.shares
 }
 
 export function totalProfitLoss(state: StockState): number {
@@ -437,7 +442,8 @@ export function portfolioSummary(state: StockState): {
     totalValue += t.shares * t.price
     totalCost += t.shares * t.avgBuyPrice
   }
-  return { totalValue, totalCost, totalPl: totalValue - totalCost, holdings }
+  // totalPl: satış komisyonu düşülmüş (bkz. profitLoss)
+  return { totalValue, totalCost, totalPl: totalValue * (1 - STOCK_COMMISSION) - totalCost, holdings }
 }
 
 export function totalShares(state: StockState): number {
