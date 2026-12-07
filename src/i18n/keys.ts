@@ -4366,6 +4366,15 @@ export interface Translations {
   v4_emp_tier_no_firm: string
   v4_emp_tier_gain_fmt: string
   v4_engine2_anchor: string
+  v4_engine3_anchor: string
+  v4_ipo_reason_not_ready: string
+  v4_ipo_reason_growth_stalled: string
+  v4_ipo_reason_small_gain: string
+  v4_ipo_reason_growing: string
+  v4_mig_reason_click_upgrade: string
+  v4_mig_reason_no_target_upgrade: string
+  v4_mig_reason_prestige_stock: string
+  v4_mig_card_title: string
   v4_att_enemy: string
   v4_att_life_event: string
   clock_date_fmt: string

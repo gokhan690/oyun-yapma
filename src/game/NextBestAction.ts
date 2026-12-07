@@ -297,6 +297,34 @@ export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s
   return [...goals].sort((a, b) => a.cost - b.cost)[0] ?? null
 }
 
+/**
+ * ENG3-05: koç için rakip olayı seçimi. Olay yalnız (a) bir cevabı oyuncunun parasıyla ve rezervi
+ * bozmadan karşılanabiliyorsa, (b) o cevap, cevapsız bırakmanın para zararından ucuzsa (veya ücretsiz
+ * bir cevap bir itibar zararını önlüyorsa) önerilir. Olayın kalan süresi bir oyun gününden kısaysa
+ * `expiresSoon` true (öncelik yükselir).
+ */
+function rivalEventPick(s: GameState, keepsReserve: (cost: number) => boolean): { event: NonNullable<GameState['activeRivalEvents']>[number]; expiresSoon: boolean } | null {
+  const ev = s.activeRivalEvents?.[0]
+  if (!ev) return null
+  const ignore = s.rivalEventOutcome(ev.id, null)
+  if (!ignore) return null
+  const damageIgnored = ignore.moneyDamage > 0 || ignore.reputationDamage > 0
+  if (!damageIgnored) return null
+  let best: { total: number; cost: number; repDamage: number } | null = null
+  for (const r of ev.responses) {
+    if (r.cost > 0 && (!s.canAfford(r.cost) || !keepsReserve(r.cost))) continue
+    const out = s.rivalEventOutcome(ev.id, r.id)
+    if (!out) continue
+    if (!best || out.totalMoney < best.total) best = { total: out.totalMoney, cost: r.cost, repDamage: out.reputationDamage }
+  }
+  if (!best) return null
+  const cheaper = best.total <= ignore.moneyDamage
+  const freeReputationSave = best.cost === 0 && ignore.reputationDamage > best.repDamage
+  if (!cheaper && !freeReputationSave) return null
+  const expiresSoon = (ev.expiresAtDay - gameDay(s.gameTimeMs)) <= 1
+  return { event: ev, expiresSoon }
+}
+
 function moveName(m: BestMove): string {
   const def = PRODUCERS.find((p) => p.id === m.producerId)
   return def ? producerName(def) : m.producerId
@@ -349,25 +377,6 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 3) Rakip olayı / ittifak teklifi
-  const rivalsOpen = typeof s.rivalEventsUnlocked === 'function' ? s.rivalEventsUnlocked() : true
-  const rivalEvent = rivalsOpen ? s.activeRivalEvents?.[0] : undefined
-  if (rivalEvent) {
-    out.push(make({
-      id: 'rival_event', priority: 25, emoji: '⚔️',
-      titleKey: 'ref_dash_nba_rival_t', descKey: 'ref_dash_nba_rival_d', ctaKey: 'ref_dash_nba_cta_open',
-      params: { name: rivalEvent.rivalName, headline: rivalEvent.headline },
-      target: tab('empire', 'rivals'), ready: true,
-    }))
-  } else if (rivalsOpen && s.pendingRivalOffer && Date.now() <= s.pendingRivalOffer.expiresAt) {
-    out.push(make({
-      id: 'rival_offer', priority: 26, emoji: '🤝',
-      titleKey: 'ref_dash_nba_rival_offer_t', descKey: 'ref_dash_nba_rival_offer_d', ctaKey: 'ref_dash_nba_cta_open',
-      params: { name: s.pendingRivalOffer.rivalName },
-      target: tab('empire', 'rivals'), ready: true,
-    }))
-  }
-
   // 4) Hastalık / düşük sağlık + stres (acil işler; paraları rezerv sayılır)
   const dis = diseaseAction(s, perDay)
   if (dis) out.push(dis)
@@ -378,6 +387,28 @@ export function computeNextActions(s: GameState): NextAction[] {
   if (rest?.ready) reserve += rest.money.cost ?? 0
   /** Harcama sonrası acil işlerin parası kalıyor mu? */
   const keepsReserve = (cost: number): boolean => money - cost >= reserve
+
+  // 3) Rakip olayı / ittifak teklifi (ENG3-05). Olay yalnız cevabı karşılanabilir VE değerliyse önerilir;
+  //    değerli bir alımın ARKASINDA durur, yalnız bir oyun gününden kısa sürede dolacaksa önde.
+  const rivalsOpen = typeof s.rivalEventsUnlocked === 'function' ? s.rivalEventsUnlocked() : true
+  const rivalPick = rivalsOpen ? rivalEventPick(s, keepsReserve) : null
+  if (rivalPick) {
+    out.push(make({
+      id: 'rival_event', priority: rivalPick.expiresSoon ? 25 : 56, emoji: '⚔️',
+      titleKey: 'ref_dash_nba_rival_t', descKey: 'ref_dash_nba_rival_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { name: rivalPick.event.rivalName, headline: rivalPick.event.headline },
+      target: tab('empire', 'rivals'), ready: true,
+    }))
+  } else if (rivalsOpen && s.pendingRivalOffer && Date.now() <= s.pendingRivalOffer.expiresAt) {
+    // İttifak teklifi ücretsiz; yalnız son bir oyun gününde ise öne geçer.
+    const soon = s.pendingRivalOffer.expiresAt - Date.now() <= MS_PER_GAME_DAY
+    out.push(make({
+      id: 'rival_offer', priority: soon ? 26 : 57, emoji: '🤝',
+      titleKey: 'ref_dash_nba_rival_offer_t', descKey: 'ref_dash_nba_rival_offer_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { name: s.pendingRivalOffer.rivalName },
+      target: tab('empire', 'rivals'), ready: true,
+    }))
+  }
 
   // 5-6) Alım / seviye: TEK hesap (Firmalar sayfasındaki "en iyi hamle" kartıyla aynı)
   const best = bestPurchaseMove(s, reserve)
@@ -562,5 +593,14 @@ export function computeNextActions(s: GameState): NextAction[] {
 
   // Yapılabilir olanlar önce (öncelik sırasıyla), sonra bekleyen "biriktir" hedefleri.
   out.sort((a, b) => (a.ready === b.ready ? 0 : a.ready ? -1 : 1) || a.priority - b.priority)
+  // ENG3-05: tamamlanamayan bir eylem hiçbir zaman en üstte olmasın; hepsi bekliyorsa önce
+  // yapılabilir bir gezinme satırı (firmalar) gelir, bekleyen hedef ikinci sırada kalır.
+  if (out.length > 0 && !out[0]!.ready) {
+    out.unshift(make({
+      id: 'explore', priority: 99, emoji: '🧭',
+      titleKey: 'ref_dash_nba_explore_t', descKey: 'ref_dash_nba_explore_d', ctaKey: 'ref_dash_nba_cta_open',
+      target: tab('firms', 'normal'), ready: true,
+    }))
+  }
   return out.slice(0, MAX_LIST)
 }

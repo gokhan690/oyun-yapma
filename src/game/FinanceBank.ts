@@ -169,7 +169,10 @@ export interface IpoPreviewData {
   bondValue: number
   loanDebt: number
   liquidationNet: number
+  /** Başlangıç parası: tohum + bu IPO'nun tetiklediği başarı ödülleri (ENG3-06; doPrestige ile birebir). */
   startingCash: number
+  /** Bu IPO'nun tetiklediği başarı nakdi (startingCash'in içinde). */
+  firstIpoBonus: number
   businessesOwned: number
   upgradesOwned: number
   managersOwned: number

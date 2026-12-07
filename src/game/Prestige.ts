@@ -5,10 +5,14 @@ export function ipoThreshold(ipoCount = 0): number {
   return PRESTIGE_THRESHOLD * Math.pow(2, Math.max(0, ipoCount))
 }
 
+/**
+ * ENG3-04: eşik kadar kazanınca 1 puan, her ikiye katlanışta +1 puan (logaritmik). Eskiden karekök
+ * idi: uzun koşuda (ör. 4·10^15 kazanç) tek IPO 20 000 puan, yani ×200 kalıcı çarpan veriyordu.
+ */
 export function calcPrestigePoints(totalEarned: number, ipoCount = 0): number {
   const threshold = ipoThreshold(ipoCount)
   if (totalEarned < threshold) return 0
-  return Math.floor(Math.sqrt(totalEarned / threshold))
+  return 1 + Math.floor(Math.log2(totalEarned / threshold))
 }
 
 export function prestigeMultiplier(prestigePoints: number): number {
