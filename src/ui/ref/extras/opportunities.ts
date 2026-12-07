@@ -3,6 +3,9 @@ import type { GameState } from '../../../game/GameState'
 import { i18n, fmt } from '../../../i18n'
 import { fmtMoney, refToast } from '../refShared'
 import { missionProgressLabel } from '../../../game/Missions'
+import { PRODUCERS } from '../../../game/Economy'
+import { DEPARTMENTS, departmentName } from '../../../game/EmpireDepartments'
+import { ACHIEVEMENTS } from '../../../game/Achievements'
 import { currentTier, tierProgress, rewardForTier, xpForTier, type SeasonTrack } from '../../../game/SeasonPass'
 import { chapterById, currentCampaignStep, campaignStepSnapshot, isChapterUnlocked } from '../../../game/Campaign'
 import { gameDay } from '../../../game/GameClock'
@@ -12,18 +15,26 @@ import type { ChestLootResult } from '../../../game/ChestLoot'
 
 /* ═════════════════════════════════════════════════════════════════════
    ERİŞİLEBİLİRLİK LİSTESİ — TEK YER. Oyunda ekranı olmayan bir eylem gerektiren hedefler
-   "açık hedef" gibi sunulmaz; Başarılar sayfasında "Şu an alınamıyor" diye işaretlenir.
+   "açık hedef" gibi sunulmaz; Başarılar sayfasında "Şu an alınamıyor" diye işaretlenir ve toplam/halkaya SAYILMAZ.
    Bir eylem için ekran eklendiğinde yalnız aşağıdaki ACTION_LIVE değerini true yapın.
+   Entegre derlemede her eylem gerçek arayüz yoluyla sınandı (rapora bakın):
+     hire_manager → Firma detayı "Yönetici Seç" (assignFirmManager) manager_1'i sağlar
+     auto_buy     → Firma detayı otomatik alım düğmesi + isimli atama (managerAutoBuyCount)
+     prestige_tree→ Piyasa › Sigorta & IPO › Prestij ağacı (buyPrestigeTreeNode)
+     underground  → İmparatorluk › Şehir › Rüşvet & Avukat (useUndergroundAction)
+     chests       → Ödül merkezi sandık açma
+     comeback     → `comebackClaimed` motorda hiçbir yerde true yapılmıyor (geri dönüş bonusu kapalı)
+     advisor_shop → incrementAdvisorBuy() yalnız ölü HUD.ts'te çağrılıyor
    ═════════════════════════════════════════════════════════════════════ */
 export type HubAction = 'hire_manager' | 'auto_buy' | 'prestige_tree' | 'comeback' | 'advisor_shop' | 'underground' | 'chests'
 export const ACTION_LIVE: Record<HubAction, boolean> = {
-  hire_manager: false,   // hireManager() çağıran ekran yok (isimli yöneticiler manager_1'i sağlamaz)
-  auto_buy: true,        // firmalar sayfasında otomatik alım (bu dalgada eklenir)
-  prestige_tree: false,  // buyPrestigeTreeNode() için ekran yok
-  comeback: false,       // geri dönüş bonusu motorda devre dışı
-  advisor_shop: false,   // incrementAdvisorBuy() çağıran ekran yok
-  underground: true,     // imparatorluk sayfasında yeraltı eylemleri (bu dalgada eklenir)
-  chests: true,          // ödül merkezinde sandık açma (bu dosya)
+  hire_manager: true,
+  auto_buy: true,
+  prestige_tree: true,
+  comeback: false,
+  advisor_shop: false,
+  underground: true,
+  chests: true,
 }
 export const ACH_REQUIRES: Record<string, HubAction[]> = {
   manager_1: ['hire_manager'],
@@ -44,13 +55,44 @@ export function achievementReachable(id: string): boolean {
 export function missionReachable(type: MissionType): boolean {
   return (MISSION_REQUIRES[type] ?? []).every((a) => ACTION_LIVE[a])
 }
+/** Ulaşılabilir başarılar (toplam ve halka YALNIZ bunları sayar). */
+export function reachableAchievements(): typeof ACHIEVEMENTS {
+  return ACHIEVEMENTS.filter((a) => achievementReachable(a.id))
+}
+/** Ulaşılabilir başarılardan kaçı açıldı (kayıtta eski ulaşılamaz bir başarı varsa o sayılmaz). */
+export function reachableDoneCount(s: GameState): number {
+  return reachableAchievements().filter((a) => s.achievements.has(a.id)).length
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   TEK AD, TEK DEĞER — "Net servet" ve "Günlük net gelir" bütün sayfalarda aynı kaynaktan.
+   ═════════════════════════════════════════════════════════════════════ */
+/** "Net servet" = motorun net değeri (nakit + yatırımlar + firmalar − borç). Motor `empireNetWorth()` sunarsa o. */
+export function netWorthOf(s: GameState): number {
+  const eng = (s as unknown as { empireNetWorth?: () => number }).empireNetWorth
+  if (typeof eng === 'function') return Math.round(eng.call(s))
+  let firms = 0
+  for (const p of PRODUCERS) {
+    const owned = s.producers[p.id] ?? 0
+    if (owned > 0) firms += s.producerCostFor(p, 0, owned)
+  }
+  return Math.round(s.financeNetWorth() + firms)
+}
+/** "Günlük net gelir" adı (ref_hdr_income_day'in parantez öncesi kısa hâli; her dilde aynı anahtardan). */
+export function incomeName(): string {
+  return i18n.t('ref_hdr_income_day').replace(/\s*[(（].*$/, '')
+}
+/** "Günlük net gelir" = motorun her gün hesaba yatırdığı tutar (dailySettlementBreakdown().total). */
+export function dailyNetIncomeOf(s: GameState): number {
+  return Math.round(s.dailySettlementBreakdown().total)
+}
 
 /* ═════════════════════════════════════════════════════════════════════
    Ödül satırları — Başarılar sayfası (hub) ve bu eklenti AYNI mantığı kullanır.
    Para/ödül değerleri motordan okunur (preview / snapshot); UI'da sabit sayı yok.
    ═════════════════════════════════════════════════════════════════════ */
 
-export type RewardKind = 'mission' | 'daily' | 'weekly' | 'campaign' | 'season' | 'chest'
+export type RewardKind = 'mission' | 'daily' | 'weekly' | 'campaign' | 'season' | 'chest' | 'dept'
 
 export interface RewardRow {
   id: string
@@ -119,6 +161,17 @@ export function buildRewardRows(s: GameState): RewardRow[] {
         const r = s.claimMission(m.id)
         return r.money > 0 || r.boostMinutes > 0 || m.claimed
       },
+    })
+  }
+
+  // Hazır departman görevleri (İmparatorluk › Yönet): ücretsiz seviye + itibar. Hubdan da alınır.
+  for (const d of DEPARTMENTS) {
+    if (!s.departmentTaskReady(d.id)) continue
+    rows.push({
+      id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
+      title: `${departmentName(d)} · ${i18n.t('ref_empire_task_ready')}`, sub: i18n.t('ref_empire_tab_manage'),
+      reward: i18n.t('ref_empire_task_reward'), ready: true, claimed: false, pct: 100, progress: '', more: 0,
+      claim: () => s.claimDepartmentTask(d.id),
     })
   }
 
@@ -226,6 +279,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
 export function countClaimables(s: GameState): number {
   let n = 0
   for (const m of s.missions ?? []) if (!m.claimed && m.progress >= m.target) n++
+  n += DEPARTMENTS.filter((d) => s.departmentTaskReady(d.id)).length
   if (!s.dailyGoalClaimed && s.dailyGoalEarned >= s.dailyGoalTarget()) n++
   s.ensureWeekly()
   if (!s.weekly.claimed && s.weekly.progress >= s.weekly.target) n++

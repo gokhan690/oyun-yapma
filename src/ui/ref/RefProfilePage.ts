@@ -6,7 +6,7 @@ import type { GameState } from '../../game/GameState'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
 import { CAREER_JOBS, careerJobName } from '../../game/Career'
-import { ACHIEVEMENTS } from '../../game/Achievements'
+import { netWorthOf, dailyNetIncomeOf, reachableAchievements, reachableDoneCount, incomeName } from './extras/opportunities'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import { MENTORS, ENEMIES, mentorName, mentorTitle, enemyName, enemyTitle } from '../../game/MentorEnemy'
@@ -15,9 +15,10 @@ function esc(v: string): string {
   return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 }
 
-/** Başarım ilerleme yüzdesi (0-100). */
+/** Başarım ilerleme yüzdesi (0-100) — yalnız ulaşılabilir başarılar sayılır. */
 function achPct(done: number): number {
-  return ACHIEVEMENTS.length > 0 ? Math.round((done / ACHIEVEMENTS.length) * 100) : 0
+  const total = reachableAchievements().length
+  return total > 0 ? Math.round((done / total) * 100) : 0
 }
 
 /** İtibar halkası yüzdesi (0-100). */
@@ -100,8 +101,8 @@ export class RefProfilePage implements RefPage {
     const achBtn = document.createElement('button')
     achBtn.className = 'ref-profile-ach-btn'
     achBtn.type = 'button'
-    const doneInit = state ? ACHIEVEMENTS.filter(a => state.achievements.has(a.id)).length : 0
-    achBtn.innerHTML = `<span class="ref-profile-ach-btn__body"><span class="ref-profile-ach-btn__txt">${i18n.t('ref_profile_achievements')}</span><span class="ref-profile-ach-bar"><span class="ref-profile-ach-bar__fill" data-ref="achbar" style="width:${achPct(doneInit)}%"></span></span></span><span class="ref-profile-ach-badge" data-ref="achcount">${doneInit}/${ACHIEVEMENTS.length}</span><span class="ref-profile-ach-btn__chev" aria-hidden="true">›</span>`
+    const doneInit = state ? reachableDoneCount(state) : 0
+    achBtn.innerHTML = `<span class="ref-profile-ach-btn__body"><span class="ref-profile-ach-btn__txt">${i18n.t('ref_profile_achievements')}</span><span class="ref-profile-ach-bar"><span class="ref-profile-ach-bar__fill" data-ref="achbar" style="width:${achPct(doneInit)}%"></span></span></span><span class="ref-profile-ach-badge" data-ref="achcount">${doneInit}/${reachableAchievements().length}</span><span class="ref-profile-ach-btn__chev" aria-hidden="true">›</span>`
     achBtn.addEventListener('click', () => this.onOpenAchievements?.())
     this.el.appendChild(achBtn)
     if (state) {
@@ -149,18 +150,21 @@ export class RefProfilePage implements RefPage {
 
   private buildKpis(vm?: RefViewModel, state?: GameState): KpiItem[] {
     const cash      = state ? Math.round(state.money) : vm?.dashboard.cash ?? 0
-    const income    = state ? Math.round(state.incomePerDay()) : vm?.dashboard.dailyIncome ?? 0
-    const netWorth  = state ? Math.round(state.financeNetWorth()) : vm?.dashboard.netWorth ?? 0
+    // Tek ad, tek değer: "Günlük net gelir" = motorun her gün yatırdığı tutar; "Net servet" = motorun net değeri.
+    const income    = state ? dailyNetIncomeOf(state) : vm?.dashboard.dailyIncome ?? 0
+    const netWorth  = state ? netWorthOf(state) : vm?.dashboard.netWorth ?? 0
     const rep       = state ? Math.round(state.reputation) : vm?.dashboard.reputation ?? 0
     const firmCount = state ? Object.values(state.producers).filter(c => c > 0).length : vm?.dashboard.firmCount ?? 0
     const cityCount = state ? state.cities.unlocked.length : vm?.dashboard.cityCount ?? 1
     const repLbl    = state ? reputationLabel(state.reputation) : (vm?.dashboard.reputationLabel ?? '')
     const incomeItem: KpiItem = income > 0
-      ? { icon: '💰', label: i18n.t('ref_profile_cash'), value: fmtMoney(cash), sub: fmtMoney(income) + i18n.t('ref_profile_daily_income'), subDir: 'up' }
-      : { icon: '💰', label: i18n.t('ref_profile_cash'), value: fmtMoney(cash), sub: `${i18n.t('ref_daily_income')}: ₺0`, subDir: 'muted' }
+      ? { icon: '💰', label: i18n.t('ref_profile_cash'), value: fmtMoney(cash), sub: `${incomeName()}: ${fmtMoney(income)}`, subDir: 'up' }
+      : income < 0
+        ? { icon: '💰', label: i18n.t('ref_profile_cash'), value: fmtMoney(cash), sub: `${incomeName()}: ${fmtMoney(income)}`, subDir: 'down' }
+        : { icon: '💰', label: i18n.t('ref_profile_cash'), value: fmtMoney(cash), sub: `${incomeName()}: ₺0`, subDir: 'muted' }
     return [
       incomeItem,
-      { icon: '🏆', label: i18n.t('ref_profile_net_worth'), value: fmtMoney(netWorth) },
+      { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: fmtMoney(netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '⭐', label: i18n.t('ref_profile_reputation'), value: String(rep), sub: repLbl ? `${i18n.t('ref_profile_status')}: ${repLbl}` : '', subDir: 'muted' },
       { icon: '🏢', label: i18n.t('ref_profile_empire'), value: `${firmCount} ${i18n.t('ref_profile_firms')}`, sub: `${cityCount} ${i18n.t('ref_profile_cities')}`, subDir: 'muted' },
     ]
@@ -228,7 +232,7 @@ export class RefProfilePage implements RefPage {
     if (m.enemyId) {
       const def = ENEMIES.find((x) => x.id === m.enemyId)
       if (def) {
-        const pct = Math.round(def.dailyIncomePenalty * 100)
+        const pct = Math.round(s.enemyResolveOptions().incomePenaltyPct)   // motorun gerçek cezası
         html += `
         <div class="ref-profile-info-title">${i18n.t('ref_prof_enemy_title')}</div>
         <div class="ref-profile-stat-row">
@@ -347,8 +351,8 @@ export class RefProfilePage implements RefPage {
 
     // Başarım sayacı badge
     if (this.achHintEl) {
-      const done = ACHIEVEMENTS.filter(a => state.achievements.has(a.id)).length
-      this.achHintEl.textContent = `${done}/${ACHIEVEMENTS.length}`
+      const done = reachableDoneCount(state)
+      this.achHintEl.textContent = `${done}/${reachableAchievements().length}`
       if (this.achBarEl) this.achBarEl.style.width = `${achPct(done)}%`
     }
     this.ringEl.style.setProperty('--ring-pct', String(ringPct(state.reputation)))

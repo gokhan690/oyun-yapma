@@ -9,7 +9,7 @@ import {
   canUpgradeLeague, simulateMatch, footballClubDef, type FootballClubState,
 } from '../../game/Empire'
 import { enemyDef, enemyName, enemyTitle, enemyBackstory, enemyResolveLabel, enemyResolveDesc, type EnemyDef } from '../../game/MentorEnemy'
-import { UNDERGROUND_TREE_NODES, treeNodeCost } from '../../game/UndergroundTree'
+import { UNDERGROUND_TREE_NODES } from '../../game/UndergroundTree'
 import { tRaw } from '../../i18n'
 import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId, type CityDef } from '../../game/ExpansionMap'
 import { TORPIL_CONTACTS, torpilName, torpilRole, torpilDesc, type TorpilId } from '../../game/TorpilNetwork'
@@ -17,12 +17,12 @@ import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, r
 import {
   RIVAL_FAMILY_DEFS, isRivalUnlocked, nextLockedRivalDef,
   attitudeLabel, mergeRivalCost, rivalFamilyName, rivalStageLabel, rivalPersonalityLabel,
-  lobbyAgainstRival, cooperateWithRival, RIVAL_EVENT_MIN_FIRMS, RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION, RIVAL_EVENT_MIN_INCOME_PER_DAY,
+  lobbyAgainstRival, cooperateWithRival, RIVAL_EVENT_MIN_FIRMS, RIVAL_EVENT_MIN_INCOME_PER_DAY,
   type RivalFamilyState, type RivalEvent,
 } from '../../game/Rivals'
 import {
   DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentUpgradeCost, departmentName, departmentBonus,
-  guvenlikRivalReduction, departmentTask, type DepartmentId,
+  departmentTask, type DepartmentId,
 } from '../../game/EmpireDepartments'
 import { hasMechanic } from '../../game/VictoryUnlocks'
 import { REAL_SECONDS_PER_GAME_DAY, MS_PER_GAME_DAY } from '../../game/GameClock'
@@ -92,6 +92,7 @@ export class RefEmpirePage implements RefPage {
   private armed = new Map<string, number>()
   private lastTap = new Map<string, number>()
   private fbCache = new Map<string, number>()
+  private liveTimer: number | null = null
 
   constructor(state?: GameState) {
     this.state = state
@@ -121,10 +122,15 @@ export class RefEmpirePage implements RefPage {
 
     this.el.addEventListener('click', (e) => this.handleClick(e))
     // Canlı sayaçlar (olay son tarihi, sonuç bandı) — sayfa görünürken saniyede bir.
-    window.setInterval(() => {
+    this.liveTimer = window.setInterval(() => {
       if (!this.el.isConnected) return
       this.updateLive()
     }, 1000)
+  }
+
+  /** RefApp.destroy() çağırır: canlı sayaç aralığı (eskiden hiç temizlenmiyordu) bırakılır. */
+  destroy(): void {
+    if (this.liveTimer !== null) { window.clearInterval(this.liveTimer); this.liveTimer = null }
   }
 
   /* ── Yardımcılar ──────────────────────────────────────────────────── */
@@ -279,8 +285,8 @@ export class RefEmpirePage implements RefPage {
     const rs = this.lastResult ? this.lastResult.until : 0
     const tasks = DEPARTMENTS.map(d => (s.departmentTaskReady(d.id) ? 1 : 0) + (s.departmentTasksClaimed.includes(d.id) ? 2 : 0)).join('')
     const fb = s.empire.football.map(c => `${c.clubId}${c.leagueLevel}${c.stadiumLevel}${c.wins}${Math.floor(c.fanBase / 250)}${c.lastMatch?.gameDay ?? 0}${s.money >= stadiumUpgradeCost(c.stadiumLevel) ? 1 : 0}${s.money >= leagueUpgradeCost(c.leagueLevel) ? 1 : 0}`).join(',')
-    const ug = UNDERGROUND_TREE_NODES.map(n => `${s.undergroundTree[n.id] ?? 0}${s.money >= treeNodeCost(n, s.undergroundTree[n.id] ?? 0) ? 1 : 0}`).join('')
-    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat * 100)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}`
+    const ug = UNDERGROUND_TREE_NODES.map(n => { const c = s.undergroundTreeNodeCost(n.id); return `${s.undergroundTree[n.id] ?? 0}${c !== null && s.money >= c ? 1 : 0}` }).join('')
+    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}`
   }
 
   private worldSig(s: GameState): string {
@@ -293,7 +299,8 @@ export class RefEmpirePage implements RefPage {
       return `${t.id}:${t.active ? 1 : 0}:${t.giftDue ? 1 : 0}:${def && s.money >= def.hireCost ? 1 : 0}`
     }).join(',')
     const cooldowns = (['lawyer', 'bribe'] as const).map(a => Math.ceil(s.undergroundCooldownRemaining(a) / 60_000)).join('')
-    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${s.money >= Math.floor(s.money * 0.05) ? 1 : 0}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat * 100)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
+    const can = (['bribe', 'lawyer'] as const).map(a => (s.canUseUnderground(a).ok ? 1 : 0)).join('')
+    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
   }
 
   private rivalsSig(s: GameState): string {
@@ -605,7 +612,7 @@ export class RefEmpirePage implements RefPage {
       }
       case 'ug_tree': {
         const node = UNDERGROUND_TREE_NODES.find(n => n.id === id)
-        const cost = node ? treeNodeCost(node, s.undergroundTree[id] ?? 0) : 0
+        const cost = s.undergroundTreeNodeCost(id) ?? 0
         const i0 = s.incomePerDay()
         const ok = s.buyUndergroundTreeNode(id)
         if (ok && node) this.confirmPurchase(tRaw(`ref_empire_ugn_${id}`) ?? node.name, cost, i0, node.emoji)
@@ -1031,7 +1038,7 @@ export class RefEmpirePage implements RefPage {
         </div>`
       }
       if (darkOwned.length > 0) {
-        const heat = Math.round(s.illegalHeat * 100)
+        const heat = Math.round(s.illegalHeat)
         const heatFill = heat < 30 ? 'high' : heat < 60 ? 'medium' : 'low'
         body += `<div class="ref-dark-card">
           <div class="ref-dark-card__row"><span>${i18n.t('ref_empire_police_heat_label')}</span><span>${heat}%</span></div>
@@ -1061,8 +1068,8 @@ export class RefEmpirePage implements RefPage {
     }
     if (PRODUCERS.some(p => (p.category === 'dark' || p.illegal) && (s.producers[p.id] ?? 0) > 0)) {
       for (const node of UNDERGROUND_TREE_NODES) {
-        const lv = s.undergroundTree[node.id] ?? 0
-        if (lv < node.maxLevel && s.money >= treeNodeCost(node, lv)) n++
+        const c = s.undergroundTreeNodeCost(node.id)
+        if (c !== null && s.money >= c) n++
       }
     }
     return n
@@ -1138,8 +1145,9 @@ export class RefEmpirePage implements RefPage {
   private undergroundTreeHtml(s: GameState): string {
     const rows = UNDERGROUND_TREE_NODES.map((node) => {
       const lv = s.undergroundTree[node.id] ?? 0
-      const maxed = lv >= node.maxLevel
-      const cost = treeNodeCost(node, lv)
+      const nodeCost = s.undergroundTreeNodeCost(node.id)   // null = son seviyede
+      const maxed = nodeCost === null
+      const cost = nodeCost ?? 0
       const ok = !maxed && s.money >= cost
       const name = tRaw(`ref_empire_ugn_${node.id}`) ?? node.name
       const fx = (tRaw(`ref_empire_ugd_${node.id}`) ?? node.description).replace('{pct}', String(Math.round(node.effectPerLevel * 100)))
@@ -1322,20 +1330,19 @@ export class RefEmpirePage implements RefPage {
     wrap.appendChild(this.section('torpil', i18n.t('ref_empire_torpil_section_title'), `${activeTorpil}/${TORPIL_CONTACTS.length}`, `${this.glossBlock('torpil')}<div class="ref-torpil-panel">${torpil}</div>`, false))
 
     // ── Rüşvet & Koruma ──
-    const heat = Math.round(s.illegalHeat * 100)
-    const bribeCd = s.undergroundCooldownRemaining('bribe')
-    const lawyerCd = s.undergroundCooldownRemaining('lawyer')
-    const bribeCost = Math.floor(s.money * 0.05)
-    const lawyerCost = Math.round(s.incomePerDay() * 0.5)
-    const hasIllegal = s.illegalIncomePerDay() > 0
-    const why = (cd: number, noNeed: string | null, cost: number): string => {
-      if (cd > 0) return fmt('ref_empire_cooldown_left_fmt', { time: this.countdownText(cd) })
-      if (noNeed) return noNeed
-      if (s.money < cost) return this.missing(s, cost)
-      return ''
+    const heat = Math.round(s.illegalHeat)
+    // Maliyet: motor bir maliyet işlevi sunarsa o (ENGINE bu dalgada ekleyebilir), yoksa kural metni (rüşvet nakdin %5'i, avukat günlük gelirin yarısı).
+    const costFn = (s as unknown as { undergroundActionCost?: (id: string) => number }).undergroundActionCost
+    const bribeCost = typeof costFn === 'function' ? Math.floor(costFn.call(s, 'bribe')) : Math.floor(s.money * 0.05)
+    const lawyerCost = typeof costFn === 'function' ? Math.round(costFn.call(s, 'lawyer')) : Math.round(s.incomePerDay() * 0.5)
+    // Nedenler motorun canUseUnderground'undan gelir (bekleme / ısı yok / yasa dışı iş yok / para yetmiyor).
+    const why = (id: 'bribe' | 'lawyer', cost: number): string => {
+      const c = s.canUseUnderground(id)
+      if (c.ok) return ''
+      return this.undergroundReason(s, id, c.reason ?? '', cost)
     }
-    const bribeWhy = why(bribeCd, s.illegalHeat <= 0 ? i18n.t('ref_empire_bribe_no_heat') : null, bribeCost)
-    const lawyerWhy = why(lawyerCd, !hasIllegal && s.illegalHeat <= 0 ? i18n.t('ref_empire_lawyer_no_illegal') : null, lawyerCost)
+    const bribeWhy = why('bribe', bribeCost)
+    const lawyerWhy = why('lawyer', lawyerCost)
     const bribeLabel = fmt('ref_empire_bribe_button_fmt', { cost: bribeCost > 0 ? fmtMoney(bribeCost) : '—' })
     const lawyerLabel = fmt('ref_empire_lawyer_button_fmt', { cost: fmtMoney(lawyerCost) })
     const rushvet = `
@@ -1357,6 +1364,16 @@ export class RefEmpirePage implements RefPage {
       </div>`
     wrap.appendChild(this.section('bribe', i18n.t('ref_empire_bribe_section_title'), `${heat}%`, rushvet, false))
     this.applyArmed()
+  }
+
+  /** canUseUnderground nedenini (motor Türkçe metin ya da kod verebilir) oyuncunun dilindeki cümleye çevirir. */
+  private undergroundReason(s: GameState, id: 'bribe' | 'lawyer', reason: string, cost: number): string {
+    const r = reason.toLowerCase()
+    if (/bekleme|cooldown/.test(r)) return fmt('ref_empire_cooldown_left_fmt', { time: this.countdownText(s.undergroundCooldownRemaining(id)) })
+    if (/ısı|isi|heat/.test(r)) return i18n.t('ref_empire_bribe_no_heat')
+    if (/yasa|illegal|no_illegal/.test(r)) return i18n.t('ref_empire_lawyer_no_illegal')
+    if (/para|cost|afford|funds/.test(r)) return this.missing(s, cost)
+    return reason || i18n.t('ref_action_failed')
   }
 
   /* ── ⚔️ RAKİPLER ──────────────────────────────────────────────────── */
@@ -1381,19 +1398,10 @@ export class RefEmpirePage implements RefPage {
     return fmt('ref_empire_missing_fmt', { amount: fmtMoney(Math.ceil(cost - s.money)) })
   }
 
-  /** Bir saldırı yanıtının gerçek sonucu: motor sunuyorsa ondan, yoksa mevcut kuraldan (hasar + bedel). */
+  /** Bir saldırı yanıtının gerçek sonucu: motorun rivalEventOutcome'u (ücretli yanıt hasarı önler; "yok say" = süre dolması). */
   private evOutcome(s: GameState, ev: RivalEvent, resp: RivalEvent['responses'][number] | null) {
-    type Out = { cost: number; moneyDamage: number; reputationDamage: number; reputationDelta: number; totalMoney: number; waivesDamage: boolean }
-    const api = s as unknown as { rivalEventOutcome?: (e: string, r: string | null) => Out | null }
-    if (typeof api.rivalEventOutcome === 'function') {
-      const o = api.rivalEventOutcome(ev.id, resp ? resp.id : null)
-      if (o) return o
-    }
-    const red = guvenlikRivalReduction(s.departments['guvenlik'] ?? 0)
-    const moneyDamage = ev.moneyDamage > 0 ? Math.min(Math.floor(ev.moneyDamage * (1 - red)), Math.floor(s.money * RIVAL_EVENT_MAX_DAMAGE_CASH_FRACTION)) : 0
-    const reputationDamage = ev.reputationDamage > 0 ? ev.reputationDamage * (1 - red) : 0
-    const cost = resp?.cost ?? 0
-    return { cost, moneyDamage, reputationDamage, reputationDelta: resp?.reputationDelta ?? 0, totalMoney: moneyDamage + cost, waivesDamage: false }
+    return s.rivalEventOutcome(ev.id, resp ? resp.id : null)
+      ?? { cost: resp?.cost ?? 0, moneyDamage: 0, reputationDamage: 0, reputationDelta: 0, totalMoney: resp?.cost ?? 0, waivesDamage: false }
   }
 
   private evSummary(o: { totalMoney: number; reputationDamage: number; reputationDelta: number }): string {
@@ -1409,10 +1417,9 @@ export class RefEmpirePage implements RefPage {
     const responses = ev.responses.map(r => {
       const o = this.evOutcome(s, ev, r)
       const can = r.cost <= 0 || s.money >= r.cost
-      const hasDmg = ev.moneyDamage > 0 || ev.reputationDamage > 0
       const note = o.waivesDamage
         ? i18n.t('ref_empire_ev_avoids')
-        : hasDmg ? i18n.t('ref_empire_ev_still_hit') : ''
+        : o.moneyDamage > 0 || o.reputationDamage > 0 ? i18n.t('ref_empire_ev_still_hit') : ''
       const txt = `<b>${fmt('ref_empire_ev_total_fmt', { total: this.evSummary(o) })}</b>${note ? `<br>${note}` : ''}${can ? '' : `<br>${this.missing(s, r.cost)}`}`
       const label = `${r.emoji} ${r.label}`
       const btn = r.cost > 0
@@ -1436,16 +1443,14 @@ export class RefEmpirePage implements RefPage {
 
   /* ── Düşman paneli ─────────────────────────────────────────────── */
 
-  /** Çözüm seçenekleri: motor kendi tablosunu sunuyorsa ondan, yoksa düşman tanımından. */
+  /** Çözüm seçenekleri: bedel ve itibar YALNIZ motorun enemyResolveOptions()'ından (gösterilen = kesilen); ad/açıklama düşman tanımından. */
   private enemyOptions(s: GameState): { method: string; label: string; desc: string; cost: number; rep: number }[] {
     const id = s.mentorEnemy?.enemyId
     if (!id) return []
     const def = enemyDef(id)
-    const api = s as unknown as { enemyResolveOptions?: () => { method: string; cost: number; reputationDelta: number }[] }
-    const eng = typeof api.enemyResolveOptions === 'function' ? api.enemyResolveOptions() : null
-    return def.resolveMethods.map(o => {
-      const e = eng?.find(x => x.method === o.method)
-      return { method: o.method, label: enemyResolveLabel(id, o), desc: enemyResolveDesc(id, o), cost: e ? e.cost : o.moneyCost, rep: e ? e.reputationDelta : o.reputationDelta }
+    return s.enemyResolveOptions().options.map(e => {
+      const o = def.resolveMethods.find(x => x.method === e.method)
+      return { method: e.method, label: o ? enemyResolveLabel(id, o) : e.method, desc: o ? enemyResolveDesc(id, o) : '', cost: e.cost, rep: e.reputationDelta }
     })
   }
 
@@ -1483,7 +1488,7 @@ export class RefEmpirePage implements RefPage {
       <div class="ref-emp-enemy">
         <div class="ref-rival-offer-banner__head">${def.emoji} ${enemyName(def)} <small>· ${enemyTitle(def)}</small></div>
         <div class="ref-rival-offer-banner__msg">${enemyBackstory(def)}</div>
-        <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(def.dailyIncomePenalty * 100) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
+        <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(s.enemyResolveOptions().incomePenaltyPct) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
         <div class="ref-emp-meta">${fmt('ref_empire_enemy_after_fmt', { from: fmtMoney(Math.round(income)), to: fmtMoney(Math.round(income + loss)) })}</div>
         <div class="ref-emp-rec__tag ref-emp-enemy__how">${i18n.t('enemy_resolve_methods_title')}</div>
         <div class="ref-emp-resps">${opts}</div>
@@ -1498,7 +1503,8 @@ export class RefEmpirePage implements RefPage {
     const ahead = rival.netWorth > playerNW
     const gone = rival.relation === 'merged' || rival.relation === 'bankrupt'
     const hostile = !gone && att < 0
-    const open = this.rivalOpen.get(rival.id) ?? (!gone && (hostile || count <= 2))
+    const acquirable = rival.relation === 'bankrupt' && s.canAcquireBankruptRival(rival.id)
+    const open = this.rivalOpen.get(rival.id) ?? (acquirable || (!gone && (hostile || count <= 2)))
     const globalLobby = hasMechanic(s.victoryMechanics, 'global_lobby')
 
     const head = `
@@ -1506,7 +1512,7 @@ export class RefEmpirePage implements RefPage {
         <span class="ref-rival-card__emoji">${rival.emoji}</span>
         <div class="ref-rival-card__info">
           <div class="ref-rival-card__name">${def ? rivalFamilyName(def) : rival.name}</div>
-          <div class="ref-rival-card__meta">${gone ? (rival.relation === 'merged' ? i18n.t('rival_card_acquired') : i18n.t('rival_card_bankrupt')) : `${attitudeLabel(att)} · ${hostile ? i18n.t('ref_empire_rel_attack_risk') : i18n.t('ref_empire_rel_no_attack')}`}</div>
+          <div class="ref-rival-card__meta">${gone ? (rival.relation === 'merged' ? i18n.t('rival_card_acquired') : (acquirable ? `${i18n.t('rival_card_bankrupt')} · ${fmtMoney(s.bankruptRivalAcquireCost(rival.id))}` : i18n.t('rival_card_bankrupt'))) : `${attitudeLabel(att)} · ${hostile ? i18n.t('ref_empire_rel_attack_risk') : i18n.t('ref_empire_rel_no_attack')}`}</div>
         </div>
         <div class="ref-rival-card__worth ${ahead && !gone ? 'ahead' : ''}">
           ${fmtMoney(Math.round(rival.netWorth))}

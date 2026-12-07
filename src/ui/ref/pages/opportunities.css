@@ -14,14 +14,22 @@
   justify-content: flex-end; gap: var(--r-sp-2);
 }
 .ref-opps__stack:empty { display: none; }
+/* Çok hap varsa (olay + teklif + bekleyen + sandık + etkin) sola taşıp ekran dışında kalmasın: satır içinde yatay kayar. */
+.ref-opps__stack { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ref-opps__stack::-webkit-scrollbar { display: none; }
+.ref-opps__stack > .ref-opps__chip { flex: 0 0 auto; }
+.ref-opps__stack > .ref-opps__chip:first-child { margin-inline-start: auto; }
 /* Toast bandı artık kabuk tarafından dock'un üstüne taşındı: dock yukarı kalkmaz. */
 
-/* Dock açıkken sayfa gövdesi kendi içinde kayarak son satırlar dock'un altından çıkabilir. */
+/* Dock açıkken kaydırma alanı dock'un ÜSTÜNDE biter: hiçbir kontrol hiçbir kaydırma konumunda hap'ların altında kalmaz
+   (eskiden gövde dock'un altına kadar uzanıyor, içerik hap'ların altından geçiyordu). */
 .ref-shell.ref-opps-docked .ref-body {
-  padding-bottom: calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + 22px + 44px);
+  margin-bottom: calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + var(--r-sp-1) + 44px + var(--r-sp-1));
+  padding-bottom: var(--r-sp-4);
 }
 .ref-shell.ref-opps-docked.ref-shell--utility .ref-body {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 44px);
+  margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--r-sp-1) + 44px + var(--r-sp-1));
+  padding-bottom: var(--r-sp-4);
 }
 
 .ref-opps__chip {
@@ -36,10 +44,10 @@
 .ref-opps__chip:focus-visible { outline: none; box-shadow: var(--r-elev-3), var(--r-focus-ring); }
 .ref-opps__chip b { font-variant-numeric: tabular-nums; }
 .ref-opps__emoji { font-size: var(--r-fs-xl); line-height: 1; }
-.ref-opps__chip--gold { background: var(--r-gold); border-color: var(--r-gold-dk); color: var(--r-text); }
+.ref-opps__chip--gold { background: var(--r-gold); border-color: var(--r-gold-dk); color: var(--r-on-light-fill); }
 .ref-opps__chip--gold-soft { background: var(--r-gold-lt); border-color: var(--r-gold-brd); color: var(--r-text); min-height: 44px; font-size: var(--r-fs-sm); }
-.ref-opps__chip--blue { background: var(--r-blue); border-color: var(--r-blue); color: var(--r-on-dark); }
-.ref-opps__chip--teal { background: var(--r-accent); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
+.ref-opps__chip--blue { background: var(--r-fill-blue); border-color: var(--r-blue); color: var(--r-on-dark); }
+.ref-opps__chip--teal { background: var(--r-fill); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
 .ref-opps__chip--active { background: var(--r-surface); border-color: var(--r-success-brd); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -76,7 +84,7 @@
 .ref-opps__x:active { filter: var(--r-pressed); }
 .ref-opps__p { margin: var(--r-sp-3) 0 0; font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; }
 .ref-opps__p--strong { font-weight: 800; color: var(--r-text); }
-.ref-opps__why { margin: var(--r-sp-2) 0 0; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-danger); }
+.ref-opps__why { margin: var(--r-sp-2) 0 0; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-danger-text); }
 .ref-opps__rows { margin: var(--r-sp-3) 0 0; }
 .ref-opps__rows > div { display: flex; justify-content: space-between; gap: var(--r-sp-3); padding: var(--r-sp-1) 0; font-size: var(--r-fs-md); }
 .ref-opps__rows dt { color: var(--r-muted); font-weight: 700; }
@@ -104,6 +112,10 @@
 }
 .ref-opps__btn:active { filter: var(--r-pressed); }
 .ref-opps__btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-.ref-opps__btn--primary { background: var(--r-accent); border-color: var(--r-accent-dk); color: var(--r-on-dark); box-shadow: var(--r-shadow-btn); }
+.ref-opps__btn--primary { background: var(--r-fill); border-color: var(--r-accent-dk); color: var(--r-on-dark); box-shadow: var(--r-shadow-btn); }
 .ref-opps__btn--sm { width: auto; min-height: 44px; margin-top: 0; font-size: var(--r-fs-md); }
-.ref-opps__btn:disabled { opacity: var(--r-disabled-opacity); cursor: not-allowed; box-shadow: none; }
+.ref-opps__btn:disabled { background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed; }
+
+/* Azaltılmış hareket: sistem ayarı VEYA oyun içi anahtar (html.reduced-motion) → nabız tamamen durur. */
+html.reduced-motion .ref-opps__chip--pulse { animation: none; }
+
