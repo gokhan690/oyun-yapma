@@ -25,83 +25,123 @@
   var BOOT_I18N = {
     tr: {
       reload: 'Sayfayı yenile',
-      reset: 'Kaydı sıfırla ve başlat',
+      retry: 'Yeniden dene',
+      resetOpen: 'Kaydı sıfırla…',
+      resetWarn: 'Kayıtlı ilerlemen kalıcı olarak silinir ve geri alınamaz. Geçici bir ağ sorunuysa önce "Yeniden dene"yi kullan.',
+      resetCancel: 'Vazgeç',
+      resetConfirm: 'Evet, kaydı sil',
+      errBoot: 'Oyun başlatılırken bir hata oluştu. Yeniden dene; sorun sürerse birkaç dakika sonra tekrar aç.',
+      errUnexpected: 'Oyun başlatılırken beklenmeyen bir hata oluştu. Yeniden dene; sorun sürerse birkaç dakika sonra tekrar aç.',
+      errTimeout: 'Yükleme çok uzun sürdü. Bağlantını kontrol edip yeniden dene.',
       errFiles: 'Oyun dosyaları yüklenemedi. Ctrl+F5 ile sert yenileme yap veya önbelleği temizle.',
-      errBoot: 'Oyun başlatılırken hata oluştu. Sayfayı yenile; sorun sürerse kaydı sıfırla.',
-      errUnexpected: 'Oyun başlatılırken beklenmeyen hata. Sayfayı yenile; sorun sürerse kaydı sıfırla.',
-      errTimeout: 'Yükleme çok uzun sürdü. Kayıt bozulmuş olabilir — sıfırlayıp yeniden deneyebilirsin.',
     },
     en: {
       reload: 'Reload page',
-      reset: 'Reset save and start',
+      retry: 'Try again',
+      resetOpen: 'Reset save…',
+      resetWarn: 'Your saved progress will be permanently deleted and cannot be recovered. If this is a temporary network problem, use "Try again" first.',
+      resetCancel: 'Cancel',
+      resetConfirm: 'Yes, delete save',
+      errBoot: 'An error occurred while starting the game. Try again; if it keeps happening, reopen the game in a few minutes.',
+      errUnexpected: 'Unexpected error while starting the game. Try again; if it keeps happening, reopen the game in a few minutes.',
+      errTimeout: 'Loading took too long. Check your connection and try again.',
       errFiles: 'Game files failed to load. Do a hard refresh with Ctrl+F5 or clear your cache.',
-      errBoot: 'An error occurred while starting the game. Reload the page; if the problem persists, reset your save.',
-      errUnexpected: 'Unexpected error while starting the game. Reload the page; if the problem persists, reset your save.',
-      errTimeout: 'Loading took too long. Your save may be corrupted — you can reset it and try again.',
     },
     de: {
       reload: 'Seite neu laden',
-      reset: 'Spielstand zurücksetzen und starten',
+      retry: 'Erneut versuchen',
+      resetOpen: 'Spielstand zurücksetzen…',
+      resetWarn: 'Dein gespeicherter Fortschritt wird dauerhaft gelöscht und kann nicht wiederhergestellt werden. Bei einem vorübergehenden Netzwerkproblem nutze zuerst „Erneut versuchen“.',
+      resetCancel: 'Abbrechen',
+      resetConfirm: 'Ja, Spielstand löschen',
+      errBoot: 'Beim Start des Spiels ist ein Fehler aufgetreten. Versuche es erneut; tritt er weiter auf, öffne das Spiel in ein paar Minuten neu.',
+      errUnexpected: 'Unerwarteter Fehler beim Start des Spiels. Versuche es erneut; tritt er weiter auf, öffne das Spiel in ein paar Minuten neu.',
+      errTimeout: 'Das Laden hat zu lange gedauert. Prüfe deine Verbindung und versuche es erneut.',
       errFiles: 'Spieldateien konnten nicht geladen werden. Mache einen harten Neustart mit Strg+F5 oder leere den Cache.',
-      errBoot: 'Beim Start des Spiels ist ein Fehler aufgetreten. Lade die Seite neu; wenn das Problem bleibt, setze den Spielstand zurück.',
-      errUnexpected: 'Unerwarteter Fehler beim Start des Spiels. Lade die Seite neu; wenn das Problem bleibt, setze den Spielstand zurück.',
-      errTimeout: 'Das Laden hat zu lange gedauert. Dein Spielstand ist möglicherweise beschädigt — du kannst ihn zurücksetzen und es erneut versuchen.',
     },
     zh: {
       reload: '刷新页面',
-      reset: '重置存档并开始',
+      retry: '重试',
+      resetOpen: '重置存档…',
+      resetWarn: '已保存的进度将被永久删除且无法恢复。如果只是暂时的网络问题，请先点击“重试”。',
+      resetCancel: '取消',
+      resetConfirm: '是，删除存档',
+      errBoot: '启动游戏时出错。请重试；如果仍然出现，请几分钟后重新打开游戏。',
+      errUnexpected: '启动游戏时发生意外错误。请重试；如果仍然出现，请几分钟后重新打开游戏。',
+      errTimeout: '加载时间过长。请检查网络连接后重试。',
       errFiles: '游戏文件加载失败。请使用 Ctrl+F5 强制刷新或清除缓存。',
-      errBoot: '启动游戏时出错。请刷新页面；如果问题仍然存在，请重置存档。',
-      errUnexpected: '启动游戏时发生意外错误。请刷新页面；如果问题仍然存在，请重置存档。',
-      errTimeout: '加载时间过长。存档可能已损坏——你可以重置后重试。',
     },
     es: {
       reload: 'Recargar página',
-      reset: 'Reiniciar partida y empezar',
+      retry: 'Reintentar',
+      resetOpen: 'Reiniciar partida…',
+      resetWarn: 'Tu progreso guardado se borrará de forma permanente y no se puede recuperar. Si es un problema temporal de red, usa primero «Reintentar».',
+      resetCancel: 'Cancelar',
+      resetConfirm: 'Sí, borrar la partida',
+      errBoot: 'Ocurrió un error al iniciar el juego. Reintenta; si sigue pasando, vuelve a abrir el juego dentro de unos minutos.',
+      errUnexpected: 'Error inesperado al iniciar el juego. Reintenta; si sigue pasando, vuelve a abrir el juego dentro de unos minutos.',
+      errTimeout: 'La carga tardó demasiado. Comprueba tu conexión e inténtalo de nuevo.',
       errFiles: 'No se pudieron cargar los archivos del juego. Haz una recarga forzada con Ctrl+F5 o borra la caché.',
-      errBoot: 'Ocurrió un error al iniciar el juego. Recarga la página; si el problema persiste, reinicia tu partida.',
-      errUnexpected: 'Error inesperado al iniciar el juego. Recarga la página; si el problema persiste, reinicia tu partida.',
-      errTimeout: 'La carga tardó demasiado. Tu partida puede estar dañada — puedes reiniciarla e intentarlo de nuevo.',
     },
     ru: {
       reload: 'Обновить страницу',
-      reset: 'Сбросить сохранение и начать',
+      retry: 'Повторить',
+      resetOpen: 'Сбросить сохранение…',
+      resetWarn: 'Сохранённый прогресс будет удалён безвозвратно. Если это временная проблема сети, сначала нажмите «Повторить».',
+      resetCancel: 'Отмена',
+      resetConfirm: 'Да, удалить сохранение',
+      errBoot: 'Произошла ошибка при запуске игры. Повторите попытку; если ошибка повторяется, откройте игру через несколько минут.',
+      errUnexpected: 'Непредвиденная ошибка при запуске игры. Повторите попытку; если ошибка повторяется, откройте игру через несколько минут.',
+      errTimeout: 'Загрузка заняла слишком много времени. Проверьте соединение и повторите попытку.',
       errFiles: 'Не удалось загрузить файлы игры. Выполните жёсткое обновление с помощью Ctrl+F5 или очистите кэш.',
-      errBoot: 'Произошла ошибка при запуске игры. Обновите страницу; если проблема сохраняется, сбросьте сохранение.',
-      errUnexpected: 'Непредвиденная ошибка при запуске игры. Обновите страницу; если проблема сохраняется, сбросьте сохранение.',
-      errTimeout: 'Загрузка заняла слишком много времени. Возможно, сохранение повреждено — вы можете сбросить его и повторить попытку.',
     },
     pt: {
       reload: 'Recarregar página',
-      reset: 'Redefinir jogo e começar',
+      retry: 'Tentar novamente',
+      resetOpen: 'Redefinir jogo…',
+      resetWarn: 'Seu progresso salvo será apagado permanentemente e não poderá ser recuperado. Se for um problema temporário de rede, use primeiro «Tentar novamente».',
+      resetCancel: 'Cancelar',
+      resetConfirm: 'Sim, apagar o jogo salvo',
+      errBoot: 'Ocorreu um erro ao iniciar o jogo. Tente novamente; se continuar, reabra o jogo daqui a alguns minutos.',
+      errUnexpected: 'Erro inesperado ao iniciar o jogo. Tente novamente; se continuar, reabra o jogo daqui a alguns minutos.',
+      errTimeout: 'O carregamento demorou demais. Verifique sua conexão e tente novamente.',
       errFiles: 'Falha ao carregar os arquivos do jogo. Faça uma atualização forçada com Ctrl+F5 ou limpe o cache.',
-      errBoot: 'Ocorreu um erro ao iniciar o jogo. Recarregue a página; se o problema persistir, redefina seu jogo.',
-      errUnexpected: 'Erro inesperado ao iniciar o jogo. Recarregue a página; se o problema persistir, redefina seu jogo.',
-      errTimeout: 'O carregamento demorou demais. Seu jogo pode estar corrompido — você pode redefini-lo e tentar novamente.',
     },
     ja: {
       reload: 'ページを再読み込み',
-      reset: 'セーブをリセットして開始',
+      retry: '再試行',
+      resetOpen: 'セーブをリセット…',
+      resetWarn: '保存された進行状況は完全に削除され、復元できません。一時的なネットワークの問題の場合は、まず「再試行」を押してください。',
+      resetCancel: 'キャンセル',
+      resetConfirm: 'はい、セーブを削除',
+      errBoot: 'ゲームの起動中にエラーが発生しました。もう一度お試しください。続く場合は数分後にゲームを開き直してください。',
+      errUnexpected: 'ゲームの起動中に予期しないエラーが発生しました。もう一度お試しください。続く場合は数分後にゲームを開き直してください。',
+      errTimeout: '読み込みに時間がかかりすぎました。接続を確認して、もう一度お試しください。',
       errFiles: 'ゲームファイルの読み込みに失敗しました。Ctrl+F5 でハード更新するか、キャッシュをクリアしてください。',
-      errBoot: 'ゲームの起動中にエラーが発生しました。ページを再読み込みしてください。問題が続く場合はセーブをリセットしてください。',
-      errUnexpected: 'ゲームの起動中に予期しないエラーが発生しました。ページを再読み込みしてください。問題が続く場合はセーブをリセットしてください。',
-      errTimeout: '読み込みに時間がかかりすぎました。セーブが破損している可能性があります。リセットして再試行できます。',
     },
     ar: {
       reload: 'إعادة تحميل الصفحة',
-      reset: 'إعادة تعيين الحفظ والبدء',
+      retry: 'إعادة المحاولة',
+      resetOpen: 'إعادة تعيين الحفظ…',
+      resetWarn: 'سيُحذف تقدمك المحفوظ نهائيًا ولا يمكن استرجاعه. إذا كانت المشكلة شبكة مؤقتة، فاستخدم «إعادة المحاولة» أولًا.',
+      resetCancel: 'إلغاء',
+      resetConfirm: 'نعم، احذف الحفظ',
+      errBoot: 'حدث خطأ أثناء بدء اللعبة. أعد المحاولة؛ وإن استمرت المشكلة فأعد فتح اللعبة بعد دقائق.',
+      errUnexpected: 'خطأ غير متوقع أثناء بدء اللعبة. أعد المحاولة؛ وإن استمرت المشكلة فأعد فتح اللعبة بعد دقائق.',
+      errTimeout: 'استغرق التحميل وقتًا طويلاً. تحقق من اتصالك وأعد المحاولة.',
       errFiles: 'فشل تحميل ملفات اللعبة. قم بتحديث قوي باستخدام Ctrl+F5 أو امسح ذاكرة التخزين المؤقت.',
-      errBoot: 'حدث خطأ أثناء بدء اللعبة. أعد تحميل الصفحة؛ إذا استمرت المشكلة، أعد تعيين الحفظ.',
-      errUnexpected: 'خطأ غير متوقع أثناء بدء اللعبة. أعد تحميل الصفحة؛ إذا استمرت المشكلة، أعد تعيين الحفظ.',
-      errTimeout: 'استغرق التحميل وقتًا طويلاً. قد يكون الحفظ تالفًا — يمكنك إعادة تعيينه والمحاولة مرة أخرى.',
     },
     fr: {
       reload: 'Recharger la page',
-      reset: 'Réinitialiser la sauvegarde et démarrer',
+      retry: 'Réessayer',
+      resetOpen: 'Réinitialiser la sauvegarde…',
+      resetWarn: 'Votre progression sauvegardée sera supprimée définitivement et ne pourra pas être récupérée. Si c\'est un problème réseau temporaire, utilisez d\'abord « Réessayer ».',
+      resetCancel: 'Annuler',
+      resetConfirm: 'Oui, supprimer la sauvegarde',
+      errBoot: 'Une erreur s\'est produite au démarrage du jeu. Réessayez ; si le problème persiste, rouvrez le jeu dans quelques minutes.',
+      errUnexpected: 'Erreur inattendue au démarrage du jeu. Réessayez ; si le problème persiste, rouvrez le jeu dans quelques minutes.',
+      errTimeout: 'Le chargement a pris trop de temps. Vérifiez votre connexion et réessayez.',
       errFiles: 'Échec du chargement des fichiers du jeu. Effectuez une actualisation forcée avec Ctrl+F5 ou videz le cache.',
-      errBoot: "Une erreur s'est produite au démarrage du jeu. Rechargez la page ; si le problème persiste, réinitialisez la sauvegarde.",
-      errUnexpected: "Erreur inattendue au démarrage du jeu. Rechargez la page ; si le problème persiste, réinitialisez la sauvegarde.",
-      errTimeout: 'Le chargement a pris trop de temps. Votre sauvegarde est peut-être corrompue — vous pouvez la réinitialiser et réessayer.',
     },
   }
 
@@ -146,6 +186,28 @@
     }
   }
 
+  var PRIMARY_BTN = 'padding:10px 16px;border:none;border-radius:10px;background:#fbbf24;color:#0a1628;font-weight:700;cursor:pointer;min-height:44px'
+  var DANGER_BTN = 'padding:10px 16px;border:1px solid #f87171;border-radius:10px;background:transparent;color:#f87171;font-weight:700;cursor:pointer;min-height:44px'
+  var QUIET_BTN = 'padding:10px 8px;border:none;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;min-height:44px;font-size:14px'
+
+  function bootPara(el, text) {
+    var p = document.createElement('p')
+    p.textContent = text
+    p.style.margin = '0 0 16px'
+    el.appendChild(p)
+  }
+
+  function bootActions(el) {
+    var actions = document.createElement('div')
+    actions.style.display = 'flex'
+    actions.style.flexWrap = 'wrap'
+    actions.style.gap = '10px'
+    actions.style.justifyContent = 'center'
+    el.appendChild(actions)
+    return actions
+  }
+
+  // UI-FIX 7: birincil eylem her zaman "Yeniden dene". Kayıt sıfırlama ikinci adımdadır (uyarılı onay).
   function showBootError(message, opts) {
     opts = opts || {}
     var el = document.getElementById('boot-error')
@@ -153,45 +215,57 @@
     el.style.display = 'block'
     if (BOOT_LANG === 'ar') el.setAttribute('dir', 'rtl')
     el.innerHTML = ''
+    bootPara(el, message)
 
-    var p = document.createElement('p')
-    p.textContent = message
-    p.style.margin = '0 0 16px'
-    el.appendChild(p)
-
-    var actions = document.createElement('div')
-    actions.style.display = 'flex'
-    actions.style.flexWrap = 'wrap'
-    actions.style.gap = '10px'
-    actions.style.justifyContent = 'center'
-
-    var reloadBtn = document.createElement('button')
-    reloadBtn.type = 'button'
-    reloadBtn.textContent = T.reload
-    reloadBtn.style.cssText =
-      'padding:10px 16px;border:none;border-radius:10px;background:#fbbf24;color:#0a1628;font-weight:700;cursor:pointer;min-height:44px'
-    reloadBtn.addEventListener('click', function () {
+    var actions = bootActions(el)
+    var retryBtn = document.createElement('button')
+    retryBtn.type = 'button'
+    retryBtn.textContent = T.retry
+    retryBtn.style.cssText = PRIMARY_BTN
+    retryBtn.addEventListener('click', function () {
       location.reload()
     })
-    actions.appendChild(reloadBtn)
+    actions.appendChild(retryBtn)
 
     if (opts.resetSave) {
-      var resetBtn = document.createElement('button')
-      resetBtn.type = 'button'
-      resetBtn.textContent = T.reset
-      resetBtn.style.cssText =
-        'padding:10px 16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font-weight:600;cursor:pointer;min-height:44px'
-      resetBtn.addEventListener('click', function () {
-        clearSaves()
-        location.reload()
+      var quiet = bootActions(el)
+      var resetOpen = document.createElement('button')
+      resetOpen.type = 'button'
+      resetOpen.textContent = T.resetOpen
+      resetOpen.style.cssText = QUIET_BTN
+      resetOpen.addEventListener('click', function () {
+        showResetConfirm(message)
       })
-      actions.appendChild(resetBtn)
+      quiet.appendChild(resetOpen)
     }
-
-    el.appendChild(actions)
 
     var app = document.getElementById('app')
     if (app) app.style.display = 'none'
+  }
+
+  function showResetConfirm(message) {
+    var el = document.getElementById('boot-error')
+    if (!el) return
+    el.innerHTML = ''
+    bootPara(el, T.resetWarn)
+    var actions = bootActions(el)
+    var cancelBtn = document.createElement('button')
+    cancelBtn.type = 'button'
+    cancelBtn.textContent = T.resetCancel
+    cancelBtn.style.cssText = PRIMARY_BTN
+    cancelBtn.addEventListener('click', function () {
+      showBootError(message, { resetSave: true })
+    })
+    actions.appendChild(cancelBtn)
+    var confirmBtn = document.createElement('button')
+    confirmBtn.type = 'button'
+    confirmBtn.textContent = T.resetConfirm
+    confirmBtn.style.cssText = DANGER_BTN
+    confirmBtn.addEventListener('click', function () {
+      clearSaves()
+      location.reload()
+    })
+    actions.appendChild(confirmBtn)
   }
 
   window.__II_MARK_BOOTED__ = function () {
