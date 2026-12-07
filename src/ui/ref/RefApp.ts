@@ -847,6 +847,13 @@ export class RefApp {
 
   mount(target: HTMLElement): void {
     target.appendChild(this.el)
+    // Dil değişimi sonrası yeniden yükleme: Ayarlar katmanını geri aç.
+    try {
+      if (sessionStorage.getItem('ref_reopen') === 'settings') {
+        sessionStorage.removeItem('ref_reopen')
+        window.setTimeout(() => this.el.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'settings' } })), 600)
+      }
+    } catch { /* noop */ }
   }
 
   /** Overlay kapanınca çağrılır: tüm GameState aboneliklerini bırak (sızıntı önleme). */
