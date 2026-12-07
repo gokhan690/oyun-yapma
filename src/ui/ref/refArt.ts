@@ -86,8 +86,17 @@ function kindOf(group: string, path: string): ArtKind {
 
 const failed = new Set<string>()
 
-/** ≤ bu boyutta (CSS px) gösterilen ikon/portre için 128 px WebP varyantı (`<ad>.s.webp`, ≈3 KB) kullanılır. */
-const SMALL_MAX = 64
+/**
+ * Küçük varyant (128 px WebP, `<ad>.s.webp`, ≈3 KB) eşiği, AYGIT pikseli cinsinden: kutu × devicePixelRatio ≤ 144.
+ * DPR 1-2'de ≤ 64 px kutular, DPR 3'te ≤ 48 px kutular küçüğü alır; modal başlığı gibi büyük/tekil ikonlar
+ * yüksek yoğunlukta 256 px dosyayla keskin kalır. Listeler (40-48 px) her yoğunlukta küçüğü kullanır.
+ */
+const SMALL_DEVICE_PX = 144
+
+function useSmall(size: number): boolean {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  return size * dpr <= SMALL_DEVICE_PX
+}
 
 /** Büyük dosyanın küçük varyantı: scripts/build-art-small.mjs her PNG ikon ve kare WebP için üretir. */
 function smallRel(rel: string): string {
@@ -113,14 +122,14 @@ export function artPath(group: string, id: string): string | null {
 
 /**
  * Küçük kare ikon: önce `iconPath`; yoksa ana görsel ikon/portre ise o. Kapaktan ASLA ikon üretmez
- * (liste satırı kapak indirmez). Yoksa null. `size` (CSS px) ≤ 64 ise 128 px WebP varyantı döner.
+ * (liste satırı kapak indirmez). Yoksa null. `size` (CSS px) küçük varyant eşiğindeyse (bkz. SMALL_DEVICE_PX) 128 px WebP döner.
  */
 export function artIcon(group: string, id: string, size?: number): string | null {
   const e = entry(group, id)
   if (!e) return null
   const rel = e[2] ?? (kindOf(group, e[1]) === 'cover' ? null : e[1])
   if (!rel || failed.has(rel)) return null
-  return url(size !== undefined && size <= SMALL_MAX ? smallRel(rel) : rel)
+  return url(size !== undefined && useSmall(size) ? smallRel(rel) : rel)
 }
 
 /** Kalite: 'A' öne çıkar, 'B' küçük boyutta kullan; görsel yoksa null. `kind: 'icon'` firma ikonu için boyalı/izometrik ayrımını yapar. */
@@ -172,7 +181,7 @@ function fallbackSpan(o: { fallback?: string; fallbackHtml?: string; size?: numb
 }
 
 function resolveSrc(o: ArtImgOptions): { src: string; big?: string } | null {
-  const small = o.kind !== 'cover' && (o.size ?? 40) <= SMALL_MAX
+  const small = o.kind !== 'cover' && useSmall(o.size ?? 40)
   if (o.kind === 'icon') {
     const src = artIcon(o.group, o.id, o.size ?? 40)
     return src ? { src, big: small ? artIcon(o.group, o.id) ?? undefined : undefined } : null

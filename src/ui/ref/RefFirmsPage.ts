@@ -1592,7 +1592,7 @@ export class RefFirmsPage implements RefPage {
       el.className = 'ref-best-buy' + (best.affordable ? ' ref-best-buy--ready' : '')
       el.innerHTML = `
         <div class="ref-best-buy__main">
-          <span class="ref-best-buy__emoji">${artImg({ group: 'firmalar', id: best.def.id, kind: 'icon', size: 40, fallback: best.def.emoji })}</span>
+          <span class="ref-best-buy__emoji">${artImg({ group: 'firmalar', id: best.def.id, kind: 'icon', size: 48, fallback: best.def.emoji })}</span>
           <div class="ref-best-buy__txt">
             <small class="ref-best-buy__title">${best.affordable ? '⭐' : '🎯'} ${title}</small>
             <b class="ref-best-buy__what">${what}</b>
