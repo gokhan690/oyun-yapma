@@ -9,7 +9,7 @@ import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
 import { PLAYER_RANKS, currentRank, rankProgress, rankName } from './PlayerRank'
 import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PRESTIGE_RETIRED_SHOP_REFUNDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
-import { IPO_LADDER, PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, ipoRoundPoints, prestigeMultiplier } from './Prestige'
+import { LEGACY_IPO_ROUND_INCOME, IPO_LADDER, PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, ipoRoundPoints, prestigeMultiplier } from './Prestige'
 import { ipoRoundUnlocks, type IpoUnlock } from './IpoRounds'
 import { modernizeCost } from './TechObsolescence'
 
@@ -835,6 +835,8 @@ export interface SerializableState {
   ipoHistory?: IpoRecord[]
   /** IPO2: eski kayıt geçişi yapıldı (bir kez). */
   ipo2Migrated?: boolean
+  /** Eski sürümde (tur başına ×1,15) tamamlanmış turlar: bu turlar eski çarpanı korur (güncelleme gelir düşürmez). */
+  legacyIpoRounds?: number
   /** ENG3-06: onaylanmamış güncelleme iadesi (yalnız ackMigrationRefund ile temizlenir). */
   migrationRefund?: { items: MigrationRefundItem[]; total: number } | null
   prestigeShopPurchased?: string[]
@@ -1280,6 +1282,7 @@ export class GameState {
   peakIncomePerDay = 0
   /** IPO2: halka arz ölçüsüne eklenen denge (eski kayıtları merdivene yerleştirir; yeni oyunda 0). */
   ipoOffset = 0
+  legacyIpoRounds = 0
   /** IPO2: tamamlanan turlar (en yeni sonda). */
   ipoHistory: IpoRecord[] = []
   /** ENG3-06: onaylanmamış güncelleme iadesi (kayda yazılır). */
@@ -2277,7 +2280,7 @@ export class GameState {
     // PRES-01: çarpan toplam KAZANILAN puana bağlı (lifetimePrestige). Harcama (dükkan, ağaç, araştırma)
     // kalıcı geliri düşürmez; harcanabilir bakiye yalnızca satın alma için kullanılır.
     let mult = this.prestigeIncomeMultiplier() * (1 + prestigeMultBonus(this.prestigeTree))
-    mult *= Math.pow(IPO_LADDER.perRoundIncome, this.ipoCount)
+    mult *= this.ipoRoundsFactor(this.ipoCount)
     for (const id of this.purchasedUpgrades) {
       const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
@@ -3862,7 +3865,13 @@ export class GameState {
 
   /** Kalıcı gelir çarpanı: prestij çarpanı × tur çarpanı (harcanan puan düşürmez). */
   private permanentIncomeFactor(lifetime: number, rounds: number): number {
-    return prestigeMultiplier(lifetime) * Math.pow(IPO_LADDER.perRoundIncome, rounds)
+    return prestigeMultiplier(lifetime) * this.ipoRoundsFactor(rounds)
+  }
+
+  /** Tur çarpanı: eski kayıttan gelen turlar ×1,15, yeni turlar ×perRoundIncome. Gösterilen = uygulanan. */
+  private ipoRoundsFactor(rounds: number): number {
+    const old = Math.min(Math.max(0, this.legacyIpoRounds), Math.max(0, rounds))
+    return Math.pow(LEGACY_IPO_ROUND_INCOME, old) * Math.pow(IPO_LADDER.perRoundIncome, Math.max(0, rounds) - old)
   }
 
   /**
@@ -10063,6 +10072,7 @@ export class GameState {
       ipoOffset: this.ipoOffset,
       ipoHistory: this.ipoHistory.map((r) => ({ ...r })),
       ipo2Migrated: true,
+      legacyIpoRounds: this.legacyIpoRounds,
       prestigeShopPurchased: [...this.prestigeShopPurchased],
       dailyPlan: this.dailyPlan ?? null,
       pendingDecisions: this.pendingDecisions.length > 0 ? [...this.pendingDecisions] : undefined,
@@ -10121,6 +10131,7 @@ export class GameState {
   private migrateIpo2(data: SerializableState): void {
     if (data.ipo2Migrated) return
     const k = this.ipoCount
+    this.legacyIpoRounds = k // eski turlar ×1,15 çarpanını korur
     const credit = k > 0 ? ipoThreshold(k - 1) : 0
     const target = Math.min(credit + this.totalEarned, ipoThreshold(k))
     this.ipoOffset = target - this.totalEarned
@@ -10617,6 +10628,7 @@ export class GameState {
     this.dynastyPassiveIncome = data.dynastyPassiveIncome ?? 0
     this.peakIncomePerDay = data.peakIncomePerDay ?? 0
     this.ipoOffset = Number.isFinite(data.ipoOffset) ? Number(data.ipoOffset) : 0
+    this.legacyIpoRounds = Number.isFinite(data.legacyIpoRounds) ? Math.max(0, Math.floor(Number(data.legacyIpoRounds))) : 0
     this.ipoHistory = Array.isArray(data.ipoHistory)
       ? data.ipoHistory.filter((r) => r && Number.isFinite(r.round) && Number.isFinite(r.points)).map((r) => ({ round: r.round, points: r.points, value: Number(r.value) || 0, day: Number(r.day) || 0 })).slice(-IPO_HISTORY_MAX)
       : []

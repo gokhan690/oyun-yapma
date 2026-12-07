@@ -5,6 +5,9 @@
  * eşiğe ulaşınca açılır. Eşikler geometrik merdiven: T(N) = ilk eşik × oran^(N-1).
  * Tur başına ödül sabit bir puan merdiveni: N. tur = N + 2 prestij puanı.
  */
+/** Eski sürümde tamamlanan tur başına gelir çarpanı (eski kayıtlar korur). */
+export const LEGACY_IPO_ROUND_INCOME = 1.15
+
 export const IPO_LADDER = {
   /** 1. turun eşiği (toplam kazanç). */
   first: 100_000_000,
