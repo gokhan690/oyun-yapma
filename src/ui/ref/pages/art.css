@@ -1,0 +1,90 @@
+/* İş İmparatorluğu görsel paketi — ortak kutular (refArt.ts üretir).
+   Yer tutucu rengi token'dan gelir; resim yüklenene kadar kutu boş görünmez, kayma olmaz.
+   Fade-in en çok 180 ms; azaltılmış harekette kapalı. Resim gizli kalma riskine karşı 1.5 sn sonra zorla görünür. */
+
+.art-img {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+  background: var(--art-ph, color-mix(in srgb, var(--r-border, #ddd0ae) 55%, transparent));
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+  animation: art-failsafe 0s linear 1.5s forwards;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.art-img.is-loaded { opacity: 1; }
+/* kutusuz kapak: en-boy oranı korunur (width/height öznitelikleri 744×324) */
+.art-img.art-cover-img { width: 100%; height: auto; aspect-ratio: 744 / 324; object-fit: cover; }
+@keyframes art-failsafe { to { opacity: 1; } }
+
+/* ikon: şeffaf PNG madalyon / izometrik firma ikonu → yer tutucu yok, contain */
+.art-icon { background: transparent; flex: none; }
+.art-icon--24 { width: 24px; height: 24px; }
+.art-icon--32 { width: 32px; height: 32px; }
+.art-icon--40 { width: 40px; height: 40px; }
+.art-icon--56 { width: 56px; height: 56px; }
+
+/* portre: kare resim, yüz asla kırpılmaz/uzatılmaz (cover + kare kutu) */
+.art-portrait { object-fit: cover; border-radius: var(--r-sm, 8px); flex: none; aspect-ratio: 1 / 1; }
+.art-portrait--round { border-radius: 50%; }
+
+/* kapak: sabit oranlı kutu, resim object-fit: cover */
+.art-cover {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 744 / 324;
+  border-radius: var(--r-md, 14px);
+  background: var(--art-ph, color-mix(in srgb, var(--r-border, #ddd0ae) 55%, transparent));
+  isolation: isolate;
+}
+.art-cover > .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.art-cover__fb {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44px;
+  line-height: 1;
+}
+
+/* Yazı alanı: resmin üstünde sabit koyu örtü + beyaz yazı → her temada AA (en kötü durumda beyaz resim üstünde bile ≥ 8:1). */
+.art-cover__scrim {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 18px 12px 10px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(to top, rgba(8, 12, 20, 0.88) 0%, rgba(8, 12, 20, 0.8) 62%, rgba(8, 12, 20, 0) 100%);
+}
+.art-cover__scrim--full {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(to top, rgba(8, 12, 20, 0.86), rgba(8, 12, 20, 0.72));
+}
+.art-cover__scrim :is(h1, h2, h3, h4, p, span, b) { color: inherit; }
+
+/* Yedek (emoji): resim yok / yüklenemedi */
+.art-fb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 1;
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-img { transition: none; }
+}
+html.reduced-motion .art-img { transition: none; }
