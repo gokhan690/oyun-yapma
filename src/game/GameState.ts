@@ -7,6 +7,7 @@ import { FIRM_MAXED_INCOME_BONUS, maxUnitsFor, PRODUCERS, UPGRADES, producerCost
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
 import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
+import { PLAYER_RANKS, currentRank, rankProgress, rankName } from './PlayerRank'
 import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PRESTIGE_RETIRED_SHOP_REFUNDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
 import { IPO_LADDER, PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, ipoRoundPoints, prestigeMultiplier } from './Prestige'
 import { ipoRoundUnlocks, type IpoUnlock } from './IpoRounds'
@@ -874,6 +875,7 @@ export type GameEvent =
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
+  | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
   | { type: 'manager_hired'; producerId: string }
   | { type: 'stock_trade'; action: 'buy' | 'sell'; amount: number }
   | { type: 'weekly_updated'; progress: number; target: number }
@@ -3067,6 +3069,7 @@ export class GameState {
       this.addSeasonXp(Math.floor(amount / 4500))
       this.emit({ type: 'money_changed' })
       this.checkMilestones(prevLifetime)
+      this.checkRankUp()
       this.checkAchievements()
       this.syncCampaignProgress()
     } else {
@@ -3276,6 +3279,37 @@ export class GameState {
       basePerUnit: unitBase,
       lines,
       totalPerDay: this.producerIncome(def),
+    }
+  }
+
+  /**
+   * H1-12 — Oyuncu rütbesinin TEK KAYNAĞI: toplam kazanç (`totalEarned`, yalnızca artar) üzerinden
+   * PlayerRank basamakları. Başlık/terfi/Kariyer/Profil hepsi bunu okur; harcama veya menajer ücreti
+   * rütbeyi asla düşürmez. `label` = "🏪 İşletmeci". Eski net-değer ("Esnaf") ladder'ı artık başlık için kullanılmaz.
+   */
+  playerRank(): { index: number; id: string; name: string; emoji: string; label: string; pct: number; next: { id: string; name: string; emoji: string; label: string; minEarned: number } | null; earned: number } {
+    const rp = rankProgress(this.totalEarned)
+    const cur = rp.current
+    const nm = rankName(cur)
+    return {
+      index: PLAYER_RANKS.indexOf(cur),
+      id: cur.id,
+      name: nm,
+      emoji: cur.emoji,
+      label: `${cur.emoji} ${nm}`,
+      pct: Math.round(rp.pct),
+      earned: this.totalEarned,
+      next: rp.next ? { id: rp.next.id, name: rankName(rp.next), emoji: rp.next.emoji, label: `${rp.next.emoji} ${rankName(rp.next)}`, minEarned: rp.next.minEarned } : null,
+    }
+  }
+
+  private lastRankIndex = 0
+  private checkRankUp(): void {
+    const idx = PLAYER_RANKS.indexOf(currentRank(this.totalEarned))
+    if (idx > this.lastRankIndex) {
+      this.lastRankIndex = idx
+      const r = this.playerRank()
+      this.emit({ type: 'rank_up', index: r.index, id: r.id, name: r.name, emoji: r.emoji, label: r.label })
     }
   }
 
@@ -4951,6 +4985,7 @@ export class GameState {
   resetProgress(): void {
     this.money = 0
     this.totalEarned = 0
+    this.lastRankIndex = 0
     this.totalClicks = 0
     this.producers = {}
     this.firmMaxedSeen = {}
@@ -9107,9 +9142,15 @@ export class GameState {
   loadFrom(data: SerializableState): void {
     this.money = data.money
     this.totalEarned = data.totalEarned
+    this.lastRankIndex = PLAYER_RANKS.indexOf(currentRank(this.totalEarned))
     this.totalClicks = data.totalClicks
     this.moneyTransactions = Array.isArray(data.moneyTransactions) ? data.moneyTransactions.slice(-MONEY_TX_LIMIT) : []
-    this.moneyTxCounter = this.moneyTransactions.length
+    // H2-18: sayaç, listede görülen EN BÜYÜK sayısal id'den devam eder (eskiden liste uzunluğundan başlıyor,
+    // yeniden yükleme sonrası id'ler tx2900 → tx1 diye geriye sarıyordu).
+    this.moneyTxCounter = this.moneyTransactions.reduce((mx, t) => {
+      const n = Number(String(t.id).replace(/^tx/, ''))
+      return Number.isFinite(n) && n > mx ? n : mx
+    }, this.moneyTransactions.length)
     this.producers = { ...data.producers }
     for (const p of PRODUCERS) {
       if (this.producers[p.id] === undefined) this.producers[p.id] = 0
