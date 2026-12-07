@@ -112,7 +112,7 @@ import {
   hasNode,
 } from './PrestigeTree'
 import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor, trustedNow } from './dateUtils'
-import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
+import { lifeGameDay, gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
 import { BINDABLE_CAREER_ACTION_IDS } from './Career'
@@ -148,6 +148,7 @@ import {
   traitPassiveMult,
   educationXpPerGameDay,
   playerGameAge,
+  childAgeYears,
   SUCCESSION_START_AGE,
   PLAYER_START_AGE,
   CHILD_EDUCATION_MAX,
@@ -2552,7 +2553,7 @@ export class GameState {
       this.triggerStoryBeat('year_2027')
     }
     if (metaReady) this.tickMortality()
-    if (!this.dynasty.spouseName || this.dynasty.children.length >= MAX_CHILDREN) return
+    if (!this.dynasty.spouseName || this.dynastyKids().length >= MAX_CHILDREN) return
     const married = this.dynasty.marriedGameDay ?? day
     if (day - married < 5) return
     if (Math.random() > 0.4) return
@@ -2560,7 +2561,7 @@ export class GameState {
       id: `c${day}_${this.dynasty.children.length}`,
       name: pickChildName(this.dynasty.children),
       trait: randomChildTrait(),
-      bornGameDay: day,
+      bornGameDay: lifeGameDay(this.gameTimeMs), // H3-02: hayat-günü (ekonomi günü değil)
       educationXp: 0,
       ...pickChildRiskProfile(),
     }
@@ -2599,6 +2600,14 @@ export class GameState {
 
   /** Salt-okunur: devir için seçilebilecek çocuklar (şu an oyuncu olan çocuk hariç). */
   successionCandidates(): ChildRecord[] {
+    return this.dynastyKids()
+  }
+
+  /**
+   * H3-05: yöneticinin KENDİ çocukları (şu an yöneten mirasçı kaydı hariç). UI "Çocuklar n/3" ve çocuk
+   * listesi için tek kaynak; yöneten kendi çocuğu gibi görünmez.
+   */
+  dynastyKids(): ChildRecord[] {
     return this.dynasty.children.filter((c) => c.id !== this.dynasty.activeHeirId)
   }
 
@@ -2624,10 +2633,29 @@ export class GameState {
     if (!child || child.id === this.dynasty.activeHeirId) return false
     const prevName = this.playerName
     this.playerName = child.name
+    // H3-05: yeni yönetici eski eşin çocuğudur — eş (annesi) ayrılır ve yeniden evlenebilir; kardeşleri artık
+    // "çocuk" değil kardeştir (aday havuzu boşalır, yeni nesil kendi çocuklarını doğurur).
+    const femaleNames = new Set(['Elif', 'Mira', 'Lina', 'Sude', 'Nisa'])
+    const siblingsNow = this.dynasty.children.filter((c) => c.id !== child.id)
+    this.siblings = siblingsNow.map((c) => ({
+      id: `sibling_${c.id}`,
+      name: c.name,
+      relation: femaleNames.has(c.name) ? 'sister' as const : 'brother' as const,
+      age: Math.max(0, Math.floor(childAgeYears(this.gameTimeMs, c.bornGameDay))),
+      relationshipScore: 70,
+      isAlive: true,
+    }))
+    this.dynasty.children = [child]
+    this.dynasty.spouseId = null
+    this.dynasty.spouseName = null
+    this.dynasty.spouseTrait = null
+    this.dynasty.marriedGameDay = null
+    this.dynasty.marriedLifeDay = null
+    this.dynasty.spouseSatisfaction = 70
     this.dynasty.activeHeirId = child.id
     this.dynasty.dynastyBonusId = child.id
     this.dynasty.generation++
-    this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
+    this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = SUCCESSION_START_AGE
     this.dynasty.lifespanNotified = false
     this.dynasty.pendingDeath = null
@@ -2765,7 +2793,7 @@ export class GameState {
     const penalty = this.heirlessDeathPenalty()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
-    this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
+    this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = Math.max(PLAYER_START_AGE, death.age - 8)
     this.resetBaronLifeTracking()
     this.emit({
@@ -5944,9 +5972,7 @@ export class GameState {
   private tickHealth(day: number): void {
     if (day === this.lastHealthTickDay) return
     this.lastHealthTickDay = day
-    const age = this.dynasty.playerBornGameDay > 0
-      ? Math.floor((day - this.dynasty.playerBornGameDay) / 365) + (this.dynasty.playerStartAge ?? 25)
-      : 30
+    const age = this.playerAge() // H3-03: tek yaş kaynağı (hayat zamanı)
     const delta = dailyHealthDelta(age, this.lifestyle.stress, this.health)
     const gymBonus = hasHomeRoom(this.lifestyle, 'gym') ? 3 : 0
     const diseaseDmg = diseasesDailyDamage(this.diseases)
@@ -6053,9 +6079,7 @@ export class GameState {
     const currentYear = Math.floor(day / 365)
     if (currentYear > 0 && currentYear !== this.lastAnnualSummaryYear) {
       this.lastAnnualSummaryYear = currentYear
-      const playerAge = this.dynasty.playerBornGameDay > 0
-        ? Math.floor((day - this.dynasty.playerBornGameDay) / 365) + (this.dynasty.playerStartAge ?? 25)
-        : 25 + currentYear
+      const playerAge = this.playerAge() // H3-03
       const summaryEvent = {
         type: 'annual_summary' as const,
         year: currentYear,
@@ -9452,6 +9476,14 @@ export class GameState {
     }
     if (this.dynasty.playerBornGameDay === undefined) this.dynasty.playerBornGameDay = 1
     if (this.dynasty.playerStartAge === undefined) this.dynasty.playerStartAge = 18
+    // H3-01/02 göçü: eski kayıtlarda doğum günleri EKONOMİ günü olarak tutulmuştu; yaş hesabı HAYAT günüyle
+    // (×6) çalıştığından çocuklar doğar doğmaz yıllarca yaşlı, mirasçı olması gerekenden yaşlı görünüyordu.
+    if (!this.dynasty.lifeDayBirths) {
+      const toLife = (d: number) => (d > 1 ? (d - 1) * 6 + 1 : d)
+      this.dynasty.playerBornGameDay = toLife(this.dynasty.playerBornGameDay)
+      this.dynasty.children = this.dynasty.children.map((c) => ({ ...c, bornGameDay: toLife(c.bornGameDay) }))
+      this.dynasty.lifeDayBirths = true
+    }
     if (this.dynasty.lifespanNotified === undefined) this.dynasty.lifespanNotified = false
     if (this.dynasty.pendingDeath === undefined) this.dynasty.pendingDeath = null
     this.bankruptcyRecoveryPool = data.bankruptcyRecoveryPool ?? 0
