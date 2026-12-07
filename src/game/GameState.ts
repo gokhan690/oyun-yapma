@@ -3567,6 +3567,10 @@ export class GameState {
     const def = UPGRADE_BY_ID.get(id)
     if (!def) return false
     if (!this.upgradeTargetOwned(def)) return false
+    // Açılış koşulları listeyle AYNI olmalı (eskiden yalnız arayüz listesi süzüyordu; doğrudan çağrı eşiği atlıyordu).
+    if (def.requiresTotalEarned != null && this.totalEarned < def.requiresTotalEarned) return false
+    if (def.requiresProducer != null && (this.producers[def.requiresProducer] ?? 0) <= 0) return false
+    if (def.requiresUpgrade != null && !this.purchasedUpgrades.has(def.requiresUpgrade)) return false
     const cost = this.upgradeCostFor(def)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'upgrade', id } })
