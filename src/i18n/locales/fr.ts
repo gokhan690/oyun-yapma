@@ -4777,4 +4777,8 @@ export const fr: Translations = {
   hfix_notice_life_expired: 'Un événement sans réponse s\'est clos : {title}. Choix : {choice}.',
   hfix_notice_bill_skipped: 'Facture mensuelle impayée : {due}. Pas assez de cash, ignorée ce mois-ci.',
   hfix_autobuy_reserve_fmt: 'L\'achat auto ne touche pas à {amount} de ton cash ({pct} % du cash, au moins un jour de frais).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Ouvrir une succursale',
+  chk_a_nba_up_t: "{city} : améliorer la succursale {name} (niv. {level})",
+  chk_a_cta_branch_up: "Améliorer la succursale",
 }

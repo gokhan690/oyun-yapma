@@ -4769,4 +4769,8 @@ export const es: Translations = {
   hfix_notice_life_expired: 'Se cerró un evento sin respuesta: {title}. Elegido: {choice}.',
   hfix_notice_bill_skipped: 'Gasto mensual sin pagar: {due}. Falta efectivo, se omitió este mes.',
   hfix_autobuy_reserve_fmt: 'La compra automática no toca {amount} de tu efectivo ({pct}% del efectivo, al menos un día de gastos).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Abrir sucursal',
+  chk_a_nba_up_t: "{city}: mejorar la sucursal de {name} (nv. {level})",
+  chk_a_cta_branch_up: "Mejorar sucursal",
 }

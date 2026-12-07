@@ -4769,4 +4769,8 @@ export const zh: Translations = {
   hfix_notice_life_expired: '未回应的事件已结束：{title}。已选：{choice}。',
   hfix_notice_bill_skipped: '月度费用未支付：{due}。现金不足，本月跳过。',
   hfix_autobuy_reserve_fmt: '自动购买不会动用{amount}现金（现金的{pct}%，至少一天的开销）。',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: '开设分店',
+  chk_a_nba_up_t: "{city}：升级{name}分店（Lv.{level}）",
+  chk_a_cta_branch_up: "升级分店",
 }

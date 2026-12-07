@@ -4769,4 +4769,8 @@ export const ru: Translations = {
   hfix_notice_life_expired: 'Неотвеченное событие закрыто: {title}. Выбрано: {choice}.',
   hfix_notice_bill_skipped: 'Месячный платёж не оплачен: {due}. Не хватило денег, пропущен.',
   hfix_autobuy_reserve_fmt: 'Автопокупка не тронет {amount} наличных ({pct}% денег, не менее суточных расходов).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Открыть филиал',
+  chk_a_nba_up_t: "{city}: улучшить филиал «{name}» (ур. {level})",
+  chk_a_cta_branch_up: "Улучшить филиал",
 }

@@ -4769,4 +4769,8 @@ export const pt: Translations = {
   hfix_notice_life_expired: 'Um evento sem resposta foi encerrado: {title}. Escolhido: {choice}.',
   hfix_notice_bill_skipped: 'Conta mensal não paga: {due}. Sem dinheiro, pulada neste mês.',
   hfix_autobuy_reserve_fmt: 'A compra automática não toca em {amount} do seu dinheiro ({pct}% do caixa, ao menos um dia de custos).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Abrir filial',
+  chk_a_nba_up_t: "{city}: melhorar a filial de {name} (nv. {level})",
+  chk_a_cta_branch_up: "Melhorar filial",
 }

@@ -4815,4 +4815,8 @@ export const tr: Translations = {
   hfix_notice_life_expired: 'Cevapsız kalan olay kapandı: {title}. Seçilen: {choice}.',
   hfix_notice_bill_skipped: 'Aylık gider ödenemedi: {due}. Nakit yetmedi, bu ay atlandı.',
   hfix_autobuy_reserve_fmt: 'Otomatik alım şu kadar nakde dokunmaz: {amount} (nakdin %{pct}\'i, en az 1 günlük gider).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Şube aç',
+  chk_a_nba_up_t: "{city}: {name} şubesini yükselt (Sv.{level})",
+  chk_a_cta_branch_up: "Şubeyi yükselt",
 }

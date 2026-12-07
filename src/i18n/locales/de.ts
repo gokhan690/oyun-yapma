@@ -4769,4 +4769,8 @@ export const de: Translations = {
   hfix_notice_life_expired: 'Ein unbeantwortetes Ereignis wurde beendet: {title}. Gewählt: {choice}.',
   hfix_notice_bill_skipped: 'Monatsrechnung nicht bezahlt: {due}. Zu wenig Bargeld, diesen Monat übersprungen.',
   hfix_autobuy_reserve_fmt: 'Auto-Kauf rührt {amount} Bargeld nicht an ({pct} % des Bargelds, mindestens ein Tag Kosten).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Filiale eröffnen',
+  chk_a_nba_up_t: "{city}: {name}-Filiale ausbauen (St. {level})",
+  chk_a_cta_branch_up: "Filiale ausbauen",
 }
