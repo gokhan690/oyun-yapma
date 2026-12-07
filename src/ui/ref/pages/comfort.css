@@ -55,7 +55,7 @@ html:root:root .ref-opps__btn--primary:disabled {
 }
 
 /* ÜRETİLEN-7: bölüm başlığı yanındaki bağlantı metni gökyüzü üstünde (teal-dk sky-mid üstünde 4.07:1 idi) */
-html:root .ref-sec-action { color: var(--r-on-sky-muted); }
+html:root .ref-sec-action { color: var(--r-on-sky-muted); background: color-mix(in srgb, var(--r-card-soft) 90%, transparent); border-radius: var(--r-pill); padding: 0 var(--r-sp-2); }
 
 /* ÜRETİLEN-8 (COMFORT-07): background:var(--r-text) + beyaz metin — koyu temada --r-text krem olduğundan 1.15:1.
    Aynı görünüm açık temada (--r-fill-ink = --r-text), koyu temada koyu yüzey. career.css:246/533, market.css:274 */

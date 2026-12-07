@@ -32,6 +32,7 @@ html.theme-neon, html.theme-red, html.theme-galactic {
   --r-warning:     #fbbf24;
   --r-blue:        #7db4ff;
   --r-blue-bg:     rgba(125,180,255,0.14);
+  --r-blue-text:   color-mix(in srgb, var(--r-blue) 78%, white);
   --r-blue-brd:    rgba(125,180,255,0.38);
   --r-coral:       #ff8a7d;
   --r-orange:      #ffa94d;
