@@ -24,6 +24,7 @@ import { RefTimeCard } from './RefTimeCard'
 import { RefBottomNav, isRefNavTab, type RefNavTab } from './RefBottomNav'
 import { attentionSummary, type AttRow, type AttSummary } from './refAttention'
 import { RefAttentionStrip, type AttStripMode } from './RefAttentionStrip'
+import { describeAtt, runAtt, type AttHost } from './refAttentionActions'
 import { RefFirmDetailPage } from './RefFirmDetailPage'
 import { type FirmData } from './RefCard'
 import { RefFirmsPage } from './RefFirmsPage'
@@ -354,7 +355,12 @@ export class RefApp {
     this.el.appendChild(this.content)
 
     // ── Dikkat şeridi: sayfa gövdesinin en üstü (mountBody her sekmede kapsamı belirler) ──
-    this.strip = new RefAttentionStrip((row) => this.goAttention(row))
+    this.strip = new RefAttentionStrip((row) => this.runAttention(row), () => this.gameState)
+    // Bildirimler > Yapılacaklar aynı satır bileşenini kullanır; dokunuş aynı uygulayıcıya gelir.
+    this.el.addEventListener('ref-att-act', (e) => {
+      const row = (e as CustomEvent<{ row?: AttRow }>).detail?.row
+      if (row) this.runAttention(row)
+    })
 
     // ── Shared bottom nav ──
     this.nav = new RefBottomNav(initial)
@@ -508,30 +514,78 @@ export class RefApp {
   }
 
   /**
-   * Şerit "Git": hedef sekmeye/alt sekmeye gider (ödüller: ödül kutusu), sonra öğeyi bulup ortalar ve kısa süre
-   * vurgular. Öğe yoksa yalnız sekme/katman açılır. Yaşam olayı: sekme + bekleyen seçim modalı.
+   * Yapılacaklar satırı dokunuşu (şerit + Bildirimler): işi OLDUĞU YERDE yapar (ödül al, karar ver, günlük hamleler,
+   * tek satın alma). Yalnız oyuncunun başka sayfada seçim yapması gerekiyorsa `goAttention` ile gider.
    */
-  private goAttention(row: AttRow): void {
-    if (row.kind === 'life_event') {
-      this.navigate(row.target.tab)
-      this.notifBridge?.reopenLifeEvent(row.id.replace(/^life:/, ''))
-      return
+  private attLockUntil = 0
+  private runAttention(row: AttRow): void {
+    const st = this.gameState
+    if (!st) return
+    // Çift dokunuş: ilk dokunuş satırı kaldırınca altındaki satır yukarı kayar; ikinci dokunuş ONA gitmesin.
+    const now = performance.now()
+    if (now < this.attLockUntil) return
+    // Açık bir karar/ödül kartı veya sheet varken (klavye ya da gecikmiş dokunuş) satır hiçbir şey yapmaz.
+    if (document.querySelector('.ref-decision-overlay, .ref-reward-overlay, .ref-trade-overlay')) return
+    this.attLockUntil = now + 380
+    const view = describeAtt(st, [row]).get(row.id)
+    if (!view) return
+    runAtt(this.attHost(st), row, view)
+  }
+
+  private attHostCache?: AttHost
+  private attHost(st: GameState): AttHost {
+    return this.attHostCache ??= {
+      state: st,
+      navigate: (row, hint) => this.goAttention(row, hint),
+      openRewardCard: (id) => this.rewardQueue?.openNow(id) ?? false,
+      openDecision: (kind, id) => this.notifBridge?.openAttentionDecision(kind, id) ?? false,
+      done: (claimed) => {
+        this.refreshActive(st)
+        this.updateAttention(st)
+        this.onPersist?.()
+        if (claimed) this.el.dispatchEvent(new CustomEvent('ref-reward-claimed', { bubbles: true }))
+      },
     }
+  }
+
+  /**
+   * Hedef sekmeye/alt sekmeye gider (ödüller: ödül kutusu), öğeyi bulup ortalar, vurgular ve tek satır ipucu verir.
+   * Öğe yoksa yalnız sekme/katman açılır.
+   */
+  private goAttention(row: AttRow, hint?: string): void {
     if (row.target.layer === 'achievements') {
       this.show(row.target.tab)
       this.showAchievements()
     } else {
       this.navigate(row.target.tab, row.target.sub)
     }
+    if (hint) this.showHint(hint)
     requestAnimationFrame(() => this.flashAttention(row))
   }
 
+  private hintEl: HTMLElement | null = null
+  private hintTimer: number | null = null
+  /** Varış ipucu: başlık altında kısa süre duran tek satır ("Bir iş seç"); bir sonraki ipucu ya da süre onu kaldırır. */
+  private showHint(text: string): void {
+    this.hintEl?.remove()
+    if (this.hintTimer !== null) window.clearTimeout(this.hintTimer)
+    const el = document.createElement('div')
+    el.className = 'v4-att-hint'
+    el.setAttribute('role', 'status')
+    el.textContent = text
+    const bar = this.timeBar.el.getBoundingClientRect()
+    el.style.top = `${Math.round(bar.bottom + 8)}px`
+    this.el.appendChild(el)
+    this.hintEl = el
+    this.hintTimer = window.setTimeout(() => { el.remove(); if (this.hintEl === el) this.hintEl = null }, 3800)
+  }
+
   /**
-   * `data-att` öğesini bulur (sırayla: tür + alt kimlik, alt kimlik, yalnız tür), ortalar ve 1,2 sn vurgular.
+   * `data-att` öğesini bulur (sırayla: tür + alt kimlik, alt kimlik, yalnız tür), ortalar ve ~2,6 sn vurgular.
    * Alt kimlik yedeği: bir firma kartı aynı anda "satın al" ve "yükselt" öğesi olabilir; kart tek `data-att` taşır,
-   * yani yükseltme satırı kartın alım türüyle eşleşir (aynı firma, aynı kart).
+   * yani yükseltme satırı kartın alım türüyle eşleşir (aynı firma, aynı kart). Sayfa geç çizilirse bir kez yeniden dener.
    */
-  private flashAttention(row: AttRow): void {
+  private flashAttention(row: AttRow, retry = true): void {
     const kind = CSS.escape(row.kind)
     const sub = row.dataSub ? CSS.escape(row.dataSub) : ''
     const el = (sub
@@ -539,12 +593,15 @@ export class RefApp {
         ?? this.content.querySelector<HTMLElement>(`[data-att][data-att-sub="${sub}"]`)
       : null)
       ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
-    if (!el) return
+    if (!el) {
+      if (retry) window.setTimeout(() => this.flashAttention(row, false), 260)
+      return
+    }
     el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     el.classList.remove('v4-flash')
     void el.offsetWidth
-    el.classList.add('v4-flash')
-    window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
+    el.classList.add('v4-flash', 'v4-att-target')
+    window.setTimeout(() => el.classList.remove('v4-flash', 'v4-att-target'), 2600)
   }
 
   /**

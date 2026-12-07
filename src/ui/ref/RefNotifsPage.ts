@@ -1,9 +1,11 @@
 import { backRow, sectionTitle, demoBanner } from './refShared'
-import { i18n, fmt, tRaw } from '../../i18n'
+import { i18n, fmt } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
 import type { GazetteCategory, GazetteEntry } from '../../game/BaronGazette'
 import { attentionSummary, type AttRow } from './refAttention'
+import { attRowElement } from './RefAttentionStrip'
+import { describeAtt } from './refAttentionActions'
 
 const CATEGORY_EMOJI: Record<GazetteCategory, string> = {
   player:   '👤',
@@ -12,10 +14,6 @@ const CATEGORY_EMOJI: Record<GazetteCategory, string> = {
   politics: '🏛️',
   crisis:   '🚨',
   calendar: '📅',
-}
-
-const CLASS_EMOJI: Record<string, string> = {
-  claim: '🎁', decide: '⚠️', today: '📌', milestone: '🏁',
 }
 
 function esc(v: string): string {
@@ -48,7 +46,7 @@ function groupLog(entries: readonly GazetteEntry[]): LogDay[] {
 }
 
 /**
- * BİLDİRİMLER (LS-23): üstte "Yapılacaklar" (eyleme dönüşebilen, dokununca ilgili sayfaya gider);
+ * BİLDİRİMLER (LS-23): üstte "Yapılacaklar" (dikkat şeridiyle AYNI satır bileşeni ve davranışı: dokununca işi orada yapar);
  * altta "Gün günlüğü" (gün gün; oyuncunun hamleleri ve dünya haberleri ayrı; tekrarlar tek satır).
  */
 export class RefNotifsPage implements RefPage {
@@ -62,6 +60,8 @@ export class RefNotifsPage implements RefPage {
   private todoEl: HTMLElement
   private logEl: HTMLElement
   private lastSig = ''
+  /** Gösterilen yapılacak satırları (tıklama indeksi → satır). */
+  private todoRows: AttRow[] = []
 
   constructor(state?: GameState) {
     this.state = state
@@ -82,14 +82,18 @@ export class RefNotifsPage implements RefPage {
     this.logEl.className = 'ref-nfp-log'
     this.el.appendChild(this.logEl)
 
-    // Yapılacak satırına dokunma: ilgili sekmeye/alt sekmeye git (ref-nav kabuğa gider).
-    this.todoEl.addEventListener('click', (ev) => {
-      const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-go-tab]')
-      if (!btn) return
-      this.el.dispatchEvent(new CustomEvent('ref-nav', {
-        bubbles: true,
-        detail: { tab: btn.dataset.goTab, sub: btn.dataset.goSub || undefined },
-      }))
+    // Yapılacak satırı: şeritle aynı davranış. Kabuk (RefApp) 'ref-att-act' olayını işler (tek uygulama).
+    const act = (target: HTMLElement): void => {
+      const go = target.closest<HTMLElement>('[data-go]')
+      const row = go ? this.todoRows[Number(go.dataset.go)] : undefined
+      if (row) this.el.dispatchEvent(new CustomEvent('ref-att-act', { bubbles: true, detail: { row } }))
+    }
+    this.todoEl.addEventListener('click', (ev) => act(ev.target as HTMLElement))
+    this.todoEl.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return
+      if (!(ev.target as HTMLElement).closest('[data-go]')) return
+      ev.preventDefault()
+      act(ev.target as HTMLElement)
     })
 
     this.render()
@@ -98,25 +102,31 @@ export class RefNotifsPage implements RefPage {
   private sig(s: GameState): string {
     // gazetteEntries EN YENİ BAŞTA tutulur (pushGazette: [entry, ...entries]).
     const newest = s.gazetteEntries[0]
-    return `${s.gazetteEntries.length}|${newest?.id ?? '-'}|${attentionSummary(s).signature}`
-  }
-
-  private todoRowHtml(r: AttRow): string {
-    const title = tRaw(`v4_att_${r.kind}`) ?? r.kind
-    const go = i18n.t('v4_fp_notif_go')
-    return `<button type="button" class="ref-nfp-todo__row cls-${r.cls}" data-go-tab="${esc(r.target.tab)}"${r.target.sub ? ` data-go-sub="${esc(r.target.sub)}"` : ''}>
-      <span class="ref-nfp-todo__ico" aria-hidden="true">${CLASS_EMOJI[r.cls] ?? '•'}</span>
-      <span class="ref-nfp-todo__txt"><b>${esc(title)}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span>
-      <span class="ref-nfp-todo__go">${go} ›</span>
-    </button>`
+    const rows = attentionSummary(s).countedRows
+    const views = describeAtt(s, rows)
+    return `${s.gazetteEntries.length}|${newest?.id ?? '-'}|${rows.map((r) => `${r.id}:${r.count}:${views.get(r.id)?.effect ?? ''}`).join(',')}`
   }
 
   private renderTodo(s: GameState): void {
     const rows = attentionSummary(s).countedRows
-    const head = `<h3 class="ref-nfp-h">${i18n.t('v4_fp_notif_todo')}${rows.length ? ` <span class="ref-nfp-count">${rows.length}</span>` : ''}</h3>`
-    this.todoEl.innerHTML = head + (rows.length
-      ? `<div class="ref-nfp-todo__list">${rows.map((r) => this.todoRowHtml(r)).join('')}</div>`
-      : `<div class="ref-nfp-todo__none">${i18n.t('v4_fp_notif_todo_none')}</div>`)
+    this.todoRows = rows
+    const views = describeAtt(s, rows)
+    const head = document.createElement('h3')
+    head.className = 'ref-nfp-h'
+    head.innerHTML = `${i18n.t('v4_fp_notif_todo')}${rows.length ? ` <span class="ref-nfp-count">${rows.length}</span>` : ''}`
+    this.todoEl.innerHTML = ''
+    this.todoEl.appendChild(head)
+    if (rows.length === 0) {
+      const none = document.createElement('div')
+      none.className = 'ref-nfp-todo__none'
+      none.textContent = i18n.t('v4_fp_notif_todo_none')
+      this.todoEl.appendChild(none)
+      return
+    }
+    const list = document.createElement('div')
+    list.className = 'ref-nfp-todo__list v4-att__list'
+    rows.forEach((r, i) => { const v = views.get(r.id); if (v) list.appendChild(attRowElement(r, v, i)) })
+    this.todoEl.appendChild(list)
   }
 
   private logLineHtml(l: LogLine): string {
