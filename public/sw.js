@@ -6,11 +6,15 @@ const ART_CACHE = 'ii-art-v1'
 const ART_PATH = '/assets/is-imparatorlugu/'
 const ART_MAX_ENTRIES = 1300
 
+// İlk ziyarette de devreye gir: sayfa SW'den önce açılmış olsa bile (clients.claim) sonradan istenen görseller
+// (kaydırınca yüklenenler) önbelleğe girer; ikinci ziyarette ağdan indirilmez. Yeni sürüm bekletilmeden devralır.
+self.addEventListener('install', () => { self.skipWaiting() })
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k.startsWith('ii-art-') && k !== ART_CACHE).map((k) => caches.delete(k))),
-    ),
+    ).then(() => self.clients.claim()),
   )
 })
 
