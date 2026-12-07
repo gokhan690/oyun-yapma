@@ -2934,6 +2934,18 @@ export class GameState {
       }
     }
 
+    // Menajer: boşta (yedekte) bir menajer + onu gerçekten kazandıracak menajersiz sahip olunan firma = yapılabilir iş.
+    if (this.firmsPurchaseUnlocked()) {
+      for (const hm of this.namedManagers) {
+        if (this.namedManagerAssignedFirm(hm.id) || !namedManagerDef(hm.id)) continue
+        const fits = PRODUCERS.some((p) => (this.producers[p.id] ?? 0) > 0 && !this.firmManagerAssignments[p.id] && (() => {
+          const st = this.managerHireStatus(p.id, hm.id)
+          return st.canHire && st.netDailyDelta > 0
+        })())
+        if (fits) add(`mgr_idle:${hm.id}`, 'firms', 'manager_idle', { sub: hm.id })
+      }
+    }
+
     // Kariyer
     const c = this.career
     if (c.jobId == null && !c.isEntrepreneur) add('career_job', 'career', 'career_job')
@@ -7305,7 +7317,7 @@ export class GameState {
   hireNamedManager(id: NamedManagerId): boolean {
     if (this.namedManagers.some((m) => m.id === id)) return false
     const def = namedManagerDef(id)
-    if (!def || !this.canAfford(this.namedManagerHireCost(id))) return false
+    if (!def || !this.managerUnlockStatus(id).unlocked || !this.canAfford(this.namedManagerHireCost(id))) return false
     this.debitMoney(this.namedManagerHireCost(id), { source: 'manager_hire', metadata: { kind: 'named_manager', manager: id } })
     this.namedManagers.push({ id, hiredGameDay: gameDay(this.gameTimeMs) })
     this.pendingUndo = {
@@ -7361,8 +7373,8 @@ export class GameState {
     hired: boolean
     eligible: boolean
     canHire: boolean
-    code: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'insufficient_money'
-    reason: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'insufficient'
+    code: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'locked' | 'insufficient_money'
+    reason: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'locked' | 'insufficient'
     missingMoney: number
     missingRequirement: string | null
     requiredFirmLevel: number
@@ -7383,6 +7395,8 @@ export class GameState {
     alreadyHired: boolean
     assignedFirmId: string | null
     canAssign: boolean
+    /** Boştaki (işe alınmış) menajerin yeni göreve başlarken ödediği yeniden görevlendirme ücreti (işe alım bedeli DEĞİL); ilk işe alımda 0. */
+    reassignFee: number
   } {
     const def = namedManagerDef(managerId)
     const prod = PRODUCER_BY_ID.get(producerId)
@@ -7418,8 +7432,9 @@ export class GameState {
         else this.firmManagerAssignments[producerId] = prev
       }
     }
-    let reason: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'insufficient' = 'ok'
-    let code: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'insufficient_money' = 'ok'
+    let reason: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'locked' | 'insufficient' = 'ok'
+    let code: 'ok' | 'not_found' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'already_here' | 'firm_has_manager' | 'assigned_elsewhere' | 'locked' | 'insufficient_money' = 'ok'
+    const reassignFee = alreadyHired && !assignedFirmId ? this.managerReassignFee(managerId) : 0
     if (!def) reason = 'not_found'
     else if (!prod || ownedCount <= 0) reason = 'not_owned'
     else if (applicabilityType === null) reason = 'not_eligible'
@@ -7427,12 +7442,13 @@ export class GameState {
     else if (assignedFirmId === producerId) reason = 'already_here'
     else if (currentFirmManagerId && currentFirmManagerId !== managerId) reason = 'firm_has_manager'
     else if (assignedFirmId && assignedFirmId !== producerId) reason = 'assigned_elsewhere'
-    else if (!alreadyHired && !this.canAfford(hireCost)) reason = 'insufficient'
+    else if (!alreadyHired && !this.managerUnlockStatus(managerId).unlocked) reason = 'locked'
+    else if (!this.canAfford(hireCost + reassignFee)) reason = 'insufficient'
     if (reason === 'insufficient') code = 'insufficient_money'
     else code = reason
     const grossDailyDelta = incomeAfter - incomeBefore
     const netDailyDelta = grossDailyDelta - dailySalary
-    const missingMoney = reason === 'insufficient' ? Math.max(0, hireCost - Math.floor(this.money)) : 0
+    const missingMoney = reason === 'insufficient' ? Math.max(0, hireCost + reassignFee - Math.floor(this.money)) : 0
     const paybackDays = hireCost > 0 && netDailyDelta > 0 ? Math.ceil(hireCost / netDailyDelta) : null
     return {
       producerId,
@@ -7448,6 +7464,7 @@ export class GameState {
         : reason === 'firm_level_required' ? 'firm_level'
         : reason === 'firm_has_manager' ? 'firm_has_manager'
         : reason === 'assigned_elsewhere' ? 'assigned_elsewhere'
+        : reason === 'locked' ? 'locked'
         : null,
       requiredFirmLevel,
       firmLevel,
@@ -7467,6 +7484,7 @@ export class GameState {
       alreadyHired,
       assignedFirmId,
       canAssign: reason === 'ok',
+      reassignFee,
     }
   }
 
@@ -7506,7 +7524,7 @@ export class GameState {
       for (const m of NAMED_MANAGERS) {
         const st = this.managerHireStatus(p.id, m.id)
         if (st.canHire) return true
-        if (st.reason === 'insufficient' && this.money >= st.hireCost * budgetMult) return true
+        if (st.reason === 'insufficient' && this.money >= (st.hireCost + st.reassignFee) * budgetMult) return true
       }
     }
     return false
@@ -7534,7 +7552,14 @@ export class GameState {
     const prevFirm = this.namedManagerAssignedFirm(managerId)
     if (prevFirm && prevFirm !== producerId) return { ok: false, reason: 'assigned_elsewhere' }
     const alreadyHired = this.isNamedManagerHired(managerId)
+    if (alreadyHired) {
+      // Boştaki menajerin yeniden görevlendirme ücreti (işe alım bedeli değil).
+      const fee = this.managerReassignFee(managerId)
+      if (!this.canAfford(fee)) return { ok: false, reason: 'insufficient' }
+      if (fee > 0) this.debitMoney(fee, { source: 'expense', metadata: { kind: 'manager_reassign', manager: managerId, firm: producerId } })
+    }
     if (!alreadyHired) {
+      if (!this.managerUnlockStatus(managerId).unlocked) return { ok: false, reason: 'locked' }
       const hireCost = this.namedManagerHireCost(managerId)
       if (!this.canAfford(hireCost)) return { ok: false, reason: 'insufficient' }
       this.debitMoney(hireCost, { source: 'manager_hire', metadata: { manager: managerId, firm: producerId } })
@@ -7549,11 +7574,232 @@ export class GameState {
     return { ok: true, reason: 'ok' }
   }
 
-  /** Firmadan menajeri görevden al — menajer işe alınmış (boşta) kalır, maaş kesilir. */
+  /** Firmadan menajeri görevden al — menajer işe alınmış (boşta/yedekte) kalır, maaş kesilir. */
   unassignFirmManager(producerId: string): boolean {
     if (!this.firmManagerAssignments[producerId]) return false
     delete this.firmManagerAssignments[producerId]
     if (!hasManager(this.managers, producerId)) this.managerAutoBuy[producerId] = false // menajersiz firmada auto-buy kalmaz
+    this.emit({ type: 'money_changed' })
+    this.emit({ type: 'purchase' })
+    return true
+  }
+
+  // ── v4: menajer kadrosu (geri çek / taşı / işten çıkar / liste) ─────────────
+  /**
+   * Boştaki menajer MAAŞ ALMAZ (maaş yalnız görevdeyken, firmanın gerçek katkısı üzerinden kesilir).
+   * Yeni göreve başlarken (yedekten atama veya firmalar arası taşıma) bir kerelik yeniden görevlendirme
+   * ücreti ödenir: işe alım bedelinin %3'ü (en az ₺500). İşe alım bedeli bir daha ÖDENMEZ.
+   */
+  managerReassignFee(id: NamedManagerId): number {
+    const def = namedManagerDef(id)
+    if (!def) return 0
+    return Math.max(500, Math.floor(this.namedManagerHireCost(id) * 0.03))
+  }
+
+  /** Sahip olunan farklı firma türü sayısı (menajer açılış koşulu). */
+  private ownedFirmTypeCount(): number {
+    let n = 0
+    for (const p of PRODUCERS) if ((this.producers[p.id] ?? 0) > 0) n++
+    return n
+  }
+
+  /**
+   * Menajerin açılış durumu. İşe alınmış menajer HER ZAMAN açıktır. Koşullar: toplam kazanç, farklı firma
+   * türü sayısı, halka arz sayısı, itibar. `missing` eksik her koşulu (gereken / mevcut) verir.
+   */
+  managerUnlockStatus(id: NamedManagerId): {
+    unlocked: boolean
+    missing: { kind: 'totalEarned' | 'firmTypes' | 'ipoCount' | 'reputation'; need: number; have: number }[]
+  } {
+    const def = namedManagerDef(id)
+    if (!def) return { unlocked: false, missing: [] }
+    if (this.isNamedManagerHired(id)) return { unlocked: true, missing: [] }
+    const u = def.unlock
+    const missing: { kind: 'totalEarned' | 'firmTypes' | 'ipoCount' | 'reputation'; need: number; have: number }[] = []
+    if (u?.totalEarned != null && this.totalEarned < u.totalEarned) missing.push({ kind: 'totalEarned', need: u.totalEarned, have: this.totalEarned })
+    if (u?.firmTypes != null && this.ownedFirmTypeCount() < u.firmTypes) missing.push({ kind: 'firmTypes', need: u.firmTypes, have: this.ownedFirmTypeCount() })
+    if (u?.ipoCount != null && this.ipoCount < u.ipoCount) missing.push({ kind: 'ipoCount', need: u.ipoCount, have: this.ipoCount })
+    if (u?.reputation != null && this.reputation < u.reputation) missing.push({ kind: 'reputation', need: u.reputation, have: this.reputation })
+    return { unlocked: missing.length === 0, missing }
+  }
+
+  /** Kadro satırı durumu: working (firmada), idle (yedekte), available (açık, henüz alınmadı), locked. */
+  managerRoster(): {
+    id: NamedManagerId
+    status: 'working' | 'idle' | 'available' | 'locked'
+    firmId: string | null
+    hired: boolean
+    hireCost: number
+    reassignFee: number
+    salaryNow: number
+    missing: { kind: 'totalEarned' | 'firmTypes' | 'ipoCount' | 'reputation'; need: number; have: number }[]
+  }[] {
+    const order = { working: 0, idle: 1, available: 2, locked: 3 } as const
+    const rows = NAMED_MANAGERS.map((m, idx) => {
+      const hired = this.isNamedManagerHired(m.id)
+      const firmId = this.namedManagerAssignedFirm(m.id) ?? null
+      const un = this.managerUnlockStatus(m.id)
+      const status: 'working' | 'idle' | 'available' | 'locked' = hired ? (firmId ? 'working' : 'idle') : un.unlocked ? 'available' : 'locked'
+      return {
+        idx,
+        id: m.id,
+        status,
+        firmId,
+        hired,
+        hireCost: hired ? 0 : this.namedManagerHireCost(m.id),
+        reassignFee: hired ? this.managerReassignFee(m.id) : 0,
+        salaryNow: firmId ? this.managerDailySalaryFor(firmId) : 0,
+        missing: un.missing,
+      }
+    })
+    rows.sort((a, b) => order[a.status] - order[b.status] || a.idx - b.idx)
+    return rows.map(({ idx: _i, ...r }) => r)
+  }
+
+  /** Kadro başlığı toplamları. salaryPerDay === assignedManagerDailySalary() (settlement'ın kestiği tutar). */
+  managerTotals(): { hired: number; working: number; idle: number; salaryPerDay: number } {
+    const hired = this.namedManagers.filter((m) => namedManagerDef(m.id)).length
+    let working = 0
+    for (const m of this.namedManagers) if (namedManagerDef(m.id) && this.namedManagerAssignedFirm(m.id)) working++
+    return { hired, working, idle: hired - working, salaryPerDay: this.assignedManagerDailySalary() }
+  }
+
+  /** Atamaları geçici değiştirip salt-okunur ölçüm yapar; her durumda eski haline döner. */
+  private withTempManagerAssignments<T>(mutate: (a: Record<string, NamedManagerId>) => void, read: () => T): T {
+    const saved = this.firmManagerAssignments
+    this.firmManagerAssignments = { ...saved }
+    try {
+      mutate(this.firmManagerAssignments)
+      return read()
+    } finally {
+      this.firmManagerAssignments = saved
+    }
+  }
+
+  /**
+   * Menajer değişikliği önizlemesi (SALT-OKUNUR). `toFirmId` null → yedeğe al (geri çek / işten çıkar);
+   * aksi halde o firmaya TAŞI (menajer şu an başka firmadaysa), ya da ATA (yedekteyse; hiç alınmamışsa
+   * işe alım dahil). Gösterilen her sayı değişiklik SONRASI gerçek `producerIncome` /
+   * `assignedManagerDailySalary` / `incomePerDay` ile birebir eşleşir.
+   */
+  previewManagerChange(id: NamedManagerId, toFirmId: string | null): {
+    ok: boolean
+    kind: 'bench' | 'move' | 'assign'
+    reason: 'ok' | 'not_found' | 'not_hired' | 'idle' | 'same_firm' | 'not_owned' | 'not_eligible' | 'firm_level_required' | 'firm_has_manager' | 'locked' | 'insufficient'
+    fromFirmId: string | null
+    toFirmId: string | null
+    /** Yeniden görevlendirme ücreti (yedekten atama veya taşıma). */
+    fee: number
+    /** İlk işe alım bedeli (yalnız hiç alınmamış menajerin atamasında). */
+    hireCost: number
+    from: { before: number; after: number } | null
+    to: { before: number; after: number } | null
+    salaryBefore: number
+    salaryAfter: number
+    totalIncomeBefore: number
+    totalIncomeAfter: number
+    netBefore: number
+    netAfter: number
+    autoBuyOffFirmId: string | null
+  } {
+    const def = namedManagerDef(id)
+    const hired = this.isNamedManagerHired(id)
+    const fromFirmId = this.namedManagerAssignedFirm(id) ?? null
+    const kind: 'bench' | 'move' | 'assign' = toFirmId === null ? 'bench' : fromFirmId ? 'move' : 'assign'
+    const salaryBefore = this.assignedManagerDailySalary()
+    const totalIncomeBefore = Math.round(this.incomePerDay())
+    const fromProd = fromFirmId ? PRODUCER_BY_ID.get(fromFirmId) : undefined
+    const toProd = toFirmId ? PRODUCER_BY_ID.get(toFirmId) : undefined
+    const inc = (p: ProducerDef | undefined): number => (p ? Math.round(this.producerIncome(p)) : 0)
+    const fromBefore = inc(fromProd)
+    const toBefore = inc(toProd)
+    let reason: ReturnType<GameState['previewManagerChange']>['reason'] = 'ok'
+    let fee = 0
+    let hireCost = 0
+    if (!def) reason = 'not_found'
+    else if (kind === 'bench') {
+      if (!hired) reason = 'not_hired'
+      else if (!fromFirmId) reason = 'idle'
+    } else if (kind === 'move') {
+      fee = this.managerReassignFee(id)
+      if (fromFirmId === toFirmId) reason = 'same_firm'
+      else if (!toProd || (this.producers[toFirmId!] ?? 0) <= 0) reason = 'not_owned'
+      else if (managerApplicability(def, toFirmId!, !!toProd.illegal) === null) reason = 'not_eligible'
+      else if (this.producerLevel(toFirmId!) < managerRequiredFirmLevel(def, toFirmId!)) reason = 'firm_level_required'
+      else if (this.firmManagerAssignments[toFirmId!]) reason = 'firm_has_manager'
+      else if (!this.canAfford(fee)) reason = 'insufficient'
+    } else {
+      const st = this.managerHireStatus(toFirmId!, id)
+      fee = hired ? this.managerReassignFee(id) : 0
+      hireCost = hired ? 0 : this.namedManagerHireCost(id)
+      reason = st.reason === 'already_here' ? 'same_firm' : st.reason === 'assigned_elsewhere' ? 'ok' : st.reason
+    }
+    const after = this.withTempManagerAssignments(
+      (a) => {
+        if (reason === 'idle' || reason === 'not_found' || reason === 'not_hired') return
+        if (fromFirmId) delete a[fromFirmId]
+        if (toFirmId !== null && (reason === 'ok' || reason === 'insufficient')) a[toFirmId] = id
+      },
+      () => ({
+        from: inc(fromProd),
+        to: inc(toProd),
+        salary: this.assignedManagerDailySalary(),
+        total: Math.round(this.incomePerDay()),
+      }),
+    )
+    const autoBuyOffFirmId = fromFirmId && this.managerAutoBuy[fromFirmId] && !hasManager(this.managers, fromFirmId) ? fromFirmId : null
+    return {
+      ok: reason === 'ok',
+      kind,
+      reason,
+      fromFirmId,
+      toFirmId,
+      fee,
+      hireCost,
+      from: fromFirmId ? { before: fromBefore, after: after.from } : null,
+      to: toFirmId ? { before: toBefore, after: after.to } : null,
+      salaryBefore,
+      salaryAfter: after.salary,
+      totalIncomeBefore,
+      totalIncomeAfter: after.total,
+      netBefore: totalIncomeBefore - salaryBefore,
+      netAfter: after.total - after.salary,
+      autoBuyOffFirmId,
+    }
+  }
+
+  /** Geri çek: menajer firmadan alınıp YEDEĞE geçer (işe alım bedeli geri ödenmez, tekrar ödenmez; boşta maaş yok). */
+  takeBackNamedManager(id: NamedManagerId): boolean {
+    const firm = this.namedManagerAssignedFirm(id)
+    if (!firm) return false
+    return this.unassignFirmManager(firm)
+  }
+
+  /** Taşı: aynı menajeri başka bir sahip olunan firmaya doğrudan atar; yeniden görevlendirme ücreti ödenir. */
+  moveNamedManager(id: NamedManagerId, toFirmId: string): { ok: boolean; reason: string } {
+    const pv = this.previewManagerChange(id, toFirmId)
+    if (!pv.ok) return { ok: false, reason: pv.reason }
+    const from = pv.fromFirmId!
+    if (pv.fee > 0) this.debitMoney(pv.fee, { source: 'expense', metadata: { kind: 'manager_reassign', manager: id, firm: toFirmId, from } })
+    delete this.firmManagerAssignments[from]
+    if (!hasManager(this.managers, from)) this.managerAutoBuy[from] = false
+    this.firmManagerAssignments[toFirmId] = id
+    this.recordDailyEvent('manager_hired')
+    this.emit({ type: 'money_changed' })
+    this.emit({ type: 'purchase' })
+    return { ok: true, reason: 'ok' }
+  }
+
+  /** İşten çıkar: menajer KAYBEDİLİR (kadrodan silinir, iade yok). Yeniden almak işe alım bedelini yeniden öder. */
+  fireNamedManager(id: NamedManagerId): boolean {
+    if (!this.isNamedManagerHired(id)) return false
+    const firm = this.namedManagerAssignedFirm(id)
+    if (firm) {
+      delete this.firmManagerAssignments[firm]
+      if (!hasManager(this.managers, firm)) this.managerAutoBuy[firm] = false
+    }
+    this.namedManagers = this.namedManagers.filter((m) => m.id !== id)
+    if (this.pendingUndo?.kind === 'named_manager' && this.pendingUndo.namedManagerId === id) this.pendingUndo = null
     this.emit({ type: 'money_changed' })
     this.emit({ type: 'purchase' })
     return true
@@ -9218,7 +9464,7 @@ export class GameState {
     this.firmManagerAssignments = {}
     if (data.firmManagerAssignments && typeof data.firmManagerAssignments === 'object') {
       for (const [firmId, mgrId] of Object.entries(data.firmManagerAssignments)) {
-        if (mgrId && this.namedManagers.some((m) => m.id === mgrId)) {
+        if (mgrId && this.namedManagers.some((m) => m.id === mgrId) && !Object.values(this.firmManagerAssignments).includes(mgrId as NamedManagerId)) {
           this.firmManagerAssignments[firmId] = mgrId as NamedManagerId
         }
       }
