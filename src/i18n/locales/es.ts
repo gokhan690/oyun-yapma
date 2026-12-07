@@ -4199,4 +4199,9 @@ export const es: Translations = {
   v4_home_chores_desc_fmt: 'Hacer todo: {free} acciones, ≈{pay} sueldo + prima + XP. Estrés {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} logros',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Ganancias totales superaron {amount}',
+  v4_chest_lucky_title: 'Cofre de la suerte',
+  v4_career_done_reason: 'Hecho hoy · se renueva mañana',
+  v4_career_goal_rule_fmt: 'Primera empresa: {actions}/{needed} acciones · cada acción cuenta una vez al día',
 }

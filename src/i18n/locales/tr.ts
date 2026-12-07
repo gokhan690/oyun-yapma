@@ -4245,4 +4245,9 @@ export const tr: Translations = {
   v4_home_chores_desc_fmt: 'Hepsini yap: {free} hamle, ≈{pay} maaş + prim + XP. Stres {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} başarı',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Toplam kazanç {amount} eşiğini geçti',
+  v4_chest_lucky_title: 'Şans sandığı',
+  v4_career_done_reason: 'Bugün yapıldı · yarın yenilenir',
+  v4_career_goal_rule_fmt: 'İlk firma: {actions}/{needed} hamle · her hamle günde bir kez sayılır',
 }

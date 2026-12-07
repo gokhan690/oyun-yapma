@@ -4555,4 +4555,9 @@ export interface Translations {
   v4_home_chores_desc_fmt: string
   v4_last_anchor: string
   v4_ach_many_fmt: string
+  v4_uifix_anchor: string
+  v4_toast_milestone_fmt: string
+  v4_chest_lucky_title: string
+  v4_career_done_reason: string
+  v4_career_goal_rule_fmt: string
 }

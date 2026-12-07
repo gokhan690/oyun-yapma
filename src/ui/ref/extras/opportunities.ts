@@ -374,9 +374,11 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
   }
   if (chestUnits > 0) {
     const n = chestUnits
+    // UI-FIX 5: yalnız şans sandığı varsa "sandık bileti" demez; düz başlık kullanır.
+    const luckyOnly = s.chestTickets === 0 && s.luckyChestReady
     rows.push(ready({
-      id: 'chest', kind: 'chest', icon: '🎁',
-      title: plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
+      id: 'chest', kind: 'chest', icon: luckyOnly ? '📦' : '🎁',
+      title: luckyOnly ? i18n.t('v4_chest_lucky_title') : plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
       sub: i18n.t('ref_chest_reveal_title'), reward: i18n.t('ref_chest_open'), amount: 0,
       units: n, collectAll: false,
       claim: () => (openOneChest(s) ? { base: 0, achMoney: 0, achievements: [] } : null),

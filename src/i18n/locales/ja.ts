@@ -4200,4 +4200,9 @@ export const ja: Translations = {
   v4_home_chores_desc_fmt: 'すべて実行: {free}手、約{pay}の給与 + ボーナス + XP。ストレス {stressFrom}% → {stressTo}%。{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n}件の実績',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 総収入が{amount}を突破',
+  v4_chest_lucky_title: '幸運の宝箱',
+  v4_career_done_reason: '本日済み・明日更新',
+  v4_career_goal_rule_fmt: '最初の会社：{actions}/{needed} 回 · 各行動は1日1回まで',
 }

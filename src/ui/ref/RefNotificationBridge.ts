@@ -613,7 +613,8 @@ export class RefNotificationBridge {
         notePendingAchievement(ev.def, ev.payout)
         return null
       case 'milestone_reached':
-        return { msg: fmt('ref_toast_milestone', { amount: fmtMoney(ev.amount) }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
+        // UI-FIX 5: tutar bir kazanç eşiğidir (toplam kazanç); para gibi okunmasın diye adı yazılır.
+        return { msg: fmt('v4_toast_milestone_fmt', { amount: fmtMoney(ev.amount) }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
       case 'reputation_changed':
         if (ev.delta <= -5) return { msg: fmt('ref_toast_rep_down', { delta: ev.delta }), kind: 'err', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
         if (ev.delta >= 5) return { msg: fmt('ref_toast_rep_up', { delta: ev.delta }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }

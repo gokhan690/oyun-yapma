@@ -274,7 +274,9 @@ export class RefRewardQueue {
           amount,
           desc: i18n.t('ref_reward_daily_desc'),
           warn,
-          detailHtml: milestone > 0 ? `<p class="ref-reward-detail"><b>${F('v4_rw_daily_bonus_fmt', { amount: fmtMoney(milestone) })}</b></p>` : undefined,
+          // UI-FIX 5: seri numarası kartta da görünür (kırıldıysa yeni seri: 1. gün; uyarı ayrıca yazılır).
+          detailHtml: `<p class="ref-reward-detail"><b>${F('v4_rw_daily_streak_fmt', { n: String(s.nextDailyStreak()) })}</b></p>`
+            + (milestone > 0 ? `<p class="ref-reward-detail"><b>${F('v4_rw_daily_bonus_fmt', { amount: fmtMoney(milestone) })}</b></p>` : ''),
           primaryLabel: i18n.t('ref_reward_daily_btn'),
           claim: () => measureClaim(s, () => { const m = s.claimDailyReward(); return { ok: m > 0, money: m } }),
           sig: `daily:${amount}:${s.nextDailyStreak()}`,

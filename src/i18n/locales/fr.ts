@@ -4207,4 +4207,9 @@ export const fr: Translations = {
   v4_home_chores_desc_fmt: 'Tout faire : {free} actions, ≈{pay} salaire + prime + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} succès',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Gains totaux ont dépassé {amount}',
+  v4_chest_lucky_title: 'Coffre porte-bonheur',
+  v4_career_done_reason: 'Fait aujourd’hui · se renouvelle demain',
+  v4_career_goal_rule_fmt: 'Première entreprise : {actions}/{needed} actions · chaque action compte une fois par jour',
 }

@@ -4207,4 +4207,9 @@ export const ar: Translations = {
   v4_home_chores_desc_fmt: 'تنفيذ الكل: {free} حركة، ≈{pay} راتب + مكافأة + XP. الضغط {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} إنجاز',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 تجاوز إجمالي الأرباح {amount}',
+  v4_chest_lucky_title: 'صندوق الحظ',
+  v4_career_done_reason: 'تم اليوم · يتجدد غدًا',
+  v4_career_goal_rule_fmt: 'أول شركة: {actions}/{needed} إجراءات · كل إجراء يُحسب مرة واحدة في اليوم',
 }

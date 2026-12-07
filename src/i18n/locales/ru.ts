@@ -4199,4 +4199,9 @@ export const ru: Translations = {
   v4_home_chores_desc_fmt: 'Сделать всё: {free} ходов, ≈{pay} зарплата + премия + XP. Стресс {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} достижений',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Общий доход превысил {amount}',
+  v4_chest_lucky_title: 'Счастливый сундук',
+  v4_career_done_reason: 'Сделано сегодня · обновится завтра',
+  v4_career_goal_rule_fmt: 'Первая фирма: {actions}/{needed} действий · каждое действие считается раз в день',
 }

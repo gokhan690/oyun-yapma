@@ -1052,7 +1052,7 @@ export class RefEmpirePage implements RefPage {
       tc.innerHTML = `<div class="ref-emp-rec__tag">🎁 ${plural('v4_fp_dept_ready_one_fmt', 'v4_fp_dept_ready_other_fmt', readyTasks.length)}</div>${readyTasks.map(d => `
         <div class="ref-emp-task" data-att="reward_department" data-att-sub="${d.id}">
           <span class="ref-emp-task__txt"><b>${d.emoji} ${departmentName(d)}</b><small>${i18n.t('ref_empire_task_reward')}</small></span>
-          <button type="button" class="ref-emp-buy" data-claim-dept="${d.id}">${i18n.t('ref_empire_task_claim')}</button>
+          <button type="button" class="ref-emp-buy" data-claim-dept="${d.id}">${i18n.t('ref_rw_claim')}</button>
         </div>`).join('')}`
       wrap.appendChild(tc)
     }

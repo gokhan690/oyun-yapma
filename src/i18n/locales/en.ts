@@ -4220,4 +4220,9 @@ export const en: Translations = {
   v4_home_chores_desc_fmt: 'Do all: {free} moves, ≈{pay} salary + bonus + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} achievements',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Total earnings passed {amount}',
+  v4_chest_lucky_title: 'Lucky chest',
+  v4_career_done_reason: 'Done today · renews tomorrow',
+  v4_career_goal_rule_fmt: 'First firm: {actions}/{needed} actions · each action counts once a day',
 }

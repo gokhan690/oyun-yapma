@@ -4199,4 +4199,9 @@ export const de: Translations = {
   v4_home_chores_desc_fmt: 'Alles tun: {free} Züge, ≈{pay} Gehalt + Prämie + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} Erfolge',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 Gesamtverdienst hat {amount} überschritten',
+  v4_chest_lucky_title: 'Glückstruhe',
+  v4_career_done_reason: 'Heute erledigt · morgen erneuert',
+  v4_career_goal_rule_fmt: 'Erste Firma: {actions}/{needed} Aktionen · jede Aktion zählt einmal pro Tag',
 }

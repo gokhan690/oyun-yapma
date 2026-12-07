@@ -4199,4 +4199,9 @@ export const zh: Translations = {
   v4_home_chores_desc_fmt: '全部执行：{free} 步，约 {pay} 薪资 + 奖金 + XP。压力 {stressFrom}% → {stressTo}%。{warn}',
   v4_last_anchor: 'last',
   v4_ach_many_fmt: '{n} 项成就',
+  v4_uifix_anchor: 'uifix',
+  v4_toast_milestone_fmt: '🏆 累计收入突破 {amount}',
+  v4_chest_lucky_title: '幸运宝箱',
+  v4_career_done_reason: '今日已完成 · 明天刷新',
+  v4_career_goal_rule_fmt: '首家公司：{actions}/{needed} 次行动 · 每项行动每天只计一次',
 }
