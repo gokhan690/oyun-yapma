@@ -1,17 +1,17 @@
 import './../pages/opportunities.css'
-import type { GameState } from '../../../game/GameState'
+import type { GameState, AttentionItem } from '../../../game/GameState'
 import { i18n, fmt } from '../../../i18n'
-import { fmtMoney, refToast } from '../refShared'
+import { fmtMoney, refToast, announceAchievement } from '../refShared'
 import { missionProgressLabel } from '../../../game/Missions'
 import { DEPARTMENTS, departmentName } from '../../../game/EmpireDepartments'
-import { ACHIEVEMENTS } from '../../../game/Achievements'
+import { ACHIEVEMENTS, achievementName, type AchievementDef } from '../../../game/Achievements'
 import { currentTier, tierProgress, rewardForTier, xpForTier, type SeasonTrack } from '../../../game/SeasonPass'
 import { chapterById, currentCampaignStep, campaignStepSnapshot, isChapterUnlocked } from '../../../game/Campaign'
 import { gameDay } from '../../../game/GameClock'
 import { themeForTier } from '../../../game/Themes'
-import type { MissionType } from '../../../game/Missions'
+import { TASK_DEFS, dailyCompletionBonusAmount } from '../../../game/DailyPlan'
 import type { ChestLootResult } from '../../../game/ChestLoot'
-
+import type { MissionType } from '../../../game/Missions'
 /* ═════════════════════════════════════════════════════════════════════
    ERİŞİLEBİLİRLİK LİSTESİ — TEK YER. Oyunda ekranı olmayan bir eylem gerektiren hedefler
    "açık hedef" gibi sunulmaz; Başarılar sayfasında "Şu an alınamıyor" diye işaretlenir ve toplam/halkaya SAYILMAZ.
@@ -73,28 +73,87 @@ export function incomeName(): string {
 }
 
 /* ═════════════════════════════════════════════════════════════════════
-   Ödül satırları — Başarılar sayfası (hub) ve bu eklenti AYNI mantığı kullanır.
-   Para/ödül değerleri motordan okunur (preview / snapshot); UI'da sabit sayı yok.
+   Ödül kutusu (v4) — TEK KAYNAK: state.attentionItems() içindeki CLAIM öğeleri (kind 'reward_*').
+   Ödül merkezinin sayısı, kırmızı/altın sayaçlar ve "Hepsini topla" kapsamı bu listeden gelir.
+   Her satırın tutarı motorun kesin önizlemesidir; talepte kredilenen tutar bununla aynıdır.
    ═════════════════════════════════════════════════════════════════════ */
 
-export type RewardKind = 'mission' | 'daily' | 'weekly' | 'campaign' | 'season' | 'chest' | 'dept'
+export type RewardKind =
+  | 'offline' | 'comeback' | 'daily' | 'bankruptcy' | 'mission' | 'dept' | 'daily_goal' | 'weekly'
+  | 'campaign' | 'season' | 'chest' | 'boost' | 'daily_task' | 'daily_bonus' | 'investment'
 
 export interface RewardRow {
   id: string
   kind: RewardKind
   icon: string
   title: string
-  /** İkincil satır: neyin eksik olduğu / kademe bilgisi */
+  /** İkincil satır: neyin eksik olduğu / kaynak bilgisi */
   sub: string
+  /** Gösterilen ödül metni */
   reward: string
+  /** Kesin para tutarı (TL); para dışı ödüllerde 0. Hepsini topla toplamı buradan gelir. */
+  amount: number
   ready: boolean
-  /** Daha önce alınmış (yalnız ilerleme listesinde gösterilir) */
   claimed: boolean
   pct: number
   progress: string
-  /** Hazır satırda aynı türden kaç tane daha var (sezon kademeleri) */
-  more: number
-  claim: () => boolean
+  /** Bu satırın temsil ettiği CLAIM öğesi sayısı (sandık: bilet adedi; diğerleri 1). */
+  units: number
+  /** "Hepsini topla" kapsamında mı (sandık, bonus ve iflas kurtarma hariç: bunlar ayrı karar ister). */
+  collectAll: boolean
+  /** Talep; başarıda sonuç (kredilenen tutar + tetiklenen başarılar), yoksa null. */
+  claim: () => ClaimOutcome | null
+}
+
+/** Bir talebin sonucu: kredilenen taban tutar ve talep sırasında açılan başarıların parası. */
+export interface ClaimOutcome {
+  base: number
+  achMoney: number
+  achievements: AchievementDef[]
+}
+
+/**
+ * Bir talebi ölçer: talepten önce/sonra açılan başarılar ve tutar. Başarı ödülleri talebin içinde kredilenir
+ * (motor); burada görünür hâle getirilir (REW-08). `run` → { ok, money }.
+ */
+export function measureClaim(s: GameState, run: () => { ok: boolean; money: number }): ClaimOutcome | null {
+  const beforeAch = new Set(s.achievements)
+  const r = run()
+  const achievements = ACHIEVEMENTS.filter((a) => s.achievements.has(a.id) && !beforeAch.has(a.id))
+  if (!r.ok && achievements.length === 0) return null
+  return {
+    base: r.ok ? Math.max(0, Math.floor(r.money)) : 0,
+    achMoney: achievements.reduce((n, a) => n + Math.max(0, a.reward), 0),
+    achievements,
+  }
+}
+
+/**
+ * Talep sonucunu gösterir (tek satır) ve talep sırasında açılan başarıları "duyurulmuş" işaretler: oyun
+ * olay köprüsü aynı başarı için ikinci bir bildirim göstermez.
+ */
+export function claimToast(o: ClaimOutcome, fallback: string): void {
+  for (const a of o.achievements) announceAchievement(a.id)
+  const credited = o.base + o.achMoney
+  if (o.achMoney > 0) {
+    refToast(fmt('v4_rw_claimed_ach_fmt', { amount: fmtMoney(credited), base: fmtMoney(o.base), ach: fmtMoney(o.achMoney) }))
+    return
+  }
+  if (o.achievements.length > 0) {
+    refToast(`${fallback} · ${o.achievements.map((a) => `🏆 ${achievementName(a)}`).join(', ')}`)
+    return
+  }
+  refToast(fallback)
+}
+
+/** Yalnız CLAIM öğeleri (ödül merkezi, sayaçlar ve "Hepsini topla" bunlara dayanır). */
+export function claimItems(s: GameState): AttentionItem[] {
+  return s.attentionItems().filter((i) => i.kind.startsWith('reward_'))
+}
+
+/** Alınabilir ödül sayısı = CLAIM öğelerinin sayısı (sandık her bilet için ayrı sayılır). */
+export function countClaimables(s: GameState): number {
+  return claimItems(s).length
 }
 
 function clampPct(cur: number, target: number): number {
@@ -128,67 +187,220 @@ function readySeasonTiers(s: GameState): { tier: number; track: SeasonTrack }[] 
   return out
 }
 
-/** Hazır olan (alınabilir) görevler + günlük/haftalık/kampanya/sezon satırları (ilerleme dahil). */
-export function buildRewardRows(s: GameState): RewardRow[] {
+const moneyOf = (r: { type: string; value: number }): number => (r.type === 'money' ? r.value : 0)
+
+/** Bir CLAIM öğesi için hazır satır (aynı öğe için bir satır; sandıklar tek satırda birleşir). */
+function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
   const rows: RewardRow[] = []
-
-  // Görevler: yalnız tamamlanmış ve alınmamış olanlar (diğerleri Görevler sekmesinde)
-  for (const m of s.missions ?? []) {
-    if (m.claimed || m.progress < m.target) continue
-    const reward = m.rewardMoney > 0
-      ? fmtMoney(m.rewardMoney)
-      : m.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(m.rewardBoostMinutes) }) : '+XP'
-    rows.push({
-      id: `mission:${m.id}`, kind: 'mission', icon: m.tier === 'risky' ? '🔥' : m.tier === 'strategic' ? '🎯' : '✅',
-      title: missionProgressLabel(m), sub: i18n.t('ref_ach_tab_missions'), reward,
-      ready: true, claimed: false, pct: 100, progress: `${m.target}/${m.target}`, more: 0,
-      claim: () => {
-        const r = s.claimMission(m.id)
-        return r.money > 0 || r.boostMinutes > 0 || m.claimed
-      },
-    })
+  const ready = (
+    r: Omit<RewardRow, 'ready' | 'claimed' | 'pct' | 'progress' | 'units' | 'collectAll'> & { units?: number; collectAll?: boolean },
+  ): RewardRow => ({ ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, ...r })
+  let chestUnits = 0
+  for (const it of items) {
+    switch (it.kind) {
+      case 'reward_offline': {
+        const settlementAt = s.offlineRewardSettlementAt ?? 0
+        rows.push(ready({
+          id: 'offline', kind: 'offline', icon: '💰', title: i18n.t('ref_reward_offline_title'),
+          sub: i18n.t('ref_reward_offline_desc'), reward: fmtMoney(s.pendingOfflineEarnings), amount: Math.floor(s.pendingOfflineEarnings),
+          claim: () => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, 1); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_comeback': {
+        rows.push(ready({
+          id: 'comeback', kind: 'comeback', icon: '🎁', title: i18n.t('ref_reward_comeback_title'),
+          sub: i18n.t('ref_reward_comeback_desc'), reward: fmtMoney(s.comebackPending), amount: Math.floor(s.comebackPending),
+          claim: () => measureClaim(s, () => { const m = s.claimComebackBonus(1); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_daily': {
+        const amount = s.dailyLoginRewardPreview()
+        const streak = s.nextDailyStreak()
+        rows.push(ready({
+          id: 'daily', kind: 'daily', icon: '🗓️', title: i18n.t('ref_reward_daily_title'),
+          sub: s.peekDailyStreakReset() ? i18n.t('ref_reward_daily_streak_reset') : fmt('v4_rw_daily_streak_fmt', { n: String(streak) }),
+          reward: fmtMoney(amount), amount,
+          claim: () => measureClaim(s, () => { const m = s.claimDailyReward(); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_bankruptcy': {
+        const amount = s.bankruptcyRecoveryPreview(1)
+        rows.push(ready({
+          id: 'bankruptcy', kind: 'bankruptcy', icon: '⚠️', title: i18n.t('ref_reward_bankruptcy_title'),
+          sub: i18n.t('ref_reward_bankruptcy_desc'), reward: fmtMoney(amount), amount, collectAll: false,
+          claim: () => measureClaim(s, () => { const m = s.claimBankruptcyRecovery(1); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_boost': {
+        const b = s.pendingBoosts.find((x) => x.id === it.sub)
+        if (!b) break
+        rows.push(ready({
+          id: `boost:${b.id}`, kind: 'boost', icon: b.emoji, title: b.label,
+          sub: fmt('ref_rw_income_mult_fmt', { mult: BOOST_MULT[b.kind] ?? '2' }),
+          reward: fmt('ref_ach_boost_reward_fmt', { min: String(Math.round(b.durationMs / 60_000)) }), amount: 0, collectAll: false,
+          claim: () => (s.activatePendingBoost(b.id) ? { base: 0, achMoney: 0, achievements: [] } : null),
+        }))
+        break
+      }
+      case 'reward_mission': {
+        const m = (s.missions ?? []).find((x) => `mission:${x.id}` === it.id)
+        if (!m || m.claimed || m.progress < m.target) break
+        const reward = m.rewardMoney > 0
+          ? fmtMoney(m.rewardMoney)
+          : m.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(m.rewardBoostMinutes) }) : '+XP'
+        rows.push(ready({
+          id: `mission:${m.id}`, kind: 'mission', icon: m.tier === 'risky' ? '🔥' : m.tier === 'strategic' ? '🎯' : '✅',
+          title: missionProgressLabel(m), sub: i18n.t('ref_ach_tab_missions'), reward, amount: Math.max(0, m.rewardMoney),
+          claim: () => measureClaim(s, () => {
+            const r = s.claimMission(m.id)
+            return { ok: r.money > 0 || r.boostMinutes > 0 || m.claimed, money: r.money }
+          }),
+        }))
+        break
+      }
+      case 'reward_department': {
+        const d = DEPARTMENTS.find((x) => x.id === it.sub)
+        if (!d || !s.departmentTaskReady(d.id)) break
+        rows.push(ready({
+          id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
+          title: `${departmentName(d)} · ${i18n.t('ref_empire_task_ready')}`, sub: i18n.t('ref_empire_tab_manage'),
+          reward: i18n.t('ref_empire_task_reward'), amount: 0,
+          claim: () => measureClaim(s, () => ({ ok: s.claimDepartmentTask(d.id), money: 0 })),
+        }))
+        break
+      }
+      case 'reward_daily_goal': {
+        const amount = s.dailyGoalRewardPreview()
+        rows.push(ready({
+          id: 'daily_goal', kind: 'daily_goal', icon: '📅', title: i18n.t('ref_rw_daily'),
+          sub: '', reward: fmtMoney(amount), amount,
+          claim: () => measureClaim(s, () => { const m = s.claimDailyGoalReward(); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_weekly': {
+        s.ensureWeekly()
+        const amount = s.weeklyRewardPreview()
+        rows.push(ready({
+          id: 'weekly', kind: 'weekly', icon: '🗓️', title: i18n.t('ref_rw_weekly'),
+          sub: '', reward: fmtMoney(amount), amount,
+          claim: () => measureClaim(s, () => { const m = s.claimWeeklyReward(); return { ok: m > 0, money: m } }),
+        }))
+        break
+      }
+      case 'reward_campaign': {
+        s.syncCampaignProgress()
+        const step = currentCampaignStep(s.campaign)
+        const chapter = chapterById(s.campaign.chapterId)
+        if (!step || !chapter) break
+        const parts: string[] = []
+        if (step.rewardMoney > 0) parts.push(fmtMoney(step.rewardMoney))
+        if (step.rewardBoostMinutes > 0) parts.push(fmt('ref_ach_boost_reward_fmt', { min: String(step.rewardBoostMinutes) }))
+        rows.push(ready({
+          id: 'campaign', kind: 'campaign', icon: '📜', title: `${i18n.t('ref_rw_campaign')} · ${step.title}`,
+          sub: step.description, reward: parts.join(' + ') || '+XP', amount: Math.max(0, step.rewardMoney),
+          claim: () => measureClaim(s, () => {
+            const r = s.claimCampaignStep()
+            return { ok: r !== null, money: r?.money ?? 0 }
+          }),
+        }))
+        break
+      }
+      case 'reward_season': {
+        const tiers = readySeasonTiers(s)
+        if (tiers.length === 0) break
+        const first = tiers[0]!
+        const trackLbl = first.track === 'premium' ? ` · ${i18n.t('ref_rw_premium')}` : ''
+        const total = tiers.reduce((n, t) => n + moneyOf(rewardForTier(t.tier, t.track)), 0)
+        rows.push(ready({
+          id: `season:${first.tier}:${first.track}`, kind: 'season', icon: '🎖️',
+          title: fmt('ref_rw_season_tier_fmt', { tier: String(first.tier) }) + trackLbl,
+          sub: tiers.length > 1 ? fmt('v4_rw_season_more_fmt', { n: String(tiers.length - 1) }) : '',
+          reward: seasonRewardText(first.tier, first.track), amount: total,
+          claim: () => measureClaim(s, () => {
+            const money = moneyOf(rewardForTier(first.tier, first.track))
+            const ok = s.claimSeasonTier(first.tier, first.track)
+            if (ok && first.track === 'free') ensureTierTheme(s, first.tier)
+            return { ok, money: ok ? money : 0 }
+          }),
+        }))
+        break
+      }
+      case 'reward_chest':
+        chestUnits++
+        break
+      case 'reward_daily_task': {
+        const def = TASK_DEFS.find((d) => d.id === it.sub)
+        if (!def) break
+        rows.push(ready({
+          id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, title: def.label, sub: '',
+          reward: fmtMoney(def.reward), amount: def.reward,
+          claim: () => measureClaim(s, () => ({ ok: s.claimDailyTask(def.id), money: def.reward })),
+        }))
+        break
+      }
+      case 'reward_daily_bonus': {
+        s.ensureDailyPlan()
+        const plan = s.dailyPlan
+        const amount = plan ? dailyCompletionBonusAmount(plan.taskIds) : 0
+        rows.push(ready({
+          id: 'daily_bonus', kind: 'daily_bonus', icon: '🏁', title: i18n.t('v4_att_reward_daily_bonus'), sub: '',
+          reward: fmtMoney(amount), amount,
+          claim: () => measureClaim(s, () => ({ ok: s.claimDailyCompletionBonus(), money: amount })),
+        }))
+        break
+      }
+      default:
+        break
+    }
   }
-
-  // Hazır departman görevleri (İmparatorluk › Yönet): ücretsiz seviye + itibar. Hubdan da alınır.
-  for (const d of DEPARTMENTS) {
-    if (!s.departmentTaskReady(d.id)) continue
-    rows.push({
-      id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
-      title: `${departmentName(d)} · ${i18n.t('ref_empire_task_ready')}`, sub: i18n.t('ref_empire_tab_manage'),
-      reward: i18n.t('ref_empire_task_reward'), ready: true, claimed: false, pct: 100, progress: '', more: 0,
-      claim: () => s.claimDepartmentTask(d.id),
-    })
+  if (chestUnits > 0) {
+    const n = chestUnits
+    rows.push(ready({
+      id: 'chest', kind: 'chest', icon: '🎁',
+      title: fmt('ref_chest_tickets_fmt', { n: String(n) }),
+      sub: i18n.t('ref_chest_reveal_title'), reward: i18n.t('ref_chest_open'), amount: 0,
+      units: n, collectAll: false,
+      claim: () => (openOneChest(s) ? { base: 0, achMoney: 0, achievements: [] } : null),
+    }))
   }
+  return rows
+}
 
-  // Günlük hedef
-  {
+/**
+ * Ödül kutusunun tüm satırları: hazır olanlar (CLAIM öğelerinden) + ilerleme (henüz hazır değil).
+ * Hazır satırların sayısı `claimItems(s).length` ile aynı birimdir (sandık her bilet için).
+ */
+export function buildRewardRows(s: GameState): RewardRow[] {
+  const rows = readyRowsFor(s, claimItems(s))
+
+  // İlerleme satırları (hazır değil): günlük hedef, haftalık, kampanya, sonraki sezon kademesi, yatırım.
+  if (!s.dailyGoalClaimed && s.dailyGoalEarned < s.dailyGoalTarget()) {
     const target = s.dailyGoalTarget()
     const earned = s.dailyGoalEarned
-    const ready = !s.dailyGoalClaimed && earned >= target
     rows.push({
-      id: 'daily', kind: 'daily', icon: '📅', title: i18n.t('ref_rw_daily'),
-      sub: ready || s.dailyGoalClaimed ? '' : fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, target - earned)) }),
-      reward: fmtMoney(s.dailyGoalRewardPreview()), ready, claimed: s.dailyGoalClaimed,
-      pct: clampPct(earned, target), progress: `${fmtMoney(Math.min(earned, target))} / ${fmtMoney(target)}`, more: 0,
-      claim: () => s.claimDailyGoalReward() > 0,
+      id: 'daily_goal', kind: 'daily_goal', icon: '📅', title: i18n.t('ref_rw_daily'),
+      sub: fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, target - earned)) }),
+      reward: fmtMoney(s.dailyGoalRewardPreview()), amount: 0, ready: false, claimed: s.dailyGoalClaimed,
+      pct: clampPct(earned, target), progress: `${fmtMoney(Math.min(earned, target))} / ${fmtMoney(target)}`,
+      units: 0, collectAll: false, claim: () => null,
     })
   }
-
-  // Haftalık hedef
-  {
-    s.ensureWeekly()
+  s.ensureWeekly()
+  if (!s.weekly.claimed && s.weekly.progress < s.weekly.target) {
     const w = s.weekly
-    const ready = !w.claimed && w.progress >= w.target
     rows.push({
       id: 'weekly', kind: 'weekly', icon: '🗓️', title: i18n.t('ref_rw_weekly'),
-      sub: ready || w.claimed ? '' : fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, w.target - w.progress)) }),
-      reward: fmtMoney(s.weeklyRewardPreview()), ready, claimed: w.claimed,
-      pct: clampPct(w.progress, w.target), progress: `${fmtMoney(Math.min(w.progress, w.target))} / ${fmtMoney(w.target)}`, more: 0,
-      claim: () => s.claimWeeklyReward() > 0,
+      sub: fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, w.target - w.progress)) }),
+      reward: fmtMoney(s.weeklyRewardPreview()), amount: 0, ready: false, claimed: w.claimed,
+      pct: clampPct(w.progress, w.target), progress: `${fmtMoney(Math.min(w.progress, w.target))} / ${fmtMoney(w.target)}`,
+      units: 0, collectAll: false, claim: () => null,
     })
   }
-
-  // Kampanya adımı
   {
     s.syncCampaignProgress()
     const step = currentCampaignStep(s.campaign)
@@ -196,82 +408,104 @@ export function buildRewardRows(s: GameState): RewardRow[] {
     if (step && chapter) {
       const unlocked = isChapterUnlocked(chapter, s.lifetimeTotalEarned, s.campaign.completedChapters)
       const cur = Math.max(s.campaign.stepProgress, campaignStepSnapshot(s, step))
-      const ready = unlocked && cur >= step.target
-      const parts: string[] = []
-      if (step.rewardMoney > 0) parts.push(fmtMoney(step.rewardMoney))
-      if (step.rewardBoostMinutes > 0) parts.push(fmt('ref_ach_boost_reward_fmt', { min: String(step.rewardBoostMinutes) }))
-      rows.push({
-        id: 'campaign', kind: 'campaign', icon: '📜', title: `${i18n.t('ref_rw_campaign')} · ${step.title}`,
-        sub: !unlocked
-          ? fmt('ref_rw_locked_unlock_fmt', { amount: fmtMoney(chapter.unlockAtTotalEarned) })
-          : ready ? '' : step.description,
-        reward: parts.join(' + ') || '+XP', ready, claimed: false,
-        pct: unlocked ? clampPct(cur, step.target) : 0,
-        progress: unlocked ? `${Math.min(cur, step.target)} / ${step.target}` : '', more: 0,
-        claim: () => s.claimCampaignStep() !== null,
-      })
+      if (!s.hasClaimableCampaignReward()) {
+        rows.push({
+          id: 'campaign', kind: 'campaign', icon: '📜', title: `${i18n.t('ref_rw_campaign')} · ${step.title}`,
+          sub: !unlocked
+            ? fmt('ref_rw_locked_unlock_fmt', { amount: fmtMoney(chapter.unlockAtTotalEarned) })
+            : step.description,
+          reward: [step.rewardMoney > 0 ? fmtMoney(step.rewardMoney) : '', step.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(step.rewardBoostMinutes) }) : ''].filter(Boolean).join(' + ') || '+XP',
+          amount: 0, ready: false, claimed: false,
+          pct: unlocked ? clampPct(cur, step.target) : 0,
+          progress: unlocked ? `${Math.min(cur, step.target)} / ${step.target}` : '', units: 0, collectAll: false,
+          claim: () => null,
+        })
+      }
     }
   }
-
-  // Sandıklar: bilet sayısı + (varsa) şanslı sandık. Açma ayrı bir tıklamadır (ödül açılışı gösterilir).
-  if (ACTION_LIVE.chests && (s.chestTickets > 0 || s.luckyChestReady)) {
-    const n = s.chestTickets
+  if (readySeasonTiers(s).length === 0) {
+    const tier = currentTier(s.season.xp)
+    const nextTier = Math.min(30, tier + 1)
+    const tp = tierProgress(s.season.xp)
+    const nextNeed = Math.max(0, Math.ceil(tp.needed - tp.current))
     rows.push({
-      id: 'chest', kind: 'chest', icon: '🎁',
-      title: s.luckyChestReady && n === 0 ? i18n.t('ref_chest_lucky') : fmt('ref_chest_tickets_fmt', { n: String(n) }),
-      sub: s.luckyChestReady && n > 0 ? i18n.t('ref_chest_lucky') : '', reward: i18n.t('ref_chest_reveal_title'),
-      ready: true, claimed: false, pct: 100, progress: '', more: 0,
-      claim: () => false,
+      id: 'season', kind: 'season', icon: '🎖️',
+      title: fmt('ref_rw_season_tier_fmt', { tier: String(nextTier) }),
+      sub: fmt('ref_rw_season_xp_left_fmt', { xp: String(nextNeed) }),
+      reward: seasonRewardText(nextTier, 'free'), amount: 0, ready: false, claimed: false,
+      pct: Math.round(tp.pct), progress: `${Math.floor(tp.current)} / ${Math.ceil(tp.needed || xpForTier(nextTier))} XP`,
+      units: 0, collectAll: false, claim: () => null,
     })
   }
-
-  // Sezon
-  {
-    const ready = readySeasonTiers(s)
-    if (ready.length > 0) {
-      const first = ready[0]!
-      const trackLbl = first.track === 'premium' ? ` · ${i18n.t('ref_rw_premium')}` : ''
-      rows.push({
-        id: `season:${first.tier}:${first.track}`, kind: 'season', icon: '🎖️',
-        title: fmt('ref_rw_season_tier_fmt', { tier: String(first.tier) }) + trackLbl,
-        sub: '', reward: seasonRewardText(first.tier, first.track), ready: true, claimed: false,
-        pct: 100, progress: '', more: ready.length - 1,
-        claim: () => {
-          const ok = s.claimSeasonTier(first.tier, first.track)
-          if (ok && first.track === 'free') ensureTierTheme(s, first.tier)
-          return ok
-        },
-      })
-    } else {
-      const tier = currentTier(s.season.xp)
-      const nextTier = Math.min(30, tier + 1)
-      const tp = tierProgress(s.season.xp)
-      const nextNeed = Math.max(0, Math.ceil(tp.needed - tp.current))
-      rows.push({
-        id: 'season', kind: 'season', icon: '🎖️',
-        title: fmt('ref_rw_season_tier_fmt', { tier: String(nextTier) }),
-        sub: fmt('ref_rw_season_xp_left_fmt', { xp: String(nextNeed) }),
-        reward: seasonRewardText(nextTier, 'free'), ready: false, claimed: false,
-        pct: Math.round(tp.pct), progress: `${Math.floor(tp.current)} / ${Math.ceil(tp.needed || xpForTier(nextTier))} XP`, more: 0,
-        claim: () => false,
-      })
-    }
+  // Kabul edilmiş yatırım: sonuç otomatik ödenir; burada yalnız gösterilir (talep değil, sayılmaz).
+  for (const inv of s.pendingInvestments ?? []) {
+    rows.push({
+      id: `invest:${inv.offerId}:${inv.resolveGameDay}`, kind: 'investment', icon: '📈',
+      title: i18n.t('ref_rw_inv_title'),
+      sub: fmt('v4_rw_investment_fmt', { day: String(inv.resolveGameDay) }),
+      reward: fmtMoney(Math.floor(inv.cost * inv.minReturn)) + '–' + fmtMoney(Math.floor(inv.cost * inv.maxReturn)),
+      amount: 0, ready: false, claimed: false, pct: 0, progress: '', units: 0, collectAll: false, claim: () => null,
+    })
   }
   return rows
 }
 
-/** Alınabilir ödül sayısı (her görev, günlük, haftalık, kampanya adımı, her sezon kademesi 1 sayılır). */
-export function countClaimables(s: GameState): number {
-  let n = 0
-  for (const m of s.missions ?? []) if (!m.claimed && m.progress >= m.target) n++
-  n += DEPARTMENTS.filter((d) => s.departmentTaskReady(d.id)).length
-  if (!s.dailyGoalClaimed && s.dailyGoalEarned >= s.dailyGoalTarget()) n++
-  s.ensureWeekly()
-  if (!s.weekly.claimed && s.weekly.progress >= s.weekly.target) n++
-  if (s.hasClaimableCampaignReward()) n++
-  n += readySeasonTiers(s).length
-  if (s.chestTickets > 0 || s.luckyChestReady) n++
-  return n
+/** "Hepsini topla" kapsamındaki hazır satırların toplam tutarı (talepten önce gösterilir). */
+export function collectAllTotal(rows: RewardRow[]): { count: number; amount: number } {
+  let count = 0
+  let amount = 0
+  for (const r of rows) {
+    if (!r.ready || !r.collectAll) continue
+    count += r.units
+    amount += r.amount
+  }
+  return { count, amount }
+}
+
+/** "Hepsini topla" sonucu. */
+export interface ClaimAllResult { count: number; base: number; achMoney: number; achievements: AchievementDef[] }
+
+/**
+ * Hazır olan kapsamdaki her ödülü sırayla alır (sandık, bonus, iflas kurtarma ve boost hariç).
+ * Dönen sonuç: alınan adet, kredilenen taban tutar ve talep sırasında açılan başarılar.
+ */
+export function claimAllDetailed(s: GameState): ClaimAllResult {
+  const out: ClaimAllResult = { count: 0, base: 0, achMoney: 0, achievements: [] }
+  for (let guard = 0; guard < 300; guard++) {
+    const row = buildRewardRows(s).find((r) => r.ready && r.collectAll)
+    if (!row) break
+    const res = row.claim()
+    if (!res) break
+    out.count++
+    out.base += res.base
+    out.achMoney += res.achMoney
+    out.achievements.push(...res.achievements)
+  }
+  return out
+}
+
+/** Hepsini topla sonucunu tek satırda gösterir (toplam + varsa başarı payı). */
+export function claimAllToast(r: ClaimAllResult): void {
+  if (r.count === 0) return
+  for (const a of r.achievements) announceAchievement(a.id)
+  if (r.achMoney > 0) {
+    refToast(fmt('v4_rw_claimed_ach_fmt', {
+      amount: fmtMoney(r.base + r.achMoney), base: fmtMoney(r.base), ach: fmtMoney(r.achMoney),
+    }))
+    return
+  }
+  if (r.base > 0) {
+    refToast(fmt('v4_rw_collect_all_done_fmt', { amount: fmtMoney(r.base) }))
+    return
+  }
+  refToast(fmt('ref_rw_claimed_toast_fmt', { reward: `×${r.count}` }))
+}
+
+/** Hazır her şeyi sırayla alır; alınan ödül sayısını döndürür (eski imza: dashboard uyumu). */
+export function claimAllReady(s: GameState): number {
+  const r = claimAllDetailed(s)
+  claimAllToast(r)
+  return r.count
 }
 
 /** Bir sandık açar (önce bilet, yoksa şanslı sandık). Açılan ödülü ve nakit öncesi/sonrasını döndürür. */
@@ -281,18 +515,6 @@ export function openOneChest(s: GameState): { loot: ChestLootResult; before: num
   if (!loot) return null
   // Yalnız bu sandığın etkisi: aynı anda gelen başka ödüller (ör. başarı) bu satıra karışmaz.
   return { loot, before, after: before + loot.money }
-}
-
-/** Hazır her şeyi sırayla alır; alınan ödül sayısını döndürür. */
-export function claimAllReady(s: GameState): number {
-  let claimed = 0
-  for (let guard = 0; guard < 300; guard++) {
-    const row = buildRewardRows(s).find((r) => r.ready && r.kind !== 'chest')
-    if (!row) break
-    if (!row.claim()) break
-    claimed++
-  }
-  return claimed
 }
 
 /* ═════════════════════════════════════════════════════════════════════
@@ -411,7 +633,7 @@ export function install(ctx: ExtrasCtx): void {
 
     const chips: string[] = []
     if (ev) {
-      chips.push(chip('ref-opps__chip--gold ref-opps__chip--pulse', 'event',
+      chips.push(chip('ref-opps__chip--gold', 'event',
         `<span class="ref-opps__emoji">${ev.emoji}</span><b data-t="event">${fmtClock(ev.left)}</b>`, i18n.t('ref_rw_evt_label')))
     }
     if (off) {
@@ -419,7 +641,7 @@ export function install(ctx: ExtrasCtx): void {
         `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><b data-t="invest">${fmtClock(off.left)}</b>`, i18n.t('ref_rw_inv_title')))
     }
     if (pending > 0) {
-      chips.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><b>${pending}</b>`, fmt('ref_rw_boost_pending_fmt', { n: String(pending) })))
+      chips.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><span>${esc(i18n.t('v4_rw_boost_chip'))}</span><b>${pending}</b>`, fmt('ref_rw_boost_pending_fmt', { n: String(pending) })))
     }
     const chestN = s.chestTickets + (s.luckyChestReady ? 1 : 0)
     if (ACTION_LIVE.chests && chestN > 0) {
@@ -450,7 +672,7 @@ export function install(ctx: ExtrasCtx): void {
           <div class="ref-opps__ttl">${esc(i18n.t('ref_rw_evt_label'))}<small>${esc(fmt('ref_rw_evt_expires_fmt', { time: '\u0001' })).replace('\u0001', `<b data-t="event">${fmtClock(ev.left)}</b>`)}</small></div>
           <button type="button" class="ref-opps__x" data-act="close" aria-label="${esc(i18n.t('ref_rw_close'))}">✕</button></div>
         <p class="ref-opps__p">${esc(fmt('ref_rw_evt_desc_fmt', { mult: ev.mult, dur: fmtClock(ev.durMs) }))}</p>
-        <button type="button" class="ref-opps__btn ref-opps__btn--primary" data-act="event-claim">${esc(i18n.t('ref_rw_evt_claim'))}</button>`
+        <button type="button" class="ref-opps__btn ref-opps__btn--primary" data-act="event-claim">${esc(i18n.t(activeBoosts().length === 0 ? 'v4_rw_golden_claim_start' : 'ref_rw_evt_claim'))}</button>`
     } else if (panel === 'invest' && off) {
       const o = off.o
       const daysLeft = Math.max(0, o.resolveGameDay - gameDay(s.gameTimeMs))
@@ -520,10 +742,22 @@ export function install(ctx: ExtrasCtx): void {
     if (!actEl || (actEl as HTMLButtonElement).disabled) return
     switch (actEl.dataset.act) {
       case 'close': closePanel(); break
-      case 'event-claim':
-        if (s.claimGoldenEvent()) { refToast(i18n.t('ref_rw_evt_added_toast'), 'ok'); doPersist() }
+      case 'event-claim': {
+        // REW-14: boş bonus slotu varsa altın fırsatın bonusu HEMEN başlar (2 dokunuş: hap → Bonusu al ve başlat).
+        const beforeIds = new Set(s.pendingBoosts.map((b) => b.id))
+        const anyActive = activeBoosts().length > 0
+        if (s.claimGoldenEvent()) {
+          const fresh = s.pendingBoosts.find((b) => !beforeIds.has(b.id))
+          if (fresh && !anyActive && s.activatePendingBoost(fresh.id)) {
+            refToast(i18n.t('ref_rw_boost_on_toast'), 'ok')
+          } else {
+            refToast(i18n.t('ref_rw_evt_added_toast'), 'ok')
+          }
+          doPersist()
+        }
         panel = null; render(true)
         break
+      }
       case 'invest-yes': {
         const o = s.investmentOffer
         const day = o?.resolveGameDay ?? 0
@@ -546,6 +780,8 @@ export function install(ctx: ExtrasCtx): void {
   // Sayfa gezintisi (HTML değişimi) hint çipini etkiler: kısa aralıkla tazelenir.
   const unsub = s.subscribe((ev) => {
     if (ev.type === 'event_missed') refToast(i18n.t('ref_rw_evt_missed_toast'), 'err')
+    // REW-12: kabul edilen yatırımın sonucu nakde eklendiğinde görünür bildirim (tutarıyla).
+    if (ev.type === 'investment_payout') refToast(fmt('v4_rw_investment_payout_fmt', { amount: fmtMoney(ev.amount) }), 'ok')
     if (ev.type === 'golden_event' || ev.type === 'investment_offer' || ev.type === 'event_claimed' || ev.type === 'event_missed' || ev.type === 'pending_boost_added' || ev.type === 'boost_activated') {
       render()
       return

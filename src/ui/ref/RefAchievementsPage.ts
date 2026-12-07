@@ -1,4 +1,4 @@
-import { ua, ringSvg, demoBanner, fmtMoney, refToast } from './refShared'
+import { ua, ringSvg, fmtMoney } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
@@ -7,7 +7,10 @@ import type { GameState } from '../../game/GameState'
 import { ACHIEVEMENTS, achievementName, achievementDesc, achievementRewardLabel, type AchievementDef } from '../../game/Achievements'
 import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
-import { buildRewardRows, claimAllReady, openOneChest, achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, type RewardRow } from './extras/opportunities'
+import {
+  buildRewardRows, claimAllDetailed, claimAllToast, claimToast, collectAllTotal, countClaimables, openOneChest,
+  achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, type RewardRow,
+} from './extras/opportunities'
 import type { ChestLootResult } from '../../game/ChestLoot'
 
 const A = REF_ASSETS_V2_GENERIC.achievements
@@ -20,7 +23,7 @@ const TABS: { id: TabKey; labelKey: keyof Translations }[] = [
   { id: 'rozetler',  labelKey: 'ref_ach_tab_badges' },
 ]
 
-/* ── Başarı kategorileri (id desenlerinden türetilir — Achievements.ts'e dokunmaz) ── */
+/* ── Başarı kategorileri (id desenlerinden türetilir — Achievements.ts'e dokunmaz). v4: tıklama kategorisi yok. ── */
 type AchCat = 'para' | 'isletme' | 'borsa' | 'aktivite'
 type CatId = AchCat | 'tumu'
 const CAT_IDS: CatId[] = ['tumu', 'para', 'isletme', 'borsa', 'aktivite']
@@ -34,7 +37,7 @@ const CAT_LABEL_KEYS: Record<CatId, keyof Translations> = {
 function achCategory(id: string): AchCat {
   if (/^first_|millionaire|^earn_|billion|lifetime/.test(id)) return 'para'
   if (/stock|hedge|tree_|prestige|^ipo_/.test(id)) return 'borsa'
-  if (/^click_|^combo_|streak|comeback|dynasty|theme_|^night_|weekly|season_|advisor|underground|heat/.test(id)) return 'aktivite'
+  if (/streak|comeback|dynasty|theme_|^night_|weekly|season_|advisor|underground|heat/.test(id)) return 'aktivite'
   return 'isletme'
 }
 function catLabel(id: string): string {
@@ -55,49 +58,10 @@ function cupForReward(reward: number): string {
   return A.cupBronze
 }
 
-/* ── MOCK (standalone önizleme — gerçek state yokken) ── */
-interface MockRow { ico: string; name: string; desc: string; pct: number; prog: string; reward: string; state: 'done' | 'active' | 'locked' }
-function buildMockTasks(): MockRow[] {
-  const biz = i18n.t('ref_ach_cat_business')
-  const act = i18n.t('ref_ach_cat_activity')
-  return [
-    { ico: '🏭', name: biz, desc: biz, pct: 66,  prog: '2/3',    reward: '+₺500K', state: 'active' },
-    { ico: '⭐', name: act, desc: act, pct: 88,  prog: '8.7/9',  reward: '+XP',    state: 'active' },
-    { ico: '👤', name: biz, desc: biz, pct: 0,   prog: '0/1',    reward: '+XP',    state: 'locked' },
-    { ico: '📦', name: act, desc: act, pct: 100, prog: '1/1',    reward: '+₺200K', state: 'done' },
-  ]
-}
-function buildMockBadges() {
-  return [
-    { asset: A.badgeCompleted, labelKey: 'ref_ach_cat_business' as const, on: true },
-    { asset: A.badgeCompleted, labelKey: 'ref_ach_cat_money'    as const, on: true },
-    { asset: A.badgeActive,    labelKey: 'ref_ach_cat_stock'    as const, on: true },
-    { asset: A.badgeLocked,    labelKey: 'ref_ach_cat_activity' as const, on: false },
-  ]
-}
-const MOCK_MILESTONES = [
-  { cup: A.cupBronze, label: '10', reached: true },
-  { cup: A.cupSilver, label: '25', reached: false },
-  { cup: A.cupGold,   label: '40', reached: false },
-  { cup: A.cupBlue,   label: '46', reached: false },
-]
-
 function statusBadge(state: 'done' | 'active' | 'locked'): string {
   if (state === 'done') return `<span class="ref-tstatus done">${i18n.t('ref_ach_status_done')}</span>`
   if (state === 'active') return `<span class="ref-tstatus active">${i18n.t('ref_ach_status_active')}</span>`
   return `<span class="ref-tstatus locked">${i18n.t('ref_ach_status_locked')}</span>`
-}
-function mockRowHtml(t: MockRow): string {
-  return `
-    <div class="ref-trow ${t.state}">
-      <span class="ref-trow__ico">${t.ico}</span>
-      <div class="ref-trow__main">
-        <div class="ref-trow__head"><span class="ref-trow__name">${t.name}</span>${statusBadge(t.state)}</div>
-        <div class="ref-trow__desc">${t.desc}</div>
-        <div class="ref-perf-track sm"><div class="ref-perf-fill ${t.pct >= 70 ? 'high' : t.pct > 0 ? 'medium' : 'low'}" style="width:${t.pct}%"></div></div>
-        <div class="ref-trow__foot"><span class="ref-trow__prog">${t.prog}</span><span class="ref-trow__reward">🎁 ${t.reward}</span></div>
-      </div>
-    </div>`
 }
 
 export class RefAchievementsPage implements RefPage {
@@ -132,8 +96,8 @@ export class RefAchievementsPage implements RefPage {
     this.el.className = 'ref-page ref-ach-page'
 
     // Toplam ve halka YALNIZ ulaşılabilir başarıları sayar (ekranı olmayan eylemler gerektirenler dışarıda).
-    const doneCount = state ? reachableDoneCount(state) : 12
-    const total = state ? reachableAchievements().length : 46
+    const doneCount = state ? reachableDoneCount(state) : 0
+    const total = reachableAchievements().length
     const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
 
     // Geri + özet
@@ -147,9 +111,7 @@ export class RefAchievementsPage implements RefPage {
     this.el.appendChild(top)
     this.countEl = top.querySelector('.ref-ach-count') as HTMLElement
 
-    if (!state) this.el.appendChild(demoBanner(i18n.t('ref_ach_demo_banner')))
-
-    // Ödül merkezi: şimdi alınabilirler + ilerleme
+    // Ödül kutusu (hub): şimdi alınabilirler + ilerleme. Tek kaynak: state.attentionItems() CLAIM öğeleri.
     if (state) {
       this.hubEl = document.createElement('section')
       this.hubEl.className = 'ref-rw-hub'
@@ -197,7 +159,6 @@ export class RefAchievementsPage implements RefPage {
     // İçerik
     this.contentEl = document.createElement('div')
     this.contentEl.className = 'ref-ach-content'
-    this.contentEl.addEventListener('click', (e) => this.onContentClick(e))
     this.el.appendChild(this.contentEl)
 
     this.lastDone = doneCount
@@ -222,7 +183,6 @@ export class RefAchievementsPage implements RefPage {
   }
 
   private buildMilestones(done: number, total: number): { cup: string; label: string; reached: boolean }[] {
-    if (!this.state) return MOCK_MILESTONES
     const steps = [
       { cup: A.cupBronze, n: Math.round(total * 0.2) },
       { cup: A.cupSilver, n: Math.round(total * 0.45) },
@@ -270,27 +230,11 @@ export class RefAchievementsPage implements RefPage {
     }
   }
 
-  private onContentClick(e: Event): void {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-claim-mission]')
-    const s = this.state
-    if (!btn || !s || this.busy) return
-    const m = s.missions.find(x => x.id === btn.dataset.claimMission)
-    if (!m) return
-    this.busy = true
-    window.setTimeout(() => { this.busy = false }, 350)
-    const reward = m.rewardMoney > 0 ? fmtMoney(m.rewardMoney) : m.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(m.rewardBoostMinutes) }) : '+XP'
-    const res = s.claimMission(m.id)
-    if (res.money > 0 || res.boostMinutes > 0 || m.claimed) {
-      refToast(fmt('ref_rw_claimed_toast_fmt', { reward }), 'ok')
-      this.afterClaim()
-    }
-  }
-
-  /* ── Görevler: gerçek günlük görevler (state.missions) ── */
+  /* ── Görevler: devam eden günlük görevler (hazır olanlar ödül kutusunda) ── */
   private renderGorevler(): void {
     const s = this.state
     if (!s) {
-      this.contentEl.innerHTML = `<div class="ref-trow-list">${buildMockTasks().map(mockRowHtml).join('')}</div>`
+      this.contentEl.innerHTML = ''
       return
     }
     const missions = s.missions ?? []
@@ -298,17 +242,29 @@ export class RefAchievementsPage implements RefPage {
       this.contentEl.innerHTML = this.emptyHtml('🗓️', i18n.t('ref_ach_no_missions_title'), i18n.t('ref_ach_no_missions_desc'))
       return
     }
-    // Hazır (alınabilir) görevler yukarıdaki ödül merkezinde alınır; burada ikinci kez listelenmez (aynı ödül iki yerde görünüyordu).
+    // Hazır (alınabilir) görevler yukarıdaki ödül kutusunda alınır; burada ikinci kez listelenmez.
     const rest = missions.filter(m => m.claimed || m.progress < m.target)
     const readyN = missions.length - rest.length
     this.contentEl.innerHTML = `${readyN > 0 ? `<div class="ref-ach-cat-hint">${fmt('ref_ach_missions_in_hub_fmt', { n: String(readyN) })}</div>` : ''}${rest.length ? `<div class="ref-trow-list">${rest.map(m => this.missionRowHtml(m)).join('')}</div>` : ''}`
   }
 
-  /* ── Ödül merkezi (hub) ── */
+  /* ── Ödül kutusu (hub) ── */
   private afterClaim(): void {
     if (this.state) this.refresh(this.state)
     this.onPersist?.()
     this.el.dispatchEvent(new CustomEvent('ref-reward-claimed', { bubbles: true }))
+  }
+
+  /** Talep geri bildirimi: tek seferlik kısa "+₺" balonu (döngü yok; hareket azaltılmışsa yalnız metin). */
+  private popFeedback(text: string): void {
+    const hub = this.hubEl
+    if (!hub || !text) return
+    const pop = document.createElement('span')
+    pop.className = 'ref-rw-pop'
+    pop.textContent = text
+    pop.setAttribute('role', 'status')
+    hub.appendChild(pop)
+    window.setTimeout(() => pop.remove(), 1400)
   }
 
   private onHubClick(e: Event): void {
@@ -317,22 +273,24 @@ export class RefAchievementsPage implements RefPage {
     if (!el || !s || this.busy) return
     const act = el.dataset.hub
     if (act === 'claim' || act === 'all' || act === 'chest') {
-      // İşlem sürerken ikinci dokunuşu yok say
+      // İşlem sürerken ikinci dokunuşu yok say (çift ödeme olmasın)
       this.busy = true
       window.setTimeout(() => { this.busy = false }, 350)
     }
     if (act === 'claim') {
       const row = this.hubRows.get(el.dataset.id ?? '')
       if (!row || !row.ready) return
-      const reward = row.reward
-      if (row.claim()) {
-        refToast(fmt('ref_rw_claimed_toast_fmt', { reward }), 'ok')
+      const outcome = row.claim()
+      if (outcome) {
+        claimToast(outcome, row.reward)
+        this.popFeedback(`+${fmtMoney(outcome.base + outcome.achMoney)}`)
         this.afterClaim()
       }
     } else if (act === 'all') {
-      const n = claimAllReady(s)
-      if (n > 0) {
-        refToast(fmt('ref_rw_claimed_toast_fmt', { reward: `×${n}` }), 'ok')
+      const res = claimAllDetailed(s)
+      if (res.count > 0) {
+        claimAllToast(res)
+        this.popFeedback(`+${fmtMoney(res.base + res.achMoney)}`)
         this.afterClaim()
       }
     } else if (act === 'chest') {
@@ -386,19 +344,19 @@ export class RefAchievementsPage implements RefPage {
   }
 
   private hubRowHtml(r: RewardRow): string {
-    const more = r.more > 0 ? ` <span class="ref-rw-more">${fmt('ref_rw_more_fmt', { n: String(r.more) })}</span>` : ''
     if (r.ready) {
       const isChest = r.kind === 'chest'
+      const label = isChest
+        ? i18n.t('ref_chest_open')
+        : r.kind === 'boost' ? i18n.t('ref_rw_boost_activate') : i18n.t('ref_rw_claim')
       return `
         <div class="ref-rw-row ready" data-rid="${r.id}">
           <span class="ref-rw-ico">${r.icon}</span>
           <div class="ref-rw-main">
-            <div class="ref-rw-title">${r.title}${more}</div>
-            <div class="ref-rw-sub">${isChest && r.sub ? `${r.sub} · ` : ''}🎁 ${r.reward}</div>
+            <div class="ref-rw-title">${r.title}</div>
+            <div class="ref-rw-sub">${r.sub ? `${r.sub} · ` : ''}🎁 ${r.reward}</div>
           </div>
-          ${isChest
-            ? `<button type="button" class="ref-rw-claim ref-rw-claim--row" data-hub="chest">${i18n.t('ref_chest_open')}</button>`
-            : `<button type="button" class="ref-rw-claim ref-rw-claim--row" data-hub="claim" data-id="${r.id}">${i18n.t('ref_rw_claim')}</button>`}
+          <button type="button" class="ref-rw-claim ref-rw-claim--row" data-hub="${isChest ? 'chest' : 'claim'}" data-id="${r.id}">${label}</button>
         </div>`
     }
     const status = r.claimed ? `<span class="ref-tstatus done">${i18n.t('ref_ach_claimed_status')}</span>` : `<span class="ref-rw-pct" data-f="pct">${r.pct}%</span>`
@@ -408,7 +366,7 @@ export class RefAchievementsPage implements RefPage {
         <div class="ref-rw-main">
           <div class="ref-rw-title">${r.title}${status}</div>
           <div class="ref-perf-track sm"><div class="ref-perf-fill ${r.pct >= 70 ? 'high' : r.pct > 0 ? 'medium' : 'low'}" data-f="fill" style="width:${r.pct}%"></div></div>
-          <div class="ref-rw-sub"><span data-f="sub">${[r.sub, r.progress].filter(Boolean).join(' · ')}</span><span class="ref-rw-chip">🎁 ${r.reward}</span></div>
+          <div class="ref-rw-sub"><span data-f="sub">${[r.sub, r.progress].filter(Boolean).join(' · ')}</span>${r.reward ? `<span class="ref-rw-chip">🎁 ${r.reward}</span>` : ''}</div>
         </div>
       </div>`
   }
@@ -421,13 +379,13 @@ export class RefAchievementsPage implements RefPage {
     this.hubRows = new Map(rows.map(r => [r.id, r]))
     const ready = rows.filter(r => r.ready)
     const waiting = rows.filter(r => !r.ready)
-    const readyCount = ready.reduce((n, r) => n + 1 + r.more, 0)
-    const claimAllCount = ready.filter(r => r.kind !== 'chest').reduce((n, r) => n + 1 + r.more, 0)
+    // Sayı = CLAIM öğeleri (state.attentionItems); sayaç/rozet ile birebir aynı.
+    const readyCount = countClaimables(s)
+    const all = collectAllTotal(rows)
     const goTab = s.anyProducerOwned() ? 'firms' : 'career'
     // Yapı imzaları: değişmedikçe DOM'a dokunulmaz, yalnız ilerleme değerleri yamalanır.
-    // Üst bölüm (hazır ödüller) ve "devam eden" listesi ayrı imzalıdır; <details>/<summary> hiç yeniden kurulmaz.
-    const sigOf = (list: RewardRow[]): string => list.map(r => `${r.id}:${r.ready ? 1 : 0}:${r.claimed ? 1 : 0}:${r.more}:${r.title}:${r.reward}`).join('|')
-    const topSig = sigOf(ready) + `#${goTab}#${claimAllCount}#${readyCount}`
+    const sigOf = (list: RewardRow[]): string => list.map(r => `${r.id}:${r.ready ? 1 : 0}:${r.claimed ? 1 : 0}:${r.amount}:${r.title}:${r.reward}:${r.sub}`).join('|')
+    const topSig = sigOf(ready) + `#${goTab}#${all.count}#${all.amount}#${readyCount}`
     const waitSig = sigOf(waiting)
     if (!hub.querySelector('[data-z="top"]')) {
       hub.innerHTML = `<div data-z="top"></div>
@@ -443,10 +401,15 @@ export class RefAchievementsPage implements RefPage {
     }
     if (topSig !== this.lastHubSig) {
       this.lastHubSig = topSig
+      const allBtn = all.count > 1
+        ? `<button type="button" class="ref-rw-claim ref-rw-claim--all" data-hub="all">${all.amount > 0
+          ? fmt('v4_rw_collect_all_fmt', { amount: fmtMoney(all.amount) })
+          : fmt('ref_rw_claim_all_fmt', { n: String(all.count) })}</button>`
+        : ''
       hub.querySelector('[data-z="top"]')!.innerHTML = `
         <div class="ref-rw-head">
           <span class="ref-rw-head__ttl">🎁 ${i18n.t('ref_rw_hub_title')}${readyCount > 0 ? `<span class="ref-rw-badge">${readyCount}</span>` : ''}</span>
-          ${claimAllCount > 1 ? `<button type="button" class="ref-rw-claim ref-rw-claim--all" data-hub="all">${fmt('ref_rw_claim_all_fmt', { n: String(claimAllCount) })}</button>` : ''}
+          ${allBtn}
         </div>
         ${ready.length > 0
           ? `<div class="ref-rw-sec">${i18n.t('ref_rw_ready_now')}</div><div class="ref-rw-list">${ready.map(r => this.hubRowHtml(r)).join('')}</div>`
@@ -488,7 +451,6 @@ export class RefAchievementsPage implements RefPage {
           <div class="ref-trow__head"><span class="ref-trow__name">${missionProgressLabel(m)}</span>${statusHtml}</div>
           <div class="ref-perf-track sm"><div class="ref-perf-fill ${pct >= 70 ? 'high' : pct > 0 ? 'medium' : 'low'}" style="width:${pct}%"></div></div>
           <div class="ref-trow__foot"><span class="ref-trow__prog">${Math.min(m.progress, m.target)}/${m.target}</span><span class="ref-trow__reward">🎁 ${reward}</span></div>
-          ${!m.claimed && pct >= 100 ? `<button type="button" class="ref-rw-claim" data-claim-mission="${m.id}">${i18n.t('ref_rw_claim')} · ${reward}</button>` : ''}
         </div>
       </div>`
   }
@@ -497,7 +459,7 @@ export class RefAchievementsPage implements RefPage {
   private renderHedefler(): void {
     const s = this.state
     if (!s) {
-      this.contentEl.innerHTML = this.emptyHtml('🎯', i18n.t('ref_ach_goals_preview_title'), i18n.t('ref_ach_goals_preview_desc'))
+      this.contentEl.innerHTML = ''
       return
     }
     const locked = ACHIEVEMENTS.filter(a => !s.achievements.has(a.id) && achievementReachable(a.id)).sort((a, b) => a.reward - b.reward).slice(0, 8)
@@ -522,7 +484,7 @@ export class RefAchievementsPage implements RefPage {
   /* ── Başarılar: kategori filtreli, kilit/açık, tıkla-detay ── */
   private renderBasarilar(): void {
     const s = this.state
-    const done = s ? s.achievements : new Set<string>(['first_100', 'first_1k', 'click_100'])
+    const done = s ? s.achievements : new Set<string>()
     const list = this.activeCat === 'tumu'
       ? ACHIEVEMENTS
       : ACHIEVEMENTS.filter(a => achCategory(a.id) === this.activeCat)
@@ -568,11 +530,7 @@ export class RefAchievementsPage implements RefPage {
   private renderRozetler(): void {
     const s = this.state
     if (!s) {
-      this.contentEl.innerHTML = `<div class="ref-badge-grid">${buildMockBadges().map(bd => `
-        <div class="ref-badge-tile ${bd.on ? '' : 'off'}">
-          <img src="${ua(bd.asset)}" alt="" class="ref-badge-img">
-          <span class="ref-badge-lbl">${i18n.t(bd.labelKey)}</span>
-        </div>`).join('')}</div>`
+      this.contentEl.innerHTML = ''
       return
     }
     const earned = s.earnedBadges
