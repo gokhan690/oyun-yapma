@@ -635,3 +635,115 @@
 .ref-firm-sheet .ref-mgr-dismiss-effect { font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; }
 .ref-firm-sheet .ref-mgr-dismiss-effect.strong { color: var(--r-text); font-weight: 800; }
 .ref-firm-sheet .ref-mgr-current-section .mgr-dismiss { margin-top: var(--r-sp-2); }
+
+/* ───────────────────────── v4: canlı bölümler, sahiplik, birim alımı, hareket ───────────────────────── */
+.ref-detail button,
+.ref-firm-sheet button { font-family: inherit; }
+
+.ref-detail .ref-detail-live { display: flex; flex-direction: column; gap: var(--r-sp-3); min-width: 0; }
+.ref-detail .ref-detail-sec { display: flex; flex-direction: column; gap: var(--r-sp-2); min-width: 0; }
+.ref-detail .ref-detail-sec[hidden] { display: none; }
+.ref-detail .ref-detail-section-title--row { justify-content: space-between; }
+.ref-detail .ref-detail-section-title--row > span:last-child {
+  font-size: var(--r-fs-sm); font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--r-on-sky);
+}
+
+/* Sahiplik kartı: owned / max + bar + hedef satırı */
+.ref-detail .ref-detail-own {
+  display: flex; flex-direction: column; gap: var(--r-sp-2);
+  padding: var(--r-card-pad);
+  background: var(--r-card);
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--r-elev-1);
+  min-width: 0;
+}
+.ref-detail .ref-detail-own.is-maxed { border-color: var(--r-gold-brd); background: var(--r-gold-lt); }
+.ref-detail .ref-detail-own__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--r-sp-2); }
+.ref-detail .ref-detail-own__lbl {
+  margin-right: auto;
+  font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: var(--r-ls-label);
+  color: var(--r-muted);
+}
+.ref-detail .ref-detail-own__head .ref-detail-lvl { font-size: var(--r-fs-sm); }
+.ref-detail .ref-detail-own__max {
+  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
+  padding: 3px 10px; border-radius: var(--r-pill);
+  background: var(--r-fill-gold); color: var(--r-on-dark);
+}
+.ref-detail .ref-detail-own__count { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--r-sp-2); }
+.ref-detail .ref-detail-own__num {
+  font-size: var(--r-fs-2xl); font-weight: 800; line-height: 1.1; color: var(--r-text);
+  font-variant-numeric: tabular-nums;
+}
+.ref-detail .ref-detail-own__of { font-size: var(--r-fs-lg); font-weight: 700; color: var(--r-text2); font-variant-numeric: tabular-nums; }
+.ref-detail .ref-detail-own__bar {
+  height: 10px; border-radius: var(--r-pill); background: var(--r-border-lt); overflow: hidden;
+}
+.ref-detail .ref-detail-own__fill {
+  height: 100%; width: 0; border-radius: inherit; background: var(--r-accent);
+  transition: width 320ms var(--r-ease);
+}
+.ref-detail .ref-detail-own.is-maxed .ref-detail-own__fill { background: var(--r-gold); }
+.ref-detail .ref-detail-own__foot { font-size: var(--r-fs-sm); font-weight: 700; line-height: 1.35; color: var(--r-text2); overflow-wrap: anywhere; }
+.ref-detail .ref-detail-own.is-maxed .ref-detail-own__foot { color: var(--r-gold-text); }
+
+/* Birim alım sırası: 1× · 10× · Maks (adet ve fiyat aynı düğmede) */
+.ref-detail .ref-detail-buyrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--r-sp-2); }
+.ref-detail .ref-detail-buyrow[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ref-detail .ref-detail-buy {
+  min-height: 56px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: var(--r-sp-2) var(--r-sp-2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-accent-dk);
+  background: var(--r-fill); color: var(--r-on-dark);
+  box-shadow: var(--r-elev-2), var(--r-card-inset);
+  cursor: pointer;
+  transition: filter var(--r-dur) var(--r-ease);
+}
+.ref-detail .ref-detail-buy:active:not(:disabled) { filter: var(--r-pressed); }
+.ref-detail .ref-detail-buy:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-detail .ref-detail-buy__q { font-size: var(--r-fs-md); font-weight: 800; white-space: nowrap; }
+.ref-detail .ref-detail-buy__p { font-size: var(--r-fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-detail .ref-detail-buy[disabled] {
+  background: var(--r-surface); color: var(--r-muted);
+  border: 1.5px dashed var(--r-border); box-shadow: none; cursor: not-allowed;
+}
+.ref-detail .ref-detail-buy__gain { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-success-text); text-align: center; }
+
+.ref-detail .ref-detail-maxcard {
+  display: flex; flex-direction: column; align-items: center; gap: var(--r-sp-2);
+  padding: var(--r-card-pad); text-align: center;
+  background: var(--r-gold-lt); border: 1px solid var(--r-gold-brd); border-radius: var(--r-lg);
+}
+.ref-detail .ref-detail-maxcard__pill {
+  font-size: var(--r-fs-sm); font-weight: 800; letter-spacing: var(--r-ls-label);
+  padding: 4px 14px; border-radius: var(--r-pill);
+  background: var(--r-fill-gold); color: var(--r-on-dark);
+}
+.ref-detail .ref-detail-maxcard__txt { font-size: var(--r-fs-md); font-weight: 700; color: var(--r-gold-text); }
+
+.ref-detail .ref-detail-develop-hint {
+  display: block; margin-top: var(--r-sp-1);
+  font-size: var(--r-fs-sm); font-weight: 700; line-height: 1.35; color: var(--r-muted); text-align: center;
+}
+
+/* Hareket: ≤400ms, sonsuz döngü yok, azaltılmış harekette kapalı */
+@keyframes fd-pop { from { transform: scale(0.97); } to { transform: scale(1); } }
+@keyframes fd-celebrate {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--r-gold) 75%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--r-gold) 0%, transparent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .ref-detail .fd-pop { animation: fd-pop 240ms var(--r-ease) both; }
+  html:not(.reduced-motion) .ref-detail .fd-pop.fd-celebrate {
+    animation: fd-pop 240ms var(--r-ease) both, fd-celebrate 380ms var(--r-ease) both;
+  }
+}
+html.reduced-motion .ref-detail *,
+html.reduced-motion .ref-detail *::before,
+html.reduced-motion .ref-detail *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ref-detail *, .ref-detail *::before, .ref-detail *::after { animation: none !important; transition: none !important; }
+}
