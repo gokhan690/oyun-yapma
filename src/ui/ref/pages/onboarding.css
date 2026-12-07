@@ -293,3 +293,45 @@ html .onboarding-overlay .onboarding-start-btn:active { filter: var(--r-pressed)
   background: transparent; color: var(--r-text2); border: 1px solid var(--r-border);
   border-radius: var(--r-md); font: inherit; font-size: var(--r-fs-md); font-weight: 700; cursor: pointer;
 }
+
+/* ── Görsel paketi (V3): ülke şehir kapakları, cinsiyet portreleri, seçenek madalyonları ── */
+.onboarding-overlay .onboarding-country-btn.ob-has-cover {
+  padding: 0;
+  overflow: hidden;
+  align-items: stretch;
+  text-align: left;
+  gap: 0;
+}
+.onboarding-overlay .ob-cover-wrap { position: relative; display: block; width: 100%; }
+.onboarding-overlay .ob-city-cover { border-radius: 0; }
+.onboarding-overlay .ob-flag--chip {
+  position: absolute;
+  left: var(--r-sp-2);
+  bottom: var(--r-sp-2);
+  z-index: 1;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--r-sp-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--r-fs-lg);
+  background: color-mix(in srgb, var(--r-surface) 92%, transparent);
+  border-radius: var(--r-pill);
+  box-shadow: var(--r-elev-1);
+}
+.onboarding-overlay .ob-card-body { display: flex; flex-direction: column; gap: var(--r-sp-1); padding: var(--r-sp-2) var(--r-sp-3) var(--r-sp-3); }
+.onboarding-overlay .ob-has-cover .ob-country-name,
+.onboarding-overlay .ob-has-cover .ob-country-capital { text-align: left; }
+.onboarding-overlay .ob-flag .art-icon,
+.onboarding-overlay .ob-flag .art-fb { width: 40px; height: 40px; }
+.onboarding-overlay .ob-flag .art-fb { font-size: var(--r-fs-2xl); }
+/* madalyon/portre: yer tutucu ve gecikmeli beliriş yok (küçük, şeffaf) */
+.onboarding-overlay .ob-flag .art-img,
+.onboarding-overlay .ob-gender-portrait { opacity: 1; transition: none; }
+.onboarding-overlay .ob-gender-emoji { display: inline-flex; }
+.onboarding-overlay .ob-gender-portrait { width: 56px; height: 56px; border: 2px solid var(--r-border-lt); }
+.onboarding-overlay .ob-gender-btn.active .ob-gender-portrait { border-color: var(--r-accent); }
+.onboarding-overlay .ob-gender-portrait.art-fb { font-size: 34px; border: 0; }
+/* Satırlar içeriğe göre büyür (madalyon emojiden büyük): çipler kartın dışında kırpılmasın, ızgara kendi içinde kayar */
+.onboarding-overlay .onboarding-country-grid { grid-auto-rows: max-content; }

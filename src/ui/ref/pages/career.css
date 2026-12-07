@@ -604,3 +604,14 @@
 
 /* Alt sekmeler (İş / Sağlık): bitişik hedefler arası ≥8px (COMFORT-13); kabuk CSS'i (chrome.css) gap 3px veriyordu */
 .ref-career-page .ref-main-tabs { gap: var(--r-sp-2); }
+
+/* ── Görsel paketi (V3) madalyonları: şeffaf PNG, kendi zemini var → yer tutucu ve belirme gecikmesi yok ── */
+.ref-career-page .ref-art-ico { opacity: 1; transition: none; display: block; }
+.ref-career-page .ref-career-action-btn__ico .art-img { width: 32px; height: 32px; }
+.ref-career-page .ref-career-job-card__ico .art-img,
+.ref-career-page .ref-disease-emoji .art-img,
+.ref-career-page .ref-routine-btn__ico .art-img { width: 40px; height: 40px; }
+.ref-career-page .ref-career-job-card__ico,
+.ref-career-page .ref-disease-emoji,
+.ref-career-page .ref-wellbeing-row .ref-routine-btn__ico { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ref-career-page .ref-art-ico--inline { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin-right: var(--r-sp-2); }

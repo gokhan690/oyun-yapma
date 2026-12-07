@@ -18,6 +18,7 @@ import type { GameState } from '../../game/GameState'
 import { escapeHtml } from '../ref/refShared'
 import { DIFFICULTY_OPTIONS, difficultyName, difficultyDesc } from '../../game/CharacterCreation'
 import { REPUTATION_START } from '../../game/Reputation'
+import { artImg, artCover, hasArt, countryCityKey } from '../ref/refArt'
 
 /**
  * Baslangic meslegi -> gercek kariyer isi (SHELL-05). Kariyer sekmesi `career.jobId` okur; onboarding'de
@@ -257,14 +258,19 @@ export class OnboardingOverlay {
 
     const grid = document.createElement('div')
     grid.className = 'onboarding-country-grid'
-    for (const c of COUNTRIES) {
+    COUNTRIES.forEach((c, i) => {
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = `onboarding-country-btn${this.selectedCountry === c.id ? ' active' : ''}`
-      btn.innerHTML =
-        `<span class="ob-flag">${c.flag}</span>` +
+      // Başkentin boyalı şehir kapağı (paket V3); resim yoksa/yüklenemezse eski bayrak+emoji kartı.
+      const cover = hasArt('ulke-sehirleri', countryCityKey(c.id, 0))
+      btn.className = `onboarding-country-btn${cover ? ' ob-has-cover' : ''}${this.selectedCountry === c.id ? ' active' : ''}`
+      const flag = `<span class="ob-flag${cover ? ' ob-flag--chip' : ''}">${c.flag}</span>`
+      const body =
         `<span class="ob-country-name">${countryDisplayName(c.id)}</span>` +
         `<span class="ob-country-capital">${c.cities[0].emoji} ${countryCityDisplayName(c.id, 0)}</span>`
+      btn.innerHTML = cover
+        ? `<span class="ob-cover-wrap">${artCover({ group: 'ulke-sehirleri', id: countryCityKey(c.id, 0), cls: 'ob-city-cover', fallback: c.cities[0].emoji, eager: i < 4 })}${flag}</span><span class="ob-card-body">${body}</span>`
+        : flag + body
       btn.addEventListener('click', () => {
         this.selectedCountry = c.id
         this.saveDraft()
@@ -272,7 +278,7 @@ export class OnboardingOverlay {
         btn.classList.add('active')
       })
       grid.appendChild(btn)
-    }
+    })
 
     const next = document.createElement('button')
     next.type = 'button'
@@ -335,7 +341,7 @@ export class OnboardingOverlay {
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `ob-gender-btn${this.selectedGender === g.id ? ' active' : ''}`
-      btn.innerHTML = `<span class="ob-gender-emoji">${g.emoji}</span>${i18n.t(g.labelKey)}`
+      btn.innerHTML = `<span class="ob-gender-emoji">${artImg({ group: 'oyuncu-portreleri', id: g.id, kind: 'portrait', size: 56, round: true, eager: true, fallback: g.emoji, cls: 'ob-gender-portrait' })}</span>${i18n.t(g.labelKey)}`
       btn.addEventListener('click', () => {
         this.selectedGender = g.id
         this.saveDraft()
@@ -371,6 +377,7 @@ export class OnboardingOverlay {
         b.id,
         { label: careerBgName(b), emoji: b.emoji, desc: careerBgDesc(b), chips: this.backgroundChips(b) },
       ]),
+      artGroup: 'karakter-gecmisi',
       selected: this.selectedBackground,
       onSelect: (id) => { this.selectedBackground = id },
       onBack: () => this.renderNameGenderStep(),
@@ -386,6 +393,7 @@ export class OnboardingOverlay {
       entries: (Object.entries(EDUCATION_DEFS) as [EducationLevel, typeof EDUCATION_DEFS[EducationLevel]][]).map(
         ([id, def]) => [id, { label: educationLabel(id), emoji: def.emoji, desc: educationDesc(id), chips: this.eduChips(id) }],
       ),
+      artGroup: 'baslangic-egitimi',
       selected: this.selectedEducation,
       onSelect: (id) => { this.selectedEducation = id },
       onBack: () => this.renderBackgroundStep(),
@@ -408,6 +416,7 @@ export class OnboardingOverlay {
           chips: this.jobChips(id),
         },
       ]),
+      artGroup: 'baslangic-isi',
       selected: this.selectedJob,
       onSelect: (id) => { this.selectedJob = id },
       onBack: () => this.renderEducationStep(),
@@ -423,6 +432,7 @@ export class OnboardingOverlay {
       entries: (Object.entries(LIFESTYLE_DEFS) as [LifestyleType, typeof LIFESTYLE_DEFS[LifestyleType]][]).map(
         ([id, def]) => [id, { label: lifestyleLabel(id), emoji: def.emoji, desc: lifestyleDesc(id), chips: this.lifestyleChips(id) }],
       ),
+      artGroup: 'baslangic-yasam',
       selected: this.selectedLifestyle,
       onSelect: (id) => { this.selectedLifestyle = id },
       onBack: () => this.renderJobStep(),
@@ -581,6 +591,8 @@ export class OnboardingOverlay {
     title: string
     sub: string
     entries: [T, { label: string; emoji: string; desc: string; chips?: string[] }][]
+    /** Paket grubu: yalnız adımdaki TÜM seçeneklerin görseli varsa madalyon kullanılır (karışık satır yok); yoksa emoji. */
+    artGroup?: string
     selected: T
     onSelect: (id: T) => void
     onBack?: () => void
@@ -608,6 +620,7 @@ export class OnboardingOverlay {
     const grid = document.createElement('div')
     grid.className = gridClass.join(' ')
 
+    const useArt = !!opts.artGroup && opts.entries.every(([id]) => hasArt(opts.artGroup!, id))
     for (const [id, def] of opts.entries) {
       const btn = document.createElement('button')
       btn.type = 'button'
@@ -616,7 +629,7 @@ export class OnboardingOverlay {
         ? `<span class="ob-chips">${def.chips.map(ch => `<span class="ob-chip">${ch}</span>`).join('')}</span>`
         : ''
       btn.innerHTML =
-        `<span class="ob-flag">${def.emoji}</span>` +
+        `<span class="ob-flag">${useArt ? artImg({ group: opts.artGroup!, id, kind: 'icon', size: 40, eager: true, fallback: def.emoji }) : def.emoji}</span>` +
         `<span class="ob-country-name">${escapeHtml(def.label)}</span>` +
         `<span class="ob-country-capital">${escapeHtml(def.desc)}</span>` +
         chipsHtml
