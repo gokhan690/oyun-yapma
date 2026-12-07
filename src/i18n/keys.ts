@@ -4343,4 +4343,45 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_home_anchor: string
+  v4_home_networth_lbl: string
+  v4_home_income_lbl: string
+  v4_home_income_unit: string
+  v4_home_firms_fmt: string
+  v4_home_goals_title: string
+  v4_home_today: string
+  v4_home_today_count_fmt: string
+  v4_home_list_show: string
+  v4_home_list_hide: string
+  v4_home_next_lbl: string
+  v4_home_goal_next_lbl: string
+  v4_home_feed_title: string
+  v4_home_login_kicker_fmt: string
+  v4_home_login_claim: string
+  v4_home_login_ms_today_fmt: string
+  v4_home_login_ms_next_fmt: string
+  v4_home_login_broken: string
+  v4_home_login_got_kicker: string
+  v4_home_login_next_fmt: string
+  v4_home_login_toast_fmt: string
+  v4_home_login_already: string
+  v4_home_task_toast_fmt: string
+  v4_home_bonus_toast_fmt: string
+  v4_home_firm_moves_fmt: string
+  v4_home_sheet_close: string
+  v4_home_nw_cash: string
+  v4_home_nw_rep: string
+  v4_home_total: string
+  v4_home_inc_note: string
+  v4_home_inc_empty: string
+  v4_home_hint_pick_job: string
+  v4_home_hint_career_action: string
+  v4_home_hint_buy_firm: string
+  v4_home_hint_upgrade_firm: string
+  v4_home_hint_unlock_city: string
+  v4_home_hint_upgrade_department: string
+  v4_home_hint_wellbeing: string
+  v4_home_hint_life_item: string
+  v4_home_hint_market_action: string
+  v4_home_hint_hire_manager: string
 }
