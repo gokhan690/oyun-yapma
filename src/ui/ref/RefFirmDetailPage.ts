@@ -1,7 +1,7 @@
 import './ref-ui.css'
 import { type FirmData, type FirmStatus, firmHeroSrc } from './RefCard'
 import { areaChartSvg, gaugeSvg, donutSvg, refToast, registerSheetDismiss, formatSignedMoneyPerDay, fmtMoney, fmtMoneyTrim, buyNeedsConfirm } from './refShared'
-import { i18n } from '../../i18n'
+import { i18n, tRaw } from '../../i18n'
 import type { GameState } from '../../game/GameState'
 import { FIRM_MAXED_INCOME_BONUS, PRODUCERS, producerName, type ProducerDef } from '../../game/Economy'
 import { fmt } from '../../i18n'
@@ -595,8 +595,8 @@ export class RefFirmDetailPage {
               <div class="ref-detail-upg__head">
                 <span class="ref-detail-upg__emoji">${u.emoji}</span>
                 <div>
-                  <div class="ref-detail-upg__lbl">${u.name}</div>
-                  <div class="ref-detail-upg__desc">${u.description}</div>
+                  <div class="ref-detail-upg__lbl">${tRaw(`v4_fu_${u.id}_name`) ?? u.name}</div>
+                  <div class="ref-detail-upg__desc">${tRaw(`v4_fu_${u.id}_desc`) ?? u.description}</div>
                 </div>
               </div>
               <div class="ref-detail-upg__metrics">

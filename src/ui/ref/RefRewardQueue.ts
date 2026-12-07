@@ -269,8 +269,8 @@ export class RefRewardQueue {
             label: F('ref_offline_claim_ad', { amount: fmtMoney(total), bonus: fmtMoney(total - base) }),
           },
           claim: (multiplier) => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, multiplier); return { ok: m > 0, money: m } }),
-          // Çevrimdışı talep başarı kontrolünü çalıştırmaz (engine): kartta başarı payı yok; açık başarılar
-          // bir sonraki kontrolde ayrıca ödenir ve kendi bildirimiyle gösterilir.
+          // Çevrimdışı talep de başarı kontrolünü çalıştırır (engine): kartta ön izleme = kredi.
+          achPreview: s.achievementPayoutIfEarned(base, { countsAsEarned: false }),
           sig: `offline:${base}:${settlementAt}`,
         }
       }

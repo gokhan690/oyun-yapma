@@ -215,7 +215,9 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
     const sub = achPreview > 0
       ? [r.sub, fmt('v4_rw_pre_ach_fmt', { base: fmtMoney(r.amount), ach: fmtMoney(achPreview), total: fmtMoney(r.amount + achPreview) })].filter(Boolean).join(' · ')
       : r.sub
-    return { ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, repeat: r.repeat ?? 1, ...r, sub, achPreview }
+    // Rozetteki tutar da talepte kredilenen toplamdır (ödül + başarı payı); yalnız taban tutar yazmaz.
+    const reward = achPreview > 0 ? fmtMoney(r.amount + achPreview) : r.reward
+    return { ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, repeat: r.repeat ?? 1, ...r, reward, sub, achPreview }
   }
   let chestUnits = 0
   for (const it of items) {
@@ -225,7 +227,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: 'offline', kind: 'offline', icon: '💰', title: i18n.t('ref_reward_offline_title'),
           sub: i18n.t('ref_reward_offline_desc'), reward: fmtMoney(s.pendingOfflineEarnings), amount: Math.floor(s.pendingOfflineEarnings),
-          achOpts: { countsAsEarned: false }, runsAchCheck: false,
+          achOpts: { countsAsEarned: false },
           claim: () => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, 1); return { ok: m > 0, money: m } }),
         }))
         break

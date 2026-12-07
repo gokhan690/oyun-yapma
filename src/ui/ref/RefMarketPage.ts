@@ -8,7 +8,7 @@ import {
   portfolioValue, type StockTicker, stockTickerName,
   portfolioSummary, fearLabel,
   previewStockBuy, previewStockSell, profitLoss,
-  STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker,
+  STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker, macroHeadlineText,
 } from '../../game/StockMarket'
 import {
   interestTickCountdownMs, tickBankInterest, INTEREST_TICK_MS,
@@ -431,7 +431,7 @@ export class RefMarketPage implements RefPage {
   }
 
   private pulseSig(s: GameState): string {
-    return `${Math.round(s.stock.marketFear)}|${(s.stock.centralBankRate * 100).toFixed(1)}|${s.stock.macroHeadline}|${s.stock.trendDirection}`
+    return `${Math.round(s.stock.marketFear)}|${(s.stock.centralBankRate * 100).toFixed(1)}|${macroHeadlineText(s.stock)}|${s.stock.trendDirection}`
   }
 
   private renderPulse(s: GameState): void {
@@ -446,8 +446,8 @@ export class RefMarketPage implements RefPage {
       <span class="mk-mood ${tone}" title="${detail}"><i class="mk-mood__dot"></i>${arrow} ${lbl}</span>
       <span class="mk-count" aria-live="off"></span>`
     this.countEl = this.pulseEl.querySelector<HTMLElement>('.mk-count')!
-    this.newsEl.textContent = `📰 ${s.stock.macroHeadline}`
-    this.newsEl.title = s.stock.macroHeadline
+    this.newsEl.textContent = `📰 ${macroHeadlineText(s.stock)}`
+    this.newsEl.title = macroHeadlineText(s.stock)
     this.renderCountdown(s)
   }
 
