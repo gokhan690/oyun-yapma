@@ -1440,7 +1440,7 @@ export const de: Translations = {
   ref_firms_none: 'Noch keine Firmen',
   ref_firms_cat_all: 'Alle',
   ref_firms_tab_normal: 'Normale Firmen',
-  ref_firms_tab_empire: 'Imperiumsinvestitionen',
+  ref_firms_tab_empire: 'Imperium-Anlagen',
   ref_firms_total_per_day: 'Gesamt: {amount} / Tag',
 
   // RefFirmsPage — category filter

@@ -3079,7 +3079,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   .ref-life-item-row__actions { gap: 3px; }
   /* Aile 5 sekmesi dar ekranda horizontal scroll */
   /* Dar ekranda da sekmeler kaydırılmaz: eşit paylaşır, etiket kırılır (chrome.css). */
-  .ref-subtabs .ref-main-tab { padding: 10px 4px; font-size: 12px; }
+  .ref-subtabs .ref-main-tab { padding: 10px 2px; font-size: 12px; }
   /* trailing spacer — sona kaydırıldığında son sekme tam görünür */
   .ref-subtabs::after { content: ''; flex: 0 0 12px; }
 }
