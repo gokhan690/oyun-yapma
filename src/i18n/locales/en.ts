@@ -4553,4 +4553,5 @@ export const en: Translations = {
   settle_loan_interest: 'Loan interest (added to debt)',
   settle_deposit_interest: 'Deposit/bond yield (added to balance)',
   gz_monthly_skipped: 'Monthly payment skipped: {what} ({amount}) — not enough cash.',
+  gz_life_event_expired: 'An unanswered decision closed on its own: {title} — default choice: {choice}.',
 }

@@ -4887,4 +4887,5 @@ export interface Translations {
   settle_loan_interest: string
   settle_deposit_interest: string
   gz_monthly_skipped: string
+  gz_life_event_expired: string
 }

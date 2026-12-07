@@ -4532,4 +4532,5 @@ export const zh: Translations = {
   settle_loan_interest: '贷款利息（计入债务）',
   settle_deposit_interest: '存款/债券收益（计入余额）',
   gz_monthly_skipped: '每月付款被跳过：{what}（{amount}）— 现金不足。',
+  gz_life_event_expired: '未回应的决定已自动关闭：{title} — 默认选择：{choice}。',
 }

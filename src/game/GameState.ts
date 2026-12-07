@@ -401,6 +401,12 @@ import {
 import {
   LIFE_EVENTS,
   shouldTriggerLifeEvent,
+  type LifeEventContext,
+  lifeEventEligible,
+  defaultLifeEventChoice,
+  LIFE_EVENT_EXPIRE_DAYS,
+  lifeEventTitle,
+  lifeChoiceLabel,
   resolveConsequence,
   type ActiveLifeEvent,
   type PendingConsequence,
@@ -879,6 +885,7 @@ export type GameEvent =
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
   | { type: 'monthly_payment_skipped'; kind: 'lifestyle' | 'hobby'; amount: number }
+  | { type: 'life_event_expired'; eventId: string; title: string; choiceId: string; choiceLabel: string }
   | { type: 'firms_unlocked'; reason: 'actions' | 'wage' | 'other'; text: string }
   | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
   | { type: 'manager_hired'; producerId: string }
@@ -6503,14 +6510,69 @@ export class GameState {
       this.emit({ type: 'life_event_consequence', headline: result.headline, moneyDelta: result.moneyDelta })
     }
     this.pendingConsequences = this.pendingConsequences.filter((c) => c.triggerGameDay > day)
-    if (this.pendingConsequences.length === 0) {
+    this.expireStaleLifeEvents(day)
+    if (this.pendingConsequences.length === 0 && !this.hasUnresolvedLifeEvent()) {
+      const ctx = this.lifeEventContext()
       for (const def of LIFE_EVENTS) {
+        if (!lifeEventEligible(def.id, ctx)) continue
         if (shouldTriggerLifeEvent(this.lifeEvents, def, day, this.totalEarned, this.eventChoiceHistory)) {
           this.lifeEvents.push({ eventId: def.id, seenAtGameDay: day })
           this.emit({ type: 'life_event_triggered', eventDef: def })
           break
         }
       }
+    }
+  }
+
+  /** H2-14: olay metinlerinin dayandığı oyuncu durumu. */
+  lifeEventContext(): LifeEventContext {
+    const ls = this.lifestyle
+    return {
+      hasFirm: Object.values(this.producers).some((n) => (n ?? 0) > 0),
+      hasVehicle: ls.vehicle !== 'yuruyus' || ls.ownedVehicles.length > 0,
+      ownsHome: ls.residence !== 'kira' && ls.ownedResidences.some((r) => !r.isRenting),
+      married: !!this.dynasty.spouseName,
+      hasKids: this.dynastyKids().length > 0,
+      hasStocks: Object.values(this.stock.tickers).some((t) => t.shares > 0),
+    }
+  }
+
+  /** Cevaplanmamış (ertelenmiş dahil) yaşam olayları: son görülme günü seçimden sonra olmayanlar. Türü başına en fazla bir tane. */
+  unresolvedLifeEvents(): { eventId: LifeEventId; seenAtGameDay: number }[] {
+    const latestSeen = new Map<string, number>()
+    for (const e of this.lifeEvents) {
+      if (e.seenAtGameDay > (latestSeen.get(e.eventId) ?? 0)) latestSeen.set(e.eventId, e.seenAtGameDay)
+    }
+    const latestChoice = new Map<string, number>()
+    for (const r of this.eventChoiceHistory) {
+      if (r.gameDay > (latestChoice.get(r.eventId) ?? -1)) latestChoice.set(r.eventId, r.gameDay)
+    }
+    const out: { eventId: LifeEventId; seenAtGameDay: number }[] = []
+    for (const [eventId, seenDay] of latestSeen) {
+      if ((latestChoice.get(eventId) ?? -1) < seenDay) out.push({ eventId: eventId as LifeEventId, seenAtGameDay: seenDay })
+    }
+    return out
+  }
+
+  hasUnresolvedLifeEvent(): boolean {
+    return this.unresolvedLifeEvents().length > 0
+  }
+
+  /**
+   * H2-14: ertelenen karar sonsuza dek geri dönüp yığılmasın — LIFE_EVENT_EXPIRE_DAYS sonra VARSAYILAN (en az
+   * zararlı) seçimle kapanır; oyuncuya gazete + `life_event_expired` olayıyla söylenir.
+   */
+  private expireStaleLifeEvents(day: number): void {
+    for (const u of this.unresolvedLifeEvents()) {
+      if (day - u.seenAtGameDay < LIFE_EVENT_EXPIRE_DAYS) continue
+      const def = LIFE_EVENTS.find((e) => e.id === u.eventId)
+      if (!def) continue
+      const choice = defaultLifeEventChoice(def)
+      this.resolveLifeEventChoice(def.id, choice.id)
+      const title = lifeEventTitle(def)
+      const label = lifeChoiceLabel(def.id, choice)
+      this.addGazette(fmt('gz_life_event_expired', { title, choice: label }), 'player')
+      this.emit({ type: 'life_event_expired', eventId: def.id, title, choiceId: choice.id, choiceLabel: label })
     }
   }
 

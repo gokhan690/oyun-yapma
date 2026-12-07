@@ -4540,4 +4540,5 @@ export const ar: Translations = {
   settle_loan_interest: 'فائدة القرض (تُضاف إلى الدين)',
   settle_deposit_interest: 'عائد الودائع/السندات (يُضاف إلى الرصيد)',
   gz_monthly_skipped: 'تعذّر الدفع الشهري: {what} ({amount}) — النقد غير كافٍ.',
+  gz_life_event_expired: 'أُغلق قرار لم يُجب عنه تلقائيًا: {title} — الخيار الافتراضي: {choice}.',
 }

@@ -4533,4 +4533,5 @@ export const ja: Translations = {
   settle_loan_interest: 'ローン利息（負債に加算）',
   settle_deposit_interest: '預金・債券の利回り（残高に加算）',
   gz_monthly_skipped: '月額の支払いをスキップ: {what}（{amount}）— 現金不足。',
+  gz_life_event_expired: '未回答の決定が自動的に終了: {title} — 既定の選択: {choice}。',
 }

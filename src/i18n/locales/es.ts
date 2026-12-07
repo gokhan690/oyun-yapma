@@ -4532,4 +4532,5 @@ export const es: Translations = {
   settle_loan_interest: 'Interés del préstamo (se suma a la deuda)',
   settle_deposit_interest: 'Rendimiento de depósito/bono (se suma al saldo)',
   gz_monthly_skipped: 'Pago mensual omitido: {what} ({amount}) — efectivo insuficiente.',
+  gz_life_event_expired: 'Una decisión sin respuesta se cerró sola: {title} — opción por defecto: {choice}.',
 }

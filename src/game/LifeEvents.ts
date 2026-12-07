@@ -1059,6 +1059,55 @@ export function shouldTriggerLifeEvent(
   return Math.random() < 0.008
 }
 
+/** Bir yaşam olayının metnindeki varsayımlara karşılık gelen oyuncu durumu (H2-14). */
+export interface LifeEventContext {
+  hasFirm: boolean
+  hasVehicle: boolean
+  ownsHome: boolean
+  married: boolean
+  hasKids: boolean
+  hasStocks: boolean
+}
+
+/**
+ * H2-14 — Metni oyuncuya uymayan olay çıkmaz: kiracıya "villanın komşusu", çocuksuza "oğlun/kızın", evlenmemişe
+ * "eşin", firması yokken "fabrikanda kaza / çalışanların grevi" gelmez. Koşul tanımsızsa olay herkese uygundur.
+ */
+export function lifeEventEligible(id: LifeEventId, c: LifeEventContext): boolean {
+  switch (id) {
+    case 'traffic_fine': return c.hasVehicle
+    case 'neighborhood_conflict': return c.ownsHome
+    case 'son_in_trouble': return c.hasKids
+    case 'divorce_threat': return c.married
+    case 'stock_market_crash': return c.hasStocks
+    case 'employee_strike':
+    case 'union_contract':
+    case 'industrial_accident':
+    case 'whistleblower':
+    case 'hostile_takeover':
+    case 'tax_audit':
+    case 'gov_contract':
+    case 'celebrity_endorsement':
+    case 'talent_headhunt':
+    case 'street_lawsuit':
+    case 'rival_copycat':
+    case 'charity_request':
+    case 'media_coverage':
+    case 'city_expansion_offer':
+      return c.hasFirm
+    default: return true
+  }
+}
+
+/** Ertelenen/ihmal edilen olay süresi dolunca uygulanan VARSAYILAN seçim: en az para kaybettiren, riskli olmayan. */
+export function defaultLifeEventChoice(def: LifeEventDef): LifeEventChoice {
+  const score = (c: LifeEventChoice): number => c.moneyDelta - (c.riskOutcome ? 1_000_000 : 0) + c.reputationDelta * 100
+  return [...def.choices].sort((a, b) => score(b) - score(a))[0]!
+}
+
+/** Cevapsız kalan yaşam olayı bu kadar oyun günü sonra varsayılan seçimle kapanır. */
+export const LIFE_EVENT_EXPIRE_DAYS = 24
+
 export function resolveConsequence(
   consequenceId: string,
   eventId: LifeEventId,

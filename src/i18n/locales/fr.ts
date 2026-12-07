@@ -4540,4 +4540,5 @@ export const fr: Translations = {
   settle_loan_interest: 'Intérêts du prêt (ajoutés à la dette)',
   settle_deposit_interest: 'Rendement dépôt/obligation (ajouté au solde)',
   gz_monthly_skipped: 'Paiement mensuel non effectué : {what} ({amount}) — liquidités insuffisantes.',
+  gz_life_event_expired: 'Une décision sans réponse s\'est clôturée d\'elle-même : {title} — choix par défaut : {choice}.',
 }

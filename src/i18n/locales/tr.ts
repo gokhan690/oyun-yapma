@@ -4578,4 +4578,5 @@ export const tr: Translations = {
   settle_loan_interest: 'Kredi faizi (borca eklenir)',
   settle_deposit_interest: 'Mevduat/tahvil getirisi (bakiyeye eklenir)',
   gz_monthly_skipped: 'Aylık ödeme yapılamadı: {what} ({amount}) — nakit yetmedi.',
+  gz_life_event_expired: 'Cevapsız kalan karar kapandı: {title} — varsayılan seçim: {choice}.',
 }

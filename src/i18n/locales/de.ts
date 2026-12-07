@@ -4532,4 +4532,5 @@ export const de: Translations = {
   settle_loan_interest: 'Kreditzinsen (zur Schuld addiert)',
   settle_deposit_interest: 'Einlagen-/Anleiherendite (zum Guthaben addiert)',
   gz_monthly_skipped: 'Monatszahlung ausgesetzt: {what} ({amount}) — nicht genug Bargeld.',
+  gz_life_event_expired: 'Eine unbeantwortete Entscheidung wurde automatisch geschlossen: {title} — Standardwahl: {choice}.',
 }

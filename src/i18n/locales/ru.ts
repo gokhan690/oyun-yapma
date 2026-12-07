@@ -4532,4 +4532,5 @@ export const ru: Translations = {
   settle_loan_interest: 'Проценты по кредиту (добавляются к долгу)',
   settle_deposit_interest: 'Доход по вкладу/облигациям (добавляется к балансу)',
   gz_monthly_skipped: 'Ежемесячный платёж пропущен: {what} ({amount}) — не хватило денег.',
+  gz_life_event_expired: 'Нерешённое решение закрылось само: {title} — выбор по умолчанию: {choice}.',
 }
