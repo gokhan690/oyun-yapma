@@ -2,11 +2,16 @@ import { backRow, refToast } from './refShared'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
 import type { SaveManager } from '../../security/SaveManager'
-import { i18n, fmt, PRODUCTION_LANGS, type LangCode } from '../../i18n'
+import { i18n, fmt, tRaw, PRODUCTION_LANGS, type LangCode } from '../../i18n'
 import { LANG_META } from '../../i18n'
 import { applyDocumentTheme } from '../../utils/themeApply'
 import { THEMES } from '../../game/Themes'
 import { rescheduleFromPrefs } from '../../notifications/NotificationManager'
+
+/** Tema adı: önce yerel metin (v4_theme_<id>), yoksa motordaki ad (eski/bilinmeyen kimlikler). */
+function themeName(theme: (typeof THEMES)[number]): string {
+  return tRaw(`v4_theme_${theme.id}`) ?? theme.name
+}
 
 // Ses tercihleri (GameState'e alan eklenmez). Anahtar/olay adı extras/feedback.ts ile aynıdır.
 const FEEL_PREFS_KEY = 'ii_feel_prefs_v1'
@@ -225,7 +230,7 @@ export class RefSettingsPage implements RefPage {
       btn.className = 'ref-settings-theme-btn'
         + (theme.id === state.activeTheme ? ' active' : '')
         + (locked ? ' locked' : '')
-      const label = locked ? `${theme.name} — ${i18n.t('ref_settings_theme_locked')}: ${reqText(theme)}` : theme.name
+      const label = locked ? `${themeName(theme)} — ${i18n.t('ref_settings_theme_locked')}: ${reqText(theme)}` : themeName(theme)
       btn.title = label
       btn.setAttribute('aria-label', label)
       btn.setAttribute('aria-pressed', String(theme.id === state.activeTheme))
@@ -239,7 +244,7 @@ export class RefSettingsPage implements RefPage {
       sw.style.background = (theme.colors?.[1]) ?? 'var(--r-muted-lt)'
       const nm = document.createElement('span')
       nm.className = 'ref-settings-theme-btn__name'
-      nm.textContent = theme.name
+      nm.textContent = themeName(theme)
       btn.append(sw, nm)
       if (locked) {
         const req = document.createElement('span')
@@ -250,7 +255,7 @@ export class RefSettingsPage implements RefPage {
       btn.addEventListener('click', () => {
         if (!state.unlockedThemes.has(theme.id)) {
           // Kilitli: hiçbir şey değişmez, yalnız gereksinim açıklanır.
-          themeNote.textContent = `🔒 ${theme.name}: ${reqText(theme)}`
+          themeNote.textContent = `🔒 ${themeName(theme)}: ${reqText(theme)}`
           themeNote.classList.add('show')
           return
         }
@@ -258,7 +263,7 @@ export class RefSettingsPage implements RefPage {
         if (state.activeTheme !== theme.id) return
         applyDocumentTheme(theme.id)
         this.opts.onPersist()
-        themeNote.textContent = theme.name
+        themeNote.textContent = themeName(theme)
         themeNote.classList.add('show')
         syncLocks()
       })
