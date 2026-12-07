@@ -14,6 +14,7 @@ import './pages/notifs.css'
 import './pages/settings.css'
 import './pages/onboarding.css'
 import './pages/decision.css'
+import './pages/art.css'
 // v4 dikkat şeridi ve ortak hareket sınıfları (en son: önceki kuralları bilerek geçersiz kılabilsin).
 import './pages/attention.css'
 import './pages/motion.css'
