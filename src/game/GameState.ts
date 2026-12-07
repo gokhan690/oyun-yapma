@@ -3668,7 +3668,8 @@ export class GameState {
       recommended,
       reasonKey,
     }
-    if (!recommended) out.nextBetterAt = ipoThreshold(this.ipoCount) * Math.pow(pointsToEarn + 1, 2)
+    // Puan = 1 + floor(log2(kazanç / eşik)): bir sonraki puan kazanç eşiğin 2^puan katına ulaştığında gelir.
+    if (!recommended) out.nextBetterAt = ipoThreshold(this.ipoCount) * Math.pow(2, pointsToEarn)
     return out
   }
 
