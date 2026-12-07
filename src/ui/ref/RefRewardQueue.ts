@@ -8,6 +8,7 @@ import type { Translations } from '../../i18n/keys'
 import { measureClaim, claimToast, type ClaimOutcome } from './extras/opportunities'
 import { cardMayOpenNow } from './refOpenGuard'
 import { artImg } from './refArt'
+import { MS_PER_GAME_DAY } from '../../game/GameClock'
 import './pages/decision.css'
 
 /**
@@ -266,11 +267,17 @@ export class RefRewardQueue {
         const settlementAt = s.offlineRewardSettlementAt ?? 0
         // REW-11: tutarın dayanağı — yokluk süresi × günlük üretim (motor değerleri); en fazla kaç gün sayıldığı.
         const basis = s.offlineRewardBasis()
+        // Oyuncu "oyun günü"nü bilmez: yokluk gerçek süreyle söylenir (1 oyun günü = MS_PER_GAME_DAY), üst sınır da öyle.
+        const realDur = (ms: number): string => {
+          const mins = Math.max(1, Math.round(ms / 60_000))
+          const [unit, n] = mins >= 120 ? ['hour', Math.round(mins / 6) / 10] : ['minute', mins]
+          try { return new Intl.NumberFormat(i18n.getLang(), { style: 'unit', unit, unitDisplay: 'long', maximumFractionDigits: 1 }).format(n as number) } catch { return `${n} ${unit}` }
+        }
         const basisTxt = basis
-          ? F('v4_fp_offline_basis_fmt', {
-            days: new Intl.NumberFormat(i18n.getLang(), { maximumFractionDigits: 1 }).format(basis.gameDays),
+          ? F('hp_offline_basis_fmt', {
+            time: realDur(basis.gameDays * MS_PER_GAME_DAY),
             rate: fmtMoney(Math.round(basis.perGameDay)),
-            max: String(s.offlineCapGameDays()),
+            max: realDur(s.offlineCapMs()),
           })
           : ''
         return {

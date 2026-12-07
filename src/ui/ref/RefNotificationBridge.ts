@@ -590,6 +590,8 @@ export class RefNotificationBridge {
       this.queuedDecisionKeys.add(key)
     }
     // Oyuncunun kendi isteği: kuyruğun başına geçer ve gezinme korumasına takılmaz (dokunuş no-op olmasın).
+    // Zaten sıradaki öğe de "geri yüklenmiş" sayılır: tempo kuralı onu bekletmez, dokunuş hemen açar.
+    item.restored = true
     item.userOpen = true
     this.queue.splice(this.queue.indexOf(item), 1)
     this.queue.unshift(item)
@@ -1049,7 +1051,7 @@ export class RefNotificationBridge {
       const ok = this.state.executeUndo()
       if (ok) {
         this.onResolved()
-        refToast(fmt('hfix_undo_done_fmt', { cost: fmtMoney(total) }), 'ok')
+        refToast(fmt('hp_undo_done_fmt', { label: ev.label }), 'ok')
         this.clearUndoBanner()
       } else {
         refToast(i18n.t('ref_action_failed'), 'err')

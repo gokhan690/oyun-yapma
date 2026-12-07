@@ -70,9 +70,10 @@ function handle(state: GameState, ev: GameEvent): void {
         key: `disaster:${ev.title}:${ev.city}`,
         emoji: ev.emoji,
         title: F('ref_notice_disaster', { title: ev.title, city: ev.city }),
+        // Sigortalıysa kesilen tutar 0'dır: "₺0 karşılandı" yazılmaz. Motor karşılanan tutarı (covered) bildirirse o gösterilir.
         body: ev.insured
-          ? F('ref_notice_disaster_insured', { damage: money(ev.damage) })
-          : F('ref_notice_disaster_loss', { damage: money(ev.damage) }),
+          ? ((ev as { covered?: number }).covered ? F('ref_notice_disaster_insured', { damage: money((ev as { covered?: number }).covered ?? 0) }) : F('hp_disaster_insured_none', {}))
+          : ev.damage > 0 ? F('ref_notice_disaster_loss', { damage: money(ev.damage) }) : F('hp_disaster_nocash', {}),
         tone: ev.insured ? 'info' : 'warn',
       })
       return

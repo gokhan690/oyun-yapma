@@ -1,4 +1,5 @@
-import { requiredDomainText } from '../i18n'
+import { requiredDomainText, tRaw } from '../i18n'
+import { formatMoney } from './Economy'
 
 export type MissionType = 'buy_business' | 'buy_upgrade' | 'earn_money' | 'season_xp' | 'autobuy_enable' | 'use_underground' | 'claim_daily' | 'season_tier' | 'stock_trade' | 'reach_heat'
 
@@ -54,12 +55,39 @@ const RISKY_POOL: Omit<MissionDef, 'id'>[] = [
   { type: 'use_underground', label: 'underground aksiyon kullan', target: 2, tier: 'risky', rewardBoostMinutes: 8 },
 ]
 
-export function generateDailyMissions(seed: string): MissionProgress[] {
+/**
+ * H1-11 — Görev üretimi oyuncunun DURUMUNA bakar: yapamayacağı görev (yasa dışı işi yokken underground/heat,
+ * menajeri yokken auto-buy, piyasa kapalıyken borsa, sezon henüz görünmezken sezon görevi) önerilmez.
+ */
+export interface MissionContext {
+  hasIllegalBusiness: boolean
+  canAutoBuy: boolean
+  marketOpen: boolean
+  seasonOpen: boolean
+}
+
+const OPEN_CONTEXT: MissionContext = { hasIllegalBusiness: true, canAutoBuy: true, marketOpen: true, seasonOpen: true }
+
+export function missionAllowed(type: MissionType, ctx: MissionContext): boolean {
+  switch (type) {
+    case 'use_underground':
+    case 'reach_heat': return ctx.hasIllegalBusiness
+    case 'autobuy_enable': return ctx.canAutoBuy
+    case 'stock_trade': return ctx.marketOpen
+    case 'season_tier':
+    case 'season_xp': return ctx.seasonOpen
+    default: return true
+  }
+}
+
+export function generateDailyMissions(seed: string, ctx: MissionContext = OPEN_CONTEXT): MissionProgress[] {
   const rng = seededRandom(seed)
   const missions: MissionProgress[] = []
 
-  const pickFrom = (pool: Omit<MissionDef, 'id'>[], prefix: string): MissionProgress => {
-    const idx = Math.floor(rng() * pool.length)
+  const pickFrom = (pool: Omit<MissionDef, 'id'>[], prefix: string): MissionProgress | null => {
+    const allowedIdx = pool.map((d, i) => (missionAllowed(d.type, ctx) ? i : -1)).filter((i) => i >= 0)
+    if (allowedIdx.length === 0) return null
+    const idx = allowedIdx[Math.floor(rng() * allowedIdx.length)]!
     const def = pool[idx]!
     return {
       id: `${prefix}_${idx}_${seed}`,
@@ -74,9 +102,12 @@ export function generateDailyMissions(seed: string): MissionProgress[] {
     }
   }
 
-  missions.push(pickFrom(EASY_POOL, 'e'))
-  missions.push(pickFrom(STRATEGIC_POOL, 's'))
-  missions.push(pickFrom(RISKY_POOL, 'r'))
+  const e = pickFrom(EASY_POOL, 'e')
+  const st = pickFrom(STRATEGIC_POOL, 's')
+  // Riskli slot: oyuncu yapabiliyorsa riskli görev; yapamıyorsa ikinci bir stratejik (aynısı değil) görev.
+  let r = pickFrom(RISKY_POOL, 'r')
+  if (!r) r = pickFrom(STRATEGIC_POOL.filter((d) => !st || d.type !== st.type), 'r')
+  for (const m of [e, st, r]) if (m) missions.push(m)
   return missions
 }
 
@@ -86,6 +117,9 @@ export function missionLabel(def: MissionDef): string {
 
 /** Localized "{target} {label}" for a generated mission (rebuilds from type+tier+target). */
 export function missionProgressLabel(m: { type: MissionType; tier: MissionTier; target: number }): string {
+  // H1-11/H1-18: tam cümle şablonu ("İşletme satın al: 3"); sayı çoğul eki/yazım sorunu çıkarmaz.
+  const tpl = tRaw(`mission_fmt_${m.type}`)
+  if (tpl) return tpl.replace('{n}', m.type === 'earn_money' ? formatMoney(m.target) : String(m.target))
   return `${m.target} ${requiredDomainText(`mission_${m.type}_${m.tier}_label`)}`
 }
 

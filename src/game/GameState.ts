@@ -7,6 +7,7 @@ import { FIRM_MAXED_INCOME_BONUS, maxUnitsFor, PRODUCERS, UPGRADES, producerCost
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
 import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
+import { PLAYER_RANKS, currentRank, rankProgress, rankName } from './PlayerRank'
 import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PRESTIGE_RETIRED_SHOP_REFUNDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
 import { IPO_LADDER, PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, ipoRoundPoints, prestigeMultiplier } from './Prestige'
 import { ipoRoundUnlocks, type IpoUnlock } from './IpoRounds'
@@ -32,7 +33,7 @@ import {
 import { EVENT_DEFS, pickRandomEvent, type GameEventDef } from './Events'
 import { computeGoldenEventDelay, EVENT_PREVIEW_LEAD_MS, NEAR_MISS_COOLDOWN_MS } from './EventDirector'
 import { achievementPayout, checkNewAchievements, type AchievementDef, type AchievementContext } from './Achievements'
-import { generateDailyMissions, type MissionProgress } from './Missions'
+import { generateDailyMissions, missionAllowed, type MissionContext, type MissionProgress } from './Missions'
 import { managerCost, managerMultiplier, hasManager } from './Managers'
 import {
   createStockState,
@@ -53,6 +54,8 @@ import {
 import {
   createBankState,
   tickBankInterest,
+  projectInterestTick,
+  INTEREST_TICK_MS,
   maxLoan,
   netWorth,
   type BankState,
@@ -111,12 +114,12 @@ import {
   hasNode,
 } from './PrestigeTree'
 import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor, trustedNow } from './dateUtils'
-import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
+import { lifeGameDay, gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
 import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
 import { BINDABLE_CAREER_ACTION_IDS } from './Career'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
-import { createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
+import { departmentName, createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
 import {
   createEmpireState,
   syncEmpireFromProducers,
@@ -147,6 +150,7 @@ import {
   traitPassiveMult,
   educationXpPerGameDay,
   playerGameAge,
+  childAgeYears,
   SUCCESSION_START_AGE,
   PLAYER_START_AGE,
   CHILD_EDUCATION_MAX,
@@ -309,17 +313,13 @@ import {
   type PendingInvestment,
 } from './InvestmentOffers'
 import {
-  FRANCHISE_COST,
-  franchiseOpenFailureReason,
-  FRANCHISE_UNLOCK_COUNT,
-  FRANCHISE_REPUTATION_MIN,
-  FRANCHISE_CITIES,
   franchiseIncomeBonus,
   type FranchiseBranch,
   type FranchiseCity,
 } from './Franchise'
 import {
   namedManagerDef,
+  managerDisplayName,
   NAMED_MANAGERS,
   namedManagerFirmBonus,
   managerApplicability,
@@ -343,6 +343,7 @@ import {
   dailyDiagnosisChance,
   pickRandomDisease,
   diseaseDef,
+  diseaseName,
 } from './Diseases'
 import {
   type Sibling,
@@ -397,6 +398,12 @@ import {
 import {
   LIFE_EVENTS,
   shouldTriggerLifeEvent,
+  type LifeEventContext,
+  lifeEventEligible,
+  defaultLifeEventChoice,
+  LIFE_EVENT_EXPIRE_DAYS,
+  lifeEventTitle,
+  lifeChoiceLabel,
   resolveConsequence,
   type ActiveLifeEvent,
   type PendingConsequence,
@@ -500,14 +507,53 @@ import {
 } from './Travel'
 import {
   createCityState,
-  canUnlockCity,
   cityLabel,
-  cityDef,
   cityProducerBonus,
-  EXPANSION_CITIES,
   type CityState,
   type CityId,
+  type CityBranch,
+  type CityLogEntry,
+  type CityLogKind,
 } from './ExpansionMap'
+import {
+  BRANCH_MAX_LEVEL,
+  BRANCH_MIN_UNITS,
+  BRANCH_QUOTE_TOLERANCE,
+  BRANCH_LEVEL_WEIGHT,
+  COUNTER_BUMP,
+  COOP_PRESENCE_DROP,
+  CITY_LOG_MAX,
+  LOBBY_PRESENCE_DROP,
+  PRESENCE_MAX,
+  PRESENCE_MIN,
+  PRESENCE_RELAX_PER_DAY,
+  TAKEOVER_COST_FACTOR,
+  TIER_PCT,
+  TIER_HYSTERESIS,
+  branchEligible,
+  branchExtra,
+  branchOpenCost,
+  branchSectorMatch,
+  branchShareOf,
+  branchUpgradeCost,
+  buildCityPath,
+  cityMeta,
+  computeShare,
+  effectiveTier,
+  presenceMod,
+  tierBonus,
+  tierOfPct,
+  ATTENTION_BRANCH_MAX_PAYBACK_DAYS,
+  ATTENTION_BRANCH_MIN_INCOME_GAIN,
+  type BranchPreview,
+  type CityMeta,
+  type CityReq,
+  type CityRuntime,
+  type CityStep,
+  type CityUnlockStatus,
+  type ShareInfo,
+  type ShareOptions,
+} from './Cities'
 import type { CountryId } from './Countries'
 import {
   createTorpilState,
@@ -519,7 +565,7 @@ import {
   type TorpilContactState,
   type TorpilId,
 } from './TorpilNetwork'
-import { pickDisaster, disasterDamage } from './NaturalDisasters'
+import { pickDisaster, disasterDamage, disasterRawLoss, DISASTER_MAX_CASH_SHARE } from './NaturalDisasters'
 import { progressPathSnapshot, type ProgressPathSnapshot } from './ProgressPath'
 import {
   createEventPacingState,
@@ -675,6 +721,7 @@ export interface SerializableState {
   season: SeasonState
   prestigeTree: Record<string, boolean>
   managerAutoBuy: Record<string, boolean>
+  autoBuyReservePct?: number
   nightEarningsSession: number
   hapticsEnabled: boolean
   reducedMotion: boolean
@@ -874,6 +921,10 @@ export type GameEvent =
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
+  | { type: 'monthly_bill_skipped'; kind: 'lifestyle' | 'hobby'; due: number; paid: number }
+  | { type: 'life_event_expired'; eventId: string; title: string; choiceId: string; choiceLabel: string }
+  | { type: 'firms_unlocked'; reason: 'actions' | 'wage' | 'other'; text: string }
+  | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
   | { type: 'manager_hired'; producerId: string }
   | { type: 'stock_trade'; action: 'buy' | 'sell'; amount: number }
   | { type: 'weekly_updated'; progress: number; target: number }
@@ -909,7 +960,7 @@ export type GameEvent =
   | { type: 'dynasty_update'; kind: string; name?: string }
   | { type: 'player_death'; age: number; causeId: DeathCauseId; emoji: string; label: string; message: string; hasHeir: boolean }
   | { type: 'baron_eulogy'; record: BaronRecord; hasHeir: boolean }
-  | { type: 'disaster_hit'; title: string; emoji: string; city: string; damage: number; insured: boolean }
+  | { type: 'disaster_hit'; title: string; emoji: string; city: string; damage: number; loss: number; covered: number; insured: boolean }
   | { type: 'undo_available'; label: string; cost: number; undoId: string }
   | { type: 'reputation_changed'; reputation: number; delta: number }
   | { type: 'world_stage'; stageId: WorldStageId; name: string }
@@ -973,7 +1024,6 @@ const OFFLINE_MIN_AWAY_MS = 10 * MS_PER_GAME_DAY
 /** Geri dönüş bonusu: ≥ 24 sa yokluk, en çok 7 yokluk günü sayılır (ENG2-08). */
 export const COMEBACK_MIN_AWAY_MS = 24 * 60 * 60_000
 export const COMEBACK_MAX_DAYS = 7
-const BASE_OFFLINE_CAP_MS = BASE_OFFLINE_CAP_GAME_DAYS * MS_PER_GAME_DAY
 const AD_BOOST_DURATION_MS = 5 * 60 * 1000
 const STREAK_MILESTONES = [7, 14, 30]
 const META_SYSTEMS_MIN_PLAY_MS = 180_000
@@ -1496,6 +1546,7 @@ export class GameState {
           if (wage > 0) {
             this.creditMoney(wage, { source: 'career_salary', countsAsEarned: true })
             this.emit({ type: 'career_wage', amount: wage })
+            this.checkFirmsUnlock()
           }
           // TUR14 P5: yalnız ATANMIŞ (firması ayakta) isimli menajerlerin günlük
           // maaşı manager_salary debit'i olarak settlement'tan kesilir (boştaki
@@ -2070,11 +2121,33 @@ export class GameState {
     for (const p of PRODUCERS) {
       if (!this.managerAutoBuy[p.id] || !this.canAutoBuyFirm(p.id) || this.isProducerMaxed(p.id)) continue
       if (!isProducerUnlocked(p, this.totalEarned, this.forcedUnlocks, this.ipoCount)) continue
+      // H2-17: otomatik alım nakdi sıfırlamaz — rezerv (en az 1 günlük gider ve oyuncunun yüzdesi) kalmalı.
+      const nextCost = this.producerCostFor(p, this.producers[p.id] ?? 0, 1)
+      if (this.money - nextCost < this.autoBuyReserve()) continue
       if (this.buyProducer(p.id, 1)) {
         this.emit({ type: 'auto_buy', producerId: p.id })
         break
       }
     }
+  }
+
+  /** Oyuncunun belirlediği otomatik alım rezervi (nakdin %'si, 0–90). Varsayılan %10. */
+  autoBuyReservePct = 10
+
+  setAutoBuyReservePct(pct: number): void {
+    this.autoBuyReservePct = Math.max(0, Math.min(90, Math.round(Number.isFinite(pct) ? pct : 10)))
+  }
+
+  /** Günlük zorunlu çıkışlar (sigorta + atanmış menajer maaşları + yeraltı pazarı + kredi faizi eşdeğeri). */
+  dailyOutflow(): number {
+    const bd = this.dailySettlementBreakdown()
+    const loanInterest = bd.periodic.filter((x) => x.id === 'loan_interest').reduce((a, x) => a - x.perDay, 0)
+    return bd.managerSalary + bd.insurance + this.undergroundMarketDailyCost() + Math.max(0, loanInterest)
+  }
+
+  /** Otomatik alımın dokunmayacağı nakit: max(1 günlük gider, nakdin %pct'i). UI "Rezerv: ₺…" gösterir. */
+  autoBuyReserve(): number {
+    return Math.max(this.dailyOutflow(), this.money * (this.autoBuyReservePct / 100))
   }
 
 
@@ -2119,8 +2192,19 @@ export class GameState {
   }
 
 
+  /**
+   * H1-17: çevrimdışı birikim sınırı oyuncunun AŞAMASINA göre büyür: yeni oyuncu 30 oyun günü (~6 dk gerçek)
+   * ile başlar, toplam kazanç ₺10K → ₺1B arasında log ölçekte 365 güne (tam sınır) çıkar. 24 saat yokluk artık
+   * yeni oyuncunun servetinin katlarını ödemez. Araştırma/prestij bonusları üstüne eklenir.
+   */
+  offlineBaseCapDays(): number {
+    const earned = Math.max(this.totalEarned, this.lifetimeTotalEarned)
+    const t = Math.max(0, Math.min(1, Math.log10(Math.max(1, earned) / 10_000) / 5))
+    return Math.round(30 + (BASE_OFFLINE_CAP_GAME_DAYS - 30) * t)
+  }
+
   offlineCapMs(): number {
-    return BASE_OFFLINE_CAP_MS + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
+    return this.offlineBaseCapDays() * MS_PER_GAME_DAY + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
   }
 
   /** REW-11 (salt okunur): bekleyen çevrimdışı ödülün dayanağı. Ödül yoksa ya da dayanak bilinmiyorsa null. */
@@ -2198,9 +2282,11 @@ export class GameState {
       const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
     }
-    if (Date.now() < this.adIncomeBoostUntil) mult *= 2
-    if (Date.now() < this.shopBoostUntil) mult *= 1.5
-    if (this.getEventBoostActive()) mult *= 3
+    if (this.baselineProjection === 0) {
+      if (Date.now() < this.adIncomeBoostUntil) mult *= 2
+      if (Date.now() < this.shopBoostUntil) mult *= 1.5
+      if (this.getEventBoostActive()) mult *= 3
+    }
     mult *= 1 + globalSynergyBonus(this.producers) * researchSynergyMultiplier(this.research) * this.weeklySynergyMult()
     mult *= 1 + passiveBonus(this.prestigeTree)
     if (this.hasCodexLegalComplete()) mult *= 1.05
@@ -2219,7 +2305,7 @@ export class GameState {
     }
     mult *= 1 + this.legacyMonuments.length * 0.004
     mult *= this.crisisIncomeFactor()
-    if (Date.now() < this.crisisHoldBonusUntil) mult *= 1.4
+    if (this.baselineProjection === 0 && Date.now() < this.crisisHoldBonusUntil) mult *= 1.4
     mult *= calendarPassiveMult()
     mult *= 1 + franchiseIncomeBonus(this.franchises)
     // TUR14 P5: isimli menajer gelir etkisi artık GLOBAL değil; yalnız atandığı
@@ -2349,6 +2435,8 @@ export class GameState {
     if (hobbyBonus > 0) factors.push({ id: 'hobby', mult: 1 + hobbyBonus })
     const cityBonus = this.cities ? (cityProducerBonus(this.cities, def.category) ?? 0) : 0
     if (cityBonus > 0) factors.push({ id: 'city', mult: 1 + cityBonus })
+    const branchMult = this.branchMultFor(def.id)
+    if (branchMult !== 1) factors.push({ id: 'branch', mult: branchMult })
     const firmLv = this.producerLevels[def.id] ?? 1
     if (firmLv > 1) factors.push({ id: 'firm_level', mult: firmLevelIncomeMult(firmLv) })
     const tierLv = this.tierEfficiency[def.tier] ?? 0
@@ -2378,7 +2466,21 @@ export class GameState {
    * Saftır: adet alanını geçici olarak değiştirir ve okuma bittikten sonra geri alır
    * (senkron; aradan başka iş geçmez).
    */
+  /**
+   * H1-06: süreli artışlar (reklam ×2, mağaza ×1.5, altın olay ×3, kriz bonusu) önizleme/geri dönüş hesabına
+   * SIZMAZ — "Satın alınca +₺818/gün, ≈5 gün" artış bitince yanlış çıkıyordu. `baseline` içinde bu çarpanlar yok sayılır.
+   */
+  private baselineProjection = 0
+  baseline<T>(fn: () => T): T {
+    this.baselineProjection++
+    try { return fn() } finally { this.baselineProjection-- }
+  }
+
   projectedProducerIncome(def: ProducerDef, addedQty: number): number {
+    return this.baseline(() => this.projectedProducerIncomeRaw(def, addedQty))
+  }
+
+  private projectedProducerIncomeRaw(def: ProducerDef, addedQty: number): number {
     const owned = this.producers[def.id] ?? 0
     const target = Math.max(0, owned + addedQty)
     if (target === 0) return 0
@@ -2405,13 +2507,13 @@ export class GameState {
 
   /** `qty` adet satın almanın bu firmanın günlük gelirine ekleyeceği gerçek artış. */
   producerIncomeBuyDelta(def: ProducerDef, qty: number): number {
-    return this.projectedProducerIncome(def, qty) - this.producerIncome(def)
+    return this.baseline(() => this.projectedProducerIncomeRaw(def, qty) - this.producerIncome(def))
   }
 
   /** Bu firmanın tek bir biriminin (tüm çarpanlar dahil) günlük geliri. */
   producerUnitIncome(def: ProducerDef): number {
     const owned = this.producers[def.id] ?? 0
-    if (owned > 0) return this.producerIncome(def) / owned
+    if (owned > 0) return this.baseline(() => this.producerIncome(def)) / owned
     return this.projectedProducerIncome(def, 1)
   }
 
@@ -2426,6 +2528,21 @@ export class GameState {
     if (this.anyProducerOwned()) return true
     if (this.career.jobId == null) return false
     return (this.career.actionsTotal ?? 0) >= 3 || this.career.totalWageEarned >= 1000
+  }
+
+  private firmsUnlockSeen = false
+  /**
+   * H1-15: firma kilidi açıldığı AN tek olay (`firms_unlocked` + sebep) — pasif maaşla açılsa da duyurulur.
+   * Kural tek yerde (`firmsPurchaseUnlocked`): ≥3 kariyer aksiyonu VEYA ≥₺1.000 kariyer geliri.
+   */
+  checkFirmsUnlock(): void {
+    if (this.firmsUnlockSeen) return
+    if (!this.firmsPurchaseUnlocked()) return
+    this.firmsUnlockSeen = true
+    const actions = this.career.actionsTotal ?? 0
+    const reason: 'actions' | 'wage' | 'other' = actions >= 3 ? 'actions' : this.career.totalWageEarned >= 1000 ? 'wage' : 'other'
+    const text = reason === 'actions' ? fmt('firms_unlocked_actions_fmt', { n: 3 }) : reason === 'wage' ? fmt('firms_unlocked_wage_fmt', { n: formatMoney(1000) }) : ''
+    this.emit({ type: 'firms_unlocked', reason, text })
   }
 
   /** UI ilerleme ipucu için kilit durumu (eşik: 3 aksiyon / ₺1.000 kariyer geliri). */
@@ -2469,6 +2586,10 @@ export class GameState {
     if (this.franchises.length > 0) {
       const fb = franchiseIncomeBonus(this.franchises)
       chips.push({ emoji: '🏪', label: 'Franchise', detail: `${this.franchises.length} şube · +%${Math.round(fb * 100)} pasif` })
+    }
+    const branchCount = this.cities.branches?.length ?? 0
+    if (branchCount > 0) {
+      chips.push({ emoji: '🏙️', label: 'Şubeler', detail: `${branchCount} şube · ${this.cities.unlocked.length} şehir` })
     }
     for (const ev of activeCalendarEvents()) {
       chips.push({ emoji: ev.emoji, label: ev.name, detail: ev.headline })
@@ -2550,7 +2671,7 @@ export class GameState {
       this.triggerStoryBeat('year_2027')
     }
     if (metaReady) this.tickMortality()
-    if (!this.dynasty.spouseName || this.dynasty.children.length >= MAX_CHILDREN) return
+    if (!this.dynasty.spouseName || this.dynastyKids().length >= MAX_CHILDREN) return
     const married = this.dynasty.marriedGameDay ?? day
     if (day - married < 5) return
     if (Math.random() > 0.4) return
@@ -2558,7 +2679,7 @@ export class GameState {
       id: `c${day}_${this.dynasty.children.length}`,
       name: pickChildName(this.dynasty.children),
       trait: randomChildTrait(),
-      bornGameDay: day,
+      bornGameDay: lifeGameDay(this.gameTimeMs), // H3-02: hayat-günü (ekonomi günü değil)
       educationXp: 0,
       ...pickChildRiskProfile(),
     }
@@ -2597,6 +2718,14 @@ export class GameState {
 
   /** Salt-okunur: devir için seçilebilecek çocuklar (şu an oyuncu olan çocuk hariç). */
   successionCandidates(): ChildRecord[] {
+    return this.dynastyKids()
+  }
+
+  /**
+   * H3-05: yöneticinin KENDİ çocukları (şu an yöneten mirasçı kaydı hariç). UI "Çocuklar n/3" ve çocuk
+   * listesi için tek kaynak; yöneten kendi çocuğu gibi görünmez.
+   */
+  dynastyKids(): ChildRecord[] {
     return this.dynasty.children.filter((c) => c.id !== this.dynasty.activeHeirId)
   }
 
@@ -2622,10 +2751,29 @@ export class GameState {
     if (!child || child.id === this.dynasty.activeHeirId) return false
     const prevName = this.playerName
     this.playerName = child.name
+    // H3-05: yeni yönetici eski eşin çocuğudur — eş (annesi) ayrılır ve yeniden evlenebilir; kardeşleri artık
+    // "çocuk" değil kardeştir (aday havuzu boşalır, yeni nesil kendi çocuklarını doğurur).
+    const femaleNames = new Set(['Elif', 'Mira', 'Lina', 'Sude', 'Nisa'])
+    const siblingsNow = this.dynasty.children.filter((c) => c.id !== child.id)
+    this.siblings = siblingsNow.map((c) => ({
+      id: `sibling_${c.id}`,
+      name: c.name,
+      relation: femaleNames.has(c.name) ? 'sister' as const : 'brother' as const,
+      age: Math.max(0, Math.floor(childAgeYears(this.gameTimeMs, c.bornGameDay))),
+      relationshipScore: 70,
+      isAlive: true,
+    }))
+    this.dynasty.children = [child]
+    this.dynasty.spouseId = null
+    this.dynasty.spouseName = null
+    this.dynasty.spouseTrait = null
+    this.dynasty.marriedGameDay = null
+    this.dynasty.marriedLifeDay = null
+    this.dynasty.spouseSatisfaction = 70
     this.dynasty.activeHeirId = child.id
     this.dynasty.dynastyBonusId = child.id
     this.dynasty.generation++
-    this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
+    this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = SUCCESSION_START_AGE
     this.dynasty.lifespanNotified = false
     this.dynasty.pendingDeath = null
@@ -2763,7 +2911,7 @@ export class GameState {
     const penalty = this.heirlessDeathPenalty()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
-    this.dynasty.playerBornGameDay = gameDay(this.gameTimeMs)
+    this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = Math.max(PLAYER_START_AGE, death.age - 8)
     this.resetBaronLifeTracking()
     this.emit({
@@ -2912,6 +3060,8 @@ export class GameState {
       const perDay = Math.max(1, this.incomePerDay())
       const worthIt = (gain: number, cost: number): boolean =>
         gain > 0 && cost / gain <= ATTENTION_FIRM_MAX_PAYBACK_DAYS && gain / perDay >= ATTENTION_FIRM_MIN_INCOME_GAIN
+      // H2-10/H2-16: firma satırları geri ödeme süresine göre SIRALANIR — şeritteki ilk öneri "en iyi hamle" kartıyla çelişmez.
+      const firmRows: { payback: number; id: string; kind: string; sub: string }[] = []
       for (const def of PRODUCERS) {
         if (def.illegal) continue
         const owned = this.producers[def.id] ?? 0
@@ -2919,17 +3069,21 @@ export class GameState {
           const cost = this.firmLevelUpCostFor(def)
           if (this.money >= cost) {
             const lv = this.firmLevelUpStatus(def)
-            if (worthIt(lv.nextIncome - lv.currentIncome, cost)) add(`firm_lvl:${def.id}`, 'firms', 'firm_levelup', { sub: def.id })
+            const gain = lv.nextIncome - lv.currentIncome
+            if (worthIt(gain, cost)) firmRows.push({ payback: cost / gain, id: `firm_lvl:${def.id}`, kind: 'firm_levelup', sub: def.id })
           }
         }
         if (this.producerUnitsLeft(def.id) > 0 && isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) {
           const cost = this.producerCostFor(def, owned, 1)
           // Aynı kapı buyProducer'da: siyasi firma itibar 30 altında açılmaz (öneri de gösterilmez).
-          if (this.money >= cost && !this.politicsFirmGated(def, owned) && worthIt(this.producerIncomeBuyDelta(def, 1), cost)) {
-            add(`firm_buy:${def.id}`, 'firms', 'firm_buy', { sub: def.id })
+          const buyGain = this.producerIncomeBuyDelta(def, 1)
+          if (this.money >= cost && !this.politicsFirmGated(def, owned) && worthIt(buyGain, cost)) {
+            firmRows.push({ payback: cost / buyGain, id: `firm_buy:${def.id}`, kind: 'firm_buy', sub: def.id })
           }
         }
       }
+      firmRows.sort((a, b) => a.payback - b.payback)
+      for (const r of firmRows) add(r.id, 'firms', r.kind, { sub: r.sub })
     }
 
     // Menajer: boşta (yedekte) bir menajer + onu gerçekten kazandıracak menajersiz sahip olunan firma = yapılabilir iş.
@@ -2956,16 +3110,22 @@ export class GameState {
 
     // İmparatorluk: departman ve şehir (makul harcama sınırı ≤ max(50k, 30 günlük gelir))
     const empireCap = Math.max(50_000, this.incomePerDay() * 30)
+    for (const city of buildCityPath(this.country)) {
+      if (this.cities.unlocked.includes(city.id)) continue
+      if (this.cityUnlockStatus(city.id).ok && this.cityUnlockCost(city) <= empireCap) {
+        add(`city:${city.id}`, 'empire', 'city_unlock', { sub: city.id })
+      }
+    }
+    // Şube önerisi (SUGGEST): geri ödemesi makul, gelire anlamlı katkı veren, şimdi alınabilir en iyi şube.
+    if (this.firmsPurchaseUnlocked()) {
+      const bm = this.bestBranchMove()
+      if (bm) add(`city_branch:${bm.cityId}:${bm.producerId}`, 'empire', 'city_branch', { sub: `${bm.cityId}:${bm.producerId}` })
+    }
     for (const d of DEPARTMENTS) {
       const lvl = this.departments[d.id] ?? 0
       if (lvl >= DEPARTMENT_MAX_LEVEL) continue
       const cost = this.departmentUpgradeCostFor(d.id)
       if (this.money >= cost && cost <= empireCap) add(`dept_up:${d.id}`, 'empire', 'department_upgrade', { sub: d.id })
-    }
-    for (const city of EXPANSION_CITIES) {
-      if (city.unlockCost <= empireCap && canUnlockCity(city.id, this.cities, this.money, this.reputation, this.ipoCount).ok) {
-        add(`city:${city.id}`, 'empire', 'city_unlock', { sub: city.id })
-      }
     }
     return out
   }
@@ -3067,6 +3227,7 @@ export class GameState {
       this.addSeasonXp(Math.floor(amount / 4500))
       this.emit({ type: 'money_changed' })
       this.checkMilestones(prevLifetime)
+      this.checkRankUp()
       this.checkAchievements()
       this.syncCampaignProgress()
     } else {
@@ -3279,6 +3440,37 @@ export class GameState {
     }
   }
 
+  /**
+   * H1-12 — Oyuncu rütbesinin TEK KAYNAĞI: toplam kazanç (`totalEarned`, yalnızca artar) üzerinden
+   * PlayerRank basamakları. Başlık/terfi/Kariyer/Profil hepsi bunu okur; harcama veya menajer ücreti
+   * rütbeyi asla düşürmez. `label` = "🏪 İşletmeci". Eski net-değer ("Esnaf") ladder'ı artık başlık için kullanılmaz.
+   */
+  playerRank(): { index: number; id: string; name: string; emoji: string; label: string; pct: number; next: { id: string; name: string; emoji: string; label: string; minEarned: number } | null; earned: number } {
+    const rp = rankProgress(this.totalEarned)
+    const cur = rp.current
+    const nm = rankName(cur)
+    return {
+      index: PLAYER_RANKS.indexOf(cur),
+      id: cur.id,
+      name: nm,
+      emoji: cur.emoji,
+      label: `${cur.emoji} ${nm}`,
+      pct: Math.round(rp.pct),
+      earned: this.totalEarned,
+      next: rp.next ? { id: rp.next.id, name: rankName(rp.next), emoji: rp.next.emoji, label: `${rp.next.emoji} ${rankName(rp.next)}`, minEarned: rp.next.minEarned } : null,
+    }
+  }
+
+  private lastRankIndex = 0
+  private checkRankUp(): void {
+    const idx = PLAYER_RANKS.indexOf(currentRank(this.totalEarned))
+    if (idx > this.lastRankIndex) {
+      this.lastRankIndex = idx
+      const r = this.playerRank()
+      this.emit({ type: 'rank_up', index: r.index, id: r.id, name: r.name, emoji: r.emoji, label: r.label })
+    }
+  }
+
   private checkMilestones(prevLifetime: number): void {
     for (const threshold of MILESTONE_THRESHOLDS) {
       if (prevLifetime < threshold && this.lifetimeTotalEarned >= threshold) {
@@ -3419,11 +3611,11 @@ export class GameState {
       this.addReputation(reputationFromLegalBusiness() * count)
     }
     if (owned === 0) {
-      this.recordChronicle('business', def.emoji, `${def.name} kuruldu`)
+      this.recordChronicle('business', def.emoji, fmt('chronicle_business_founded_fmt', { name: producerName(def) }))
     }
     this.addGazette(headlinePurchase(this.playerName, producerName(def), owned + count), 'player')
-    if ((this.producers[id] ?? 0) >= FRANCHISE_UNLOCK_COUNT) {
-      this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(FRANCHISE_UNLOCK_COUNT) }), 'player')
+    if ((this.producers[id] ?? 0) >= BRANCH_MIN_UNITS) {
+      this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(BRANCH_MIN_UNITS) }), 'player')
     }
     if (this.hasCodexLegalComplete()) {
       this.awardBadge('codex_legal')
@@ -3455,6 +3647,10 @@ export class GameState {
     const def = UPGRADE_BY_ID.get(id)
     if (!def) return false
     if (!this.upgradeTargetOwned(def)) return false
+    // Açılış koşulları listeyle AYNI olmalı (eskiden yalnız arayüz listesi süzüyordu; doğrudan çağrı eşiği atlıyordu).
+    if (def.requiresTotalEarned != null && this.totalEarned < def.requiresTotalEarned) return false
+    if (def.requiresProducer != null && (this.producers[def.requiresProducer] ?? 0) <= 0) return false
+    if (def.requiresUpgrade != null && !this.purchasedUpgrades.has(def.requiresUpgrade)) return false
     const cost = this.upgradeCostFor(def)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'upgrade', id } })
@@ -3564,14 +3760,17 @@ export class GameState {
     const def = UPGRADE_BY_ID.get(id)
     if (!def || this.purchasedUpgrades.has(id)) return { deltaPerDay: 0, hasEffect: false, blocked: 'bought' }
     if (!this.upgradeTargetOwned(def)) return { deltaPerDay: 0, hasEffect: false, blocked: 'target_missing' }
-    const before = this.incomePerDay()
-    this.purchasedUpgrades.add(id)
-    let after: number
-    try {
-      after = this.incomePerDay()
-    } finally {
-      this.purchasedUpgrades.delete(id)
-    }
+    let before = 0
+    let after = 0
+    this.baseline(() => {
+      before = this.incomePerDay()
+      this.purchasedUpgrades.add(id)
+      try {
+        after = this.incomePerDay()
+      } finally {
+        this.purchasedUpgrades.delete(id)
+      }
+    })
     const deltaPerDay = after - before
     return { deltaPerDay, hasEffect: Math.abs(deltaPerDay) > 1e-6, blocked: null }
   }
@@ -3989,6 +4188,40 @@ export class GameState {
       for (let l = 0; l < Number(lv); l++) total += this.assetPaid[`t:${tierKey}:${l}`] ?? 0
     }
     return total
+  }
+
+  /**
+   * H2-02 — Net servetin KALEMLERİ; toplamları `empireNetWorth()` ile birebir eşittir (kalem toplamı = başlık).
+   * UI satırları buradan yazar: Nakit / Mevduat / Tahvil / Hisse / Emtia / Firmalar (alış bedeli) / −Borç.
+   */
+  netWorthBreakdown(): { cash: number; deposit: number; bonds: number; stocks: number; commodities: number; firms: number; debt: number; total: number } {
+    let commodities = 0
+    for (const c of COMMODITIES) commodities += (this.commodities.holdings[c.id] ?? 0) * (this.commodities.prices[c.id] ?? 0)
+    const cash = this.money, deposit = this.bank.deposit, bonds = this.bank.bonds
+    const stocks = portfolioValue(this.stock), firms = this.empireAssetValue(), debt = this.bank.loan
+    return { cash, deposit, bonds, stocks, commodities, firms, debt, total: cash + deposit + bonds + stocks + commodities + firms - debt }
+  }
+
+  /**
+   * H3-11 — "Kaç günde yeter?" TEK hesap: eksik tutar / başlıktaki günlük NET gelir (`dailySettlementBreakdown().total`).
+   * Firmalar, Yaşam ve başlık aynı sayıyı kullanır. Gelir ≤ 0 ise null.
+   */
+  daysToAfford(cost: number): number | null {
+    const missing = Math.max(0, cost - this.money)
+    if (missing <= 0) return 0
+    const net = this.dailySettlementBreakdown().total
+    if (!(net > 0)) return null
+    return Math.max(1, Math.ceil(missing / net))
+  }
+
+  /**
+   * H1-13 — Patron moduna geçişin gelir etkisi: kariyer maaşı + işe bağlı bonuslar biter, gelir yalnız firmalardan
+   * gelir. `delta` < 0 ise geçiş kazancı düşürür (UI uyarır/engeller).
+   */
+  bossModeIncomeChange(): { before: number; after: number; delta: number; wage: number } {
+    const bd = this.dailySettlementBreakdown()
+    const wage = bd.careerWage
+    return { before: bd.total, after: bd.total - wage, delta: -wage, wage }
   }
 
   /** TEK servet tanımı ("Net servet"): likit + firma/yükseltme değeri − borç. */
@@ -4769,11 +5002,18 @@ export class GameState {
     this.rewardedAdsToday++
   }
 
+  /** H1-11: görev üretiminin oyuncu durumu (yapılamayacak görev önerilmez). */
+  missionContext(): MissionContext {
+    const hasIllegalBusiness = PRODUCERS.some((p) => p.illegal && (this.producers[p.id] ?? 0) > 0)
+    const canAutoBuy = PRODUCERS.some((p) => (this.producers[p.id] ?? 0) > 0 && this.canAutoBuyFirm(p.id))
+    return { hasIllegalBusiness, canAutoBuy, marketOpen: this.isMarketUnlocked(), seasonOpen: this.totalEarned >= 1_000_000 }
+  }
+
   ensureMissions(): void {
     const today = todayKey()
     if (this.missionsDay === today && this.missions.length > 0) return
     this.missionsDay = today
-    this.missions = generateDailyMissions(today)
+    this.missions = generateDailyMissions(today, this.missionContext())
     this.sessionEarned = 0
     this.businessesBoughtSession = 0
     this.upgradesBoughtSession = 0
@@ -4829,7 +5069,7 @@ export class GameState {
     this.pendingUndo = {
       id: `mgr_${producerId}_${Date.now()}`,
       kind: 'manager_hire',
-      label: `${def.name} yöneticisini geri al`,
+      label: fmt('undo_manager_fmt', { name: producerName(def) }),
       cost: Math.max(500, Math.floor(cost * 0.25)),
       expiresAt: Date.now() + 60_000,
       producerId,
@@ -4855,6 +5095,11 @@ export class GameState {
     this.checkAchievements()
     this.recordDailyEvent('market_action_completed')
     return true
+  }
+
+  /** H2-12: pozisyon maliyet tabanı (alış komisyonu dahil ödenen toplam). */
+  stockCostBasis(ticker: { avgBuyPrice: number }, qty: number): number {
+    return (Number.isFinite(ticker.avgBuyPrice) ? ticker.avgBuyPrice : 0) * Math.max(0, qty)
   }
 
   stockSell(tickerId: string, shares: number): boolean {
@@ -4951,6 +5196,7 @@ export class GameState {
   resetProgress(): void {
     this.money = 0
     this.totalEarned = 0
+    this.lastRankIndex = 0
     this.totalClicks = 0
     this.producers = {}
     this.firmMaxedSeen = {}
@@ -5162,6 +5408,7 @@ export class GameState {
       netWorth: this.financeNetWorth(),
       ownedBusinesses,
       heat: this.illegalHeat,
+      hasInsurance: this.insurance.business || this.insurance.illegal || this.insurance.dynasty,
       researchNodes,
       rivalDeals,
       hasWill: !!this.dynasty.hasWill,
@@ -5170,6 +5417,8 @@ export class GameState {
 
   departmentTaskReady(id: DepartmentId): boolean {
     if (this.departmentTasksClaimed.includes(id)) return false
+    // H1-08: kilitli departmanın görevi ödül vermez (ücretsiz seviye + itibar yalnız açık departmanda)
+    if (!this.isDepartmentUnlocked(id)) return false
     return isDepartmentTaskComplete(id, this.departmentTaskContext())
   }
 
@@ -5180,7 +5429,7 @@ export class GameState {
     if (level < DEPARTMENT_MAX_LEVEL) this.departments[id] = level + 1
     this.addReputation(5)
     const def = departmentDef(id)
-    this.addGazette(fmt('gz_mentor_quest_done', { name: def.name }), 'player')
+    this.addGazette(fmt('gz_mentor_quest_done', { name: departmentName(def) }), 'player')
     this.emit({ type: 'money_changed' })
     return true
   }
@@ -5221,6 +5470,62 @@ export class GameState {
   }
 
   /**
+   * H2-04/H3-10 — "Firma" ve "birim" sayılarının TEK tanımı. Firma = elinde en az 1 birim olan her işletme türü
+   * (imparatorluk/spor/yasa dışı dahil); birim = tüm adetlerin toplamı. `legalFirms/legalUnits` ayrı alt toplam
+   * (UI "normal firma" demek isterse). `firmsIncome` = günlük kırılımdaki "Firmalar" satırı (tek tanım);
+   * `otherIncome` = hanedan + karakter bonusu. Home, Firmalar ve Profil BUNU kullanır.
+   */
+  ownedFirmStats(): { firms: number; units: number; unitCap: number; legalFirms: number; legalUnits: number; empireFirms: number; empireUnits: number; firmsIncome: number; otherIncome: number } {
+    let firms = 0, units = 0, unitCap = 0, empireFirms = 0, empireUnits = 0, firmsIncome = 0
+    for (const p of PRODUCERS) {
+      const n = this.producers[p.id] ?? 0
+      if (n <= 0) continue
+      firms++
+      units += n
+      unitCap += maxUnitsFor(p)
+      firmsIncome += this.producerIncome(p)
+      const emp = p.category === 'sport' || p.category === 'politics' || p.category === 'dark' || p.category === 'luxury' || p.category === 'science' || p.category === 'finance' || !!p.illegal
+      if (emp) { empireFirms++; empireUnits += n }
+    }
+    return { firms, units, unitCap, legalFirms: firms - empireFirms, legalUnits: units - empireUnits, empireFirms, empireUnits, firmsIncome, otherIncome: this.dynastyPassiveIncome + this.characterIncomeDailyBonus }
+  }
+
+  /** Her oyun günü kesilen sigorta primi (tickInsurance ve günlük kırılım TEK formül). */
+  dailyInsurancePremium(): number {
+    const totalBiz = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
+    return insuranceDailyCost(this.insurance, totalBiz, this.ipoCount, this.incomePerDay())
+  }
+
+  /**
+   * H3-06 — Bir sonraki AYLIK borcun tek kaynağı: yaşam tarzı (profil gider çarpanıyla) + hobi ücreti; kira
+   * geliri ayrı. Ekranda gösterilen = tick'in düştüğü. `canPay` false ise ödeme atlanır (olay + gazete yayınlanır).
+   */
+  /**
+   * Arayüz sözleşmesi: bir sonraki aylık borcun TÜM kalemleri (kira/yaşam × profil çarpanı, hobi ücreti) —
+   * gösterilen = tick'in düştüğü. `dueDay` = borcun düşeceği oyun günü.
+   */
+  monthlyBill(): { lines: { key: string; labelKey: string; amount: number }[]; total: number; dueDay: number } {
+    const b = this.nextMonthlyBill()
+    return {
+      lines: b.lines.map((l) => ({ key: l.id, labelKey: l.id === 'lifestyle' ? 'settle_lifestyle_monthly' : 'settle_hobby_monthly', amount: l.amount })),
+      total: b.total,
+      dueDay: gameDay(this.gameTimeMs) + b.daysUntil,
+    }
+  }
+
+  nextMonthlyBill(): { lines: { id: 'lifestyle' | 'hobby'; amount: number }[]; total: number; rentalIncome: number; daysUntil: number; canPay: boolean } {
+    const lines: { id: 'lifestyle' | 'hobby'; amount: number }[] = []
+    const ls = Math.round(lifestyleMonthlyExpense(this.lifestyle) * this.profileExpenseMult)
+    if (ls > 0) lines.push({ id: 'lifestyle', amount: ls })
+    const hob = this.hobby.hobbyId ? hobbyMonthlyCost(this.hobby) : 0
+    if (hob > 0) lines.push({ id: 'hobby', amount: hob })
+    const total = lines.reduce((a, l) => a + l.amount, 0)
+    const day = gameDay(this.gameTimeMs)
+    const r = day % 30
+    return { lines, total, rentalIncome: Math.round(lifestyleRentalIncome(this.lifestyle)), daysUntil: r === 0 ? 30 : 30 - r, canPay: this.money >= total }
+  }
+
+  /**
    * TUR14 — Günlük yerleşim (settlement) için TEK KAYNAK. Hem tick (gün değişimi)
    * hem de UI bu metodu kullanır; böylece gösterilen kırılım her zaman gerçekten
    * ödenen tutara eşittir (gösterilip-ödenmeyen kalem yoktur).
@@ -5232,9 +5537,12 @@ export class GameState {
    */
   dailySettlementBreakdown(): {
     lines: { source: MoneySource; labelKey: string; value: number }[]
+    /** H2-03: günlük DEĞİL ama düzenli olan kalemler (aylık gider/kira/hobi, faiz tahakkuku); `perDay` = günlük eşdeğeri, toplama KATILMAZ. */
+    periodic: { id: 'lifestyle_monthly' | 'hobby_monthly' | 'rental_income' | 'loan_interest' | 'deposit_interest'; labelKey: string; value: number; perDay: number }[]
     businessIncome: number
     careerWage: number
     managerSalary: number
+    insurance: number
     total: number
   } {
     const firms = PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0)
@@ -5251,7 +5559,19 @@ export class GameState {
     if (careerWage > 0) lines.push({ source: 'career_salary', labelKey: 'settle_career', value: careerWage })
     if (managerSalary > 0) lines.push({ source: 'manager_salary', labelKey: 'settle_manager_salary', value: -managerSalary })
     if (marketCost > 0) lines.push({ source: 'expense', labelKey: 'settle_underground_market', value: -marketCost })
-    return { lines, businessIncome, careerWage, managerSalary, total: businessIncome + careerWage - managerSalary - marketCost }
+    // H2-03: her oyun günü defterden gerçekten düşen sigorta primi (tickInsurance ile AYNI formül).
+    const insurance = this.dailyInsurancePremium()
+    if (insurance > 0) lines.push({ source: 'expense', labelKey: 'settle_insurance', value: -insurance })
+    const periodic: ReturnType<GameState['dailySettlementBreakdown']>['periodic'] = []
+    const bill = this.nextMonthlyBill()
+    const monthDays = 30
+    for (const l of bill.lines) periodic.push({ id: l.id === 'lifestyle' ? 'lifestyle_monthly' : 'hobby_monthly', labelKey: l.id === 'lifestyle' ? 'settle_lifestyle_monthly' : 'settle_hobby_monthly', value: -l.amount, perDay: -l.amount / monthDays })
+    if (bill.rentalIncome > 0) periodic.push({ id: 'rental_income', labelKey: 'settle_rental_income', value: bill.rentalIncome, perDay: bill.rentalIncome / monthDays })
+    const tickPerDay = MS_PER_GAME_DAY / INTEREST_TICK_MS
+    const proj = projectInterestTick(this.bank, this.stock.centralBankRate ?? 0.02)
+    if (proj.loanCost > 0) periodic.push({ id: 'loan_interest', labelKey: 'settle_loan_interest', value: -proj.loanCost, perDay: -proj.loanCost * tickPerDay })
+    if (proj.depositGain + proj.bondGain > 0) periodic.push({ id: 'deposit_interest', labelKey: 'settle_deposit_interest', value: proj.depositGain + proj.bondGain, perDay: (proj.depositGain + proj.bondGain) * tickPerDay })
+    return { lines, periodic, businessIncome, careerWage, managerSalary, insurance, total: businessIncome + careerWage - managerSalary - marketCost - insurance }
   }
 
   /**
@@ -5270,7 +5590,7 @@ export class GameState {
     const rentalIncome = lifestyleRentalIncome(this.lifestyle)
     const careerWage = this.career.isEntrepreneur ? 0 : dailyCareerWage(this.career)
     const franchiseShare = franchiseIncomeBonus(this.franchises)
-    const franchiseIncome = legalTotal * (franchiseShare / (1 + franchiseShare))
+    const franchiseIncome = legalTotal * (franchiseShare / (1 + franchiseShare)) + this.branchIncomeTotal()
     const legalCore = Math.max(0, legalTotal - franchiseIncome)
     const out: { label: string; value: number; color: 'green' | 'blue' | 'cyan' | 'gold' | 'red' | 'purple' }[] = []
     if (legalCore > 0) out.push({ label: 'Legal İşletmeler', value: legalCore, color: 'green' })
@@ -5442,13 +5762,14 @@ export class GameState {
         this.rivalWasAhead.delete(rival.id)
       }
     }
-    if (allianceOffer && !this.pendingRivalOffer) {
+    if (allianceOffer && !this.pendingRivalOffer && this.rivalEventsUnlocked()) {
       this.pendingRivalOffer = allianceOffer
       this.emit({ type: 'rival_alliance_offer', offer: allianceOffer })
     }
     if (this.pendingRivalOffer && Date.now() > this.pendingRivalOffer.expiresAt) {
       this.pendingRivalOffer = null
     }
+    this.tickCities()
     this.tickRivalEvents()
     this.checkWorldStage()
     this.checkVictoryConditions()
@@ -5460,6 +5781,11 @@ export class GameState {
     if (lastDay != null && day - lastDay < MINOR_RIVAL_NOTICE_COOLDOWN_DAYS) return false
     this.eventPacing.lastByDedupeKey[key] = day
     return true
+  }
+
+  /** H2-07: gerçekten aktif rakip aile sayısı (kilidi açık, iflas etmemiş, satın alınmamış/birleşmemiş). */
+  activeRivalCount(): number {
+    return this.rivals.filter((r) => isRivalUnlocked(r.id, this.totalEarned) && r.relation !== 'bankrupt' && r.relation !== 'merged').length
   }
 
   /** Rakip olayları için "anlamlı iş" kapısı (salt-okunur). */
@@ -5510,6 +5836,7 @@ export class GameState {
     const event = generateRivalEvent(rival, this.financeNetWorth(), day, this.money)
     if (!event) return
     this.lastRivalEventFiredDay = day
+    this.attachCityCounter(event)
 
     this.activeRivalEvents.push(event)
     this.addGazette(`⚔️ ${event.headline}`, 'rival')
@@ -5575,6 +5902,7 @@ export class GameState {
       else if (responseId === 'price_war' || responseId === 'legal') rival.attitude = Math.max(-100, Math.min(0, rival.attitude - 20))
       else if (responseId === 'alliance') rival.attitude = Math.min(100, rival.attitude + 30)
     }
+    this.applyCityEventResponse(ev, responseId)
     this.activeRivalEvents = this.activeRivalEvents.filter((e) => e.id !== eventId)
     this.addGazette(fmt('gz_rival_resolved', { headline: ev.headline }), 'player')
     return true
@@ -5711,7 +6039,10 @@ export class GameState {
     if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_lobby' } })
+    const before = this.sharesOfRivalCities(rivalId)
     lobbyAgainstRival(rival, cost, global)
+    for (const meta of this.citiesWithRival(rivalId)) this.setPresence(meta.id, rivalId, presenceMod(this.cities, meta.id, rivalId) - this.rivalLobbyPresenceDrop())
+    this.logRivalEffect('lobby', rivalId, before)
     this.addReputation(reputationFromLobby())
     this.recordChronicle('rival', '🏛️', `${rival.name}'a karşı lobi yaptın`)
     this.emit({ type: 'money_changed' })
@@ -5725,7 +6056,11 @@ export class GameState {
     if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
+    const before = this.sharesOfRivalCities(rivalId)
     cooperateWithRival(rival)
+    for (const meta of this.citiesWithRival(rivalId)) this.setPresence(meta.id, rivalId, presenceMod(this.cities, meta.id, rivalId) - COOP_PRESENCE_DROP)
+    this.bumpCityVer()
+    this.logRivalEffect('coop', rivalId, before)
     this.addReputation(reputationFromLobby() * 2)
     this.recordChronicle('rival', '🤝', `${rival.name} ile işbirliği anlaşması`)
     this.emit({ type: 'money_changed' })
@@ -5738,8 +6073,11 @@ export class GameState {
     const cost = mergeRivalCost(rival)
     if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
+    const before = this.sharesOfRivalCities(rivalId)
     if (!mergeRival(rival)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_merge' } })
+    this.bumpCityVer()
+    this.logRivalEffect('merge', rivalId, before)
     this.addReputation(5)
     this.recordChronicle('rival', '🛒', `${rival.name} satın alındı — merger tamamlandı`)
     this.emit({ type: 'money_changed' })
@@ -5821,6 +6159,7 @@ export class GameState {
     this.tickHobby(day)
     this.tickFriendshipsDaily(day)
     this.tickMentorEnemy(day)
+    this.checkFirmsUnlock()
     this.tickLifeEvents(day)
     this.tickInsurance(day)
     this.tickCommodities()
@@ -5882,6 +6221,10 @@ export class GameState {
       if (expense > 0 && this.money >= expense) {
         this.debitMoney(expense, { source: 'expense', metadata: { kind: 'lifestyle_monthly' } })
         this.emit({ type: 'money_changed' })
+      } else if (expense > 0) {
+        // H3-06: nakit yetmeyen aylık gider artık SESSİZCE atlanmaz — olay + gazete.
+        this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_lifestyle_monthly'), amount: formatMoney(expense) }), 'crisis')
+        this.emit({ type: 'monthly_bill_skipped', kind: 'lifestyle', due: expense, paid: 0 })
       }
       const rentalInc = lifestyleRentalIncome(ls)
       if (rentalInc > 0) {
@@ -5906,9 +6249,7 @@ export class GameState {
   private tickHealth(day: number): void {
     if (day === this.lastHealthTickDay) return
     this.lastHealthTickDay = day
-    const age = this.dynasty.playerBornGameDay > 0
-      ? Math.floor((day - this.dynasty.playerBornGameDay) / 365) + (this.dynasty.playerStartAge ?? 25)
-      : 30
+    const age = this.playerAge() // H3-03: tek yaş kaynağı (hayat zamanı)
     const delta = dailyHealthDelta(age, this.lifestyle.stress, this.health)
     const gymBonus = hasHomeRoom(this.lifestyle, 'gym') ? 3 : 0
     const diseaseDmg = diseasesDailyDamage(this.diseases)
@@ -6015,9 +6356,7 @@ export class GameState {
     const currentYear = Math.floor(day / 365)
     if (currentYear > 0 && currentYear !== this.lastAnnualSummaryYear) {
       this.lastAnnualSummaryYear = currentYear
-      const playerAge = this.dynasty.playerBornGameDay > 0
-        ? Math.floor((day - this.dynasty.playerBornGameDay) / 365) + (this.dynasty.playerStartAge ?? 25)
-        : 25 + currentYear
+      const playerAge = this.playerAge() // H3-03
       const summaryEvent = {
         type: 'annual_summary' as const,
         year: currentYear,
@@ -6062,6 +6401,9 @@ export class GameState {
         tickHobbyMonth(this.hobby)
       } else if (cost <= 0) {
         tickHobbyMonth(this.hobby)
+      } else {
+        this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_hobby_monthly'), amount: formatMoney(cost) }), 'crisis')
+        this.emit({ type: 'monthly_bill_skipped', kind: 'hobby', due: cost, paid: 0 })
       }
     }
   }
@@ -6141,11 +6483,22 @@ export class GameState {
       this.mentorEnemy.mentorId = assignRandomMentor()
       this.mentorEnemy.mentorUnlockedDay = day
     }
-    // Assign enemy at totalEarned >= 10K if not yet assigned
-    if (!this.mentorEnemy.enemyId && this.totalEarned >= 10_000) {
-      this.mentorEnemy.enemyId = assignRandomEnemy()
-      this.mentorEnemy.enemyActiveDay = day
+    // H1-09: düşman, sayfada ilan edilen rakip kapısıyla (>=4 işletme ve günlük gelir eşiği) AYNI kapıdan geçer.
+    // Kapı açılmadan atanmış (eski kayıt) ve henüz "silahlanmamış" düşman geri çekilir: 1–2 firmalı oyuncuya
+    // "rakipler seni rahatsız etmez" denirken gelir cezası uygulanmaz.
+    const gateOpen = this.rivalEventsUnlocked()
+    const me = this.mentorEnemy
+    if (me.enemyId && !me.enemyResolved && !me.enemyArmed && !gateOpen) {
+      me.enemyId = null
+      me.enemyActiveDay = 0
+    }
+    if (!me.enemyId && this.totalEarned >= 10_000 && gateOpen) {
+      me.enemyId = assignRandomEnemy()
+      me.enemyActiveDay = day
+      me.enemyArmed = true
       this.emitEnemyAppeared()
+    } else if (me.enemyId && !me.enemyArmed && gateOpen) {
+      me.enemyArmed = true
     }
     // Check mentor quests
     const completable = checkMentorQuests(this.mentorEnemy, {
@@ -6274,19 +6627,32 @@ export class GameState {
    * aşmaz ve günlük gelirle ölçeklenir (₺500/gün'lük oyuncuya ₺100K–₺500K sorulmaz).
    * `active` = çözülmemiş bir düşman var.
    */
-  enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean }[] } {
+  enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; lossPerDay: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean; days: number }[] } {
     // TEK KAYNAK (ENG2-01): her düşmanın kendi çözüm tablosu (MentorEnemy.ts) — UI'nın gösterdiği ile
     // resolveEnemy'nin tahsil ettiği aynı sayıdır. Bedel günlük gelirle ölçeklenir, tanım bedelini aşmaz.
-    const ipd = this.incomePerDay()
     const id = this.mentorEnemy.enemyId
     const active = !!id && !this.mentorEnemy.enemyResolved
+    const lossPerDay = active ? this.enemyDailyLoss() : 0
     const methods = id ? enemyDef(id).resolveMethods : []
     const options = methods.map((o) => {
-      const f = o.moneyCost
-      const cost = Math.max(500, Math.min(f, Math.floor(ipd * (f / 100_000) * 8)))
-      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost }
+      // H1-09: bedel, düşmanın verdiği zararın N günlüğü (N yöntemin ağırlığına göre 6–48 gün) — ₺10/gün'lük
+      // zarar için ₺3K değil; tanım tavanını aşmaz. UI "≈ N günde kendini öder" satırını days'den yazar.
+      const days = Math.max(6, Math.min(48, Math.round(o.moneyCost / 12_500)))
+      const cost = Math.max(100, Math.min(o.moneyCost, Math.ceil(lossPerDay * days)))
+      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost, days }
     })
-    return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, options }
+    return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, lossPerDay, options }
+  }
+
+  /** Düşmanın şu an günlük gelirden aldığı pay (₺/gün): cezayı geçici kaldırıp motordan ölçülür. */
+  enemyDailyLoss(): number {
+    const m = this.mentorEnemy
+    if (!m.enemyId || m.enemyResolved) return 0
+    const i0 = this.incomePerDay()
+    m.enemyResolved = true
+    let i1 = i0
+    try { i1 = this.incomePerDay() } finally { m.enemyResolved = false }
+    return Math.max(0, i1 - i0)
   }
 
   resolveEnemy(method: string): boolean {
@@ -6324,14 +6690,69 @@ export class GameState {
       this.emit({ type: 'life_event_consequence', headline: result.headline, moneyDelta: result.moneyDelta })
     }
     this.pendingConsequences = this.pendingConsequences.filter((c) => c.triggerGameDay > day)
-    if (this.pendingConsequences.length === 0) {
+    this.expireStaleLifeEvents(day)
+    if (this.pendingConsequences.length === 0 && !this.hasUnresolvedLifeEvent()) {
+      const ctx = this.lifeEventContext()
       for (const def of LIFE_EVENTS) {
+        if (!lifeEventEligible(def.id, ctx)) continue
         if (shouldTriggerLifeEvent(this.lifeEvents, def, day, this.totalEarned, this.eventChoiceHistory)) {
           this.lifeEvents.push({ eventId: def.id, seenAtGameDay: day })
           this.emit({ type: 'life_event_triggered', eventDef: def })
           break
         }
       }
+    }
+  }
+
+  /** H2-14: olay metinlerinin dayandığı oyuncu durumu. */
+  lifeEventContext(): LifeEventContext {
+    const ls = this.lifestyle
+    return {
+      hasFirm: Object.values(this.producers).some((n) => (n ?? 0) > 0),
+      hasVehicle: ls.vehicle !== 'yuruyus' || ls.ownedVehicles.length > 0,
+      ownsHome: ls.residence !== 'kira' && ls.ownedResidences.some((r) => !r.isRenting),
+      married: !!this.dynasty.spouseName,
+      hasKids: this.dynastyKids().length > 0,
+      hasStocks: Object.values(this.stock.tickers).some((t) => t.shares > 0),
+    }
+  }
+
+  /** Cevaplanmamış (ertelenmiş dahil) yaşam olayları: son görülme günü seçimden sonra olmayanlar. Türü başına en fazla bir tane. */
+  unresolvedLifeEvents(): { eventId: LifeEventId; seenAtGameDay: number }[] {
+    const latestSeen = new Map<string, number>()
+    for (const e of this.lifeEvents) {
+      if (e.seenAtGameDay > (latestSeen.get(e.eventId) ?? 0)) latestSeen.set(e.eventId, e.seenAtGameDay)
+    }
+    const latestChoice = new Map<string, number>()
+    for (const r of this.eventChoiceHistory) {
+      if (r.gameDay > (latestChoice.get(r.eventId) ?? -1)) latestChoice.set(r.eventId, r.gameDay)
+    }
+    const out: { eventId: LifeEventId; seenAtGameDay: number }[] = []
+    for (const [eventId, seenDay] of latestSeen) {
+      if ((latestChoice.get(eventId) ?? -1) < seenDay) out.push({ eventId: eventId as LifeEventId, seenAtGameDay: seenDay })
+    }
+    return out
+  }
+
+  hasUnresolvedLifeEvent(): boolean {
+    return this.unresolvedLifeEvents().length > 0
+  }
+
+  /**
+   * H2-14: ertelenen karar sonsuza dek geri dönüp yığılmasın — LIFE_EVENT_EXPIRE_DAYS sonra VARSAYILAN (en az
+   * zararlı) seçimle kapanır; oyuncuya gazete + `life_event_expired` olayıyla söylenir.
+   */
+  private expireStaleLifeEvents(day: number): void {
+    for (const u of this.unresolvedLifeEvents()) {
+      if (day - u.seenAtGameDay < LIFE_EVENT_EXPIRE_DAYS) continue
+      const def = LIFE_EVENTS.find((e) => e.id === u.eventId)
+      if (!def) continue
+      const choice = defaultLifeEventChoice(def)
+      this.resolveLifeEventChoice(def.id, choice.id)
+      const title = lifeEventTitle(def)
+      const label = lifeChoiceLabel(def.id, choice)
+      this.addGazette(fmt('gz_life_event_expired', { title, choice: label }), 'player')
+      this.emit({ type: 'life_event_expired', eventId: def.id, title, choiceId: choice.id, choiceLabel: label })
     }
   }
 
@@ -6405,7 +6826,7 @@ export class GameState {
     this.debitMoney(def.treatCost, { source: 'expense', metadata: { kind: 'treatment', id } })
     this.emit({ type: 'money_changed' })
     this.diseases = this.diseases.filter((d) => d.id !== id)
-    this.emit({ type: 'disease_treated', diseaseId: id, name: def.name })
+    this.emit({ type: 'disease_treated', diseaseId: id, name: diseaseName(def) })
     return true
   }
 
@@ -6900,18 +7321,24 @@ export class GameState {
     cost: number
     /** Satın alındığında ANINDA düşecek stres (V4 LS-06): min(mevcut stres, etkinliğin tam etkisi). */
     relief: number
+    /** H3-08: BU etkinliğin kendi etkisi sürüyor mu (ortak sayaç değil). */
+    ownActive: boolean
+    /** Başka bir dinlenme/seyahat etkisi sürüyorsa kalan gün (bu etkinlik satın alınmamış olsa da). */
+    otherActiveDays: number
   } {
     const act = WELLBEING_ACTIVITIES.find((a) => a.id === id)
-    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0, relief: 0 }
+    if (!act) return { canBuy: false, reason: 'unknown', daysLeft: 0, cost: 0, relief: 0, ownActive: false, otherActiveDays: 0 }
     const cost = act.cost
     const relief = Math.max(0, Math.min(this.lifestyle.stress, act.stressReduction))
     const day = gameDay(this.gameTimeMs)
-    const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : this.lifestyle.vacationActiveUntilDay
+    const until = id === 'terapi' ? this.lifestyle.therapyActiveUntilDay : (this.lifestyle.wellbeingUntil?.[id] ?? 0)
     const daysLeft = Math.max(0, until - day)
-    if (daysLeft > 0) return { canBuy: false, reason: 'active', daysLeft, cost, relief }
-    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost, relief }
-    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost, relief }
-    return { canBuy: true, reason: null, daysLeft: 0, cost, relief }
+    const otherActiveDays = Math.max(0, this.lifestyle.vacationActiveUntilDay - day)
+    const ownActive = daysLeft > 0
+    if (ownActive) return { canBuy: false, reason: 'active', daysLeft, cost, relief, ownActive, otherActiveDays }
+    if (this.lifestyle.stress < 1) return { canBuy: false, reason: 'no_stress', daysLeft: 0, cost, relief, ownActive, otherActiveDays }
+    if (!this.canAfford(cost)) return { canBuy: false, reason: 'cost', daysLeft: 0, cost, relief, ownActive, otherActiveDays }
+    return { canBuy: true, reason: null, daysLeft: 0, cost, relief, ownActive, otherActiveDays }
   }
 
   buyWellbeing(id: WellbeingActivityId): boolean {
@@ -6929,8 +7356,10 @@ export class GameState {
     if (id === 'terapi') {
       this.lifestyle.therapyActiveUntilDay = currentDay + act.durationDays
     } else {
-      this.lifestyle.vacationActiveUntilDay = currentDay + act.durationDays
+      this.lifestyle.vacationActiveUntilDay = Math.max(this.lifestyle.vacationActiveUntilDay, currentDay + act.durationDays)
     }
+    if (!this.lifestyle.wellbeingUntil) this.lifestyle.wellbeingUntil = {}
+    this.lifestyle.wellbeingUntil[id] = currentDay + act.durationDays
     this.recordDailyEvent('wellbeing_completed')
     return true
   }
@@ -6949,8 +7378,7 @@ export class GameState {
   private tickInsurance(day: number): void {
     if (day === this.lastInsuranceChargeDay) return
     this.lastInsuranceChargeDay = day
-    const totalBiz = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
-    const cost = insuranceDailyCost(this.insurance, totalBiz, this.ipoCount, this.incomePerDay())
+    const cost = this.dailyInsurancePremium()
     if (cost > 0 && this.money >= cost) {
       // Defter üzerinden: çıplak `money -= cost` hiçbir iz bırakmıyordu ve
       // sigorta HER oyun günü kesildiği için oyuncu parasının nereye gittiğini
@@ -7240,40 +7668,19 @@ export class GameState {
   }
 
   canOpenFranchise(producerId: string): boolean {
-    return (this.producers[producerId] ?? 0) >= FRANCHISE_UNLOCK_COUNT
+    return (this.producers[producerId] ?? 0) >= BRANCH_MIN_UNITS
   }
 
-  /** Salt-okunur (ENG-16): franchise açılabilir mi? `reason` null değilse neden açılamadığı (metin). */
+  /** @deprecated v5: franchise = şube. Eski çağrılar için; yeni arayüz `branchPreview` kullanır. */
   franchiseOpenStatus(producerId: string, city: FranchiseCity): { canOpen: boolean; reason: string | null; cost: number; owned: number; requiredOwned: number; repRequired: number } {
-    const cityDef = FRANCHISE_CITIES.find((c) => c.id === city)
-    const reason = franchiseOpenFailureReason(
-      { producers: this.producers, reputation: this.reputation, franchises: this.franchises, canAfford: (a) => this.canAfford(a) },
-      producerId,
-      city,
-    )
-    return { canOpen: reason === null, reason, cost: FRANCHISE_COST, owned: this.producers[producerId] ?? 0, requiredOwned: FRANCHISE_UNLOCK_COUNT, repRequired: cityDef?.repReq ?? FRANCHISE_REPUTATION_MIN }
+    const pv = this.branchPreview(producerId, city)
+    const canOpen = pv.status === 'open' && pv.afford
+    return { canOpen, reason: canOpen ? null : pv.status, cost: pv.cost, owned: pv.owned, requiredOwned: BRANCH_MIN_UNITS, repRequired: this.cityMetaOf(city).repReq }
   }
 
+  /** @deprecated v5: franchise = şube (eski kayıtlardaki +%8 global bonus ayrıca korunur). */
   openFranchise(producerId: string, city: FranchiseCity): boolean {
-    if (!this.canOpenFranchise(producerId)) return false
-    const cityDef = FRANCHISE_CITIES.find((c) => c.id === city)
-    if (!cityDef || this.reputation < cityDef.repReq) {
-      this.emit({ type: 'loan_denied', reason: `${cityDef?.label ?? city} franchise için itibar yetersiz (min ${cityDef?.repReq ?? FRANCHISE_REPUTATION_MIN})` })
-      return false
-    }
-    if (!this.canAfford(FRANCHISE_COST)) return false
-    if (this.franchises.some((f) => f.producerId === producerId && f.city === city)) return false
-    this.debitMoney(FRANCHISE_COST, { source: 'expense', metadata: { kind: 'franchise', firm: producerId } })
-    this.franchises.push({
-      producerId,
-      city,
-      openedGameDay: gameDay(this.gameTimeMs),
-      incomeMult: 0.08,
-    })
-    const p = PRODUCER_BY_ID.get(producerId)
-    this.addGazette(fmt('gz_franchise_opened', { name: this.playerName.trim() || 'Baron', city: cityDef.label, firm: p ? producerName(p) : '—' }), 'player')
-    this.emit({ type: 'money_changed' })
-    return true
+    return this.openBranch(producerId, city)
   }
 
   hireNamedManager(id: NamedManagerId): boolean {
@@ -7285,7 +7692,7 @@ export class GameState {
     this.pendingUndo = {
       id: `nm_${id}_${Date.now()}`,
       kind: 'named_manager',
-      label: `${def.name} işe alımını geri al`,
+      label: fmt('undo_named_manager_fmt', { name: managerDisplayName(def) }),
       cost: Math.max(1000, Math.floor(this.namedManagerHireCost(id) * 0.2)),
       expiresAt: Date.now() + 60_000,
       namedManagerId: id,
@@ -7492,6 +7899,58 @@ export class GameState {
     return false
   }
 
+  /**
+   * H1-04/H2-05 — Menajerin BİR firmadaki gerçek kazancı (tek kaynak; UI kendi yüzde/maaş formülü yazmaz).
+   * Menajer yalnız atandığı TEK firmada çalışır: `bonusPct` o firmanın geliri üzerindeki artış,
+   * `grossPerDay` brüt katkı, `netPerDay` = brüt − maaş, `paybackDays` = işe alım bedeli / net (alınmışsa null).
+   */
+  managerRealGain(managerId: NamedManagerId, firmId: string): {
+    managerId: NamedManagerId
+    firmId: string
+    applies: boolean
+    eligible: boolean
+    bonusPct: number
+    grossPerDay: number
+    salaryPerDay: number
+    netPerDay: number
+    hireCost: number
+    paybackDays: number | null
+    incomeWithout: number
+    incomeWith: number
+  } {
+    const st = this.managerHireStatus(firmId, managerId)
+    return {
+      managerId,
+      firmId,
+      applies: st.appliesToFirm,
+      eligible: st.eligible,
+      bonusPct: st.incomeBefore > 0 ? Math.round((st.incomeAfter / st.incomeBefore - 1) * 1000) / 10 : 0,
+      grossPerDay: st.grossDailyDelta,
+      salaryPerDay: st.salaryPerDay,
+      netPerDay: st.netDailyDelta,
+      hireCost: st.hireCost,
+      paybackDays: st.paybackDays,
+      incomeWithout: st.incomeBefore,
+      incomeWith: st.incomeAfter,
+    }
+  }
+
+  /** Bu menajer için SAHİP OLUNAN firmalar arasında en yüksek net günlük kazancı veren firma (yoksa null). */
+  managerBestFirm(managerId: NamedManagerId): ReturnType<GameState['managerRealGain']> | null {
+    let best: ReturnType<GameState['managerRealGain']> | null = null
+    const own = this.namedManagerAssignedFirm(managerId)
+    for (const p of PRODUCERS) {
+      if ((this.producers[p.id] ?? 0) <= 0) continue
+      const occupant = this.firmManagerAssignments[p.id]
+      if (occupant && occupant !== managerId) continue
+      if (own === p.id) continue
+      const g = this.managerRealGain(managerId, p.id)
+      if (!g.eligible || g.netPerDay <= 0) continue
+      if (!best || g.netPerDay > best.netPerDay) best = g
+    }
+    return best
+  }
+
   previewManagerAssignment(producerId: string, managerId: NamedManagerId): ReturnType<GameState['managerHireStatus']> {
     return this.managerHireStatus(producerId, managerId)
   }
@@ -7594,6 +8053,10 @@ export class GameState {
     hireCost: number
     reassignFee: number
     salaryNow: number
+    /** H1-04: bu menajer için şu anki en iyi firma (net günlük kazanç) — kadro "öner" satırı. */
+    bestFirmId: string | null
+    bestNetPerDay: number
+    bestPaybackDays: number | null
     missing: { kind: 'totalEarned' | 'firmTypes' | 'ipoCount' | 'reputation'; need: number; have: number }[]
   }[] {
     const order = { working: 0, idle: 1, available: 2, locked: 3 } as const
@@ -7602,7 +8065,11 @@ export class GameState {
       const firmId = this.namedManagerAssignedFirm(m.id) ?? null
       const un = this.managerUnlockStatus(m.id)
       const status: 'working' | 'idle' | 'available' | 'locked' = hired ? (firmId ? 'working' : 'idle') : un.unlocked ? 'available' : 'locked'
+      const bestG = status === 'locked' || status === 'working' ? null : this.managerBestFirm(m.id)
       return {
+        bestFirmId: bestG?.firmId ?? null,
+        bestNetPerDay: bestG?.netPerDay ?? 0,
+        bestPaybackDays: bestG?.paybackDays ?? null,
         idx,
         id: m.id,
         status,
@@ -7848,7 +8315,10 @@ export class GameState {
     }
     const rival = rivalById(this.rivals, this.pendingRivalOffer.rivalId)
     if (!rival) return false
+    const before = this.sharesOfRivalCities(rival.id)
     acceptRivalAlliance(rival)
+    this.bumpCityVer()
+    this.logRivalEffect('coop', rival.id, before)
     this.addGazette(fmt('gz_rival_deal', { rival: rival.name }), 'player') // oyuncunun kendi anlaşması
     this.pendingRivalOffer = null
     return true
@@ -8005,7 +8475,7 @@ export class GameState {
     this.pendingUndo = {
       id: `sell_${id}_${Date.now()}`,
       kind: 'sell_producer',
-      label: `${def.name} satışını geri al`,
+      label: fmt('undo_sell_fmt', { name: producerName(def) }),
       cost: Math.max(200, Math.floor(refund * 0.12)),
       // LS-15: iki düğmeyi okuyup seçmek için 10 sn kısaydı; satış geri alma penceresi 25 sn.
       expiresAt: Date.now() + 25_000,
@@ -8049,14 +8519,522 @@ export class GameState {
     }
   }
 
-  unlockCity(id: CityId): boolean {
+  /* ═══════════════════ v5: şehir haritası · şubeler · pazar payı (Cities.ts) ═══════════════════ */
+
+  private cityVer = 0
+  private branchIdx: Map<string, CityBranch[]> | null = null
+  private cityBonusCache: { ver: number; rel: string; bonus: Map<string, number> } | null = null
+
+  private cityRt(): CityRuntime {
+    return { cities: this.cities, country: this.country, rivals: this.rivals }
+  }
+
+  /** Şube/pay/varlık/kademe değişti: önbellekleri geçersiz kıl. */
+  private bumpCityVer(): void {
+    this.cityVer++
+    this.branchIdx = null
+  }
+
+  /** Sıralı şehir yolu (ev ülkesine göre). Kayıtta açık olup yolda olmayan şehirler sona eklenir. */
+  cityPath(): CityMeta[] {
+    const path = buildCityPath(this.country)
+    const extra = this.cities.unlocked.filter((id) => !path.some((c) => c.id === id)).map((id) => cityMeta(id, this.country))
+    return extra.length ? [...path, ...extra] : path
+  }
+
+  cityMetaOf(id: CityId): CityMeta {
+    return cityMeta(id, this.country)
+  }
+
+  isCityUnlocked(id: CityId): boolean {
+    return this.cities.unlocked.includes(id)
+  }
+
+  /** Yolda ilk kilitli şehir (yoksa null). */
+  nextCityToUnlock(): CityMeta | null {
+    return buildCityPath(this.country).find((c) => !this.cities.unlocked.includes(c.id)) ?? null
+  }
+
+  private branchesByProducer(): Map<string, CityBranch[]> {
+    if (!this.branchIdx) {
+      const m = new Map<string, CityBranch[]>()
+      for (const b of this.cities.branches ?? []) {
+        const l = m.get(b.producerId)
+        if (l) l.push(b)
+        else m.set(b.producerId, [b])
+      }
+      this.branchIdx = m
+    }
+    return this.branchIdx
+  }
+
+  cityBranches(cityId: CityId): CityBranch[] {
+    return (this.cities.branches ?? []).filter((b) => b.cityId === cityId)
+  }
+
+  branchOf(producerId: string, cityId: CityId): CityBranch | undefined {
+    return this.branchesByProducer().get(producerId)?.find((b) => b.cityId === cityId)
+  }
+
+  /** Şehrin canlı payı (+ kazanılmış/etkin kademe ve bonus). `opt` hipotetik önizleme içindir. */
+  cityShare(cityId: CityId, opt?: ShareOptions): ShareInfo & { earned: number; tier: number; bonus: number } {
+    const info = computeShare(this.cityRt(), this.cityMetaOf(cityId), opt)
+    const earned = this.cities.tiers?.[cityId] ?? 0
+    const tier = effectiveTier(info.pct, earned)
+    return { ...info, earned, tier, bonus: tierBonus(tier) }
+  }
+
+  /** Şehrin gelir bonusu (kademe) — önbellekli, gelir hattında kullanılır. */
+  private cityBonusOf(cityId: CityId): number {
+    const rel = this.rivals.map((r) => r.relation.charAt(0)).join('')
+    let c = this.cityBonusCache
+    if (!c || c.ver !== this.cityVer || c.rel !== rel) {
+      c = { ver: this.cityVer, rel, bonus: new Map() }
+      this.cityBonusCache = c
+    }
+    let v = c.bonus.get(cityId)
+    if (v === undefined) {
+      const info = computeShare(this.cityRt(), this.cityMetaOf(cityId))
+      v = tierBonus(effectiveTier(info.pct, this.cities.tiers?.[cityId] ?? 0))
+      c.bonus.set(cityId, v)
+    }
+    return v
+  }
+
+  /** Bir firmanın tüm şubelerinin gelir çarpanı (1 + yumuşak sınırlı Σ pay). `producerIncomeFactors` 'branch' faktörü. */
+  private branchMultFor(producerId: string): number {
+    const list = this.branchesByProducer().get(producerId)
+    if (!list || list.length === 0) return 1
+    const def = PRODUCER_BY_ID.get(producerId)
+    if (!def) return 1
+    let sum = 0
+    for (const b of list) sum += branchShareOf(this.cityMetaOf(b.cityId), def, b.level, this.cityBonusOf(b.cityId))
+    return 1 + branchExtra(sum)
+  }
+
+  private inIncomeScope<T>(fn: () => T): T {
+    if (this.incomeScopePassive !== null) return fn()
+    this.incomeScopePassive = this.passiveMultiplier()
+    try { return fn() } finally { this.incomeScopePassive = null }
+  }
+
+  /** Firmanın şubesiz günlük geliri (şube bedeli ve şube geliri bunun üzerinden). */
+  firmIncomeNoBranch(def: ProducerDef): number {
+    const inc = this.producerIncome(def)
+    if (inc <= 0) return 0
+    return inc / this.branchMultFor(def.id)
+  }
+
+  private noBranchIncomes(ids: Iterable<string>): Map<string, number> {
+    return this.inIncomeScope(() => {
+      const m = new Map<string, number>()
+      for (const id of ids) {
+        if (m.has(id)) continue
+        const d = PRODUCER_BY_ID.get(id)
+        m.set(id, d ? this.firmIncomeNoBranch(d) : 0)
+      }
+      return m
+    })
+  }
+
+  /** Şube gelirinin tam hesabı (toplam + şehir kırılımı). `hypo` = hipotetik şube açma/yükseltme (önizleme). */
+  private branchCalc(
+    inc: Map<string, number>,
+    hypo?: { producerId: string; cityId: CityId; toLevel: number; bonus: number },
+  ): { total: number; byCity: Map<string, number> } {
+    const bonusMemo = new Map<string, number>()
+    const bonusOf = (c: CityId): number => {
+      if (hypo && c === hypo.cityId) return hypo.bonus
+      let v = bonusMemo.get(c)
+      if (v === undefined) { v = this.cityBonusOf(c); bonusMemo.set(c, v) }
+      return v
+    }
+    const byProducer = this.branchesByProducer()
+    const pids = new Set<string>(byProducer.keys())
+    if (hypo) pids.add(hypo.producerId)
+    let total = 0
+    const byCity = new Map<string, number>()
+    for (const pid of pids) {
+      const def = PRODUCER_BY_ID.get(pid)
+      if (!def) continue
+      const f = inc.get(pid) ?? 0
+      let S = 0
+      const parts: { cityId: string; s: number }[] = []
+      let seen = false
+      for (const b of byProducer.get(pid) ?? []) {
+        let level = b.level
+        if (hypo && hypo.producerId === pid && b.cityId === hypo.cityId) { level = hypo.toLevel; seen = true }
+        const s = branchShareOf(this.cityMetaOf(b.cityId), def, level, bonusOf(b.cityId))
+        S += s
+        parts.push({ cityId: b.cityId, s })
+      }
+      if (hypo && hypo.producerId === pid && !seen) {
+        const s = branchShareOf(this.cityMetaOf(hypo.cityId), def, hypo.toLevel, hypo.bonus)
+        S += s
+        parts.push({ cityId: hypo.cityId, s })
+      }
+      if (S <= 0) continue
+      const extra = f * branchExtra(S)
+      total += extra
+      for (const p of parts) byCity.set(p.cityId, (byCity.get(p.cityId) ?? 0) + extra * p.s / S)
+    }
+    return { total, byCity }
+  }
+
+  private allBranchFirmIds(extra?: string): string[] {
+    const ids = [...this.branchesByProducer().keys()]
+    if (extra) ids.push(extra)
+    return ids
+  }
+
+  /** Şubesiz günlük gelir tablosu: verilen firmalar + şubesi olan tüm firmalar (arayüzde çok önizleme için). */
+  branchIncomeMap(ids: Iterable<string>): Map<string, number> {
+    return this.noBranchIncomes([...ids, ...this.allBranchFirmIds()])
+  }
+
+  /** Bir şehirdeki şubelerden gelen günlük gelir (₺/gün). */
+  cityBranchIncome(cityId: CityId): number {
+    if (!(this.cities.branches ?? []).some((b) => b.cityId === cityId)) return 0
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).byCity.get(cityId) ?? 0
+  }
+
+  /** Şehir başına şube geliri (tek hesapla; harita kartları için). */
+  cityBranchIncomes(): Map<string, number> {
+    if ((this.cities.branches ?? []).length === 0) return new Map()
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).byCity
+  }
+
+  /** Tüm şubelerden gelen günlük gelir (₺/gün). */
+  branchIncomeTotal(): number {
+    if ((this.cities.branches ?? []).length === 0) return 0
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).total
+  }
+
+  /** Eski franchise'lardan gelen (korunan) global bonus oranı. */
+  legacyFranchiseBonus(): number {
+    return franchiseIncomeBonus(this.franchises)
+  }
+
+  /**
+   * Şube önizlemesi (açma / yükseltme). Gösterilen bedel, gelir artışı ve pay değişimi motorun gerçekten uygulayacağı
+   * sayılardır: gelir artışı = tüm şube gelirinin (kademe bonusu ve firma sınırı dahil) işlemden önce/sonra farkı.
+   * `incIn` (ve `curTotalIn`) çok önizlemede yeniden hesaplamayı önler.
+   */
+  branchPreview(producerId: string, cityId: CityId, incIn?: Map<string, number>, curTotalIn?: number): BranchPreview {
+    const def = PRODUCER_BY_ID.get(producerId)
+    const owned = this.producers[producerId] ?? 0
+    const base: BranchPreview = {
+      status: 'ineligible', level: 0, toLevel: 1, cost: 0, gain: 0, pctFrom: 0, pctTo: 0, tierFrom: 0, tierTo: 0,
+      payback: Infinity, owned, needUnits: BRANCH_MIN_UNITS, sector: false, afford: false,
+    }
+    if (!def || !branchEligible(def)) return base
+    const meta = this.cityMetaOf(cityId)
+    base.sector = branchSectorMatch(meta, def)
+    if (!this.isCityUnlocked(cityId)) return { ...base, status: 'city_locked' }
+    const cur = this.branchOf(producerId, cityId)
+    const level = cur?.level ?? 0
+    base.level = level
+    base.toLevel = level + 1
+    if (cur && level >= BRANCH_MAX_LEVEL) return { ...base, status: 'max', toLevel: level }
+    if (!cur && owned < BRANCH_MIN_UNITS) return { ...base, status: 'need_units' }
+    const inc = incIn ?? this.noBranchIncomes(this.allBranchFirmIds(producerId))
+    const f = inc.get(producerId) ?? this.noBranchIncomes([producerId]).get(producerId) ?? 0
+    const cost = level === 0 ? branchOpenCost(def, meta, f) : branchUpgradeCost(def, meta, f, level)!
+    const wDelta = BRANCH_LEVEL_WEIGHT[level]! - (level > 0 ? BRANCH_LEVEL_WEIGHT[level - 1]! : 0)
+    const now = this.cityShare(cityId)
+    const after = computeShare(this.cityRt(), meta, { extraWeight: wDelta })
+    const earnedAfter = Math.max(now.earned, tierOfPct(after.pct))
+    const tierAfter = effectiveTier(after.pct, earnedAfter)
+    const curTotal = curTotalIn ?? this.branchCalc(inc).total
+    const nextTotal = this.branchCalc(inc, { producerId, cityId, toLevel: level + 1, bonus: tierBonus(tierAfter) }).total
+    const gain = nextTotal - curTotal
+    return {
+      status: level === 0 ? 'open' : 'upgrade', level, toLevel: level + 1, cost, gain,
+      pctFrom: now.pct, pctTo: after.pct, tierFrom: now.tier, tierTo: tierAfter,
+      payback: gain > 0 ? cost / gain : Infinity, owned, needUnits: BRANCH_MIN_UNITS, sector: base.sector,
+      afford: this.canAfford(cost),
+    }
+  }
+
+  private chargeQuote(live: number, quote: number | undefined): number | null {
+    if (quote === undefined) return live
+    if (Math.abs(quote - live) > live * BRANCH_QUOTE_TOLERANCE) return null
+    return quote
+  }
+
+  /** Şube aç. `quote` = düğmede gösterilen bedel (canlı bedel %5'ten fazla saparsa işlem yapılmaz). */
+  openBranch(producerId: string, cityId: CityId, quote?: number): boolean {
+    const pv = this.branchPreview(producerId, cityId)
+    if (pv.status !== 'open') return false
+    const cost = this.chargeQuote(pv.cost, quote)
+    if (cost === null || !this.canAfford(cost)) return false
+    const def = PRODUCER_BY_ID.get(producerId)!
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'branch', firm: producerId, city: cityId } })
+    const brs = this.cities.branches ?? (this.cities.branches = [])
+    brs.push({ producerId, cityId, level: 1, openedDay: gameDay(this.gameTimeMs) })
+    this.bumpCityVer()
+    this.logCity('branch', cityId, { producerId, n: 1 })
+    this.addGazette(fmt('city2_gz_branch', { name: this.playerName.trim() || 'Baron', city: cityLabel(cityId), firm: producerName(def) }), 'player')
+    this.syncCityTier(cityId)
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
+  /** Şubeyi bir seviye yükselt (en çok 3). */
+  upgradeBranch(producerId: string, cityId: CityId, quote?: number): boolean {
+    const pv = this.branchPreview(producerId, cityId)
+    if (pv.status !== 'upgrade') return false
+    const cost = this.chargeQuote(pv.cost, quote)
+    if (cost === null || !this.canAfford(cost)) return false
+    const def = PRODUCER_BY_ID.get(producerId)!
+    const b = this.branchOf(producerId, cityId)!
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'branch_upgrade', firm: producerId, city: cityId, level: b.level + 1 } })
+    b.level += 1
+    this.bumpCityVer()
+    this.logCity('upgrade', cityId, { producerId, n: b.level })
+    this.addGazette(fmt('city2_gz_upgrade', { name: this.playerName.trim() || 'Baron', city: cityLabel(cityId), firm: producerName(def), level: b.level }), 'player')
+    this.syncCityTier(cityId)
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
+  private logCity(kind: CityLogKind, cityId: CityId, extra: { producerId?: string; rivalId?: string; n?: number } = {}): void {
+    const log = this.cities.log ?? (this.cities.log = [])
+    const e: CityLogEntry = { day: gameDay(this.gameTimeMs), cityId, kind, ...extra }
+    log.push(e)
+    if (log.length > CITY_LOG_MAX) log.splice(0, log.length - CITY_LOG_MAX)
+  }
+
+  /** Şehrin son olayları (en yeni önce). */
+  cityLog(cityId: CityId, limit = 8): CityLogEntry[] {
+    return (this.cities.log ?? []).filter((e) => e.cityId === cityId).slice(-limit).reverse()
+  }
+
+  /** Kazanılmış kademeyi günceller (yükselirse haber + rakip kırgınlığı; çok düşerse histerezisle indirir). */
+  private syncCityTier(cityId: CityId): void {
+    if (!this.isCityUnlocked(cityId)) return
+    const tiers = this.cities.tiers ?? (this.cities.tiers = {})
+    const earned = tiers[cityId] ?? 0
+    const info = computeShare(this.cityRt(), this.cityMetaOf(cityId))
+    const live = tierOfPct(info.pct)
+    if (live > earned) {
+      tiers[cityId] = live
+      this.bumpCityVer()
+      this.logCity('tier', cityId, { n: live })
+      const who = this.playerName.trim() || 'Baron'
+      this.addGazette(fmt(live >= 2 ? 'city2_gz_leader' : 'city2_gz_tier', { name: who, city: cityLabel(cityId), pct: TIER_PCT[live - 1]! }), 'player')
+      for (const rv of this.cityMetaOf(cityId).rivals) {
+        const st = this.rivals.find((r) => r.id === rv.id)
+        if (st && st.relation !== 'allied' && st.relation !== 'merged' && st.relation !== 'bankrupt' && !(this.cities.taken?.[cityId] ?? []).includes(rv.id)) {
+          st.attitude = Math.max(-100, st.attitude - 4)
+        }
+      }
+    } else if (earned > live && info.pct < TIER_PCT[earned - 1]! - TIER_HYSTERESIS) {
+      tiers[cityId] = live
+      this.bumpCityVer()
+    }
+  }
+
+  /** Günlük: rakip varlığı sakinleşir (günde %2,5), kademeler eşitlenir. */
+  private tickCities(): void {
+    const pres = this.cities.presence
+    let changed = false
+    if (pres) {
+      for (const cityId of Object.keys(pres)) {
+        const row = pres[cityId]!
+        for (const rid of Object.keys(row)) {
+          const m = row[rid]!
+          const n = m + (1 - m) * PRESENCE_RELAX_PER_DAY
+          if (Math.abs(1 - n) < 0.004) delete row[rid]
+          else row[rid] = n
+          changed = true
+        }
+        if (Object.keys(row).length === 0) delete pres[cityId]
+      }
+    }
+    if (changed) this.bumpCityVer()
+    for (const id of this.cities.unlocked) this.syncCityTier(id)
+  }
+
+  private setPresence(cityId: CityId, rivalId: string, m: number): void {
+    const pres = this.cities.presence ?? (this.cities.presence = {})
+    const row = pres[cityId] ?? (pres[cityId] = {})
+    const v = Math.min(PRESENCE_MAX, Math.max(PRESENCE_MIN, m))
+    if (Math.abs(v - 1) < 0.004) delete row[rivalId]
+    else row[rivalId] = v
+    this.bumpCityVer()
+  }
+
+  /** Açık şehirlerde bu rakibin bulunduğu olanlar (devralınmamış). */
+  private citiesWithRival(rivalId: string): CityMeta[] {
+    return this.cities.unlocked
+      .map((id) => this.cityMetaOf(id))
+      .filter((m) => m.rivals.some((r) => r.id === rivalId) && !(this.cities.taken?.[m.id] ?? []).includes(rivalId))
+  }
+
+  /** Lobi etkisi: rakibin her açık şehirdeki varlık çarpanı düşer (sınırlı, kendiliğinden toparlanır). */
+  rivalLobbyPresenceDrop(): number {
+    return hasMechanic(this.victoryMechanics, 'global_lobby') ? LOBBY_PRESENCE_DROP + 0.05 : LOBBY_PRESENCE_DROP
+  }
+
+  /** Bir rakip eyleminin açık şehirlerdeki pay etkisi (önizleme; uygulanan etkiyle aynı hesap). */
+  rivalCityImpact(rivalId: string, action: 'lobby' | 'coop' | 'merge'): { cityId: CityId; from: number; to: number }[] {
+    const rival = this.rivals.find((r) => r.id === rivalId)
+    if (!rival) return []
+    const out: { cityId: CityId; from: number; to: number }[] = []
+    for (const meta of this.citiesWithRival(rivalId)) {
+      const from = computeShare(this.cityRt(), meta).pct
+      let opt: ShareOptions
+      if (action === 'lobby') opt = { mods: { [rivalId]: presenceMod(this.cities, meta.id, rivalId) - this.rivalLobbyPresenceDrop() } }
+      else if (action === 'coop') opt = { mods: { [rivalId]: presenceMod(this.cities, meta.id, rivalId) - COOP_PRESENCE_DROP }, relations: { [rivalId]: rival.attitude + 15 > 40 ? 'allied' : rival.relation } }
+      else opt = { relations: { [rivalId]: 'merged' } }
+      const to = computeShare(this.cityRt(), meta, opt).pct
+      out.push({ cityId: meta.id, from, to })
+    }
+    return out.sort((a, b) => (b.to - b.from) - (a.to - a.from))
+  }
+
+  /** Rakip eyleminden önce/sonra pay farkını şehir günlüğüne yazar. */
+  private logRivalEffect(kind: CityLogKind, rivalId: string, before: Map<string, number>): void {
+    for (const meta of this.citiesWithRival(rivalId)) {
+      const was = before.get(meta.id)
+      const now = computeShare(this.cityRt(), meta).pct
+      if (was !== undefined && now !== was) this.logCity(kind, meta.id, { rivalId, n: now })
+      this.syncCityTier(meta.id)
+    }
+  }
+
+  private sharesOfRivalCities(rivalId: string): Map<string, number> {
+    const m = new Map<string, number>()
+    for (const meta of this.citiesWithRival(rivalId)) m.set(meta.id, computeShare(this.cityRt(), meta).pct)
+    return m
+  }
+
+  /** Şehirde yerel rakibi devral (kademe 3 = %75 gerekir). Kalıcı: rakibin o şehirdeki varlığı sıfırlanır. */
+  takeoverStatus(cityId: CityId, rivalId: string): { available: boolean; reason: 'tier' | 'gone' | 'rival' | null; cost: number; from: number; to: number } {
+    const meta = this.cityMetaOf(cityId)
+    const rival = this.rivals.find((r) => r.id === rivalId)
+    const cost = rival ? Math.max(1, Math.floor(rival.netWorth * TAKEOVER_COST_FACTOR)) : 0
+    const info = this.cityShare(cityId)
+    const to = computeShare(this.cityRt(), meta, { takeover: rivalId }).pct
+    if (!rival || !meta.rivals.some((r) => r.id === rivalId)) return { available: false, reason: 'rival', cost, from: info.pct, to }
+    const gone = (this.cities.taken?.[cityId] ?? []).includes(rivalId) || rival.relation === 'merged'
+    if (gone) return { available: false, reason: 'gone', cost, from: info.pct, to }
+    if (info.tier < 3) return { available: false, reason: 'tier', cost, from: info.pct, to }
+    return { available: true, reason: null, cost, from: info.pct, to }
+  }
+
+  takeoverRivalInCity(cityId: CityId, rivalId: string, quote?: number): boolean {
+    const st = this.takeoverStatus(cityId, rivalId)
+    if (!st.available) return false
+    const cost = this.chargeQuote(st.cost, quote)
+    if (cost === null || !this.canAfford(cost)) return false
+    const rival = this.rivals.find((r) => r.id === rivalId)!
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'city_takeover', city: cityId, rival: rivalId } })
+    const taken = this.cities.taken ?? (this.cities.taken = {})
+    ;(taken[cityId] ?? (taken[cityId] = [])).push(rivalId)
+    rival.attitude = Math.max(-100, rival.attitude - 8)
+    this.bumpCityVer()
+    this.logCity('takeover', cityId, { rivalId, n: computeShare(this.cityRt(), this.cityMetaOf(cityId)).pct })
+    this.addGazette(fmt('city2_gz_takeover', { name: this.playerName.trim() || 'Baron', city: cityLabel(cityId), rival: rival.name }), 'player')
+    this.syncCityTier(cityId)
+    this.emit({ type: 'money_changed' })
+    return true
+  }
+
+  /**
+   * Rakip karşı hamlesi: olay (business_competition) bir şehre bağlanır — oyuncunun en yüksek paylı (≥ %25) açık
+   * şehrinde bu rakibin varlığı sınırlı bir miktar artar. Şube kaybı yok; varlık kendiliğinden sakinleşir.
+   */
+  private attachCityCounter(event: RivalEvent): void {
+    if (event.kind !== 'business_competition') return
+    const rival = this.rivals.find((r) => r.id === event.rivalId)
+    if (!rival || rival.relation === 'allied') return
+    let best: { meta: CityMeta; pct: number } | null = null
+    for (const meta of this.citiesWithRival(rival.id)) {
+      const pct = computeShare(this.cityRt(), meta).pct
+      if (pct >= TIER_PCT[0]! && (!best || pct > best.pct)) best = { meta, pct }
+    }
+    if (!best) return
+    event.cityId = best.meta.id
+    this.setPresence(best.meta.id, rival.id, presenceMod(this.cities, best.meta.id, rival.id) + COUNTER_BUMP)
+    this.logCity('counter', best.meta.id, { rivalId: rival.id, n: computeShare(this.cityRt(), best.meta).pct })
+    this.addGazette(fmt('city2_gz_counter', { rival: rival.name, city: cityLabel(best.meta.id) }), 'rival')
+  }
+
+  /** Rakip olayının şehir etkisi: seçilen cevaba göre şehirdeki payın şimdiki → sonraki değeri (null = cevapsız). */
+  rivalEventCityEffect(eventId: string, responseId: string | null): { cityId: CityId; from: number; to: number } | null {
+    const ev = this.activeRivalEvents.find((e) => e.id === eventId)
+    if (!ev?.cityId) return null
+    const cityId = ev.cityId as CityId
+    const meta = this.cityMetaOf(cityId)
+    const from = computeShare(this.cityRt(), meta).pct
+    let opt: ShareOptions = {}
+    const m = presenceMod(this.cities, cityId, ev.rivalId)
+    if (responseId === 'price_war') opt = { mods: { [ev.rivalId]: 0.8 } }
+    else if (responseId === 'differentiate' || responseId === 'legal') opt = { mods: { [ev.rivalId]: Math.min(1, m) } }
+    else if (responseId === 'buy_out') opt = { relations: { [ev.rivalId]: 'merged' } }
+    return { cityId, from, to: computeShare(this.cityRt(), meta, opt).pct }
+  }
+
+  /** Cevap verilen şehir olayının şehirdeki etkisini uygular (resolveRivalEvent çağırır). */
+  private applyCityEventResponse(ev: RivalEvent, responseId: string): void {
+    if (!ev.cityId) return
+    const cityId = ev.cityId as CityId
+    const m = presenceMod(this.cities, cityId, ev.rivalId)
+    if (responseId === 'price_war') this.setPresence(cityId, ev.rivalId, 0.8)
+    else if (responseId === 'differentiate' || responseId === 'legal') this.setPresence(cityId, ev.rivalId, Math.min(1, m))
+    else if (responseId === 'buy_out') this.setPresence(cityId, ev.rivalId, 1)
+    this.logCity('handled', cityId, { rivalId: ev.rivalId, n: computeShare(this.cityRt(), this.cityMetaOf(cityId)).pct })
+    this.syncCityTier(cityId)
+  }
+
+  /**
+   * Şehir açma koşulları (para + itibar [+ IPO] + yolda önceki şehirde pay). `money` verilirse o tutar sayılır.
+   */
+  /** Şehir açılış bedeli: sabit taban ile günlük gelirin birkaç günü arasında büyük olan (iki basamağa yukarı yuvarlanır). */
+  cityUnlockCost(meta: CityMeta): number {
+    if (meta.costDays <= 0) return meta.unlockCost
+    const raw = Math.max(meta.unlockCost, meta.costDays * this.incomePerDay())
+    const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1))
+    return Math.ceil(raw / p) * p
+  }
+
+  cityUnlockStatus(id: CityId, money = this.money): CityUnlockStatus {
+    const meta = this.cityMetaOf(id)
+    const cost = this.cityUnlockCost(meta)
+    const unlocked = this.isCityUnlocked(id)
+    const reqs: CityReq[] = []
+    if (meta.prev) {
+      const prevOpen = this.isCityUnlocked(meta.prev)
+      if (!prevOpen) {
+        reqs.push({ kind: 'order', have: 0, need: 1, ok: false, cityId: meta.prev })
+      } else if (meta.gateTier > 0) {
+        const sh = this.cityShare(meta.prev)
+        const need = TIER_PCT[meta.gateTier - 1]!
+        reqs.push({ kind: 'share', have: sh.pct, need, ok: Math.max(sh.earned, tierOfPct(sh.pct)) >= meta.gateTier, cityId: meta.prev })
+      }
+    }
+    reqs.push({ kind: 'money', have: money, need: cost, ok: money >= cost })
+    reqs.push({ kind: 'rep', have: this.reputation, need: meta.repReq, ok: this.reputation >= meta.repReq })
+    if (meta.ipoReq > 0) reqs.push({ kind: 'ipo', have: this.ipoCount, need: meta.ipoReq, ok: this.ipoCount >= meta.ipoReq })
+    return { unlocked, ok: !unlocked && reqs.every((r) => r.ok), cost, reqs }
+  }
+
+  /** `quote` = düğmede gösterilen bedel (canlı bedel %5'ten fazla saparsa işlem yapılmaz; gösterilen tutar tahsil edilir). */
+  unlockCity(id: CityId, quote?: number): boolean {
     this.ensureDailyPlan()
-    const check = canUnlockCity(id, this.cities, this.money, this.reputation, this.ipoCount)
-    if (!check.ok) return false
-    const def = cityDef(id)
-    this.debitMoney(def.unlockCost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
+    const st = this.cityUnlockStatus(id)
+    if (!st.ok) return false
+    const meta = this.cityMetaOf(id)
+    const cost = this.chargeQuote(st.cost, quote)
+    if (cost === null || !this.canAfford(cost)) return false
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
     this.cities.unlocked.push(id)
-    this.cities.cityReputation[id] = Math.max(def.repReq, 40)
+    this.cities.cityReputation[id] = Math.max(meta.repReq, 40)
+    ;(this.cities.tiers ?? (this.cities.tiers = {}))[id] = 0
+    this.bumpCityVer()
+    this.logCity('open', id)
     this.addGazette(fmt('gz_city_conquered', { who: this.playerName.trim() || 'Baron', city: cityLabel(id) }), 'player')
     this.emit({ type: 'money_changed' })
     this.recordDailyEvent('city_unlocked')
@@ -8067,6 +9045,120 @@ export class GameState {
     if (!this.cities.unlocked.includes(id)) return false
     this.cities.activeCity = id
     return true
+  }
+
+  /** Bir şehirde hedef pay yüzdesine ulaşmak için gereken ek L1 şube sayısı (şube açılabilir firma sayısıyla sınırlı). */
+  private branchStepFor(meta: CityMeta, tier: 1 | 2 | 3): CityStep {
+    const target = TIER_PCT[tier - 1]!
+    let n = 0
+    while (n < 80 && computeShare(this.cityRt(), meta, { extraWeight: n * BRANCH_LEVEL_WEIGHT[0]! }).pct < target) n++
+    const avail = Object.keys(this.producers).filter((pid) => {
+      const d = PRODUCER_BY_ID.get(pid)
+      return !!d && branchEligible(d) && (this.producers[pid] ?? 0) >= BRANCH_MIN_UNITS && !this.branchOf(pid, meta.id)
+    }).length
+    if (n <= avail) return { kind: 'branches', cityId: meta.id, n, targetPct: target, pct: this.cityShare(meta.id).pct }
+    return { kind: 'firms', cityId: meta.id, more: n - avail, targetPct: target, pct: this.cityShare(meta.id).pct }
+  }
+
+  /** Haritanın tek net "sıradaki adımı". */
+  cityNextStep(): CityStep {
+    const next = this.nextCityToUnlock()
+    if (!next) {
+      const f = buildCityPath(this.country).find((c) => this.cityShare(c.id).tier < 2)
+      return f ? this.branchStepFor(f, 2) : { kind: 'done' }
+    }
+    const st = this.cityUnlockStatus(next.id)
+    if (st.ok) return { kind: 'unlock', cityId: next.id, cost: next.unlockCost }
+    const order = st.reqs.find((r) => r.kind === 'order' && !r.ok)
+    if (order?.cityId) {
+      const pm = this.cityMetaOf(order.cityId)
+      return { kind: 'order', cityId: next.id, prevId: pm.id }
+    }
+    const share = st.reqs.find((r) => r.kind === 'share' && !r.ok)
+    if (share?.cityId) return this.branchStepFor(this.cityMetaOf(share.cityId), next.gateTier === 2 ? 2 : 1)
+    const money = st.reqs.find((r) => r.kind === 'money' && !r.ok)
+    if (money) return { kind: 'save', cityId: next.id, missing: money.need - money.have }
+    const rep = st.reqs.find((r) => r.kind === 'rep' && !r.ok)
+    if (rep) return { kind: 'rep', cityId: next.id, need: rep.need, have: Math.floor(rep.have) }
+    const ipo = st.reqs.find((r) => r.kind === 'ipo' && !r.ok)
+    return { kind: 'ipo', cityId: next.id, need: ipo?.need ?? 1, have: ipo?.have ?? 0 }
+  }
+
+  /**
+   * En iyi şube hamlesi (açma/yükseltme): geri ödeme ≤ `maxPayback` gün, gelir artışı toplam gelirin ≥ %2'si.
+   * `affordableOnly` false ise bütçeye bakmaz (koç "biriktir" satırı için).
+   */
+  bestBranchMove(maxPayback = ATTENTION_BRANCH_MAX_PAYBACK_DAYS, affordableOnly = true, minGain = ATTENTION_BRANCH_MIN_INCOME_GAIN): (BranchPreview & { producerId: string; cityId: CityId }) | null {
+    const open = this.cities.unlocked
+    if (open.length === 0) return null
+    const perDay = Math.max(1, this.incomePerDay())
+    const pids = Object.keys(this.producers).filter((pid) => {
+      const d = PRODUCER_BY_ID.get(pid)
+      return !!d && branchEligible(d) && (this.producers[pid] ?? 0) >= BRANCH_MIN_UNITS
+    })
+    if (pids.length === 0) return null
+    const inc = this.noBranchIncomes([...pids, ...this.branchesByProducer().keys()])
+    // Aşama 1: ucuz tahmin (sınır/kademe etkisi yok) ile adayları sırala; Aşama 2: en iyi birkaçı tam hesapla.
+    const cand: { pid: string; cityId: CityId; est: number }[] = []
+    for (const cityId of open) {
+      const meta = this.cityMetaOf(cityId)
+      const bonus = this.cityBonusOf(cityId)
+      for (const pid of pids) {
+        const def = PRODUCER_BY_ID.get(pid)!
+        const cur = this.branchOf(pid, cityId)
+        const level = cur?.level ?? 0
+        if (level >= BRANCH_MAX_LEVEL) continue
+        const f = inc.get(pid) ?? 0
+        if (f <= 0) continue
+        const cost = level === 0 ? branchOpenCost(def, meta, f) : branchUpgradeCost(def, meta, f, level)!
+        if (affordableOnly && !this.canAfford(cost)) continue
+        const gain = f * (branchShareOf(meta, def, level + 1, bonus) - (level > 0 ? branchShareOf(meta, def, level, bonus) : 0))
+        if (gain <= 0) continue
+        cand.push({ pid, cityId, est: cost / gain })
+      }
+    }
+    if (cand.length === 0) return null
+    cand.sort((a, b) => a.est - b.est)
+    const curTotal = this.branchCalc(inc).total
+    let best: (BranchPreview & { producerId: string; cityId: CityId }) | null = null
+    for (const c of cand.slice(0, 6)) {
+      const pv = this.branchPreview(c.pid, c.cityId, inc, curTotal)
+      if ((pv.status !== 'open' && pv.status !== 'upgrade') || pv.gain <= 0) continue
+      if (affordableOnly && !pv.afford) continue
+      if (pv.payback > maxPayback || pv.gain / perDay < minGain) continue
+      if (!best || pv.payback < best.payback) best = { ...pv, producerId: c.pid, cityId: c.cityId }
+    }
+    return best
+  }
+
+  /** Eski franchise kayıtlarını şubeye çevirir (kayıt yüklenirken bir kez). */
+  private normalizeCities(): void {
+    const c = this.cities
+    if (!Array.isArray(c.unlocked) || c.unlocked.length === 0) c.unlocked = ['istanbul']
+    if (!c.unlocked.includes('istanbul')) c.unlocked.unshift('istanbul')
+    if (!c.unlocked.includes(c.activeCity)) c.activeCity = c.unlocked[0]!
+    c.cityReputation = c.cityReputation ?? ({} as Record<CityId, number>)
+    c.branches = (c.branches ?? []).filter((b) => PRODUCER_BY_ID.has(b.producerId)).map((b) => ({ ...b, level: Math.min(BRANCH_MAX_LEVEL, Math.max(1, Math.floor(b.level || 1))) }))
+    c.presence = c.presence ?? {}
+    c.taken = c.taken ?? {}
+    c.tiers = c.tiers ?? {}
+    c.log = c.log ?? []
+    if (!c.migrated) {
+      const day = gameDay(this.gameTimeMs)
+      for (const f of this.franchises ?? []) {
+        if (c.branches.some((b) => b.producerId === f.producerId && b.cityId === f.city)) continue
+        c.branches.push({ producerId: f.producerId, cityId: f.city, level: 1, openedDay: f.openedGameDay ?? day })
+        if (!c.unlocked.includes(f.city)) c.unlocked.push(f.city)
+      }
+      c.migrated = true
+    }
+    // Kademeler açık şehirlerin canlı payına eşitlenir (eski kayıtta şube-pay yoktu).
+    this.bumpCityVer()
+    for (const id of c.unlocked) {
+      const info = computeShare(this.cityRt(), this.cityMetaOf(id))
+      c.tiers[id] = Math.max(c.tiers[id] ?? 0, tierOfPct(info.pct))
+    }
+    this.bumpCityVer()
   }
 
   hireTorpil(id: TorpilId): boolean {
@@ -8119,7 +9211,9 @@ export class GameState {
     this.lastDisasterGameDay = day
     const insured = this.insurance.business
     // ENG-11: zarar eldeki nakitle sınırlı; haber/olay gerçekten kesilen tutarı göstersin.
-    const damage = Math.min(disasterDamage(disaster.baseDamage, this.incomePerDay(), insured), Math.floor(Math.max(0, this.money)))
+    // H3-09: kayıp nakdin %40'ını ve günlük gelirin ~3 katını aşmaz; sigortalıysa kayıp 0, `covered` = karşılanan tutar.
+    const damage = Math.min(disasterDamage(disaster.baseDamage, this.incomePerDay(), insured, this.money), Math.floor(Math.max(0, this.money)))
+    const covered = insured ? Math.min(disasterRawLoss(disaster.baseDamage, this.incomePerDay()), Math.floor(Math.max(0, this.money) * DISASTER_MAX_CASH_SHARE)) : 0
     if (damage > 0) {
       this.debitMoney(damage, { source: 'expense', metadata: { kind: 'disaster' } })
     }
@@ -8137,6 +9231,8 @@ export class GameState {
       emoji: disaster.emoji,
       city: hitCity,
       damage,
+      loss: damage,
+      covered,
       insured,
     })
   }
@@ -8324,6 +9420,7 @@ export class GameState {
     if (result.money > 0) this.emit({ type: 'money_changed' })
     if (result.money > 0 || result.xp > 0) {
       this.career.actionsTotal = (this.career.actionsTotal ?? 0) + 1
+      this.checkFirmsUnlock()
       this.recordDailyEvent('career_action_completed')
     }
     return result
@@ -8439,13 +9536,13 @@ export class GameState {
     const level = this.producerLevel(def.id)
     const atMax = level >= FIRM_MAX_LEVEL
     const cost = owned && !atMax ? this.firmLevelUpCostFor(def) : 0
-    const currentIncome = this.producerIncome(def)
+    const currentIncome = this.baseline(() => this.producerIncome(def))
     let nextIncome = currentIncome
     if (owned && !atMax) {
       const had = Object.prototype.hasOwnProperty.call(this.producerLevels, def.id)
       const prev = this.producerLevels[def.id]
       this.producerLevels[def.id] = level + 1
-      try { nextIncome = this.producerIncome(def) }
+      try { nextIncome = this.baseline(() => this.producerIncome(def)) }
       finally { if (had) this.producerLevels[def.id] = prev!; else delete this.producerLevels[def.id] }
     }
     const incomePct = currentIncome > 0 ? Math.round((nextIncome / currentIncome - 1) * 100) : 0
@@ -8618,8 +9715,8 @@ export class GameState {
     )
     // Pass money/BUFFER so canUnlockCity's money check becomes: money >= cost*BUFFER.
     // Rep and IPO checks inside canUnlockCity remain exact (no buffer applied).
-    const canUnlockAnyCity = EXPANSION_CITIES.some(
-      c => canUnlockCity(c.id, this.cities, this.money / DAILY_TASK_SPEND_BUFFER, this.reputation, this.ipoCount).ok
+    const canUnlockAnyCity = buildCityPath(this.country).some(
+      c => !this.cities.unlocked.includes(c.id) && this.cityUnlockStatus(c.id, this.money / DAILY_TASK_SPEND_BUFFER).ok
     )
     const hasDeptToUpgrade = DEPARTMENTS.some(d => {
       const level = this.departments[d.id] ?? 0
@@ -8773,6 +9870,7 @@ export class GameState {
       },
       prestigeTree: { ...this.prestigeTree },
       managerAutoBuy: { ...this.managerAutoBuy },
+      autoBuyReservePct: this.autoBuyReservePct,
       nightEarningsSession: this.nightEarningsSession,
       hapticsEnabled: this.hapticsEnabled,
       reducedMotion: this.reducedMotion,
@@ -8925,6 +10023,12 @@ export class GameState {
         unlocked: [...this.cities.unlocked],
         activeCity: this.cities.activeCity,
         cityReputation: { ...this.cities.cityReputation },
+        branches: (this.cities.branches ?? []).map((b) => ({ ...b })),
+        presence: JSON.parse(JSON.stringify(this.cities.presence ?? {})),
+        taken: JSON.parse(JSON.stringify(this.cities.taken ?? {})),
+        tiers: { ...(this.cities.tiers ?? {}) },
+        log: (this.cities.log ?? []).map((e) => ({ ...e })),
+        migrated: this.cities.migrated ?? true,
       },
       torpil: this.torpil.map((t) => ({ ...t })),
       producerModernized: { ...this.producerModernized },
@@ -9080,9 +10184,15 @@ export class GameState {
   loadFrom(data: SerializableState): void {
     this.money = data.money
     this.totalEarned = data.totalEarned
+    this.lastRankIndex = PLAYER_RANKS.indexOf(currentRank(this.totalEarned))
     this.totalClicks = data.totalClicks
     this.moneyTransactions = Array.isArray(data.moneyTransactions) ? data.moneyTransactions.slice(-MONEY_TX_LIMIT) : []
-    this.moneyTxCounter = this.moneyTransactions.length
+    // H2-18: sayaç, listede görülen EN BÜYÜK sayısal id'den devam eder (eskiden liste uzunluğundan başlıyor,
+    // yeniden yükleme sonrası id'ler tx2900 → tx1 diye geriye sarıyordu).
+    this.moneyTxCounter = this.moneyTransactions.reduce((mx, t) => {
+      const n = Number(String(t.id).replace(/^tx/, ''))
+      return Number.isFinite(n) && n > mx ? n : mx
+    }, this.moneyTransactions.length)
     this.producers = { ...data.producers }
     for (const p of PRODUCERS) {
       if (this.producers[p.id] === undefined) this.producers[p.id] = 0
@@ -9169,6 +10279,7 @@ export class GameState {
       : createSeasonState()
     this.prestigeTree = { ...(data.prestigeTree ?? {}) }
     this.managerAutoBuy = { ...(data.managerAutoBuy ?? {}) }
+    this.autoBuyReservePct = typeof data.autoBuyReservePct === "number" ? data.autoBuyReservePct : 10
     for (const p of PRODUCERS) {
       if (this.managerAutoBuy[p.id] === undefined) this.managerAutoBuy[p.id] = false
     }
@@ -9384,6 +10495,14 @@ export class GameState {
     }
     if (this.dynasty.playerBornGameDay === undefined) this.dynasty.playerBornGameDay = 1
     if (this.dynasty.playerStartAge === undefined) this.dynasty.playerStartAge = 18
+    // H3-01/02 göçü: eski kayıtlarda doğum günleri EKONOMİ günü olarak tutulmuştu; yaş hesabı HAYAT günüyle
+    // (×6) çalıştığından çocuklar doğar doğmaz yıllarca yaşlı, mirasçı olması gerekenden yaşlı görünüyordu.
+    if (!this.dynasty.lifeDayBirths) {
+      const toLife = (d: number) => (d > 1 ? (d - 1) * 6 + 1 : d)
+      this.dynasty.playerBornGameDay = toLife(this.dynasty.playerBornGameDay)
+      this.dynasty.children = this.dynasty.children.map((c) => ({ ...c, bornGameDay: toLife(c.bornGameDay) }))
+      this.dynasty.lifeDayBirths = true
+    }
     if (this.dynasty.lifespanNotified === undefined) this.dynasty.lifespanNotified = false
     if (this.dynasty.pendingDeath === undefined) this.dynasty.pendingDeath = null
     this.bankruptcyRecoveryPool = data.bankruptcyRecoveryPool ?? 0
@@ -9472,6 +10591,7 @@ export class GameState {
     this.baronLifeRaidsUninsured = data.baronLifeRaidsUninsured ?? 0
     this.baronLifeChildCrises = data.baronLifeChildCrises ?? 0
     this.cities = data.cities ?? createCityState()
+    this.normalizeCities()
     const loadedTorpil = data.torpil?.length ? data.torpil.map((t) => ({ ...t })) : createTorpilState()
     const defaultTorpil = createTorpilState()
     this.torpil = defaultTorpil.map((def) => loadedTorpil.find((lt) => lt.id === def.id) ?? def)
@@ -9496,7 +10616,17 @@ export class GameState {
     this.dailyPlan = sanitizeDailyPlanState(data.dailyPlan ?? null)
     this.pendingDecisions = data.pendingDecisions ?? []
     this.ensureDailyGoal()
+    this.firmsUnlockSeen = this.firmsPurchaseUnlocked()
     this.ensureMissions()
+    // H1-11: eski kayıtta bugün üretilmiş ama oyuncunun yapamayacağı görevler (henüz ilerlemeyen) yenisiyle değişir.
+    {
+      const ctx = this.missionContext()
+      const fresh = generateDailyMissions(this.missionsDay || 'x', ctx)
+      this.missions = this.missions.map((m) => {
+        if (m.claimed || m.progress > 0 || missionAllowed(m.type, ctx)) return m
+        return fresh.find((f) => f.tier === m.tier && missionAllowed(f.type, ctx)) ?? fresh.find((f) => missionAllowed(f.type, ctx) && !this.missions.some((x) => x.id === f.id)) ?? m
+      })
+    }
     this.ensureWeekly()
     this.ensureSeason()
     this.ensureDailyPlan()

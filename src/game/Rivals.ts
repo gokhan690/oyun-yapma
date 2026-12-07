@@ -372,7 +372,7 @@ export function tickRivals(
         rivalName: rival.name,
         playerSector: playerSec,
         rivalSector: rivalSec,
-        message: `${rival.name}: "${fmt('rival_alliance_message', { playerSec, rivalSec })}"`,
+        message: `${rival.name}: "${fmt('rival_alliance_message', { playerSec: requiredDomainText(`rival_sector_${playerSec}`), rivalSec: requiredDomainText(`rival_sector_${rivalSec}`) })}"`,
         expiresAt: Date.now() + 120_000,
       }
       events.push({
@@ -477,6 +477,8 @@ export interface RivalEvent {
   moneyDamage: number
   responses: RivalEventResponse[]
   expiresAtDay: number
+  /** v5: rakibin karşı hamlesinin hedef şehri (business_competition olaylarında; yoksa genel saldırı). */
+  cityId?: string
 }
 
 /** Rakip olayları ancak anlamlı bir işi olan oyuncuya gelir: günlük pasif gelir eşiği. */

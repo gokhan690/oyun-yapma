@@ -9,9 +9,10 @@ import { currentTier, tierProgress, rewardForTier, xpForTier, type SeasonTrack }
 import { chapterById, currentCampaignStep, campaignStepSnapshot, isChapterUnlocked } from '../../../game/Campaign'
 import { gameDay } from '../../../game/GameClock'
 import { themeForTier } from '../../../game/Themes'
-import { TASK_DEFS, dailyCompletionBonusAmount } from '../../../game/DailyPlan'
+import { TASK_DEFS, dailyCompletionBonusAmount, taskLabel } from '../../../game/DailyPlan'
 import type { ChestLootResult } from '../../../game/ChestLoot'
 import type { MissionType } from '../../../game/Missions'
+import { attentionSummary } from '../refAttention'
 import { artImg, artCover, seasonKey } from '../refArt'
 /* ═════════════════════════════════════════════════════════════════════
    ERİŞİLEBİLİRLİK LİSTESİ — TEK YER. Oyunda ekranı olmayan bir eylem gerektiren hedefler
@@ -178,7 +179,8 @@ export function claimItems(s: GameState): AttentionItem[] {
 
 /** Alınabilir ödül sayısı = CLAIM öğelerinin sayısı (sandık her bilet için ayrı sayılır). */
 export function countClaimables(s: GameState): number {
-  return claimItems(s).length
+  // Tek kaynak: attentionSummary (üst 🏆 sayacı, ödül merkezi ve ana sayfa aynı sayıyı gösterir).
+  return attentionSummary(s).claimTotal
 }
 
 function clampPct(cur: number, target: number): number {
@@ -305,7 +307,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         if (!d || !s.departmentTaskReady(d.id)) break
         rows.push(ready({
           id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
-          title: fmt('v4_fp_dept_task_fmt', { name: departmentName(d) }), sub: i18n.t('ref_empire_task_reward'),
+          title: fmt('v4_fp_dept_task_fmt', { name: departmentName(d) }), sub: '',
           reward: i18n.t('ref_empire_task_reward'), amount: 0, subId: d.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDepartmentTask(d.id), money: 0 })),
         }))
@@ -381,7 +383,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         const def = TASK_DEFS.find((d) => d.id === it.sub)
         if (!def) break
         rows.push(ready({
-          id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, art: ['gunluk-plan', def.id], title: def.label, sub: '',
+          id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, art: ['gunluk-plan', def.id], title: taskLabel(def), sub: '',
           reward: fmtMoney(def.reward), amount: def.reward, subId: def.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDailyTask(def.id), money: def.reward })),
         }))
