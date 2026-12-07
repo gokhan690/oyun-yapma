@@ -4865,4 +4865,12 @@ export interface Translations {
   todo_hint_manager: string
   todo_hint_card: string
   todo_hint_afford: string
+  hfix_pages_anchor: string
+  hp_mk_pl_net: string
+  hp_ins_open_anyway: string
+  hp_rivals_gate_desc: string
+  hp_enemy_payback_fmt: string
+  hp_enemy_payback_bad_fmt: string
+  hp_enemy_after_fmt: string
+  hp_undo_done_fmt: string
 }

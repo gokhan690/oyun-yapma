@@ -7,8 +7,8 @@ import type { RefPage } from './RefApp'
 import type { GameState, AttentionItem } from '../../game/GameState'
 import {
   portfolioValue, type StockTicker, stockTickerName,
-  portfolioSummary, fearLabel,
-  previewStockBuy, previewStockSell, profitLoss,
+  fearLabel,
+  previewStockBuy, previewStockSell,
   STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker, macroHeadlineText,
 } from '../../game/StockMarket'
 import {
@@ -25,6 +25,7 @@ import { PRODUCERS } from '../../game/Economy'
 import * as PrestigeShopMod from '../../game/PrestigeShop'
 import * as PrestigeTreeMod from '../../game/PrestigeTree'
 import { COMMODITIES, createCommodityMarket, tickCommodityPrices, commodityChangePct, type CommodityId } from '../../game/Commodities'
+import * as StockMod from '../../game/StockMarket'
 const { PRESTIGE_SHOP_ITEMS } = PrestigeShopMod
 const { PRESTIGE_TREE_NODES, hasNode } = PrestigeTreeMod
 import type { IpoUnlock } from '../../game/IpoRounds'
@@ -56,6 +57,33 @@ function reserveNeeded(loan: number, central: number, score: number): number {
 /** Borcu karşılayan likit varlık: nakit + mevduat + tahvil + hisse portföyü (motorun iflas kontrolüyle aynı kapsam). */
 function liquidCover(s: GameState, extraCash = 0): number {
   return s.money + extraCash + s.bank.deposit + s.bank.bonds + portfolioValue(s.stock)
+}
+
+/* ── Hisse maliyet tabanı: alış komisyonu dahil ──
+ * Motor `stockCostBasis(ticker, qty)` sağlıyorsa (komisyonlu ortalama) o kullanılır; yoksa ortalama alış fiyatına
+ * %1 alış komisyonu eklenir. Satırdaki K/Z, GERÇEKLEŞECEK değerdir: satış komisyonu düşülmüş net − maliyet. */
+type CostBasisFn = (t: StockTicker, qty: number) => number
+function stockBasis(t: StockTicker, qty: number): number {
+  const fn = (StockMod as unknown as { stockCostBasis?: CostBasisFn }).stockCostBasis
+  if (typeof fn === 'function') return fn(t, qty)
+  return (Number.isFinite(t.avgBuyPrice) ? t.avgBuyPrice : 0) * qty * (1 + STOCK_COMMISSION)
+}
+/** Pozisyonu şimdi satsan eline geçecek net − ödediğin toplam. */
+function realisablePl(t: StockTicker): number {
+  if (t.shares <= 0) return 0
+  const net = t.shares * t.price - Math.ceil(t.shares * t.price * STOCK_COMMISSION)
+  return net - stockBasis(t, t.shares)
+}
+function portfolioRealisable(s: GameState): { value: number; cost: number; pl: number; holdings: number } {
+  let value = 0, cost = 0, pl = 0, holdings = 0
+  for (const t of Object.values(s.stock.tickers)) {
+    if (t.shares <= 0) continue
+    holdings++
+    value += t.shares * t.price
+    cost += stockBasis(t, t.shares)
+    pl += realisablePl(t)
+  }
+  return { value, cost, pl, holdings }
 }
 interface LoanSafety { reserve: number; cover: number; risk: boolean; pct: number; nw: number; nwNeed: number; nwRisk: boolean; nwPct: number }
 function loanSafety(s: GameState, amount: number): LoanSafety {
@@ -483,24 +511,24 @@ export class RefMarketPage implements RefPage {
 
   /* ── Borsa: portföy özeti / boş durum ── */
   private portfolioSig(s: GameState): string {
-    const sum = portfolioSummary(s.stock)
+    const sum = portfolioRealisable(s)
     const cheapest = Math.ceil(Math.min(...Object.values(s.stock.tickers).map((t) => t.price)) * (1 + STOCK_COMMISSION))
-    return `${Math.round(sum.totalValue)}|${Math.round(sum.totalCost)}|${sum.holdings}|${s.money >= cheapest}`
+    return `${Math.round(sum.value)}|${Math.round(sum.cost)}|${Math.round(sum.pl)}|${sum.holdings}|${s.money >= cheapest}`
   }
 
   private portfolioHtml(s: GameState): string {
-    const sum = portfolioSummary(s.stock)
+    const sum = portfolioRealisable(s)
     if (sum.holdings <= 0) {
       const cheapest = Math.ceil(Math.min(...Object.values(s.stock.tickers).map((t) => t.price)) * (1 + STOCK_COMMISSION))
       if (s.money >= cheapest) return `<div class="mk-pf__empty">${i18n.t('ref_mk_empty_portfolio')}</div>`
       return `<div class="mk-pf__empty">${fmt('ref_mk_empty_poor_fmt', { price: m(cheapest) })}
         <button class="mk-pf__go" type="button" data-nav="career">${i18n.t('ref_mk_go_career')}</button></div>`
     }
-    const pct = sum.totalCost > 0 ? (sum.totalPl / sum.totalCost) * 100 : 0
-    const dir = plDir(sum.totalPl)
+    const pct = sum.cost > 0 ? (sum.pl / sum.cost) * 100 : 0
+    const dir = plDir(sum.pl)
     return `
-      <div class="mk-pf__cell"><span>${i18n.t('ref_market_portfolio_title')} · ${fmt('ref_market_portfolio_assets_fmt', { count: String(sum.holdings) })}</span><b>${m(sum.totalValue)}</b></div>
-      <div class="mk-pf__cell end"><span>${i18n.t('ref_market_portfolio_unrealized')}</span><b class="ref-pl-${dir}">${signed(sum.totalPl)} (${sum.totalPl > 0 ? '+' : ''}${pct.toFixed(1)}%)</b></div>`
+      <div class="mk-pf__cell"><span>${i18n.t('ref_market_portfolio_title')} · ${fmt('ref_market_portfolio_assets_fmt', { count: String(sum.holdings) })}</span><b>${m(sum.value)}</b></div>
+      <div class="mk-pf__cell end"><span>${i18n.t('hp_mk_pl_net')}</span><b class="ref-pl-${dir}">${signed(sum.pl)} (${sum.pl > 0 ? '+' : ''}${pct.toFixed(1)}%)</b></div>`
   }
 
   /* ── Borsa: satırlar (bir kez kurulur, yerinde güncellenir) ── */
@@ -521,8 +549,9 @@ export class RefMarketPage implements RefPage {
     const chg = tickerChangePct(t)
     const crashing = isBankruptTicker(s.stock, t.id)
     const buyCost = Math.ceil(t.price * (1 + STOCK_COMMISSION))
-    const pl = profitLoss(t)
-    const plPct = t.shares > 0 && t.avgBuyPrice > 0 ? (pl / (t.avgBuyPrice * t.shares)) * 100 : 0
+    const pl = realisablePl(t)
+    const basis = stockBasis(t, t.shares)
+    const plPct = t.shares > 0 && basis > 0 ? (pl / basis) * 100 : 0
     const sub = t.shares > 0
       ? `${fmt('ref_market_shares_owned_fmt', { count: String(t.shares) })} · <span class="ref-pl-${plDir(pl)}">${signed(pl)} (${pl > 0 ? '+' : ''}${plPct.toFixed(1)}%)</span>`
       : s.money >= buyCost
@@ -616,7 +645,9 @@ export class RefMarketPage implements RefPage {
       }
       case 'borrow': {
         // Eski mantık korunur: varsayılan = kullanılabilir limitin yarısı; gösterilen tutar == çekilen tutar.
+        // Yüzde seçimi alt sınırın altında kalırsa tutar alt sınıra çekilir (limit yetiyorsa): düğme yanlış nedenle pasif kalmaz.
         amount = Math.floor(maxAvail * pct / 100)
+        if (amount < MIN_LOAN && maxAvail >= MIN_LOAN) amount = MIN_LOAN
         if (reputationLoanBlocked(s.reputation) && maxAvail <= 0) why = i18n.t('ref_mk_why_rep')
         else if (amount < MIN_LOAN) why = fmt('ref_mk_why_limit_fmt', { max: m(maxAvail), min: m(MIN_LOAN) })
         const after = loan + amount
@@ -796,6 +827,8 @@ export class RefMarketPage implements RefPage {
       else if (share > 0.05) { verdict = i18n.t('ref_mkx_ins_v_pricey'); tone = 'warn' }
       else { verdict = i18n.t('ref_mk_ins_v_worth'); tone = 'good' }
       const broke = !on && cost > s.money
+      // Tavsiye "gereksiz / değmez" iken birincil (dolgun yeşil) eylem sunulmaz: düğme sönük ve etiketi dürüst.
+      const advisedAgainst = !on && tone !== 'good'
       const wasLapsed = !on && this.lapsed.has(d.kind)
       const stateTxt = on ? (unpaid ? i18n.t('ref_mkx_ins_unpaid') : i18n.t('ref_market_ins_active_label'))
         : wasLapsed ? i18n.t('ref_mkx_ins_lapsed_state') : i18n.t('ref_market_ins_inactive_label')
@@ -810,7 +843,7 @@ export class RefMarketPage implements RefPage {
           <div class="mk-ins__verdict ${tone}">${verdict}</div>
           ${wasLapsed ? `<div class="mk-why" role="note">${fmt('ref_mkx_ins_lapsed_fmt', { cost: m(this.lapsed.get(d.kind) ?? cost) })}</div>` : ''}
           ${broke ? `<div class="mk-why" role="note">${fmt('ref_mkx_ins_cant_afford_fmt', { cost: m(cost) })}</div>` : ''}
-          <button class="mk-ins__btn${on ? ' off' : ''}" type="button" data-ins-toggle="${d.kind}" ${broke ? 'disabled' : ''}>${on ? i18n.t('ref_market_ins_toggle_off') : i18n.t('ref_market_ins_toggle_on')}</button>
+          <button class="mk-ins__btn${on ? ' off' : ''}${advisedAgainst ? ' weak' : ''}" type="button" data-ins-toggle="${d.kind}" ${broke ? 'disabled' : ''}>${on ? i18n.t('ref_market_ins_toggle_off') : advisedAgainst ? i18n.t('hp_ins_open_anyway') : i18n.t('ref_market_ins_toggle_on')}</button>
         </div>`
     }).join('')
   }
@@ -1325,7 +1358,7 @@ export class RefMarketPage implements RefPage {
     const t = s.stock.tickers[tickerId]!
     const chg = tickerChangePct(t)
     const buyMode = mode === 'buy'
-    const pos = profitLoss(t)
+    const pos = realisablePl(t)
     const maxAff = Math.floor(s.money / (t.price * (1 + STOCK_COMMISSION)))
     const qty = this.resolveTradeQty(s, tickerId, mode, preset)
     const chip = (md: 'buy' | 'sell', key: string, label: string, avail: number): string => {
@@ -1365,7 +1398,7 @@ export class RefMarketPage implements RefPage {
         ${this.tradeRow(i18n.t('ref_trade_unit_price'), m(pv.unitPrice))}
         ${this.tradeRow(i18n.t('ref_trade_commission'), m(pv.commission))}
         ${this.tradeRow(i18n.t('ref_trade_net'), m(pv.net), 'strong')}
-        ${this.tradeRow(i18n.t('ref_trade_realized'), `<span class="ref-pl-${plDir(pv.realizedPl)}">${signed(pv.realizedPl)}</span>`)}
+        ${this.tradeRow(i18n.t('ref_trade_realized'), `<span class="ref-pl-${plDir(pv.net - stockBasis(t, pv.qty))}">${signed(pv.net - stockBasis(t, pv.qty))}</span>`)}
         ${this.tradeRow(i18n.t('ref_trade_after_cash'), m(pv.afterCash), 'strong')}
         ${this.tradeRow(i18n.t('ref_trade_after_shares'), String(pv.afterShares))}`
     }

@@ -1638,7 +1638,7 @@ export class RefEmpirePage implements RefPage {
       `<div class="ref-emp-req"><span class="ref-emp-req__lbl">${label}</span>${this.progHtml(kind, need)}</div>`
     return `<div class="ref-emp-gate">
       <div class="ref-emp-rec__tag">🛡️ ${i18n.t('ref_empire_rivals_gate_title')}</div>
-      <div class="ref-emp-meta">${fmt('ref_empire_rivals_gate_desc', { firms: RIVAL_EVENT_MIN_FIRMS, income: fmtMoney(RIVAL_EVENT_MIN_INCOME_PER_DAY) })}</div>
+      <div class="ref-emp-meta">${fmt('hp_rivals_gate_desc', { firms: RIVAL_EVENT_MIN_FIRMS, income: fmtMoney(RIVAL_EVENT_MIN_INCOME_PER_DAY) })}</div>
       <div class="ref-emp-nextcity__reqs">${row(i18n.t('ref_empire_gate_firms'), 'f', RIVAL_EVENT_MIN_FIRMS)}${row(i18n.t('ref_empire_gate_income'), 'n', RIVAL_EVENT_MIN_INCOME_PER_DAY)}</div>
     </div>`
   }
@@ -1722,15 +1722,19 @@ export class RefEmpirePage implements RefPage {
       return `<div class="ref-emp-enemy done"><div class="ref-emp-enemy__head ref-emp-enemy__who">${face('rakip-kisiler', def.id, 48, def.emoji, 'emp-enemy-face')}<span>${enemyName(def)} · ${i18n.t('enemy_defeated')}</span></div><div class="ref-emp-meta">${i18n.t('ref_empire_enemy_resolved_note')}</div></div>`
     }
     const loss = this.enemyLoss(s)
-    const income = s.incomePerDay()
     const opts = this.enemyOptions(s).map(o => {
       const can = s.money >= o.cost
       const rep = o.rep === 0 ? '±0' : `${o.rep > 0 ? '+' : '−'}${Math.abs(o.rep)}`
       const label = `${o.label} · ${fmtMoney(o.cost)}`
+      // Geri dönüş: bedel / günlük kayıp. Kayıp küçükken bedel kötü bir pazarlıktır — söylenir (itibar etkisi ayrı bir kazanç olabilir).
+      const days = loss > 0 ? Math.ceil(o.cost / loss) : 0
+      const payback = loss <= 0 ? '' : days > 60
+        ? `<br><span class="ref-emp-payback bad">${fmt('hp_enemy_payback_bad_fmt', { days: String(days) })}</span>`
+        : `<br><span class="ref-emp-payback">${fmt('hp_enemy_payback_fmt', { days: String(days) })}</span>`
       return `
         <div class="ref-emp-resp${can ? '' : ' off'}">
           ${this.confirmBtn('ref-world-btn', `enemy_resolve:${o.method}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')} · ${fmtMoney(o.cost)}`, !can)}
-          <div class="ref-emp-resp__txt">${o.desc}<br><b>${i18n.t('ref_empire_city_kpi_reputation')} ${rep}</b>${can ? '' : `<br>${this.missing(s, o.cost)}`}</div>
+          <div class="ref-emp-resp__txt">${o.desc}<br><b>${i18n.t('ref_empire_city_kpi_reputation')} ${rep}</b>${payback}${can ? '' : `<br>${this.missing(s, o.cost)}`}</div>
         </div>`
     }).join('')
     return `
@@ -1738,7 +1742,7 @@ export class RefEmpirePage implements RefPage {
         <div class="ref-rival-offer-banner__head ref-emp-enemy__who">${face('rakip-kisiler', def.id, 56, def.emoji, 'emp-enemy-face')}<span>${enemyName(def)} <small>· ${enemyTitle(def)}</small></span></div>
         <div class="ref-rival-offer-banner__msg">${enemyBackstory(def)}</div>
         <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(s.enemyResolveOptions().incomePenaltyPct) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
-        <div class="ref-emp-meta">${fmt('ref_empire_enemy_after_fmt', { from: fmtMoney(Math.round(income)), to: fmtMoney(Math.round(income + loss)) })}</div>
+        <div class="ref-emp-meta">${fmt('hp_enemy_after_fmt', { gain: fmtMoney(Math.round(loss)) })}</div>
         <div class="ref-emp-rec__tag ref-emp-enemy__how">${i18n.t('enemy_resolve_methods_title')}</div>
         <div class="ref-emp-resps">${opts}</div>
       </div>`
@@ -1847,7 +1851,7 @@ export class RefEmpirePage implements RefPage {
 
     // ── Rakip aileler ──
     const activeRivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned))
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_rival_families'), `${activeRivals.length} ${i18n.t('ref_empire_rival_active_suffix')}`))
+    wrap.appendChild(sectionTitle(i18n.t('ref_empire_rival_families'), `${activeRivals.filter(r => r.relation !== 'bankrupt' && r.relation !== 'merged').length} ${i18n.t('ref_empire_rival_active_suffix')}`))
     const nextDef = nextLockedRivalDef(s.totalEarned)
 
     if (activeRivals.length === 0) {

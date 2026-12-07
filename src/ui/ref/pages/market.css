@@ -304,6 +304,7 @@
   transition: filter var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
 }
 .ref-market-page .mk-ins__btn.off { background: var(--r-danger-bg); border-color: var(--r-danger-brd); color: var(--r-danger-text); }
+.ref-market-page .mk-ins__btn.weak { background: transparent; border-color: var(--r-border); color: var(--r-text2); font-weight: 700; }
 .ref-market-page .mk-ins__btn:active { filter: var(--r-pressed); }
 
 /* ── IPO ── */
