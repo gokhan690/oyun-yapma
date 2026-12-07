@@ -512,7 +512,9 @@ export function computeNextActions(s: GameState): NextAction[] {
     dailyMoney += dailyCompletionBonusAmount(plan.taskIds)
   }
   const hubN = claimableRewards(s)
-  const claimN = readyTasks.length + bonusN + hubN
+  // H1-16/H2-13: başlıktaki sayı, rozet/dikkat listesinin CLAIM toplamıyla AYNI (tek tanım); eski formül yedek.
+  const attnClaims = typeof s.attentionItems === 'function' ? s.attentionItems().filter((i) => i.kind.startsWith('reward_')).length : 0
+  const claimN = Math.max(attnClaims, readyTasks.length + bonusN + hubN)
   if (claimN > 0) {
     const onlyOneTask = claimN === 1 && readyTasks.length === 1
     out.push(make({
