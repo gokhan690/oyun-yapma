@@ -438,7 +438,11 @@ export class RefSettingsPage implements RefPage {
           importMsg.style.display = 'block'
           setTimeout(() => location.reload(), 800)
         } else {
-          importMsg.textContent = result.reason ?? i18n.t('ref_settings_restore_fail')
+          const reasonKey: Record<string, Parameters<typeof i18n.t>[0]> = {
+            'Kod boş': 'hp_imp_empty', 'Geçersiz kod': 'hp_imp_invalid', 'Kod bozuk': 'hp_imp_corrupt',
+            'Kayıt doğrulanamadı': 'hp_imp_unverified', 'Kod okunamadı': 'hp_imp_unreadable',
+          }
+          importMsg.textContent = result.reason && reasonKey[result.reason] ? i18n.t(reasonKey[result.reason]!) : (result.reason ?? i18n.t('ref_settings_restore_fail'))
           importMsg.className = 'ref-settings-import-msg err'
           importMsg.style.display = 'block'
         }

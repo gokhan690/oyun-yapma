@@ -4518,4 +4518,10 @@ export const de: Translations = {
   hp_enemy_payback_bad_fmt: 'Schlechter Deal: ≈ {days} Tage bis zur Amortisation. Lohnt für Ruf oder Frieden, nicht fürs Geld.',
   hp_enemy_after_fmt: 'Löst du es, steigt dein Tageseinkommen um +{gain}',
   hp_undo_done_fmt: 'Rückgängig gemacht: {label}',
+  hp_imp_empty: 'Der Code ist leer',
+  hp_imp_invalid: 'Ungültiger Code',
+  hp_imp_corrupt: 'Der Code ist beschädigt',
+  hp_imp_unverified: 'Der Spielstand konnte nicht überprüft werden',
+  hp_imp_unreadable: 'Der Code konnte nicht gelesen werden',
+  hp_life_rest_shared_fmt: 'Ein anderer Erholungseffekt läuft noch ({days} Tage); danach kannst du das hier kaufen.',
 }

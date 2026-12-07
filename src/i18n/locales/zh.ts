@@ -4518,4 +4518,10 @@ export const zh: Translations = {
   hp_enemy_payback_bad_fmt: '不划算：约 {days} 天才回本。为声誉或和平而做，而非为了钱。',
   hp_enemy_after_fmt: '解决后日收入增加 +{gain}',
   hp_undo_done_fmt: '已撤销：{label}',
+  hp_imp_empty: '代码为空',
+  hp_imp_invalid: '无效的代码',
+  hp_imp_corrupt: '代码已损坏',
+  hp_imp_unverified: '无法验证存档',
+  hp_imp_unreadable: '无法读取代码',
+  hp_life_rest_shared_fmt: '另一项休息效果仍在生效（还有 {days} 天）；结束后即可购买。',
 }

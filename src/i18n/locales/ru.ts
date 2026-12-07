@@ -4518,4 +4518,10 @@ export const ru: Translations = {
   hp_enemy_payback_bad_fmt: 'Невыгодно: окупается ≈ {days} дн. Стоит ради репутации или спокойствия, не ради денег.',
   hp_enemy_after_fmt: 'Если решить, дневной доход вырастет на +{gain}',
   hp_undo_done_fmt: 'Отменено: {label}',
+  hp_imp_empty: 'Код пуст',
+  hp_imp_invalid: 'Недопустимый код',
+  hp_imp_corrupt: 'Код повреждён',
+  hp_imp_unverified: 'Не удалось проверить сохранение',
+  hp_imp_unreadable: 'Не удалось прочитать код',
+  hp_life_rest_shared_fmt: 'Действует другой эффект отдыха ({days} дн.); купить это можно после его окончания.',
 }

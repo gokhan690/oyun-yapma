@@ -4518,4 +4518,10 @@ export const pt: Translations = {
   hp_enemy_payback_bad_fmt: 'Mau negócio: leva ≈ {days} dias para compensar. Vale pela reputação ou paz, não pelo dinheiro.',
   hp_enemy_after_fmt: 'Ao resolver, sua renda diária sobe +{gain}',
   hp_undo_done_fmt: 'Desfeito: {label}',
+  hp_imp_empty: 'O código está vazio',
+  hp_imp_invalid: 'Código inválido',
+  hp_imp_corrupt: 'O código está corrompido',
+  hp_imp_unverified: 'Não foi possível verificar o save',
+  hp_imp_unreadable: 'Não foi possível ler o código',
+  hp_life_rest_shared_fmt: 'Outro efeito de descanso ainda está ativo ({days} dias); você poderá comprar quando acabar.',
 }

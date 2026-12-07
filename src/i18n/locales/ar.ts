@@ -4526,4 +4526,10 @@ export const ar: Translations = {
   hp_enemy_payback_bad_fmt: 'صفقة سيئة: تحتاج ≈ {days} يومًا للتعويض. تستحق من أجل السمعة أو السلام لا من أجل المال.',
   hp_enemy_after_fmt: 'عند الحل يزيد دخلك اليومي بمقدار +{gain}',
   hp_undo_done_fmt: 'تم التراجع: {label}',
+  hp_imp_empty: 'الرمز فارغ',
+  hp_imp_invalid: 'رمز غير صالح',
+  hp_imp_corrupt: 'الرمز تالف',
+  hp_imp_unverified: 'تعذّر التحقق من الحفظ',
+  hp_imp_unreadable: 'تعذّرت قراءة الرمز',
+  hp_life_rest_shared_fmt: 'تأثير راحة آخر ما زال ساريًا ({days} أيام)؛ يمكنك الشراء بعد انتهائه.',
 }

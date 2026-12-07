@@ -212,6 +212,11 @@ export function attentionSummary(s: GameState): AttSummary {
       const prev = counted.find((r) => r.kind === 'reward_chest')
       if (prev) prev.count += row.count
       else { row.id = 'chest'; counted.push(row) }
+    } else if (row.kind === 'life_event') {
+      // Ertelenen yaşam olayları yığılmaz: tek satır + adet; dokunuş ilk bekleyeni açar, bitince sıradaki gelir.
+      const prev = counted.find((r) => r.kind === 'life_event')
+      if (prev) prev.count += row.count
+      else counted.push(row)
     } else counted.push(row)
   }
 

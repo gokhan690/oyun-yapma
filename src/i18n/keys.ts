@@ -4873,4 +4873,10 @@ export interface Translations {
   hp_enemy_payback_bad_fmt: string
   hp_enemy_after_fmt: string
   hp_undo_done_fmt: string
+  hp_imp_empty: string
+  hp_imp_invalid: string
+  hp_imp_corrupt: string
+  hp_imp_unverified: string
+  hp_imp_unreadable: string
+  hp_life_rest_shared_fmt: string
 }

@@ -4519,4 +4519,10 @@ export const ja: Translations = {
   hp_enemy_payback_bad_fmt: '割に合いません：回収に約{days}日。評判や平穏のためで、お金のためではありません。',
   hp_enemy_after_fmt: '解決すると1日の収入が +{gain} 増えます',
   hp_undo_done_fmt: '取り消しました：{label}',
+  hp_imp_empty: 'コードが空です',
+  hp_imp_invalid: '無効なコードです',
+  hp_imp_corrupt: 'コードが破損しています',
+  hp_imp_unverified: 'セーブデータを検証できませんでした',
+  hp_imp_unreadable: 'コードを読み取れませんでした',
+  hp_life_rest_shared_fmt: '別の休息効果が続いています（あと{days}日）。終わったら購入できます。',
 }

@@ -4518,4 +4518,10 @@ export const es: Translations = {
   hp_enemy_payback_bad_fmt: 'Mal trato: tarda ≈ {days} días en recuperarse. Vale por reputación o paz, no por dinero.',
   hp_enemy_after_fmt: 'Al resolverlo, tu ingreso diario sube +{gain}',
   hp_undo_done_fmt: 'Deshecho: {label}',
+  hp_imp_empty: 'El código está vacío',
+  hp_imp_invalid: 'Código no válido',
+  hp_imp_corrupt: 'El código está dañado',
+  hp_imp_unverified: 'No se pudo verificar la partida',
+  hp_imp_unreadable: 'No se pudo leer el código',
+  hp_life_rest_shared_fmt: 'Otro efecto de descanso sigue activo ({days} días); podrás comprarlo cuando termine.',
 }

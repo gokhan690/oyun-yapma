@@ -4526,4 +4526,10 @@ export const fr: Translations = {
   hp_enemy_payback_bad_fmt: 'Mauvaise affaire : ≈ {days} jours pour rentabiliser. À faire pour la réputation ou la paix, pas pour l\'argent.',
   hp_enemy_after_fmt: 'En le réglant, ton revenu quotidien augmente de +{gain}',
   hp_undo_done_fmt: 'Annulé : {label}',
+  hp_imp_empty: 'Le code est vide',
+  hp_imp_invalid: 'Code invalide',
+  hp_imp_corrupt: 'Le code est corrompu',
+  hp_imp_unverified: 'La sauvegarde n\'a pas pu être vérifiée',
+  hp_imp_unreadable: 'Le code n\'a pas pu être lu',
+  hp_life_rest_shared_fmt: 'Un autre effet de repos est en cours ({days} jours) ; tu pourras l\'acheter après.',
 }
