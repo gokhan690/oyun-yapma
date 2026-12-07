@@ -272,6 +272,8 @@ export interface DynastyState {
   marriedGameDay: number | null
   /** Evlilik hayat-günü (çocuk doğum aralığı için — Düzeltme 4) */
   marriedLifeDay?: number | null
+  /** Devirden önce yöneten baronun eşleri (yeni yönetici için anne/baba): aday listesinde çıkmaz. */
+  exSpouseIds?: string[]
   children: ChildRecord[]
   activeHeirId: string | null
   generation: number
@@ -491,9 +493,9 @@ export function spouseOption(id: string): SpouseOption | undefined {
 }
 
 /** Erkek baron → kadın adaylar, kadın baron → erkek adaylar */
-export function spouseOptionsForPlayer(playerGender: PlayerGender): SpouseOption[] {
+export function spouseOptionsForPlayer(playerGender: PlayerGender, exclude: readonly string[] = []): SpouseOption[] {
   const want: SpouseGender = playerGender === 'male' ? 'female' : 'male'
-  return SPOUSE_OPTIONS.filter((s) => s.gender === want)
+  return SPOUSE_OPTIONS.filter((s) => s.gender === want && !exclude.includes(s.id))
 }
 
 export function traitPassiveMult(trait: SpouseTrait | ChildTrait | null): number {

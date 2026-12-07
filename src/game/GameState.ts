@@ -2705,7 +2705,7 @@ export class GameState {
     const s = spouseOption(spouseId)
     if (!s || !this.canAfford(s.cost)) return false
     const allowed = s.gender === (this.playerGender === 'male' ? 'female' : 'male')
-    if (!allowed) return false
+    if (!allowed || (this.dynasty.exSpouseIds ?? []).includes(s.id)) return false
     this.debitMoney(s.cost, { source: 'expense', metadata: { kind: 'marriage' } })
     this.dynasty.spouseId = s.id
     this.dynasty.spouseName = s.name
@@ -2764,6 +2764,9 @@ export class GameState {
       isAlive: true,
     }))
     this.dynasty.children = [child]
+    // Yeni yönetici eski eşin çocuğudur: o eş aday listesinde çıkmaz; yöneticinin cinsiyeti çocuğun adından alınır.
+    if (this.dynasty.spouseId) this.dynasty.exSpouseIds = [...(this.dynasty.exSpouseIds ?? []), this.dynasty.spouseId]
+    this.playerGender = femaleNames.has(child.name) ? 'female' : 'male'
     this.dynasty.spouseId = null
     this.dynasty.spouseName = null
     this.dynasty.spouseTrait = null

@@ -165,7 +165,7 @@ export class RefLifePage implements RefPage {
   private affordBits(tab: string, s: GameState): string {
     const costs: number[] = []
     if (tab === 'family') {
-      for (const o of spouseOptionsForPlayer(s.playerGender)) costs.push(o.cost)
+      for (const o of spouseOptionsForPlayer(s.playerGender, s.dynasty.exSpouseIds)) costs.push(o.cost)
       costs.push(s.spouseGiftCost(), VISIT_SIBLING_COST, FRIEND_SEND_MONEY_COST)
     } else if (tab === 'property') {
       for (const r of RESIDENCES) costs.push(r.buyCost)
@@ -553,7 +553,7 @@ export class RefLifePage implements RefPage {
         break
       }
       case 'marry': {
-        const opt = spouseOptionsForPlayer(s.playerGender).find(o => o.id === arg)
+        const opt = spouseOptionsForPlayer(s.playerGender, s.dynasty.exSpouseIds).find(o => o.id === arg)
         ok = s.marrySpouse(arg)
         if (opt) okMsg = fmt('ref_life_toast_married_fmt', { name: opt.name, cost: fmtMoney(opt.cost) })
         break
@@ -645,7 +645,7 @@ export class RefLifePage implements RefPage {
     }
     const d = s.dynasty
     const married = !!d.spouseId
-    const candidates = spouseOptionsForPlayer(s.playerGender)
+    const candidates = spouseOptionsForPlayer(s.playerGender, s.dynasty.exSpouseIds)
     const cheapest = [...candidates].sort((a, b) => a.cost - b.cost)[0]
     const selected = new Set(d.legacyItems ?? [])
     const famStars = Math.min(5, 1 + d.generation + (married ? 1 : 0) + Math.min(2, d.children.length))
