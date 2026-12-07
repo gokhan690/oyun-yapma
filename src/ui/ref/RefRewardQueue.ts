@@ -205,10 +205,19 @@ export class RefRewardQueue {
         const base = Math.floor(s.pendingOfflineEarnings)
         const total = Math.floor(base * AD_BONUS_MULTIPLIER)
         const settlementAt = s.offlineRewardSettlementAt ?? 0
+        // REW-11: tutarın dayanağı — yokluk süresi × günlük üretim (motor değerleri); en fazla kaç gün sayıldığı.
+        const basis = s.offlineRewardBasis()
+        const basisTxt = basis
+          ? F('v4_fp_offline_basis_fmt', {
+            days: new Intl.NumberFormat(i18n.getLang(), { maximumFractionDigits: 1 }).format(basis.gameDays),
+            rate: fmtMoney(Math.round(basis.perGameDay)),
+            max: String(s.offlineCapGameDays()),
+          })
+          : ''
         return {
           id, emoji: '💰', title: i18n.t('ref_reward_offline_title'),
           amount: base,
-          desc: i18n.t('ref_reward_offline_desc'),
+          desc: basisTxt ? `${i18n.t('ref_reward_offline_desc')} ${basisTxt}` : i18n.t('ref_reward_offline_desc'),
           primaryLabel: F('ref_offline_claim', { amount: fmtMoney(base) }),
           bonus: {
             type: 'offline_bonus',

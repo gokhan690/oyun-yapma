@@ -610,6 +610,7 @@ export interface SerializableState {
   launderingUntil: number
   lastActiveAt: number
   pendingOfflineEarnings?: number
+  offlineRewardBasis?: { gameDays: number; perGameDay: number } | null
   offlineRewardSettlementAt?: number | null
   offlineRewardPresentedSettlementAt?: number | null
   comebackClaimedDay: string | null
@@ -1142,6 +1143,8 @@ export class GameState {
   private nudgeFlags = new Set<string>()
   /** Yokken biriken ? sadece reklamla toplan?r */
   pendingOfflineEarnings = 0
+  /** REW-11: son çevrimdışı ödülün dayanağı (yokluk oyun günü, o andaki günlük üretim). Kayda yazılır. */
+  offlineBasis: { gameDays: number; perGameDay: number } | null = null
   offlineRewardSettlementAt: number | null = null
   offlineRewardPresentedSettlementAt: number | null = null
   bankruptcyRecoveryPool = 0
@@ -1970,6 +1973,12 @@ export class GameState {
 
   offlineCapMs(): number {
     return BASE_OFFLINE_CAP_MS + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
+  }
+
+  /** REW-11 (salt okunur): bekleyen çevrimdışı ödülün dayanağı. Ödül yoksa ya da dayanak bilinmiyorsa null. */
+  offlineRewardBasis(): { gameDays: number; perGameDay: number } | null {
+    if (!this.hasPendingOfflineReward() || !this.offlineBasis) return null
+    return { gameDays: this.offlineBasis.gameDays, perGameDay: this.offlineBasis.perGameDay }
   }
 
   offlineCapGameDays(): number {
@@ -4362,11 +4371,16 @@ export class GameState {
     if (offlineWindowReached) {
       const gameDaysAway = elapsed / MS_PER_GAME_DAY
       let amount = 0
+      let perGameDay = 0
       for (const p of PRODUCERS) {
-        amount += this.producerIncome(p) * gameDaysAway
+        const inc = this.producerIncome(p)
+        perGameDay += inc
+        amount += inc * gameDaysAway
       }
       const pending = Math.floor(amount)
       if (pending > 0) {
+        // REW-11: taşınan tutar varsa dayanak tek pencereyi temsil etmez; döküm yazılmaz.
+        this.offlineBasis = carriedOffline > 0 ? null : { gameDays: gameDaysAway, perGameDay }
         this.pendingOfflineEarnings = carriedOffline + pending
         this.offlineRewardSettlementAt = now
         this.offlineRewardPresentedSettlementAt = null
@@ -8364,6 +8378,7 @@ export class GameState {
       launderingUntil: this.launderingUntil,
       lastActiveAt: Date.now(),
       pendingOfflineEarnings: this.pendingOfflineEarnings,
+      offlineRewardBasis: this.offlineBasis,
       offlineRewardSettlementAt: this.offlineRewardSettlementAt,
       offlineRewardPresentedSettlementAt: this.offlineRewardPresentedSettlementAt,
       comebackClaimedDay: this.comebackClaimedDay,
@@ -8746,6 +8761,10 @@ export class GameState {
       : null
     this.offlineRewardPresentedSettlementAt = this.pendingOfflineEarnings > 0
       ? loadedOfflinePresentedAt
+      : null
+    const ob = data.offlineRewardBasis
+    this.offlineBasis = this.pendingOfflineEarnings > 0 && ob && Number.isFinite(ob.gameDays) && Number.isFinite(ob.perGameDay)
+      ? { gameDays: ob.gameDays, perGameDay: ob.perGameDay }
       : null
     this.comebackClaimedDay = data.comebackClaimedDay ?? null
     // ENG2-08: talep edilmemiş geri dönüş bonusu yeniden yüklemede korunur (tanımlı bir yerleşim kimliğiyle).

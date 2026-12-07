@@ -4528,4 +4528,16 @@ export interface Translations {
   v4_fp_dept_ready_other_fmt: string
   v4_fp_more_fmt: string
   v4_fp_dept_task_fmt: string
+  v4_fp_loan_max_fmt: string
+  v4_fp_loan_rule_short_fmt: string
+  v4_fp_loan_nw_short_fmt: string
+  v4_fp_ipo_gain_min_fmt: string
+  v4_fp_notif_todo: string
+  v4_fp_notif_todo_none: string
+  v4_fp_notif_log: string
+  v4_fp_notif_mine: string
+  v4_fp_notif_world: string
+  v4_fp_notif_repeat_fmt: string
+  v4_fp_notif_go: string
+  v4_fp_offline_basis_fmt: string
 }

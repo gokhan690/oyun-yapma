@@ -665,7 +665,10 @@ export class RefMarketPage implements RefPage {
       bal = Math.floor(s.bank.loan)
       rateLine = fmt('v4_mkt_rate_cost_fmt', { rate: (loanRate(central, s.bank.creditScore) * 100).toFixed(1), amount: m(Math.floor(bal * perTickLoanRate(central, s.bank.creditScore))) })
       const avail = Math.floor(s.maxAvailableLoan())
-      extra = `<div class="mk-card__limit">${fmt('ref_mk_loan_limit_fmt', { max: m(avail), cap: m(avail + bal), debt: m(bal) })}</div>`
+      // BANK-02: borç yoksa limit = çekilebilir tutar; aynı sayıyı iki kez yazma.
+      extra = `<div class="mk-card__limit">${bal > 0
+        ? fmt('ref_mk_loan_limit_fmt', { max: m(avail), cap: m(avail + bal), debt: m(bal) })
+        : fmt('v4_fp_loan_max_fmt', { max: m(avail) })}</div>`
     }
     const chips = [10, 25, 50, 100].map((p) =>
       `<button class="mk-chip${this.bkPct[mode] === p ? ' on' : ''}" type="button" data-bk-pct="${p}" data-bk-card="${card}">${p === 100 ? i18n.t('ref_trade_max') : `${p}%`}</button>`).join('')
@@ -687,7 +690,7 @@ export class RefMarketPage implements RefPage {
         <div class="mk-pv">${pv}</div>
         ${plan.safety && plan.why === '' ? (plan.safety.risk
           ? `<div class="mk-warn danger" role="alert">${plan.safety.nwRisk ? fmt('ref_mkx_risk_nw_fmt', { nw: m(plan.safety.nw), need: m(plan.safety.nwNeed), pct: String(plan.safety.nwPct) }) : fmt('ref_mkx_risk_fmt', { cover: m(plan.safety.cover), need: m(plan.safety.reserve) })}</div>`
-          : `<div class="mk-warn">${fmt('ref_mkx_loan_rule_fmt', { pct: String(plan.safety.pct) })} ${fmt('ref_mkx_loan_rule_nw_fmt', { pct: String(plan.safety.nwPct) })}</div>`) : ''}
+          : `<div class="mk-warn">${fmt('v4_fp_loan_rule_short_fmt', { pct: String(plan.safety.pct) })} ${fmt('v4_fp_loan_nw_short_fmt', { pct: String(plan.safety.nwPct) })}</div>`) : ''}
         ${confirming ? `<div class="mk-warn confirm" role="note">${i18n.t('ref_mkx_confirm_hint')}</div>` : ''}
         <div class="mk-act-row${confirming ? ' two' : ''}">
           ${confirming ? `<button class="mk-cancel" type="button" data-bk-cancel>${i18n.t('ref_mk_ipo_cancel')}</button>` : ''}
@@ -820,7 +823,7 @@ export class RefMarketPage implements RefPage {
       const summary = `
         <div class="mk-ipo__list">
           <div class="lose"><b>−</b><span>${fmt('ref_mk_ipo_lose_fmt', { firms: String(pv.businessesOwned), upgrades: String(pv.upgradesOwned), managers: String(pv.managersOwned) })}</span></div>
-          <div class="gain"><b>+</b><span>${fmt('ref_mk_ipo_gain_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(startCash) })}</span></div>
+          <div class="gain"><b>+</b><span>${fmt('v4_fp_ipo_gain_min_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(startCash) })}</span></div>
           <div class="info"><b>≈</b><span>${fmt('ref_mkx_ipo_mult_fmt', { from: nowMult.toFixed(2), to: pv.newMultiplier.toFixed(2), gain: String(gainPct) })}${gainPct < 10 ? ` ${fmt('ref_mkx_ipo_small_fmt', { gain: String(gainPct) })}` : ''}</span></div>
           ${waitPts > pv.pointsToEarn ? `<div class="info"><b>⏳</b><span>${fmt('ref_mkx_ipo_wait_fmt', { pts: String(waitPts), now: String(pv.pointsToEarn) })}</span></div>` : ''}
           <div class="keep"><b>=</b><span>${i18n.t('ref_mk_ipo_keep')}</span></div>

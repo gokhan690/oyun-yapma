@@ -1074,10 +1074,11 @@ export class RefLifePage implements RefPage {
     const noIncome = dailyNetIncomeOf(s) <= 0
     if (ls.residence === 'kira' && buyRes[0]) {
       const r = buyRes[0]
-      next = fmt('ref_life_next_home_fmt', { rent: fmtMoney(homeDef?.monthlyRent ?? 0), name: residenceName(r), cost: fmtMoney(r.buyCost), eta: this.etaOrNow(s, r.buyCost) })
+      // LS-24: süre (ETA) bu kartta değil; aşağıdaki satırda tek kez gösterilir.
+      next = fmt('ref_life_next_home_fmt', { rent: fmtMoney(homeDef?.monthlyRent ?? 0), name: residenceName(r), cost: fmtMoney(r.buyCost), eta: '' }).trim()
     } else if (ls.vehicle === 'yuruyus' && buyVeh[0]) {
       const v = buyVeh[0]
-      next = fmt('ref_life_next_vehicle_fmt', { name: vehicleName(v), cost: fmtMoney(v.buyCost), eta: this.etaOrNow(s, v.buyCost) })
+      next = fmt('ref_life_next_vehicle_fmt', { name: vehicleName(v), cost: fmtMoney(v.buyCost), eta: '' }).trim()
     } else if (ls.ownedResidences.some(r => r.id !== ls.residence && !r.isRenting) || ls.ownedVehicles.some(v => v.id !== ls.vehicle && !v.isRenting)) {
       next = t('ref_life_next_rent_out')
     } else {
