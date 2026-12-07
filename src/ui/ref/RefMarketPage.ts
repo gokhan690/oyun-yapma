@@ -2,6 +2,7 @@ import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
 import { RefSubTabs } from './RefSubTabs'
 import { sectionTitle, fmtMoney, fmtMoneyTrim, gaugeSvg, demoBanner, refToast, registerSheetDismiss } from './refShared'
 import { i18n, fmt } from '../../i18n'
+import { artImg } from './refArt'
 import type { RefPage } from './RefApp'
 import type { GameState, AttentionItem } from '../../game/GameState'
 import {
@@ -80,6 +81,11 @@ function loanSafety(s: GameState, amount: number): LoanSafety {
  *    sıfır ya da negatif olmalı (pozitif sürüklenme = beklenen kâr = bedava para; alış/satış farkı yok).
  *    Geçmezse emtia gizli kalır.
  */
+/** Paket ikonu (madalyon); görsel yoksa / yüklenemezse emoji yedeği. Dekoratif: alt boş. */
+function ico(group: string, id: string, size: number, fallback: string, cls = ''): string {
+  return artImg({ group, id, kind: 'icon', size, fallback, cls })
+}
+
 let commodityProbe: boolean | null = null
 function commoditiesSafe(_s: GameState): boolean {
   if (commodityProbe !== null) return commodityProbe
@@ -323,9 +329,9 @@ export class RefMarketPage implements RefPage {
     if (s.bank.loan > 0) this.bkMode.loan = 'repay'   // borçlu oyuncu doğrudan geri ödeme görür
 
     this.tabs = new RefSubTabs([
-      { id: 'stocks', label: i18n.t('ref_market_tab_stocks'),    icon: '📈' },
-      { id: 'bank',   label: i18n.t('ref_market_tab_bank'),      icon: '🏦' },
-      { id: 'ins',    label: i18n.t('ref_market_tab_insurance'), icon: '🛡️' },
+      { id: 'stocks', label: i18n.t('ref_market_tab_stocks'),    icon: ico('piyasa-sekmeleri', 'stock', 24, '📈', 'mk-tabico') },
+      { id: 'bank',   label: i18n.t('ref_market_tab_bank'),      icon: ico('piyasa-sekmeleri', 'bank', 24, '🏦', 'mk-tabico') },
+      { id: 'ins',    label: i18n.t('ref_market_tab_insurance'), icon: ico('piyasa-sekmeleri', 'insurance', 24, '🛡️', 'mk-tabico') },
     ])
     this.el.appendChild(this.tabs.tabsEl)
     const secStocks = this.tabs.section('stocks')
@@ -387,6 +393,7 @@ export class RefMarketPage implements RefPage {
     this.ipoBlock.className = 'mk-ipo-block'
     const ipoTitle = sectionTitle(i18n.t('ref_market_ipo_title'), `${s.ipoCount} IPO`)
     this.ipoCountEl = ipoTitle.querySelector<HTMLElement>('.ref-sec-action')
+    ipoTitle.firstElementChild?.insertAdjacentHTML('afterbegin', ico('piyasa-sekmeleri', 'ipo', 28, '', 'mk-inl'))
     this.ipoBlock.appendChild(ipoTitle)
     this.ipoCard = document.createElement('div')
     this.ipoCard.className = 'mk-ipo'
@@ -493,7 +500,8 @@ export class RefMarketPage implements RefPage {
     row.className = 'mk-row'
     row.dataset.stockTrade = t.id
     row.innerHTML = `
-      <span class="mk-row__id"><b class="mk-row__name">${t.emoji} ${stockTickerName(t.id)}<em class="mk-row__tag"></em></b><span class="mk-row__sub"></span></span>
+      <span class="mk-row__ico" aria-hidden="true">${ico('borsa', t.id, 36, t.emoji)}</span>
+      <span class="mk-row__id"><b class="mk-row__name">${stockTickerName(t.id)}<em class="mk-row__tag"></em></b><span class="mk-row__sub"></span></span>
       <span class="mk-row__spark"></span>
       <span class="mk-row__num"><b class="mk-row__price"></b><span class="mk-chg"></span></span>`
     return row
@@ -647,7 +655,7 @@ export class RefMarketPage implements RefPage {
     const plan = this.bankPlan(s, mode)
     const confirming = !!this.bkConfirm && this.bkConfirm.card === card && this.bkConfirm.mode === mode && this.bkConfirm.pct === this.bkPct[mode]
     const needConfirm = !confirming && plan.why === '' && this.needsConfirm(s, mode, plan)
-    const icon = card === 'save' ? '💰' : card === 'bond' ? '📜' : '🏦'
+    const icon = card === 'save' ? ico('banka-islemleri', 'deposit', 32, '💰', 'mk-inl') : card === 'bond' ? ico('banka-islemleri', 'bond_buy', 32, '📜', 'mk-inl') : ico('banka-islemleri', 'loan_take', 32, '🏦', 'mk-inl')
     const title = card === 'save' ? i18n.t('ref_mk_save_title') : card === 'bond' ? i18n.t('ref_market_bonds_label') : i18n.t('ref_market_kpi_loan')
     const modeLbl = (id: BankMode) => id === 'in' ? i18n.t('ref_market_deposit_button') : id === 'out' ? i18n.t('ref_market_withdraw_button')
       : id === 'buy' ? i18n.t('ref_trade_buy') : id === 'sell' ? i18n.t('ref_trade_sell')
@@ -884,7 +892,7 @@ export class RefMarketPage implements RefPage {
     else action = `<span class="mk-pres__why">🔒 ${fmt('ref_mkx_pp_need_pts_fmt', { n: String(Math.max(1, cost - pts)) })}</span>`
     const pop = this.popPres === id ? ' is-pop' : ''
     const html = `<div class="mk-pres__row ${state}${pop}" data-pres-row="${id}">
-      <div class="mk-pres__head"><span class="mk-pres__name">${emoji} ${this.presName(kind, id)}</span><span class="mk-pres__tag ${state}">${i18n.t(tagKey as never)}</span></div>
+      <div class="mk-pres__head"><span class="mk-pres__name">${kind === 'shop' ? ico('prestij-magaza', id, 32, emoji, 'mk-inl') : `${emoji} `}${this.presName(kind, id)}</span><span class="mk-pres__tag ${state}">${i18n.t(tagKey as never)}</span></div>
       <div class="mk-pres__desc">${i18n.t(`ref_pres_${id}_desc` as never)}</div>
       <div class="mk-pres__foot"><b class="mk-pres__cost">${fmt('ref_mkx_pp_cost_fmt', { n: String(cost) })}</b><div class="mk-pres__act">${action}</div></div></div>`
     return { html, rank: state === 'buy' ? 0 : state === 'locked' ? 1 : 2 }
@@ -1127,7 +1135,7 @@ export class RefMarketPage implements RefPage {
       this.lastComSig = 'locked'
       el.hidden = false
       el.innerHTML = sectionTitle(i18n.t('ref_mkx_com_title')).outerHTML
-        + `<div class="mk-com__locked" role="note"><b>🔒 ${i18n.t('v4_mkt_com_locked_title')}</b><span>${i18n.t('v4_mkt_com_locked_desc')}</span></div>`
+        + `<div class="mk-com__locked" role="note"><span class="mk-com__strip" aria-hidden="true">${COMMODITIES.map((d) => ico('emtia', d.id, 32, d.emoji)).join('')}</span><b>🔒 ${i18n.t('v4_mkt_com_locked_title')}</b><span>${i18n.t('v4_mkt_com_locked_desc')}</span></div>`
       return
     }
     const c = s.commodities
@@ -1141,7 +1149,7 @@ export class RefMarketPage implements RefPage {
       const chg = commodityChangePct(c, d.id)
       const canBuy = s.money >= price
       return `<div class="mk-com__row">
-        <span class="mk-com__id"><b>${d.emoji} ${i18n.t(`ref_mkx_com_name_${d.id}` as never)}</b><small>${m(price)} · ${fmt('ref_mkx_com_held_fmt', { n: String(held) })}</small></span>
+        <span class="mk-com__id"><b>${ico('emtia', d.id, 32, d.emoji, 'mk-inl')}${i18n.t(`ref_mkx_com_name_${d.id}` as never)}</b><small>${m(price)} · ${fmt('ref_mkx_com_held_fmt', { n: String(held) })}</small></span>
         <span class="mk-chg ${chg >= 0 ? 'up' : 'down'}">${chg >= 0 ? '▲' : '▼'} ${Math.abs(chg).toFixed(1)}%</span>
         <button class="mk-chip" type="button" data-com-buy="${d.id}" ${canBuy ? '' : 'disabled'}>${i18n.t('ref_trade_buy')} 1</button>
         <button class="mk-chip" type="button" data-com-sell="${d.id}" ${held > 0 ? '' : 'disabled'}>${i18n.t('ref_trade_sell')} ${i18n.t('ref_mk_all')}</button>
@@ -1311,7 +1319,7 @@ export class RefMarketPage implements RefPage {
     return `
       <div class="ref-trade-handle"></div>
       <div class="ref-trade-head">
-        <div class="ref-trade-title">${t.emoji} ${stockTickerName(t.id)}</div>
+        <div class="ref-trade-title">${ico('borsa', t.id, 32, t.emoji, 'mk-inl')}${stockTickerName(t.id)}</div>
         <button class="ref-trade-close" type="button" data-trade-close aria-label="✕">✕</button>
       </div>
       <div class="mk-tr-price">
