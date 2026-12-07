@@ -299,14 +299,16 @@ export class RefAchievementsPage implements RefPage {
       const outcome = row.claim()
       if (outcome) {
         claimToast(outcome, fmt('ref_rw_claimed_toast_fmt', { reward: row.reward }))
-        this.popFeedback(`+${fmtMoney(outcome.base + outcome.achMoney)}`)
+        // UI-FIX 4: para yoksa (boost, departman görevi) "+₺0" çıkmaz; yalnız gerçek tutar gösterilir.
+        const paid = outcome.base + outcome.achMoney
+        if (paid >= 1) this.popFeedback(`+${fmtMoney(paid)}`)
         this.afterClaim()
       }
     } else if (act === 'all') {
       const res = claimAllDetailed(s)
       if (res.count > 0) {
         claimAllToast(res)
-        this.popFeedback(`+${fmtMoney(res.base + res.achMoney)}`)
+        if (res.base + res.achMoney >= 1) this.popFeedback(`+${fmtMoney(res.base + res.achMoney)}`)
         this.afterClaim()
       }
     } else if (act === 'chest') {

@@ -408,7 +408,9 @@ export class RefRewardQueue {
     this.busy = true
     const outcome = spec.claim(multiplier)
     if (outcome) {
-      claimToast(outcome, `+${fmtMoney(outcome.base + outcome.achMoney)}`)
+      // UI-FIX 4: para vermeyen talep (ör. boost) "+₺0" yazmaz; ne alındığı yazılır.
+      const paid = outcome.base + outcome.achMoney
+      claimToast(outcome, paid >= 1 ? `+${fmtMoney(paid)}` : F('ref_rw_claimed_toast_fmt', { reward: spec.title }))
       this.onClaimed()
       this.close()
       return
