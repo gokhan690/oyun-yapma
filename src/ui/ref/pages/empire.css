@@ -552,9 +552,8 @@
 }
 
 /* ── Görsel paketi (refArt) ── */
-.ref-empire-page .art-img { transition: none; animation: none; }
-.ref-empire-page .art-icon, .ref-empire-page .art-portrait { opacity: 1; }
-.ref-empire-page .ref-emp-row__ico { display: inline-flex; align-items: center; justify-content: center; width: 36px; min-height: 36px; }
+/* davranış/boyut ölçeği art.css'te; burada yalnız yerleşim */
+.ref-empire-page .ref-emp-row__ico { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 40px; }
 .ref-empire-page .ref-emp-row__ico .art-fb { border-radius: 50%; }
 .ref-empire-page .emp-inl { display: inline-block; vertical-align: middle; margin-inline-end: var(--r-sp-2); }
 .ref-empire-page .ref-emp-task__txt b, .ref-empire-page .ref-um__head b { display: flex; align-items: center; }

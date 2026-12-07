@@ -91,7 +91,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
       <button class="ref-trade-close" type="button" data-close aria-label="${i18n.t('firmx_confirm_cancel')}">✕</button>
     </div>`
 
-  const avatar = (m: NamedManagerDef): string => `<span class="mgr2-avatar" data-mgr-art="${m.id}" aria-hidden="true">${artImg({ group: 'yoneticiler', id: m.id, kind: 'portrait', size: 44, round: true, fallback: m.emoji })}</span>`
+  const avatar = (m: NamedManagerDef): string => `<span class="mgr2-avatar" data-mgr-art="${m.id}" aria-hidden="true">${artImg({ group: 'yoneticiler', id: m.id, kind: 'portrait', size: 48, round: true, fallback: m.emoji })}</span>`
   const idCell = (m: NamedManagerDef): string => `
     <div class="mgr2-card__id">
       <div class="mgr2-card__name">${mname(m)}${m.tier ? ` <span class="mgr2-tier" data-tier="${m.tier}">${i18n.t(TIER_KEY[m.tier] as Parameters<typeof i18n.t>[0])}</span>` : ''}</div>
@@ -193,7 +193,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
         id: p.id,
         sort: ok ? -gross : 1e18 + p.tier,
         html: `<button class="mgr2-firm" type="button" data-pick-firm="${p.id}" ${pv.ok ? '' : 'disabled'}>
-          <span class="mgr2-firm__emoji" aria-hidden="true">${p.emoji}</span>
+          <span class="mgr2-firm__emoji" aria-hidden="true">${artImg({ group: 'firmalar', id: p.id, kind: 'icon', size: 40, fallback: p.emoji })}</span>
           <span class="mgr2-firm__main"><span class="mgr2-firm__name">${escapeHtml(producerName(p))}</span>${state}${fxt}</span>
         </button>`,
       })

@@ -305,10 +305,9 @@
 }
 .ref-firms-page .ref-prod-card__head:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-firms-page .ref-prod-emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; width: 30px; text-align: center; }
-/* Görsel paketi: firma ikonu (44 px kare, contain). Yer ayrılmış → kayma yok. */
-.ref-firms-page .ref-prod-emoji.has-art { position: relative; width: 44px; height: 44px; display: block; }
-.ref-firms-page .ref-prod-emoji.has-art .art-img { width: 44px; height: 44px; }
-.ref-firms-page .ref-prod-emoji .art-fb { width: 44px; height: 44px; font-size: 27px; }
+/* Görsel paketi: firma ikonu (kart ikonu = 48 px kare, contain). Yer ayrılmış → kayma yok. */
+.ref-firms-page .ref-prod-emoji.has-art { position: relative; width: 48px; height: 48px; display: block; }
+.ref-firms-page .ref-prod-emoji .art-fb { width: 48px; height: 48px; font-size: 29px; }
 /* Kilitli: soluk + gri + kilit rozeti (sahip/alınabilir ile karışmaz). */
 .ref-firms-page .ref-prod-card[data-bucket="locked"] .ref-prod-emoji.has-art .art-img { filter: grayscale(1) opacity(0.55); }
 .ref-firms-page .ref-prod-card[data-bucket="locked"] .ref-prod-emoji.has-art::after {

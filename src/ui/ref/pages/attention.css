@@ -156,3 +156,4 @@ html.reduced-motion .v4-att-hint { animation: none; }
 .v4-attsheet__optmain small { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); }
 .v4-attsheet__price { flex: 0 0 auto; font-size: var(--r-fs-md); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--r-danger-text); }
 .v4-attsheet__later { width: 100%; min-height: 48px; }
+.v4-att__ico .art-img { margin: 0 auto; }

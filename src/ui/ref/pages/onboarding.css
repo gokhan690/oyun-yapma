@@ -335,3 +335,5 @@ html .onboarding-overlay .onboarding-start-btn:active { filter: var(--r-pressed)
 .onboarding-overlay .ob-gender-portrait.art-fb { font-size: 34px; border: 0; }
 /* Satırlar içeriğe göre büyür (madalyon emojiden büyük): çipler kartın dışında kırpılmasın, ızgara kendi içinde kayar */
 .onboarding-overlay .onboarding-country-grid { grid-auto-rows: max-content; }
+/* RTL (ar): "2 / 8" tersine okunmasın ("8 / 2" olmasın) — sayaç her dilde soldan sağa yalıtılır */
+.onboarding-overlay .ob-progress { direction: ltr; unicode-bidi: isolate; }

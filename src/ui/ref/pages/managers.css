@@ -31,7 +31,7 @@
 .mgr2-card__head, .mgr2-pickhead { display: flex; align-items: center; gap: var(--r-sp-3); min-width: 0; }
 .mgr2-pickhead { margin-bottom: var(--r-sp-3); }
 .mgr2-avatar {
-  width: 44px; height: 44px; flex-shrink: 0; border-radius: var(--r-pill);
+  width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--r-pill);
   display: inline-flex; align-items: center; justify-content: center; font-size: 24px;
   background: var(--r-surface); border: 1px solid var(--r-border-lt);
 }
@@ -84,7 +84,8 @@
 }
 .mgr2-firm:active { filter: var(--r-pressed); }
 .mgr2-firm[disabled] { border-style: dashed; cursor: not-allowed; }
-.mgr2-firm__emoji { font-size: 24px; flex-shrink: 0; }
+.mgr2-firm__emoji { font-size: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 40px; }
+.mgr2-firm__emoji .art-fb { width: 40px; height: 40px; font-size: 24px; }
 .mgr2-firm__main { display: flex; flex-direction: column; gap: var(--r-sp-1); min-width: 0; }
 .mgr2-firm__name { font-size: var(--r-fs-lg); font-weight: 800; overflow-wrap: anywhere; }
 .mgr2-firm__now { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-gold-text); }

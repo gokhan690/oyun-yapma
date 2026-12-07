@@ -998,7 +998,7 @@ export class RefEmpirePage implements RefPage {
     const attn = r.kind === 'dept' && this.attnHas('department_upgrade', r.id) ? ` data-att="department_upgrade" data-att-sub="${r.id}"` : ''
     const pop = this.popKey === `${r.kind}:${r.id}` ? ' is-pop' : ''
     // Yalnız departmanlar paket ikonu alır: Ar-Ge'nin yarısı aynı "atom" simgesini, yükseltmelerin yarısı hiç simge taşımıyor (karışık liste emojiden kötü).
-    const rowIcon = r.kind === 'dept' ? ico('imparatorluk-departmanlari', r.id, 36, r.icon) : r.icon
+    const rowIcon = r.kind === 'dept' ? ico('imparatorluk-departmanlari', r.id, 40, r.icon) : r.icon
     return this.lineRow({ key: `${r.kind}:${r.id}`, cls: cls + pop, icon: rowIcon, name: r.name, lvl, sub, act: right, more, attr: attn.trim() || undefined })
   }
 
@@ -1365,7 +1365,7 @@ export class RefEmpirePage implements RefPage {
       const name = tRaw(`ref_empire_ugn_${node.id}`) ?? node.name
       const fx = (tRaw(`ref_empire_ugd_${node.id}`) ?? node.description).replace('{pct}', String(Math.round(node.effectPerLevel * 100)))
       return this.lineRow({
-        key: `ug:${node.id}`, cls: maxed ? 'is-max' : ok ? 'is-buy' : 'is-wait', icon: ico('yer-alti-agaci', node.id, 36, node.emoji), name,
+        key: `ug:${node.id}`, cls: maxed ? 'is-max' : ok ? 'is-buy' : 'is-wait', icon: ico('yer-alti-agaci', node.id, 40, node.emoji), name,
         lvl: fmt('ref_empire_research_level_fmt', { level: lv, max: node.maxLevel }),
         sub: maxed ? '' : ok ? fx : this.missing(s, cost),
         act: maxed ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`

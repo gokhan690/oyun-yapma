@@ -43,6 +43,7 @@ const ICON: Readonly<Record<string, string>> = {
   firm_buy: '🏢',
   firm_levelup: '⬆️',
   department_upgrade: '🏛️',
+  manager_idle: '👔',
 }
 
 const TOP_CLASS: Readonly<Record<AttClass, string>> = {

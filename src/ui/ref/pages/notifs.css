@@ -97,4 +97,4 @@
 @media (prefers-reduced-motion: reduce) { .ref-nfp-todo__row { transition: none; } }
 
 /* Görsel paketi (V3): yapılacak satırı ikonu */
-.ref-nfp-todo__ico .art-img { width: 28px; height: 28px; margin: 0 auto; }
+.ref-nfp-todo__ico .art-img { margin: 0 auto; }

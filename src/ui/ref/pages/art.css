@@ -18,12 +18,23 @@
 .art-img.art-cover-img { width: 100%; height: auto; aspect-ratio: 744 / 324; object-fit: cover; }
 @keyframes art-failsafe { to { opacity: 1; } }
 
-/* ikon: şeffaf PNG madalyon / izometrik firma ikonu → yer tutucu yok, contain */
+/* ── Tek boyut ölçeği (rol → boyut). Sayfalar yeni boyut icat etmez; kutu = artImg `size` ile aynı sayı:
+   24 sekme/çip · 28 şerit/satır içi · 32 kompakt satır · 40 liste satırı · 48 kart ikonu + portre ·
+   56 modal/detay başlığı · 64 ödül kartı · 76 profil portresi (özel). ── */
+/* ikon: şeffaf PNG madalyon / izometrik firma ikonu → yer tutucu yok, contain.
+   Küçük ikon/portre belirme efekti kullanmaz: listeler yeniden çizilince titremesin (kayma zaten yok: width/height öznitelikli).
+   Fade yalnız kapakta/büyük görselde. */
 .art-icon { background: transparent; flex: none; }
+/* Yüklenene kadar (yavaş ağ) kutu boş kalmaz: yumuşak yuvarlak zemin; yüklenince kalkar (medalyonun şeffaf köşeleri temiz kalır). */
+.art-icon:not(.is-loaded) { background: var(--art-ph, color-mix(in srgb, var(--r-border, #ddd0ae) 55%, transparent)); border-radius: 50%; }
+.art-icon, .art-portrait { opacity: 1; transition: none; animation: none; }
 .art-icon--24 { width: 24px; height: 24px; }
+.art-icon--28 { width: 28px; height: 28px; }
 .art-icon--32 { width: 32px; height: 32px; }
 .art-icon--40 { width: 40px; height: 40px; }
+.art-icon--48 { width: 48px; height: 48px; }
 .art-icon--56 { width: 56px; height: 56px; }
+.art-icon--64 { width: 64px; height: 64px; }
 
 /* portre: kare resim, yüz asla kırpılmaz/uzatılmaz (cover + kare kutu) */
 .art-portrait { object-fit: cover; border-radius: var(--r-sm, 8px); flex: none; aspect-ratio: 1 / 1; }
