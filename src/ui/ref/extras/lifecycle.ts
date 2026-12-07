@@ -1,16 +1,12 @@
-// LIFECYCLE eklentisi: oyunun oyuncuyla konuşması gereken ama KARAR istemeyen anları
-// (afet, çocuk krizi, zafer, düşman, kardeş/evcil hayvan ölümü …) engellemeyen,
-// tek seferlik bir haber kartı olarak gösterir. Karar gerektiren her şey
-// RefNotificationBridge'de (modal) kalır; paraya bağlı ödüller RefRewardQueue'dadır.
-//
-// Rahatlık kuralları (COMFORT-21): aynı anda tek kart, kartlar arası asgari boşluk,
-// modal açıkken beklemek, 2'den fazla bekleyen kart tek "N haber daha" kartına dönüşür,
-// hiçbir kart girişi engellemez, kapatma düğmesi her zaman vardır.
+// LIFECYCLE eklentisi: oyunun oyuncuyla konuşması gereken anları (afet, çocuk krizi, zafer, düşman,
+// kardeş/evcil hayvan ölümü …) tek satırlık bildirim (toast bandı) olarak gösterir. Sabit bir kart içerik
+// üstüne binmez (v4). Karar gerektiren her şey attention şeridinin DECIDE satırında ve RefNotificationBridge'de
+// (modal) kalır; paraya bağlı ödüller RefRewardQueue'dadır.
 import '../pages/lifecycle.css'
 import type { GameState, GameEvent } from '../../../game/GameState'
 import { i18n, fmt } from '../../../i18n'
 import type { Translations } from '../../../i18n/keys'
-import { fmtMoney } from '../refShared'
+import { fmtMoney, refToast } from '../refShared'
 
 interface ExtrasCtx {
   state: GameState
@@ -50,173 +46,17 @@ export interface NoticeOpts {
   urgent?: boolean
 }
 
-const MIN_GAP_MS = 2500
-const AUTO_MS = { info: 7000, warn: 9500, good: 7000 } as const
-const MAX_QUEUE = 6
-const MAX_DIRECT_QUEUE = 2
-// Haber kartı, kendi içinde karar/ödül/onay içeren HİÇBİR katmanın üstüne binmez (sandık sheet'i, alım/satım sheet'leri, sıfırlama onayı…).
-const BLOCKING_SELECTOR = [
-  '.ref-decision-overlay', '.ref-reward-overlay', '.onboarding-overlay', '.ref-tabconflict', '.ref-reset-modal-overlay',
-  '.ref-trade-overlay', '.ref-ach-detail-scrim', '.ref-opps__scrim:not([hidden])', 'body.ref-sheet-open',
-].join(', ')
-
-let queue: NoticeOpts[] = []
-let current: { opts: NoticeOpts; el: HTMLElement; timer: number | null; poll: number | null } | null = null
-let pollTimer: number | null = null
-let lastClosedAt = 0
-
 const T = (key: string): string => i18n.t(key as keyof Translations)
 const F = (key: string, params: Record<string, string | number>): string => fmt(key as keyof Translations, params)
 
-function shellRoot(): HTMLElement {
-  return (document.querySelector('.ref-shell') as HTMLElement | null) ?? document.body
-}
-
-function blocked(): boolean {
-  return !!document.querySelector(BLOCKING_SELECTOR)
-}
-
-function schedulePoll(ms: number): void {
-  if (pollTimer !== null) return
-  pollTimer = window.setTimeout(() => {
-    pollTimer = null
-    pump()
-  }, ms)
-}
-
-function fill(el: HTMLElement, o: NoticeOpts): void {
-  el.className = `ref-notice tone-${o.tone ?? 'info'}${el.classList.contains('is-in') ? ' is-in' : ''}`
-  el.textContent = ''
-  const emoji = document.createElement('div')
-  emoji.className = 'ref-notice__emoji'
-  emoji.textContent = o.emoji
-  const main = document.createElement('div')
-  main.className = 'ref-notice__main'
-  const title = document.createElement('div')
-  title.className = 'ref-notice__title'
-  title.textContent = o.title
-  main.appendChild(title)
-  if (o.body) {
-    const body = document.createElement('div')
-    body.className = 'ref-notice__body'
-    body.textContent = o.body
-    main.appendChild(body)
-  }
-  const acts = document.createElement('div')
-  acts.className = 'ref-notice__acts'
-  for (const a of [o.action, o.action2]) {
-    if (!a) continue
-    const row = document.createElement('div')
-    row.className = 'ref-notice__actrow'
-    const act = document.createElement('button')
-    act.type = 'button'
-    act.className = `ref-notice__action${a === o.action2 ? ' is-secondary' : ''}`
-    const why = document.createElement('div')
-    why.className = 'ref-notice__why'
-    why.hidden = true
-    const paint = (): void => {
-      act.textContent = typeof a.label === 'function' ? a.label() : a.label
-      const reason = a.blocked ? a.blocked() : null
-      act.disabled = reason !== null
-      why.textContent = reason ?? ''
-      why.hidden = reason === null
-    }
-    paint()
-    ;(act as HTMLButtonElement & { __paint?: () => void }).__paint = paint
-    act.addEventListener('click', () => {
-      if (act.disabled) return
-      const target = shellRoot()
-      if (a.run) {
-        let ok = false
-        try { ok = a.run() } catch (err) { console.error('notice action failed:', err) }
-        if (!ok) { paint(); return }
-        dismiss()
-        return
-      }
-      if (a.nav) target.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: a.nav.tab, sub: a.nav.sub } }))
-      else if (a.open) target.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: a.open } }))
-      dismiss()
-    })
-    row.append(act, why)
-    acts.appendChild(row)
-  }
-  if (acts.childElementCount > 0) main.appendChild(acts)
-  const close = document.createElement('button')
-  close.type = 'button'
-  close.className = 'ref-notice__close'
-  close.setAttribute('aria-label', T('ref_notice_close'))
-  close.textContent = '✕'
-  close.addEventListener('click', dismiss)
-  el.append(emoji, main, close)
-}
-
-function dismiss(): void {
-  if (!current) return
-  if (current.timer !== null) window.clearTimeout(current.timer)
-  if (current.poll !== null) window.clearInterval(current.poll)
-  current.el.remove()
-  current = null
-  lastClosedAt = Date.now()
-  if (queue.length > 0) schedulePoll(MIN_GAP_MS)
-}
-
-function pump(): void {
-  if (current || queue.length === 0) return
-  if (blocked()) { schedulePoll(600); return }
-  const wait = MIN_GAP_MS - (Date.now() - lastClosedAt)
-  if (wait > 0) { schedulePoll(wait); return }
-
-  // Çok fazla bekleyen kart varsa ilk kartı göster, kalanları tek özet karta çevir.
-  if (queue.length > MAX_DIRECT_QUEUE + 1) {
-    const first = queue.shift()!
-    const rest = queue.splice(0)
-    queue.push({
-      key: 'notice-batch',
-      emoji: '🗞️',
-      title: F('ref_notice_more', { count: rest.length }),
-      tone: 'info',
-      action: { label: T('ref_notice_open_feed'), open: 'notifs' },
-    })
-    queue.unshift(first)
-  }
-  const opts = queue.shift()!
-  const el = document.createElement('div')
-  el.setAttribute('role', 'status')
-  el.setAttribute('aria-live', 'polite')
-  el.classList.add('is-in')
-  fill(el, opts)
-  document.body.appendChild(el)
-  current = { opts, el, timer: null, poll: null }
-  if (!opts.sticky) {
-    current.timer = window.setTimeout(dismiss, opts.autoMs ?? AUTO_MS[opts.tone ?? 'info'])
-  }
-  // Eylem durumu (para yetiyor mu / konu hâlâ geçerli mi) kart açıkken canlı okunur.
-  if (opts.action?.run || opts.action2?.run) {
-    current.poll = window.setInterval(() => {
-      const c = current
-      if (!c) return
-      if (c.opts.action?.stale?.() || c.opts.action2?.stale?.()) { dismiss(); return }
-      c.el.querySelectorAll<HTMLButtonElement & { __paint?: () => void }>('.ref-notice__action').forEach((b) => b.__paint?.())
-    }, 1000)
-  }
-}
-
-/** Engellemeyen haber kartı göster (kuyruğa alır; modal açıkken bekler). */
+/**
+ * v4 (lifecycle): haber artık sabit bir kart DEĞİL; tek satırlık bildirim (toast bandı). Sabit kart içerik üstüne
+ * binip Bugün kartını ve listeleri örtüyordu. Uyarı tonu 'err' (kırmızı) olarak gösterilir; eylem düğmesi yoktur:
+ * karar gerektiren her şey attention şeridinin DECIDE satırında ve kendi sayfasındadır.
+ */
 export function showNotice(opts: NoticeOpts): void {
-  if (current && current.opts.key === opts.key) {
-    current.opts = opts
-    fill(current.el, opts)
-    return
-  }
-  const qi = queue.findIndex((q) => q.key === opts.key)
-  if (qi >= 0) { queue[qi] = opts; return }
-  if (queue.length >= MAX_QUEUE) {
-    const drop = queue.findIndex((q) => !q.sticky)
-    queue.splice(drop >= 0 ? drop : 0, 1)
-  }
-  if (opts.urgent) queue.unshift(opts)
-  else queue.push(opts)
-  pump()
+  const head = `${opts.emoji} ${opts.title}`
+  refToast(opts.body ? `${head} · ${opts.body}` : head, opts.tone === 'warn' ? 'err' : 'ok')
 }
 
 function money(n: number): string {
