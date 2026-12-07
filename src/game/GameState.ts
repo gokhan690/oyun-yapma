@@ -4657,6 +4657,8 @@ export class GameState {
     this.addMoneyRaw(amount)
     this.recordMoneyTx(amount, 'credit', 'offline_reward', false, { settlementAt })
     this.emit({ type: 'offline_earnings', amount })
+    // Diğer taleplerle aynı: talep, açılmış başarıları da öder (ödül kartı bunu önceden gösterir: preview = kredi).
+    this.checkAchievements()
     return amount
   }
 
