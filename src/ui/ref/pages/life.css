@@ -564,3 +564,25 @@ html:root .ref-life-page .ref-sec-action,
 html:root .ref-market-page .ref-sec-action,
 html:root .ref-empire-page .ref-sec-action,
 html:root .ref-ach-page .ref-sec-action { color: var(--r-on-sky); }
+
+/* ── Görsel paketi (V3): portre/ikon sütunu + konut/araç kapak şeridi ── */
+.ref-life-page .life-row.has-art { grid-template-columns: 48px minmax(0, 1fr) auto; }
+.ref-life-page .life-row.has-art .life-row__ico { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; }
+.ref-life-page .life-row__ico .art-img { display: block; }
+.ref-life-page .life-row.short .life-row__ico .art-img,
+.ref-life-page .life-row.locked .life-row__ico .art-img { filter: grayscale(0.6); opacity: 0.85; }
+/* kapak şeridi: yalnız süs (metin yok); kısa yükseklik, yüz/odak ortada */
+.ref-life-page .life-row .life-row__cover {
+  grid-column: 1 / -1;
+  aspect-ratio: 744 / 220;
+  border-radius: var(--r-md);
+  margin: calc(var(--r-sp-1) * -1) 0 var(--r-sp-1);
+}
+.ref-life-page .life-row.short .life-row__cover .art-img,
+.ref-life-page .life-row.locked .life-row__cover .art-img { filter: grayscale(0.7) brightness(0.8); }
+.ref-life-page .life-opt__ico .art-img { display: block; }
+@media (max-width: 380px) {
+  .ref-life-page .life-row .life-row__cover { aspect-ratio: 744 / 180; }
+}
+/* görsel yüklenemezse (img kaldırıldı) boş kutu kalmasın */
+.ref-life-page .life-row .life-row__cover:not(:has(> img)) { display: none; }

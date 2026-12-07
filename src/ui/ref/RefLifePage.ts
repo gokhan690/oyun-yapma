@@ -3,6 +3,7 @@ import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { RefSubTabs } from './RefSubTabs'
+import { artImg, artCover, hasArt, siblingKey, friendKey } from './refArt'
 import type { RefPage } from './RefApp'
 import { MAX_CHILDREN, type GameState } from '../../game/GameState'
 import { VISIT_SIBLING_COST, visitSibling, siblingInheritance } from '../../game/Siblings'
@@ -35,6 +36,18 @@ import {
 } from '../../game/Friendships'
 
 type K = keyof Translations
+
+/** Paket görseli varsa yuvarlak portre / ikon, yoksa (ya da yüklenemezse) önceki emoji. */
+function portraitIco(group: string, id: string, fb: string, size = 48): string {
+  return hasArt(group, id) ? artImg({ group, id, kind: 'portrait', size, round: true, fallback: fb }) : fb
+}
+function iconIco(group: string, id: string, fb: string, size = 40): string {
+  return hasArt(group, id) ? artImg({ group, id, kind: 'icon', size, fallback: fb }) : fb
+}
+/** Konut/araç kapak şeridi (yalnız boyalı A kapaklar var; yoksa boş → satır emojisiyle kalır). */
+function coverStrip(group: string, id: string): string | undefined {
+  return hasArt(group, id) ? artCover({ group, id, cls: 'life-row__cover' }) : undefined
+}
 const t = (k: K): string => i18n.t(k)
 
 const TRAIT_EMOJI: Record<string, string> = { merchant: '💰', diplomat: '🤝', innovator: '💡', risk_taker: '🎲' }
@@ -56,6 +69,8 @@ const RANK: Record<RowState, number> = { owned: 0, can: 1, short: 2, locked: 3 }
 interface RowOpts {
   key: string
   ico: string
+  /** Satır üstü kapak şeridi (artCover HTML'i). */
+  cover?: string
   name: string
   tags?: string
   effect: string
@@ -273,7 +288,8 @@ export class RefLifePage implements RefPage {
       </div>`
     const attAttrs = `${o.att ? ` data-att="${o.att}"` : ''}${o.attSub ? ` data-att-sub="${escapeHtml(o.attSub)}"` : ''}`
     return `
-      <div class="life-row ${o.state}" data-key="${o.key}"${attAttrs}>
+      <div class="life-row ${o.state}${o.cover ? ' has-cover' : ''}${o.ico.startsWith('<img') ? ' has-art' : ''}" data-key="${o.key}"${attAttrs}>
+        ${o.cover ?? ''}
         <span class="life-row__ico">${o.ico}</span>
         ${main}
         <div class="life-row__act">${o.action ?? ''}</div>
@@ -691,7 +707,7 @@ export class RefLifePage implements RefPage {
         })
         return {
           o: {
-            key: `m_${opt.id}`, ico: opt.emoji, name: opt.name, tags: `<span class="life-tag">${traitLabel(opt.trait)}</span>`,
+            key: `m_${opt.id}`, ico: portraitIco('es-adaylari', opt.id, opt.emoji), name: opt.name, tags: `<span class="life-tag">${traitLabel(opt.trait)}</span>`,
             effect: `🎁 ${spouseBonusLabel(opt)}`,
             state: can ? 'can' : 'short', cost: opt.cost,
             action: can ? btn(`ask:${key}`, `${t('ref_life_marry_button')} · ${fmtMoney(opt.cost)}`) : btn('', `🔒 ${fmtMoney(opt.cost)}`, { disabled: true }),
@@ -710,8 +726,8 @@ export class RefLifePage implements RefPage {
       const opt = candidates.concat().find(o => o.id === d.spouseId)
       const satClass = sat >= 70 ? 'high' : sat >= 40 ? 'medium' : 'low'
       html += this.sec(t('ref_life_spouse_tag'), `${sat}%`, `
-        <div class="life-list"><div class="life-row owned">
-          <span class="life-row__ico">${opt?.emoji ?? '💑'}</span>
+        <div class="life-list"><div class="life-row owned${hasArt('es-adaylari', d.spouseId ?? '') ? ' has-art' : ''}">
+          <span class="life-row__ico">${portraitIco('es-adaylari', d.spouseId ?? '', opt?.emoji ?? '💑')}</span>
           <div class="life-row__main">
             <div class="life-row__name">${escapeHtml(d.spouseName ?? '')} ${d.spouseTrait ? `<span class="life-tag">${traitLabel(d.spouseTrait)}</span>` : ''}</div>
             <div class="life-row__effect">${opt ? `🎁 ${spouseBonusLabel(opt)}` : ''}</div>
@@ -734,7 +750,7 @@ export class RefLifePage implements RefPage {
       const rows = DYNASTY_LEGACY_ITEMS.map(l => {
         const on = selected.has(l.id)
         return this.row({
-          key: `l_${l.id}`, ico: l.emoji, name: legacyItemLabel(l),
+          key: `l_${l.id}`, ico: iconIco('hanedan-mirasi', l.id, l.emoji), name: legacyItemLabel(l),
           tags: on ? `<span class="life-tag on">✓ ${t('ref_life_active_short')}</span>` : '',
           effect: legacyItemBonusLabel(l),
           state: on ? 'owned' : 'can', cost: 0,
@@ -845,7 +861,7 @@ export class RefLifePage implements RefPage {
       this.optBtn(aid('style', st), c.parentingStyle === st, st === 'free' ? '🎈' : '📏', t(st === 'free' ? 'ref_life_kid_style_free' : 'ref_life_kid_style_strict'), t(st === 'free' ? 'ref_life_kid_style_free_desc' : 'ref_life_kid_style_strict_desc'))).join('')
     const paths = CHILD_EDUCATION_PATHS.map(pd => {
       const rd = heirRoleDef(pd.leadsToRole)
-      return this.optBtn(aid('path', pd.id), c.educationPath === pd.id, pd.emoji, eduPathName(pd), `${eduPathDesc(pd)} → ${rd ? heirRoleName(rd) : ''}`)
+      return this.optBtn(aid('path', pd.id), c.educationPath === pd.id, iconIco('cocuk-egitimi', pd.id, pd.emoji, 32), eduPathName(pd), `${eduPathDesc(pd)} → ${rd ? heirRoleName(rd) : ''}`)
     }).join('')
     const careers = CHILD_CAREERS.map(cd => {
       const fx = CHILD_CAREER_EFFECTS[cd.id]
@@ -854,9 +870,9 @@ export class RefLifePage implements RefPage {
       if (fx.reputationGain > 0) parts.push(fmt('ref_life_kid_eff_rep_fmt', { pct: this.pct(fx.reputationGain) }))
       if (fx.research > 0) parts.push(fmt('ref_life_kid_eff_research_fmt', { pct: this.pct(fx.research) }))
       if (fx.footballIncome > 0) parts.push(fmt('ref_life_kid_eff_football_fmt', { pct: this.pct(fx.footballIncome) }))
-      return this.optBtn(aid('career', cd.id), c.career === cd.id, cd.emoji, childCareerName(cd), this.effOrNone(parts))
+      return this.optBtn(aid('career', cd.id), c.career === cd.id, iconIco('cocuk-kariyerleri', cd.id, cd.emoji, 32), childCareerName(cd), this.effOrNone(parts))
     }).join('')
-    const roles = HEIR_ROLES.map(rd => this.optBtn(aid('role', rd.id), c.heirRole === rd.id, rd.emoji, heirRoleName(rd), `${heirRoleDesc(rd)} · ${this.effOrNone(this.roleParts(rd))}`)).join('')
+    const roles = HEIR_ROLES.map(rd => this.optBtn(aid('role', rd.id), c.heirRole === rd.id, iconIco('varis-rolleri', rd.id, rd.emoji, 32), heirRoleName(rd), `${heirRoleDesc(rd)} · ${this.effOrNone(this.roleParts(rd))}`)).join('')
     const curPath = CHILD_EDUCATION_PATHS.find(x => x.id === c.educationPath)
     const curCareer = childCareerDef(c.career)
     const curRole = heirRoleDef(c.heirRole)
@@ -1003,7 +1019,7 @@ export class RefLifePage implements RefPage {
       ].filter(Boolean).join(' · ')
       return {
         o: {
-          key: `f_${f.typeId}`, ico: def.emoji, name: f.name,
+          key: `f_${f.typeId}`, ico: hasArt('arkadaslar', friendKey(f.typeId, f.name)) ? portraitIco('arkadaslar', friendKey(f.typeId, f.name), def.emoji) : iconIco('arkadas-turleri', f.typeId, def.emoji), name: f.name,
           tags: `<span class="life-tag${activeBonus ? ' on' : ''}">${activeBonus ? `✓ ${t('ref_life_active_short')}` : friendName(def)}</span>`,
           effect: `🎁 ${perk.text} · ${fmt('ref_life_fr_perk_at_fmt', { at: String(perk.at) })}`,
           state: activeBonus ? 'owned' : 'can', cost: 0,
@@ -1033,7 +1049,7 @@ export class RefLifePage implements RefPage {
         : ''
       return {
         o: {
-          key: `s_${sib.id}`, ico: sib.relation === 'brother' ? '👦' : '👧', name: sib.name,
+          key: `s_${sib.id}`, ico: portraitIco('kardesler', siblingKey(sib.relation, sib.name), sib.relation === 'brother' ? '👦' : '👧'), name: sib.name,
           tags: sib.isAlive ? '' : `<span class="life-tag">${t('ref_life_deceased_label')}</span>`,
           effect: sib.isAlive
             ? `${sib.age} ${t('ref_age_suffix')} · ${t('ref_life_relationship_label')} ${sib.relationshipScore}% → ${Math.min(100, sib.relationshipScore + gain)}% · ${fmt('ref_life_sibling_legacy_fmt', { amount: fmtMoney(siblingInheritance(sib)) })}`
@@ -1143,7 +1159,7 @@ export class RefLifePage implements RefPage {
       }
       return {
         o: {
-          key: `r_${def.id}`, ico: def.emoji, name: residenceName(def),
+          key: `r_${def.id}`, ico: def.emoji, cover: coverStrip('konut', def.id), name: residenceName(def),
           tags: owned ? `<span class="life-tag on">${isHome ? `🏠 ${t('ref_life_living_here')}` : `✓ ${t('ref_life_owned_badge')}`}${count > 1 ? ` ×${count}` : ''}</span>` : '',
           effect, details: `${residenceDesc(def)}<br>${benefits}<br>${t('ref_life_resale_note')} ${fmtMoney(sell)}`,
           state: owned ? 'owned' : canBuy ? 'can' : 'short', cost: def.buyCost,
@@ -1162,7 +1178,7 @@ export class RefLifePage implements RefPage {
       const can = s.money >= room.cost
       return {
         o: {
-          key: `room_${room.id}`, ico: room.emoji, name: homeRoomName(room),
+          key: `room_${room.id}`, ico: iconIco('ev-odalari', room.id, room.emoji), name: homeRoomName(room),
           tags: owned ? `<span class="life-tag on">✓ ${t('ref_life_owned_badge')}</span>` : '',
           effect: homeRoomBonus(room), state: owned ? 'owned' : can ? 'can' : 'short', cost: room.cost,
           action: owned ? '' : can ? btn(`ask:buy_room:${room.id}`, `${t('ref_life_buy_button_prefix')} · ${fmtMoney(room.cost)}`) : btn('', `🔒 ${fmtMoney(room.cost)}`, { disabled: true }),
@@ -1215,7 +1231,7 @@ export class RefLifePage implements RefPage {
       }
       return {
         o: {
-          key: `v_${def.id}`, ico: def.emoji, name: vehicleName(def),
+          key: `v_${def.id}`, ico: def.emoji, cover: coverStrip('arac', def.id), name: vehicleName(def),
           tags: owned ? `<span class="life-tag on">${isCur ? `🚗 ${t('ref_life_in_use')}` : `✓ ${t('ref_life_owned_badge')}`}${count > 1 ? ` ×${count}` : ''}</span>` : '',
           effect, details: `${vehicleDesc(def)}<br>${stats}<br>${t('ref_life_resale_note')} ${fmtMoney(sell)}`,
           state: owned ? 'owned' : canBuy ? 'can' : 'short', cost: def.buyCost,
@@ -1302,7 +1318,7 @@ export class RefLifePage implements RefPage {
       else if (wst.reason === 'cost') why = this.missingText(s, wCost)
       return {
         o: {
-          key: `w_${w.id}`, ico: w.emoji, name: wellbeingName(w),
+          key: `w_${w.id}`, ico: iconIco('saglik-aktiviteleri', w.id, w.emoji), name: wellbeingName(w),
           tags: active ? `<span class="life-tag on">${fmt('ref_life_days_remaining', { days: String(left) })}</span>` : '',
           effect: effectParts.join(' · '),
           details: `${w.incomePenaltyDays > 0 ? '' : wellbeingDesc(w)}${stress < 10 ? `${w.incomePenaltyDays > 0 ? '' : '<br>'}${t('ref_life_stress_already_low')}` : ''}` || undefined,
@@ -1356,7 +1372,7 @@ export class RefLifePage implements RefPage {
       const needsConfirm = !!s.hobby.hobbyId && !active
       return {
         o: {
-          key: `h_${h.id}`, ico: h.emoji, name: hobbyName(h),
+          key: `h_${h.id}`, ico: iconIco('hobi', h.id, h.emoji), name: hobbyName(h),
           tags: active ? `<span class="life-tag on">✓ ${t('ref_life_active_short')}</span>` : '',
           effect: `🎁 ${hobbyBonus(h)} · ${fmtMoney(h.monthlyCost)}${t('ref_life_monthly_unit')}`,
           details: `${hobbyDesc(h)}<br>${t('ref_life_hobby_ramp_note')}`,
@@ -1376,7 +1392,7 @@ export class RefLifePage implements RefPage {
       const lifePct = Math.max(0, Math.min(100, Math.round((1 - elapsed / pet.lifespanDays) * 100)))
       return {
         o: {
-          key: `po_${i}`, ico: petDef?.emoji ?? '🐾', name: pet.name, tags: `<span class="life-tag on">✓ ${t('ref_life_owned_badge')}</span>`,
+          key: `po_${i}`, ico: iconIco('evcil-hayvan', pet.id, petDef?.emoji ?? '🐾'), name: pet.name, tags: `<span class="life-tag on">✓ ${t('ref_life_owned_badge')}</span>`,
           effect: `${petDef ? petName(petDef) : ''} · 😌 −${petDef?.dailyStressReduction ?? 0} ${t('ref_life_stress_per_day_unit')}`,
           state: 'owned', cost: 0,
           meter: `<div class="ref-perf-track sm"><div class="ref-perf-fill ${lifePct > 50 ? 'high' : lifePct > 25 ? 'medium' : 'low'}" style="width:${lifePct}%"></div></div>`,
@@ -1387,7 +1403,7 @@ export class RefLifePage implements RefPage {
       const can = s.money >= p.buyCost
       return {
         o: {
-          key: `p_${p.id}`, ico: p.emoji, name: petName(p),
+          key: `p_${p.id}`, ico: iconIco('evcil-hayvan', p.id, p.emoji), name: petName(p),
           effect: `😌 −${p.dailyStressReduction} ${t('ref_life_stress_per_day_unit')} · ${t('ref_life_maintenance_label')} ${fmtMoney(p.monthlyUpkeep)}${t('ref_life_monthly_unit')}`,
           details: petDesc(p),
           state: can ? 'can' : 'short', cost: p.buyCost,

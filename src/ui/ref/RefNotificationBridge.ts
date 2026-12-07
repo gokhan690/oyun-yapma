@@ -20,6 +20,7 @@ import { diseaseDef, diseaseName } from '../../game/Diseases'
 import { SUCCESSION_START_AGE } from '../../game/Dynasty'
 import type { Translations } from '../../i18n/keys'
 import { showNotice } from './extras/lifecycle'
+import { artImg, artCover, hasArt } from './refArt'
 
 /**
  * RefApp bildirim köprüsü — legacy HUD'un pasif toast bildirimlerini VE bloklayan
@@ -45,6 +46,10 @@ interface DecisionOption {
   resolve: () => boolean
 }
 interface DecisionSpec {
+  /** Üst kapak görseli (paket kimliği); varsa emoji yerine kapak şeridi gösterilir (görsel yoksa emoji kalır). */
+  cover?: { group: string; id: string }
+  /** Emoji yerine geçen hazır HTML (ör. ölüm nedeni ikonu); güvenilir HTML. */
+  emojiHtml?: string
   /** Karar motorda artık yoksa (süre doldu) oyuncuya açıklanacak sonuç. */
   staleNotice?: () => { title: string; body: string } | null
   /** Seçeneklerin üstünde gösterilen ek HTML (kaçışlanmış metinle). */
@@ -822,6 +827,9 @@ export class RefNotificationBridge {
         }]
     return {
       emoji: rec?.causeEmoji || '🕊️',
+      emojiHtml: rec && hasArt('olum-nedenleri', rec.causeId)
+        ? artImg({ group: 'olum-nedenleri', id: rec.causeId, kind: 'icon', size: 56, fallback: rec.causeEmoji || '🕊️' })
+        : undefined,
       title: F('ref_death_title', { name }),
       body: `${F('ref_death_age_cause', { age: sum.age, cause })}`,
       extraHtml: `<div class="ref-death">${stats}${legacy}<p class="ref-death-next">${esc(next + ins)}</p>${sum.canSucceed ? `<p class="ref-death-pick"><b>${T('ref_death_pick')}</b></p>` : ''}</div>`,
@@ -839,6 +847,7 @@ export class RefNotificationBridge {
         const def = crisisDef(ev.crisisId)
         return {
           emoji: def.emoji,
+          cover: { group: 'krizler', id: def.id },
           title: crisisTitle(def),
           body: crisisDesc(def),
           reportsOutcome: false,
@@ -1081,7 +1090,9 @@ export class RefNotificationBridge {
     overlay.innerHTML = `
       <div class="ref-decision-card" role="dialog" aria-modal="true">
         ${canPostpone ? `<button class="ref-decision-close" type="button" aria-label="${i18n.t('ref_decision_close')}">✕</button>` : ''}
-        <div class="ref-decision-emoji">${spec.emoji}</div>
+        ${spec.cover && hasArt(spec.cover.group, spec.cover.id)
+          ? artCover({ group: spec.cover.group, id: spec.cover.id, fallback: spec.emoji, cls: 'ref-decision-cover' })
+          : `<div class="ref-decision-emoji">${spec.emojiHtml ?? spec.emoji}</div>`}
         <h2 class="ref-decision-title">${spec.title}</h2>
         <p class="ref-decision-body">${spec.body}</p>
         ${spec.extraHtml ?? ''}
