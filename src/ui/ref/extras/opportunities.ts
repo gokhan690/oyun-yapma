@@ -122,6 +122,7 @@ export interface ClaimOutcome {
  */
 export function measureClaim(s: GameState, run: () => { ok: boolean; money: number }): ClaimOutcome | null {
   const beforeAch = new Set(s.achievements)
+  const beforePaid = s.achievementPaidTotal
   const r = run()
   const achievements = ACHIEVEMENTS.filter((a) => s.achievements.has(a.id) && !beforeAch.has(a.id))
   // Bu talebin başarıları talep satırında (claimToast / claimAllToast) gösterilecek: bekleyen listeden hemen düşer,
@@ -130,7 +131,8 @@ export function measureClaim(s: GameState, run: () => { ok: boolean; money: numb
   if (!r.ok && achievements.length === 0) return null
   return {
     base: r.ok ? Math.max(0, Math.floor(r.money)) : 0,
-    achMoney: achievements.reduce((n, a) => n + Math.max(0, a.reward), 0),
+    // Ödenen tutar (sınırlanmış ödül dahil): engine'in ölçtüğü fark.
+    achMoney: Math.max(0, s.achievementPaidTotal - beforePaid),
     achievements,
   }
 }

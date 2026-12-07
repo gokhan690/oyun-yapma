@@ -615,7 +615,7 @@ export class RefNotificationBridge {
     switch (ev.type) {
       case 'achievement':
         // Başarılar ayrı kuyruğa girmez: eylem sonucuna eklenir ya da kendi (toplu, dokunulabilir) satırında çıkar.
-        notePendingAchievement(ev.def)
+        notePendingAchievement(ev.def, ev.payout)
         return null
       case 'milestone_reached':
         return { msg: fmt('ref_toast_milestone', { amount: fmtMoney(ev.amount) }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }

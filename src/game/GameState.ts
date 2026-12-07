@@ -24,7 +24,7 @@ import {
 } from './Research'
 import { EVENT_DEFS, pickRandomEvent, type GameEventDef } from './Events'
 import { computeGoldenEventDelay, EVENT_PREVIEW_LEAD_MS, NEAR_MISS_COOLDOWN_MS } from './EventDirector'
-import { checkNewAchievements, type AchievementDef } from './Achievements'
+import { achievementPayout, checkNewAchievements, type AchievementDef } from './Achievements'
 import { generateDailyMissions, type MissionProgress } from './Missions'
 import { managerCost, managerMultiplier, hasManager } from './Managers'
 import {
@@ -771,7 +771,7 @@ export type GameEvent =
   | { type: 'golden_event_preview'; hint: string; arrivesInMs: number }
   | { type: 'event_claimed'; event: GameEventDef; reward: number }
   | { type: 'event_missed'; event: GameEventDef }
-  | { type: 'achievement'; def: AchievementDef }
+  | { type: 'achievement'; def: AchievementDef; payout: number }
   | { type: 'mission_complete'; mission: MissionProgress }
   | { type: 'insurance_lapsed'; kinds: string[]; cost: number }
   | { type: 'lucky_chest_ready' }
@@ -2894,6 +2894,8 @@ export class GameState {
   // ── TUR14: açık para muhasebesi (kazanç vs transfer/borç) + hareket geçmişi ──
   moneyTransactions: MoneyTransaction[] = []
   private moneyTxCounter = 0
+  /** Oturum içi toplam başarı ödemesi (talep satırlarının başarı tutarını ölçmek için; kayda girmez). */
+  achievementPaidTotal = 0
 
   private recordMoneyTx(amount: number, direction: 'credit' | 'debit', source: MoneySource, countsAsEarned: boolean, metadata?: Record<string, string | number>): void {
     this.moneyTxCounter++
@@ -7747,10 +7749,14 @@ export class GameState {
         advisorBuys: this.advisorBuys,
       }
       const newOnes = checkNewAchievements(ctx)
+      // Ödül, açıldığı andaki günlük net gelire göre sınırlanır (achievementPayout); ödenen tutar olayla birlikte gider.
+      const dayIncome = newOnes.length > 0 ? this.dailySettlementBreakdown().total : 0
       for (const a of newOnes) {
         this.achievements.add(a.id)
-        this.creditMoney(a.reward, { source: 'achievement_reward', countsAsEarned: false, metadata: { id: a.id } })
-        this.emit({ type: 'achievement', def: a })
+        const pay = achievementPayout(a.reward, dayIncome)
+        this.achievementPaidTotal += pay
+        this.creditMoney(pay, { source: 'achievement_reward', countsAsEarned: false, metadata: { id: a.id } })
+        this.emit({ type: 'achievement', def: a, payout: pay })
       }
     } finally {
       this._checkingAchievements = false

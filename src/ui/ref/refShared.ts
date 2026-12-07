@@ -128,7 +128,7 @@ let refToastBurst: ToastBurst | null = null
 
 interface AchievementBits { count: number; amount: number; first: AchievementDef }
 /** Motorun açtığı, henüz bir toast'a yazılmamış başarılar. */
-let pendingAchievements: AchievementDef[] = []
+let pendingAchievements: { def: AchievementDef; payout: number }[] = []
 let achievementFlushTimer: number | null = null
 
 /** Okuma süresi: metin uzunluğuna göre 2.4–5 sn; hata biraz daha uzun kalır. */
@@ -314,9 +314,9 @@ export function refToastGain(amount: number, message: string, unit?: string): vo
  * Oyun olay köprüsü bir başarı açtığında çağırır. Başarı, aynı senkron adımda çalışan eylem sonucuna eklenir;
  * eylem sonucu yoksa kısa bir zamanlayıcıyla kendi bildirimiyle gösterilir (tik ile açılanlar dahil).
  */
-export function notePendingAchievement(def: AchievementDef): void {
-  if (pendingAchievements.some((a) => a.id === def.id)) return
-  pendingAchievements.push(def)
+export function notePendingAchievement(def: AchievementDef, payout: number): void {
+  if (pendingAchievements.some((a) => a.def.id === def.id)) return
+  pendingAchievements.push({ def, payout })
   if (achievementFlushTimer === null) achievementFlushTimer = window.setTimeout(flushPendingAchievements, 0)
 }
 /**
@@ -324,13 +324,13 @@ export function notePendingAchievement(def: AchievementDef): void {
  * bekleyen listeden düşer (çift gösterim olmaz).
  */
 export function announceAchievement(id: string): void {
-  pendingAchievements = pendingAchievements.filter((a) => a.id !== id)
+  pendingAchievements = pendingAchievements.filter((a) => a.def.id !== id)
 }
 function takePendingAchievements(): AchievementBits | null {
   if (pendingAchievements.length === 0) return null
   const list = pendingAchievements
   pendingAchievements = []
-  return { count: list.length, amount: list.reduce((n, a) => n + Math.max(0, a.reward), 0), first: list[0]! }
+  return { count: list.length, amount: list.reduce((n, a) => n + Math.max(0, a.payout), 0), first: list[0]!.def }
 }
 function flushPendingAchievements(): void {
   achievementFlushTimer = null
