@@ -1292,7 +1292,7 @@ export const tr: Translations = {
   gz_raid_blocked_torpil: '🎖️ Torpil ağı uyarı verdi — baskın engellendi',
   gz_raid_blocked_illegal: '{name} — illegal koruma devreye girdi, baskın engellendi',
   gz_child_born: '👶 {name} ailesine {child} doğdu — {risk}',
-  gz_franchise_ready: '{name} — {firm} franchise açmaya hazır ({count}+ şube)',
+  gz_franchise_ready: '{name} — {firm} için şube açılabilir ({count}+ birim)',
   gz_child_role: '👔 {child} şirkette rol aldı: {role}',
   gz_will_prepared: '📜 Vasiyet hazırlandı — miras kaybı azalacak',
   gz_foundation: '🏛️ Aile vakfı kuruldu — servet koruması arttı',

@@ -1287,7 +1287,7 @@ export const fr: Translations = {
   gz_raid_blocked_torpil: '🎖️ Ton réseau a prévenu — la descente a été bloquée',
   gz_raid_blocked_illegal: '{name} — la protection illégale a agi, la descente a été bloquée',
   gz_child_born: '👶 {child} est né(e) dans la famille {name} — {risk}',
-  gz_franchise_ready: '{name} — prêt à ouvrir une franchise {firm} ({count}+ succursales)',
+  gz_franchise_ready: '{name} — peut ouvrir une succursale {firm} ({count}+ unités)',
   gz_child_role: '👔 {child} a pris un poste dans l’entreprise : {role}',
   gz_will_prepared: '📜 Testament préparé — la perte d’héritage diminuera',
   gz_foundation: '🏛️ Fondation familiale créée — la protection du patrimoine a augmenté',

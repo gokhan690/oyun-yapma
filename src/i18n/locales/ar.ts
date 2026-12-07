@@ -1287,7 +1287,7 @@ export const ar: Translations = {
   gz_raid_blocked_torpil: '🎖️ شبكتك حذّرت — تم منع المداهمة',
   gz_raid_blocked_illegal: '{name} — تدخّلت الحماية غير القانونية، تم منع المداهمة',
   gz_child_born: '👶 وُلد {child} في عائلة {name} — {risk}',
-  gz_franchise_ready: '{name} — جاهز لفتح امتياز {firm} ({count}+ فرع)',
+  gz_franchise_ready: '{name} — يمكنه فتح فرع {firm} ({count}+ وحدة)',
   gz_child_role: '👔 تولّى {child} منصبًا في الشركة: {role}',
   gz_will_prepared: '📜 تم إعداد وصية — ستقل خسارة الميراث',
   gz_foundation: '🏛️ تأسست مؤسسة عائلية — ازدادت حماية الثروة',

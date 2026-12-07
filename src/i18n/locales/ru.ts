@@ -1287,7 +1287,7 @@ export const ru: Translations = {
   gz_raid_blocked_torpil: '🎖️ Твоя сеть предупредила — рейд предотвращён',
   gz_raid_blocked_illegal: '{name} — нелегальная защита сработала, рейд предотвращён',
   gz_child_born: '👶 В семье {name} родился(ась) {child} — {risk}',
-  gz_franchise_ready: '{name} — готов открыть франшизу {firm} ({count}+ филиалов)',
+  gz_franchise_ready: '{name} — может открыть филиал {firm} ({count}+ ед.)',
   gz_child_role: '👔 {child} занял(а) должность в компании: {role}',
   gz_will_prepared: '📜 Завещание составлено — потери наследства снизятся',
   gz_foundation: '🏛️ Создан семейный фонд — защита капитала выросла',

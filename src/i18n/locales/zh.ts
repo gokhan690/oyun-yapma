@@ -1287,7 +1287,7 @@ export const zh: Translations = {
   gz_raid_blocked_torpil: '🎖️ 关系网发出警告——突袭被阻止',
   gz_raid_blocked_illegal: '{name}——非法保护启动，突袭被阻止',
   gz_child_born: '👶 {name} 家诞生了 {child}——{risk}',
-  gz_franchise_ready: '{name}——准备开设 {firm} 加盟店（{count}+ 家分店）',
+  gz_franchise_ready: '{name}——可开设 {firm} 分店（{count}+ 个单位）',
   gz_child_role: '👔 {child} 在公司担任职务：{role}',
   gz_will_prepared: '📜 遗嘱已立——遗产损失将减少',
   gz_foundation: '🏛️ 家族基金会成立——财富保护提升',

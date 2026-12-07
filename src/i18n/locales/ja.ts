@@ -1287,7 +1287,7 @@ export const ja: Translations = {
   gz_raid_blocked_torpil: '🎖️ コネが警告 — 手入れを阻止した',
   gz_raid_blocked_illegal: '{name} — 違法な保護が作動し、手入れを阻止',
   gz_child_born: '👶 {name} 家に {child} が誕生 — {risk}',
-  gz_franchise_ready: '{name} — {firm} のフランチャイズ開設準備完了（{count}+ 店舗）',
+  gz_franchise_ready: '{name} — {firm} の支店を開設可能（{count}+ ユニット）',
   gz_child_role: '👔 {child} が会社で役職に就いた：{role}',
   gz_will_prepared: '📜 遺言を準備 — 相続の損失が減る',
   gz_foundation: '🏛️ 家族財団を設立 — 資産保護が向上',

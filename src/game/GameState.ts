@@ -3617,7 +3617,8 @@ export class GameState {
       this.recordChronicle('business', def.emoji, fmt('chronicle_business_founded_fmt', { name: producerName(def) }))
     }
     this.addGazette(headlinePurchase(this.playerName, producerName(def), owned + count), 'player')
-    if ((this.producers[id] ?? 0) >= BRANCH_MIN_UNITS) {
+    // Yalnız eşik aşıldığı alımda (her alımda değil) ve şube açılabilecek açık şehir varsa.
+    if (owned < BRANCH_MIN_UNITS && (this.producers[id] ?? 0) >= BRANCH_MIN_UNITS && branchEligible(def)) {
       this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(BRANCH_MIN_UNITS) }), 'player')
     }
     if (this.hasCodexLegalComplete()) {
