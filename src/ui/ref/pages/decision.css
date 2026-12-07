@@ -349,3 +349,20 @@
 .ref-reward-overlay .ref-reward-bonus:disabled { opacity: var(--r-disabled-opacity, 0.55); cursor: not-allowed; }
 .ref-reward-overlay .ref-reward-hint { margin: var(--r-sp-1, 4px) 0 0; min-height: 1em; font-size: var(--r-fs-sm, 12px); font-weight: 700; color: var(--r-text2); }
 .ref-reward-overlay .ref-reward-discard.is-armed { border-color: var(--r-danger); color: var(--r-text); background: var(--r-danger-bg); }
+
+/* ── Görsel paketi (V3): kriz kapağı + ölüm nedeni ikonu ── */
+/* Kapak kartın üst kenarına taşar; yükseklik ekrana göre kısılır (önce görsel küçülür, kart uzamaz). */
+.ref-decision-overlay .ref-decision-cover {
+  margin: calc(var(--r-sp-5, 22px) * -1) calc(var(--r-card-pad, 18px) * -1) var(--r-sp-3, 12px);
+  width: auto;
+  max-height: min(150px, 19dvh);
+  border-radius: 0;
+}
+.ref-decision-overlay .ref-decision-cover::after {
+  content: ''; position: absolute; inset: auto 0 0 0; height: 40%;
+  background: linear-gradient(to top, var(--r-bg), transparent); pointer-events: none;
+}
+@media (max-height: 560px) { .ref-decision-overlay .ref-decision-cover { display: none; } }
+.ref-decision-overlay .ref-decision-emoji .art-img { display: inline-block; vertical-align: middle; }
+/* kapak kapat düğmesinin üstüne binmesin */
+.ref-decision-overlay .ref-decision-close { z-index: 3; }
