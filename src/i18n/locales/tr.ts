@@ -4622,7 +4622,7 @@ export const tr: Translations = {
   hfix_career_guidance_owner: 'Firmaların açık. Bir iş seçersen maaşın günlük gelirine eklenir.',
   hfix_career_guidance_open: 'Firmalar açık: istersen hemen ilk işletmeni kur. İş seçersen maaşın da gelirine eklenir.',
   hfix_wage_loss_fmt: 'Günlük gelirin {now} → {after} olur (maaş −{wage}).',
-  hfix_firms_unlocked_toast: 'Firmalar açıldı! İlk işletmeni satın alabilirsin.',
+  hfix_firms_unlocked_toast: 'Firmalar açıldı! İlk firmanı alabilirsin.',
   hfix_firms_unlocked_body: 'Kural: {need} kariyer hamlesi ya da {income} kariyer geliri. İkisinden biri yetti.',
   hfix_firms_unlocked_cta: 'Firmalara git',
   hfix_empire_goal_career_title: 'Kariyer hamlelerini tamamla',

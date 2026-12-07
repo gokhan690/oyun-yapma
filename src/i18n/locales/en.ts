@@ -4597,7 +4597,7 @@ export const en: Translations = {
   hfix_career_guidance_owner: 'Your firms are open. Pick a job and its wage adds to your daily income.',
   hfix_career_guidance_open: 'Firms are open: buy your first one now. Pick a job and its wage adds to your income too.',
   hfix_wage_loss_fmt: 'Your daily income goes {now} → {after} (wage −{wage}).',
-  hfix_firms_unlocked_toast: 'Firms are open! You can buy your first business.',
+  hfix_firms_unlocked_toast: 'Firms are open! Buy your first one.',
   hfix_firms_unlocked_body: 'Rule: {need} career moves or {income} career income. One of the two was enough.',
   hfix_firms_unlocked_cta: 'Go to Firms',
   hfix_empire_goal_career_title: 'Finish your career moves',
