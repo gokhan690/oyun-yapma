@@ -294,6 +294,7 @@ import {
 } from './Insurance'
 import {
   createCommodityMarket,
+  COMMODITIES,
   tickCommodityPrices,
   type CommodityId,
   type CommodityMarketState,
@@ -3430,9 +3431,11 @@ export class GameState {
     return true
   }
 
-  /** Yalnız likit kısım: nakit + hisse + tahvil + mevduat − borç (eski financeNetWorth tanımı). */
+  /** Yalnız likit kısım: nakit + hisse + tahvil + mevduat + emtia − borç. */
   liquidNetWorth(): number {
-    return netWorth(this.money, portfolioValue(this.stock), this.bank)
+    let commodities = 0
+    for (const c of COMMODITIES) commodities += (this.commodities.holdings[c.id] ?? 0) * (this.commodities.prices[c.id] ?? 0)
+    return netWorth(this.money, portfolioValue(this.stock), this.bank) + commodities
   }
 
   /**
@@ -3722,24 +3725,30 @@ export class GameState {
     return Math.max(0, until - Date.now())
   }
 
+  /** Salt-okunur: yeraltı eyleminin nakit bedeli (useUndergroundAction aynı değeri tahsil eder). */
+  undergroundActionCost(actionId: UndergroundActionId): number {
+    if (actionId === 'lawyer') return this.incomePerDay() * 0.5
+    if (actionId === 'bribe') return Math.floor(this.money * 0.05)
+    return Math.max(1, this.illegalIncomePerDay() * 0.2)
+  }
+
   canUseUnderground(actionId: UndergroundActionId): { ok: boolean; reason?: string } {
     if (this.undergroundCooldownRemaining(actionId) > 0) {
       return { ok: false, reason: 'Bekleme süresi' }
     }
-    const ipd = this.incomePerDay()
     if (actionId === 'lawyer') {
-      const cost = ipd * 0.5
+      const cost = this.undergroundActionCost('lawyer')
       // TAPS2-13: korunacak yasa dışı iş yoksa avukat tutmanın anlamı yok.
       if (this.illegalIncomePerDay() <= 0 && this.illegalHeat <= 0) return { ok: false, reason: 'Yasa dışı iş yok' }
       if (!this.canAfford(cost)) return { ok: false, reason: 'Yetersiz para' }
     }
     if (actionId === 'bribe') {
-      const cost = Math.floor(this.money * 0.05)
+      const cost = this.undergroundActionCost('bribe')
       if (this.illegalHeat <= 0) return { ok: false, reason: 'Isı yok' }
       if (cost <= 0 || !this.canAfford(cost)) return { ok: false, reason: 'Yetersiz para' }
     }
     if (actionId === 'launder') {
-      const cost = this.illegalIncomePerDay() * 0.2
+      const cost = this.undergroundActionCost('launder')
       if (this.illegalIncomePerDay() <= 0) return { ok: false, reason: 'Illegal gelir yok' }
       if (!this.canAfford(Math.max(1, cost))) return { ok: false, reason: 'Yetersiz para' }
     }
@@ -3749,7 +3758,6 @@ export class GameState {
   useUndergroundAction(actionId: UndergroundActionId): boolean {
     const check = this.canUseUnderground(actionId)
     if (!check.ok) return false
-    const ipd = this.incomePerDay()
     const cooldowns: Record<UndergroundActionId, number> = {
       lawyer: 10 * 60_000,
       bribe: 5 * 60_000,
@@ -3757,18 +3765,16 @@ export class GameState {
     }
 
     if (actionId === 'lawyer') {
-      this.debitMoney(ipd * 0.5, { source: 'expense', metadata: { kind: 'underground_lawyer' } })
+      this.debitMoney(this.undergroundActionCost('lawyer'), { source: 'expense', metadata: { kind: 'underground_lawyer' } })
       this.illegalHeat = Math.max(0, this.illegalHeat - 25)
       this.heatProtectionUntil = Date.now() + LAWYER_PROTECTION_MS
       this.undergroundLawyerUsed = true
       this.awardBadge('underground_lawyer')
     } else if (actionId === 'bribe') {
-      const cost = Math.floor(this.money * 0.05)
-      this.debitMoney(cost, { source: 'expense', metadata: { kind: 'underground_bribe' } })
+      this.debitMoney(this.undergroundActionCost('bribe'), { source: 'expense', metadata: { kind: 'underground_bribe' } })
       this.illegalHeat = Math.max(0, this.illegalHeat - 40)
     } else if (actionId === 'launder') {
-      const cost = Math.max(1, this.illegalIncomePerDay() * 0.2)
-      this.debitMoney(cost, { source: 'expense', metadata: { kind: 'underground_launder' } })
+      this.debitMoney(this.undergroundActionCost('launder'), { source: 'expense', metadata: { kind: 'underground_launder' } })
       this.launderingUntil = Date.now() + LAUNDER_DURATION_MS
     }
 

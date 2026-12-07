@@ -1,6 +1,6 @@
 import './pages/dashboard.css'
 import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
-import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney, fmtMoneyTrim, refToast } from './refShared'
+import { sectionTitle, ua, areaChartSvg, donutSvg, fmtMoney, fmtMoneyTrim, refToast, netWorthOf, dailyNetIncomeOf } from './refShared'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
@@ -43,26 +43,11 @@ const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, { tab: RefNavTab; sub?: string
 /** Aynı düğmeye 300 ms içinde ikinci dokunuş yok sayılır (çift dokunuş koruması). */
 const TAP_GUARD_MS = 300
 
-/**
- * Gerçek servet (motorun tanımı): nakit + hisse + banka − borç (`financeNetWorth`) + firmaların
- * alış bedeli. Firma alımı nakitten düşeni firma kalemine ekler → yatırım yapınca değer DÜŞMEZ.
- * (Seviye/yükseltme harcamaları gider sayılır.) Motor ileride tek fonksiyon sunarsa o kullanılır.
- */
-function wealthOf(state: GameState): number {
-  const eng = (state as unknown as { empireNetWorth?: () => number }).empireNetWorth
-  if (typeof eng === 'function') return Math.round(eng.call(state))
-  let firms = 0
-  for (const p of PRODUCERS) {
-    const owned = state.producers[p.id] ?? 0
-    if (owned > 0) firms += state.producerCostFor(p, 0, owned)
-  }
-  return Math.round(state.financeNetWorth() + firms)
-}
+/** "Net servet": paylaşılan tek tanım (motorun empireNetWorth'ı). */
+const wealthOf = netWorthOf
 
-/** "Günlük net gelir": motorun günlük yerleşimde KREDİLEDİĞİ tutar (başlıktakiyle aynı kaynak: dailySettlementBreakdown().total). */
-function dailyNetIncome(state: GameState): number {
-  try { return Math.round(state.dailySettlementBreakdown().total) } catch { return Math.round(state.incomePerDay()) }
-}
+/** "Günlük net gelir": motorun günlük yerleşimde KREDİLEDİĞİ tutar (başlıktakiyle aynı kaynak). */
+const dailyNetIncome = dailyNetIncomeOf
 
 const WEALTH_MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000, 100_000_000_000, 1_000_000_000_000]
 

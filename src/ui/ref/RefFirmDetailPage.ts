@@ -148,27 +148,6 @@ export function openConfirmSheet(opts: {
 
 type MgrStatus = ReturnType<GameState['managerHireStatus']>
 
-/**
- * Otomatik alım anahtarı motor tarafından kabul edilir mi? Motorun kendi `toggleManagerAutoBuy` kuralı, yan etkileri
- * (emit/görev/gazete) susturulmuş ve `managerAutoBuy` kopyası üzerinde kuru çalıştırılır: oyun durumu DEĞİŞMEZ.
- * Böylece motor kuralı arayüzde kopyalanmaz; motor düzelince (isimli yönetici) kontrol kendiliğinden açılır.
- */
-function autoBuyAccepted(s: GameState, producerId: string): boolean {
-  try {
-    const fn = (Object.getPrototypeOf(s) as { toggleManagerAutoBuy?: (id: string) => void }).toggleManagerAutoBuy
-    if (typeof fn !== 'function') return true
-    const probe = Object.create(s) as GameState
-    const noop = (): void => {}
-    for (const k of ['emit', 'updateMissionProgress', 'recordDailyEvent', 'addGazette', 'ensureDailyPlan']) {
-      Object.defineProperty(probe, k, { value: noop, writable: true })
-    }
-    Object.defineProperty(probe, 'managerAutoBuy', { value: { ...s.managerAutoBuy }, writable: true })
-    const before = !!probe.managerAutoBuy[producerId]
-    fn.call(probe, producerId)
-    return !!probe.managerAutoBuy[producerId] !== before
-  } catch { return true }
-}
-
 /** Modernize sonrası günlük gelir (motorun producerIncome'u; bayrak geçici açılır). */
 function modernizedIncome(s: GameState, def: ProducerDef): number {
   const prev = s.producerModernized[def.id]
@@ -512,13 +491,11 @@ export class RefFirmDetailPage {
   /** Otomatik alım (yönetici atanmış firma). Motor reddediyorsa düğme kapalı ve neden yazılı. */
   private liveAutoBuyHtml(s: GameState, def: ProducerDef): string {
     if ((s.producers[def.id] ?? 0) <= 0) return ''
-    const hasMgr = !!s.firmAssignedManager(def.id) || hasManager(s.managers, def.id)
-    const on = !!s.managerAutoBuy[def.id]
-    const engineOk = hasMgr && autoBuyAccepted(s, def.id)
+    // Motorun kendi kuralı (ENG2-02): genel yönetici VEYA firmaya atanmış isimli menajer.
+    const engineOk = s.canAutoBuyFirm(def.id)
+    const on = engineOk && !!s.managerAutoBuy[def.id]
     const price = fmtMoney(s.producerCostFor(def, s.producers[def.id] ?? 0, 1))
-    const txt = !hasMgr
-      ? i18n.t('firmx_autobuy_needs_mgr')
-      : !engineOk ? i18n.t('firmx_autobuy_named_refused') : fmt('firmx_autobuy_desc', { price })
+    const txt = !engineOk ? i18n.t('firmx_autobuy_needs_mgr') : fmt('firmx_autobuy_desc', { price })
     return `
       <div class="ref-detail-section-title">${i18n.t('firmx_autobuy_title')}</div>
       <div class="ref-detail-card ref-autobuy" data-autobuy-section>
@@ -534,31 +511,35 @@ export class RefFirmDetailPage {
     const mine = s.franchises.filter((f) => f.producerId === def.id)
     const rows = FRANCHISE_CITIES.map((c) => {
       const open = mine.some((f) => f.city === c.id)
+      const st = s.franchiseOpenStatus(def.id, c.id)   // tek kaynak: motorun açılabilirlik kuralı
+      const openLbl = fmt('firmx_franchise_open', { cost: fmtMoney(st.cost) })
       let btn: string
       let reason = ''
       if (open) {
         btn = `<button class="ref-btn manager sm" type="button" disabled>✓ ${i18n.t('firmx_franchise_open_state')}</button>`
-      } else if (!s.canOpenFranchise(def.id)) {
-        btn = `<button class="ref-btn manager sm" type="button" disabled>${fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) })}</button>`
-        reason = fmt('firmx_franchise_need_units', { n: String(FRANCHISE_UNLOCK_COUNT), owned: String(owned) })
-      } else if (s.reputation < c.repReq) {
-        btn = `<button class="ref-btn manager sm" type="button" disabled>${fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) })}</button>`
-        reason = fmt('firmx_franchise_rep', { min: String(c.repReq), rep: String(Math.floor(s.reputation)) })
-      } else if (!s.canAfford(FRANCHISE_COST)) {
-        btn = `<button class="ref-btn manager sm" type="button" disabled>${fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) })}</button>`
-        reason = `${i18n.t('firms_insufficient')} · <span data-missing-cost="${FRANCHISE_COST}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, FRANCHISE_COST - s.money)) })}</span>`
+      } else if (st.canOpen) {
+        btn = `<button class="ref-btn develop sm" type="button" data-franchise-open="${c.id}">${openLbl}</button>`
       } else {
-        btn = `<button class="ref-btn develop sm" type="button" data-franchise-open="${c.id}">${fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) })}</button>`
+        btn = `<button class="ref-btn manager sm" type="button" disabled>${openLbl}</button>`
+        // Motor nedeni Türkçe metindir; oyuncunun diline sınıflanıp çevrilir (sayılar motorun alanlarından).
+        if (st.owned < st.requiredOwned) reason = fmt('firmx_franchise_need_units', { n: String(st.requiredOwned), owned: String(st.owned) })
+        else if (s.reputation < st.repRequired) reason = fmt('firmx_franchise_rep', { min: String(st.repRequired), rep: String(Math.floor(s.reputation)) })
+        else reason = `${i18n.t('firms_insufficient')} · <span data-missing-cost="${st.cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, st.cost - s.money)) })}</span>`
       }
       return `<div class="ref-franchise-row">
           <div class="ref-franchise-row__info"><b>${c.label}</b>${reason ? `<span class="ref-franchise-row__reason">${reason}</span>` : ''}</div>
           ${btn}
         </div>`
     }).join('')
+    const fb = s.franchiseBonusInfo()
+    const bonusLine = fb.branches > 0
+      ? `<div class="ref-detail-card__txt"><b>${fmt('firmx_franchise_bonus_fmt', { n: String(fb.branches), pct: String(fb.pct) })}</b></div>`
+      : `<div class="ref-detail-card__txt">${fmt('firmx_franchise_perbranch_fmt', { pct: String(Math.round(fb.perBranch * 1000) / 10) })}</div>`
     return `
       <div class="ref-detail-section-title" data-franchise-section>${i18n.t('firmx_franchise_title')}${mine.length ? ` · ${fmt('firmx_franchise_count', { n: String(mine.length) })}` : ''}</div>
       <div class="ref-detail-card ref-franchise">
         <div class="ref-detail-card__txt">${fmt('firmx_franchise_desc', { n: String(FRANCHISE_UNLOCK_COUNT) })}</div>
+        ${bonusLine}
         ${rows}
       </div>`
   }

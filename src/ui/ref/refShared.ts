@@ -1,7 +1,6 @@
 import { assetUrl } from '../../utils/assetUrl'
 import { i18n } from '../../i18n'
 import type { GameState } from '../../game/GameState'
-import { PRODUCERS } from '../../game/Economy'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
 export function ua(p: string): string {
@@ -54,25 +53,14 @@ export function fmtMoneyTrim(n: number): string {
   return fmtMoney(n).replace(/\.0(?=(?:[KMBT]|Qa|Qi|Sx|Sp|Oc|No|Dc)?$)/, '')
 }
 
-/**
- * "Net servet" — oyun genelinde TEK tanım: nakit + yatırımlar (hisse/banka) + firmaların alış bedeli − borç.
- * Motor tek fonksiyon sunarsa (`empireNetWorth`) o kullanılır; yoksa ana sayfa kahramanıyla AYNI hesap
- * (financeNetWorth + sahip olunan firmaların alış bedeli). Başlık unvanı, profil girişi ve ana sayfa bunu okur.
- */
+/** "Net servet" — oyun genelinde TEK tanım: motorun `empireNetWorth()`'ı (nakit + yatırımlar + firmalar − borç). */
 export function netWorthOf(state: GameState): number {
-  const eng = (state as unknown as { empireNetWorth?: () => number }).empireNetWorth
-  if (typeof eng === 'function') return Math.round(eng.call(state))
-  let firms = 0
-  for (const p of PRODUCERS) {
-    const owned = state.producers[p.id] ?? 0
-    if (owned > 0) firms += state.producerCostFor(p, 0, owned)
-  }
-  return Math.round(state.financeNetWorth() + firms)
+  return Math.round(state.empireNetWorth())
 }
 
 /** "Günlük net gelir" — motorun her gün hesaba GERÇEKTEN yatırdığı toplam (işletmeler + maaş − yönetici maaşları). */
 export function dailyNetIncomeOf(state: GameState): number {
-  try { return state.dailySettlementBreakdown().total } catch { return state.incomePerDay() }
+  return Math.round(state.dailySettlementBreakdown().total)
 }
 
 /** Oyuncu/dış kaynaklı metni innerHTML'e güvenle gömmek için kaçış (SHELL-16). */

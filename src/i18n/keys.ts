@@ -1229,6 +1229,37 @@ export interface Translations {
   ref_time_next_day: string
   ref_time_resume: string
   ref_time_pause: string
+  ref_empire_um_intel_leak: string
+  ref_empire_um_fake_docs: string
+  ref_notice_open_empire: string
+  ref_notice_um_lapsed_body: string
+  ref_notice_um_lapsed_title: string
+  ref_notice_chest_body: string
+  ref_notice_chest_title: string
+  ref_empire_hs_ok: string
+  ref_empire_hs_no_illegal: string
+  ref_empire_hs_active_fmt: string
+  ref_empire_hs_btn_fmt: string
+  ref_empire_hs_desc_fmt: string
+  ref_empire_hs_title: string
+  ref_empire_um_off_toast: string
+  ref_empire_um_on_toast: string
+  ref_empire_um_active: string
+  ref_empire_um_turn_off: string
+  ref_empire_um_turn_on: string
+  ref_empire_um_cost_fmt: string
+  ref_empire_um_income_fmt: string
+  ref_empire_um_tax_evasion: string
+  ref_empire_um_stolen_goods: string
+  ref_empire_um_note: string
+  ref_empire_um_title: string
+  ref_life_kid_eff_football_fmt: string
+  ref_life_gift_effect_fmt: string
+  ref_mkx_risk_nw_fmt: string
+  ref_mkx_loan_rule_nw_fmt: string
+  ref_career_routine_boost_fmt: string
+  firmx_franchise_perbranch_fmt: string
+  firmx_franchise_bonus_fmt: string
   ob_summary_hint: string
   ref_dec_rival_paid: string
   ref_dec_rival_free_damage: string

@@ -112,23 +112,16 @@ export function buyWellbeingWithToast(s: GameState, id: WellbeingActivityId): bo
   return ok
 }
 
-/**
- * Rutin önizlemesi: motor bir önizleme sunuyorsa (özellik denetimi) gerçek sayıları gösterir; yoksa null →
- * sayısız dürüst metin kalır. Beklenen biçim: { stress?, health?, money? } işaretli değişim (stres −1 = rahatlama).
- */
+/** Rutin önizlemesi: sayılar motorun dailyRoutinePreview'inden (doDailyRoutine tam bunu uygular). */
 function routinePreviewText(s: GameState, id: RoutineId): string | null {
-  const g = s as unknown as Record<string, unknown>
-  const fn = (g.dailyRoutinePreview ?? g.routinePreview ?? g.previewDailyRoutine) as ((id: string) => unknown) | undefined
-  if (typeof fn !== 'function') return null
-  try {
-    const r = fn.call(s, id) as { stress?: number; health?: number; money?: number } | null
-    if (!r || typeof r !== 'object') return null
-    const bits: string[] = []
-    if (typeof r.stress === 'number' && Math.round(r.stress) !== 0) bits.push(r.stress < 0 ? fmt('ref_career_delta_stress_fmt', { n: String(Math.round(Math.abs(r.stress))) }) : `😤 +${Math.round(r.stress)}`)
-    if (typeof r.health === 'number' && Math.round(r.health) > 0) bits.push(fmt('ref_career_delta_health_fmt', { n: String(Math.round(r.health)) }))
-    if (typeof r.money === 'number' && Math.round(r.money) > 0) bits.push(`+${fmtMoney(Math.round(r.money))}`)
-    return bits.length > 0 ? bits.join(' · ') : null
-  } catch { return null }
+  const r = s.dailyRoutinePreview(id)
+  const bits: string[] = []
+  const stress = Math.round(r.stressActual)
+  if (stress < 0) bits.push(fmt('ref_career_delta_stress_fmt', { n: String(Math.abs(stress)) }))
+  if (Math.round(r.health) > 0) bits.push(fmt('ref_career_delta_health_fmt', { n: String(Math.round(r.health)) }))
+  if (Math.round(r.money) > 0) bits.push(`+${fmtMoney(Math.round(r.money))}`)
+  if (r.incomeBoostPct > 0) bits.push(fmt('ref_career_routine_boost_fmt', { pct: String(r.incomeBoostPct) }))
+  return bits.length > 0 ? bits.join(' · ') : null
 }
 
 function buildMockCareer(): RefCareerVM {

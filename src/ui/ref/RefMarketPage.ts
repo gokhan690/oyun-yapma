@@ -16,18 +16,18 @@ import {
   perTickDepositRate, perTickBondRate, perTickLoanRate,
   type BankState,
 } from '../../game/FinanceBank'
-import * as FinanceBankMod from '../../game/FinanceBank'
+import { BANKRUPTCY_LOAN_NETWORTH_RATIO } from '../../game/Bankruptcy'
 import { insuranceDailyCost, type InsuranceState } from '../../game/Insurance'
 import { reputationLoanBlocked } from '../../game/Reputation'
 import { PRODUCERS } from '../../game/Economy'
 import * as PrestigeShopMod from '../../game/PrestigeShop'
+import { PRESTIGE_INERT_IDS } from '../../game/PrestigeShop'
 import * as PrestigeTreeMod from '../../game/PrestigeTree'
 import { COMMODITIES, createCommodityMarket, tickCommodityPrices, commodityChangePct, type CommodityId } from '../../game/Commodities'
 const { PRESTIGE_SHOP_ITEMS } = PrestigeShopMod
 const { PRESTIGE_TREE_NODES, hasNode } = PrestigeTreeMod
 import { calcPrestigePoints, prestigeMultiplier } from '../../game/Prestige'
 import { legacyWealthBonus } from '../../game/Dynasty'
-import { netWorthOf } from './extras/opportunities'
 
 /* ── Kredi güvenliği: motorun KENDİ iflas kuralı, saf fonksiyon olarak sorgulanır ──
  * tickBankInterest(bank, rate, now, otherLiquid) iflas kararını verir; motor artık nakdi ve hisse
@@ -57,18 +57,7 @@ function reserveNeeded(loan: number, central: number, score: number): number {
 function liquidCover(s: GameState, extraCash = 0): number {
   return s.money + extraCash + s.bank.deposit + s.bank.bonds + portfolioValue(s.stock)
 }
-/**
- * Motorun iflas oranı (ENGINE bu dalgada dışa aktarır). Adı bilinmediği için FinanceBank modülünde adında
- * bankrupt/iflas + ratio/cover/min geçen sayısal bir dışa aktarım aranır; yoksa oran, motorun kendi kuralının
- * sorgulanmasından (reserveNeeded / borç) türetilir.
- */
-function engineCoverRatio(): number | null {
-  for (const [k, v] of Object.entries(FinanceBankMod as unknown as Record<string, unknown>)) {
-    if (typeof v === 'number' && v > 0 && v < 1 && /(bankrupt|iflas)/i.test(k) && /(ratio|cover|min|floor|oran)/i.test(k)) return v
-  }
-  return null
-}
-interface LoanSafety { reserve: number; cover: number; risk: boolean; pct: number }
+interface LoanSafety { reserve: number; cover: number; risk: boolean; pct: number; nw: number; nwNeed: number; nwRisk: boolean; nwPct: number }
 function loanSafety(s: GameState, amount: number): LoanSafety {
   const central = s.stock.centralBankRate
   const score = s.bank.creditScore
@@ -77,51 +66,28 @@ function loanSafety(s: GameState, amount: number): LoanSafety {
   const grown = Math.ceil(loanAfter * Math.pow(1 + perTickLoanRate(central, score), 60))
   const reserve = reserveNeeded(grown, central, score)
   const cover = liquidCover(s, amount)
-  const ratio = engineCoverRatio()
-  return { reserve, cover, risk: reserve > 0 && cover < reserve, pct: ratio !== null ? Math.round(ratio * 100) : grown > 0 ? Math.round((reserve / grown) * 100) : 0 }
+  // İkinci iflas kuralı (motor sabiti): net servet (firmalar dahil) borcun %35'inin altına inerse iflas.
+  const nw = s.empireNetWorth()
+  const nwNeed = Math.ceil(loanAfter * BANKRUPTCY_LOAN_NETWORTH_RATIO)
+  const nwRisk = loanAfter > 0 && nw < nwNeed
+  return { reserve, cover, risk: (reserve > 0 && cover < reserve) || nwRisk, pct: grown > 0 ? Math.round((reserve / grown) * 100) : 0,
+    nw, nwNeed, nwRisk, nwPct: Math.round(BANKRUPTCY_LOAN_NETWORTH_RATIO * 100) }
 }
 
-/** Etkisiz prestij kalemleri: yalnız motor listesi yokken kullanılan yedek. Entegre derlemede ölçüldü: click_bonus_50/click_10 (dokunma geliri yok), manager_discount/manager_25 (yalnız eski hireManager yolunda; isimli yönetici ücreti indirimsiz), stock_free/day_10 (UI yok), autobuy (tickAutoBuy eski managers[] bayrağı ister; isimli atama onu set etmez → toggleManagerAutoBuy etkisiz). */
-const PRESTIGE_INERT_FALLBACK = new Set(['click_bonus_50', 'manager_discount', 'manager_25', 'autobuy', 'stock_free', 'day_10'])
-const PRESTIGE_BRIDGE = new Set(['click_10', 'night_10'])
-
-/**
- * Motorun "etkisiz öğeler" listesi (ENGINE bu dalgada ekler). Adı bilinmediği için özellik denetimiyle aranır:
- * GameState ya da PrestigeShop/PrestigeTree modüllerinde adında "inert" geçen bir dizi/küme/işlev.
- * Bulunursa o liste, yoksa UI'nin kendi yedek listesi kullanılır.
- */
-function engineInertIds(s: GameState): Set<string> | null {
-  const toIds = (v: unknown): string[] | null => {
-    if (typeof v === 'function') { try { return toIds((v as () => unknown).call(s)) } catch { return null } }
-    if (v instanceof Set) return [...v].map(String)
-    if (Array.isArray(v)) return v.map((x) => String((x as { id?: string })?.id ?? x))
-    if (v && typeof v === 'object') return Object.keys(v as object).filter((k) => !!(v as Record<string, unknown>)[k])
-    return null
-  }
-  const hosts: unknown[] = [s, Object.getPrototypeOf(s) as unknown, PrestigeShopMod, PrestigeTreeMod]
-  for (const h of hosts) {
-    if (!h) continue
-    for (const k of Object.getOwnPropertyNames(h)) {
-      if (!/inert|noeffect|unwired/i.test(k)) continue
-      const ids = toIds((h as Record<string, unknown>)[k])
-      if (ids) return new Set(ids)
-    }
-  }
-  return null
-}
+/** Etkisiz prestij kalemleri = motorun listesi. Etkisiz ama canlı bir düğümün önkoşulu olanlar "köprü" olarak görünür kalır. */
+const PRESTIGE_INERT = new Set<string>(PRESTIGE_INERT_IDS)
+const PRESTIGE_BRIDGE = new Set<string>(
+  PRESTIGE_TREE_NODES.filter((n) => n.requires && PRESTIGE_INERT.has(n.requires) && !PRESTIGE_INERT.has(n.id)).map((n) => n.requires as string),
+)
 
 /**
  * Emtia (altın/petrol/buğday/kahve) tek özellik bayrağı. Motor "güvenli" demeden görünmez.
- * 1) Motor yeteneği: GameState.commoditiesTradable (işlev ya da boolean) varsa ona uyulur.
- * 2) Yoksa saf motor işleviyle (tickCommodityPrices) sıfır-kâr testi: bir tikte ortalama fiyat değişimi
+ * Saf motor işleviyle (tickCommodityPrices) sıfır-kâr testi: bir tikte ortalama fiyat değişimi
  *    sıfır ya da negatif olmalı (pozitif sürüklenme = beklenen kâr = bedava para; alış/satış farkı yok).
  *    Geçmezse emtia gizli kalır.
  */
 let commodityProbe: boolean | null = null
-function commoditiesSafe(s: GameState): boolean {
-  const cap = (s as unknown as { commoditiesTradable?: unknown }).commoditiesTradable
-  if (typeof cap === 'function') { try { return !!(cap as () => unknown).call(s) } catch { return false } }
-  if (typeof cap === 'boolean') return cap
+function commoditiesSafe(_s: GameState): boolean {
   if (commodityProbe !== null) return commodityProbe
   const mk = createCommodityMarket()
   let sum = 0
@@ -389,7 +355,7 @@ export class RefMarketPage implements RefPage {
     const loan = Math.round(s.bank.loan)
     return [
       { icon: '💼', label: i18n.t('ref_market_kpi_portfolio'), value: m(portfolio), sub: i18n.t('ref_market_kpi_shares_sub'), subDir: portfolio > 0 ? 'up' : 'muted' },
-      { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: m(netWorthOf(s)), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
+      { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: m(s.empireNetWorth()), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '🏦', label: i18n.t('ref_market_kpi_loan'),      value: loan > 0 ? m(loan) : i18n.t('ref_market_kpi_no_loan'), sub: i18n.t('ref_market_kpi_credit_sub'), subDir: loan > 0 ? 'down' : 'muted' },
     ]
   }
@@ -656,8 +622,8 @@ export class RefMarketPage implements RefPage {
         <div class="mk-chips">${chips}</div>
         <div class="mk-pv">${pv}</div>
         ${plan.safety && plan.why === '' ? (plan.safety.risk
-          ? `<div class="mk-warn danger" role="alert">${fmt('ref_mkx_risk_fmt', { cover: m(plan.safety.cover), need: m(plan.safety.reserve) })}</div>`
-          : `<div class="mk-warn">${fmt('ref_mkx_loan_rule_fmt', { pct: String(plan.safety.pct) })}</div>`) : ''}
+          ? `<div class="mk-warn danger" role="alert">${plan.safety.nwRisk ? fmt('ref_mkx_risk_nw_fmt', { nw: m(plan.safety.nw), need: m(plan.safety.nwNeed), pct: String(plan.safety.nwPct) }) : fmt('ref_mkx_risk_fmt', { cover: m(plan.safety.cover), need: m(plan.safety.reserve) })}</div>`
+          : `<div class="mk-warn">${fmt('ref_mkx_loan_rule_fmt', { pct: String(plan.safety.pct) })} ${fmt('ref_mkx_loan_rule_nw_fmt', { pct: String(plan.safety.nwPct) })}</div>`) : ''}
         ${confirming ? `<div class="mk-warn confirm" role="note">${i18n.t('ref_mkx_confirm_hint')}</div>` : ''}
         <div class="mk-act-row${confirming ? ' two' : ''}">
           ${confirming ? `<button class="mk-cancel" type="button" data-bk-cancel>${i18n.t('ref_mk_ipo_cancel')}</button>` : ''}
@@ -673,12 +639,17 @@ export class RefMarketPage implements RefPage {
     let banner = ''
     if (loan > 0) {
       const cost = Math.floor(loan * perTickLoanRate(central, s.bank.creditScore))
-      const risk = wouldBankrupt(s.bank.loan, s.bank.deposit, s.bank.bonds, s.money + portfolioValue(s.stock), central, s.bank.creditScore)
+      const liqRisk = wouldBankrupt(s.bank.loan, s.bank.deposit, s.bank.bonds, s.money + portfolioValue(s.stock), central, s.bank.creditScore)
       const need = reserveNeeded(s.bank.loan, central, s.bank.creditScore)
       const have = liquidCover(s)
+      const nw = s.empireNetWorth()
+      const nwNeed = Math.ceil(s.bank.loan * BANKRUPTCY_LOAN_NETWORTH_RATIO)
+      const nwRisk = nw < nwNeed
+      const risk = liqRisk || nwRisk
       banner = `<div class="mk-debt${risk ? ' risk' : ''}">
         <b>${fmt('ref_mk_debt_banner_fmt', { debt: m(loan), cost: m(cost) })}</b>
-        ${risk ? `<span>${fmt('ref_mkx_risk_fmt', { cover: m(have), need: m(need) })}</span>` : ''}</div>`
+        ${liqRisk ? `<span>${fmt('ref_mkx_risk_fmt', { cover: m(have), need: m(need) })}</span>` : ''}
+        ${nwRisk ? `<span>${fmt('ref_mkx_risk_nw_fmt', { nw: m(nw), need: m(nwNeed), pct: String(Math.round(BANKRUPTCY_LOAN_NETWORTH_RATIO * 100)) })}</span>` : ''}</div>`
     }
     const order: BankCard[] = loan > 0 ? ['loan', 'save', 'bond'] : ['save', 'bond', 'loan']
     return `
@@ -832,9 +803,9 @@ export class RefMarketPage implements RefPage {
 
   private presHtml(s: GameState): string {
     const pts = s.prestigePoints
-    const inert = engineInertIds(s) ?? PRESTIGE_INERT_FALLBACK
-    const shop = PRESTIGE_SHOP_ITEMS.filter((i) => !inert.has(i.id))
-    const tree = PRESTIGE_TREE_NODES.filter((n) => !inert.has(n.id))
+    const hiddenId = (id: string): boolean => PRESTIGE_INERT.has(id) && !PRESTIGE_BRIDGE.has(id)
+    const shop = PRESTIGE_SHOP_ITEMS.filter((i) => !hiddenId(i.id))
+    const tree = PRESTIGE_TREE_NODES.filter((n) => !hiddenId(n.id))
     const hidden = PRESTIGE_SHOP_ITEMS.length + PRESTIGE_TREE_NODES.length - shop.length - tree.length
     const anyOwned = s.prestigeShopPurchased.length > 0 || Object.values(s.prestigeTree).some(Boolean)
     const open = (k: 'shop' | 'tree') => this.presOpen[k] ?? (pts > 0 || anyOwned)

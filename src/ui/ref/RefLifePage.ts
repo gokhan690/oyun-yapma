@@ -1,4 +1,4 @@
-import { ua, starsHtml, demoBanner, fmtMoney, refToast } from './refShared'
+import { ua, starsHtml, demoBanner, fmtMoney, refToast, escapeHtml } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
@@ -20,7 +20,7 @@ import { TRAVEL_DESTINATIONS, travelName, travelDesc, travelBonus, type TravelDe
 import { HOBBIES, hobbyName, hobbyBonus, hobbyDesc, type HobbyId } from '../../game/Hobby'
 import { gameDay } from '../../game/GameClock'
 import {
-  DYNASTY_LEGACY_ITEMS, CHILD_EDUCATION_MAX, HEIR_ROLES, CHILD_EDUCATION_PATHS, CHILD_CAREERS, SUCCESSION_START_AGE,
+  DYNASTY_LEGACY_ITEMS, CHILD_EDUCATION_MAX, CHILD_CAREER_EFFECTS, INERT_CHILD_SETTINGS, HEIR_ROLES, CHILD_EDUCATION_PATHS, CHILD_CAREERS, SUCCESSION_START_AGE,
   gameYearsElapsed, childCareerDef, spouseOptionsForPlayer, spouseSatisfactionMult,
   spouseBonusLabel, legacyItemLabel, legacyItemBonusLabel, childCareerName,
   heirRoleDef, heirRoleName, heirRoleDesc, eduPathName, eduPathDesc,
@@ -362,9 +362,15 @@ export class RefLifePage implements RefPage {
     return sat >= 100 || s.money < cost ? btn('', label, { disabled: true }) : btn('ask:gift', label)
   }
 
+  /** Hediyenin gerçek etkisi: sayılar motorun spouseGiftEffect()'inden. */
+  private giftEffectText(s: GameState): string {
+    const e = s.spouseGiftEffect()
+    return fmt('ref_life_gift_effect_fmt', { sat: String(Math.round(e.satisfaction)), stress: String(Math.round(e.stressRelief)) })
+  }
+
   private giftWhy(s: GameState, sat: number): string {
     const cost = s.spouseGiftCost()
-    const why = sat >= 100 ? t('ref_life_gift_maxed') : s.money < cost ? this.missingText(s, cost) : t('ref_life_gift_effect')
+    const why = sat >= 100 ? t('ref_life_gift_maxed') : s.money < cost ? this.missingText(s, cost) : this.giftEffectText(s)
     return `<div class="life-row__why">${why}</div>`
   }
 
@@ -635,7 +641,7 @@ export class RefLifePage implements RefPage {
         <div class="life-sum__head">
           <img src="${ua(REF_ASSETS_V2_GENERIC.family.crest)}" alt="" class="ref-dynasty-crest">
           <div class="ref-dynasty-info">
-            <div class="ref-dynasty-name">${fmt('ref_life_dynasty_name_fmt', { name: s.playerName || t('ref_life_dynasty_default_name') })}</div>
+            <div class="ref-dynasty-name">${fmt('ref_life_dynasty_name_fmt', { name: escapeHtml(s.playerName || t('ref_life_dynasty_default_name')) })}</div>
             <div class="ref-dynasty-sub">${fmt('ref_life_dynasty_generation_fmt', { gen: String(d.generation), members: String(members) })}</div>
             <div class="ref-dynasty-stars">${starsHtml(famStars)}</div>
           </div>
@@ -645,7 +651,7 @@ export class RefLifePage implements RefPage {
           </div>
         </div>
         ${this.chips([
-          ['💍', married ? (d.spouseName ?? '') : t('ref_life_single_status'), married ? `${t('ref_life_satisfaction_label')} ${sat}%` : t('ref_life_marriage_title')],
+          ['💍', married ? escapeHtml(d.spouseName ?? '') : t('ref_life_single_status'), married ? `${t('ref_life_satisfaction_label')} ${sat}%` : t('ref_life_marriage_title')],
           ['👶', `${d.children.length}/${MAX_CHILDREN}`, t('ref_life_children_section_title')],
           ['📜', `${selected.size}/${DYNASTY_LEGACY_ITEMS.length}`, t('ref_life_legacy_preparation_title')],
         ])}
@@ -685,7 +691,7 @@ export class RefLifePage implements RefPage {
         <div class="life-list"><div class="life-row owned">
           <span class="life-row__ico">${opt?.emoji ?? '💑'}</span>
           <div class="life-row__main">
-            <div class="life-row__name">${d.spouseName ?? ''} ${d.spouseTrait ? `<span class="life-tag">${traitLabel(d.spouseTrait)}</span>` : ''}</div>
+            <div class="life-row__name">${escapeHtml(d.spouseName ?? '')} ${d.spouseTrait ? `<span class="life-tag">${traitLabel(d.spouseTrait)}</span>` : ''}</div>
             <div class="life-row__effect">${opt ? `🎁 ${spouseBonusLabel(opt)}` : ''}</div>
             <div class="life-row__effect">${fmt('ref_life_spouse_mult_fmt', { mult: `×${spouseSatisfactionMult(d)}` })}</div>
           </div>
@@ -694,7 +700,7 @@ export class RefLifePage implements RefPage {
             <div class="ref-perf-track sm"><div class="ref-perf-fill ${satClass}" style="width:${sat}%"></div></div>
           </div>
           ${this.giftWhy(s, sat)}
-          ${this.confirmBlock('gift', `${fmtMoney(s.spouseGiftCost())} → ${fmtMoney(s.money - s.spouseGiftCost())} · ${t('ref_life_gift_effect')}`, `${t('ref_life_confirm')} · −${fmtMoney(s.spouseGiftCost())}`)}
+          ${this.confirmBlock('gift', `${fmtMoney(s.spouseGiftCost())} → ${fmtMoney(s.money - s.spouseGiftCost())} · ${this.giftEffectText(s)}`, `${t('ref_life_confirm')} · −${fmtMoney(s.spouseGiftCost())}`)}
         </div></div>`)
     }
 
@@ -778,12 +784,11 @@ export class RefLifePage implements RefPage {
   }
 
   private kidDetails(s: GameState, c: ChildRecord): string {
-    const d = s.dynasty
     const aid = (g: string, o: string): string => `kid:${c.id}|${g}|${o}`
     const riskKey = ({ gambler: 'ref_life_kid_risk_gambler', illegal: 'ref_life_kid_risk_illegal', scandal: 'ref_life_kid_risk_scandal', low: 'ref_life_kid_risk_low' } as Record<string, K>)[c.riskProfile] ?? 'ref_life_kid_risk_low'
     const crisis = s.childCrisisInfo(c.id).active
     const isCandidate = s.successionCandidates().some(x => x.id === c.id)
-    const inert = this.inertChildSettings(s)
+    const inert = this.inertChildSettings()
     const lbl = (group: string, base: string): string => (inert.has(group) ? `${base} · ${t('ref_life_kid_eff_none')}` : base)
     const sty = (['strict', 'free'] as ParentingStyle[]).map(st =>
       this.optBtn(aid('style', st), c.parentingStyle === st, st === 'free' ? '🎈' : '📏', t(st === 'free' ? 'ref_life_kid_style_free' : 'ref_life_kid_style_strict'), t(st === 'free' ? 'ref_life_kid_style_free_desc' : 'ref_life_kid_style_strict_desc'))).join('')
@@ -792,8 +797,13 @@ export class RefLifePage implements RefPage {
       return this.optBtn(aid('path', pd.id), c.educationPath === pd.id, pd.emoji, eduPathName(pd), `${eduPathDesc(pd)} → ${rd ? heirRoleName(rd) : ''}`)
     }).join('')
     const careers = CHILD_CAREERS.map(cd => {
-      const passive = heirCareerPassiveBonus({ ...d, children: [{ ...c, career: cd.id, heirRole: undefined }], dynastyBonusId: c.id })
-      return this.optBtn(aid('career', cd.id), c.career === cd.id, cd.emoji, childCareerName(cd), passive > 0 ? fmt('ref_life_kid_eff_passive_fmt', { pct: this.pct(passive) }) : t('ref_life_kid_eff_none'))
+      const fx = CHILD_CAREER_EFFECTS[cd.id]
+      const parts: string[] = []
+      if (fx.passive > 0) parts.push(fmt('ref_life_kid_eff_passive_fmt', { pct: this.pct(fx.passive) }))
+      if (fx.reputationGain > 0) parts.push(fmt('ref_life_kid_eff_rep_fmt', { pct: this.pct(fx.reputationGain) }))
+      if (fx.research > 0) parts.push(fmt('ref_life_kid_eff_research_fmt', { pct: this.pct(fx.research) }))
+      if (fx.footballIncome > 0) parts.push(fmt('ref_life_kid_eff_football_fmt', { pct: this.pct(fx.footballIncome) }))
+      return this.optBtn(aid('career', cd.id), c.career === cd.id, cd.emoji, childCareerName(cd), this.effOrNone(parts))
     }).join('')
     const roles = HEIR_ROLES.map(rd => this.optBtn(aid('role', rd.id), c.heirRole === rd.id, rd.emoji, heirRoleName(rd), `${heirRoleDesc(rd)} · ${this.effOrNone(this.roleParts(rd))}`)).join('')
     const curPath = CHILD_EDUCATION_PATHS.find(x => x.id === c.educationPath)
@@ -824,21 +834,16 @@ export class RefLifePage implements RefPage {
   }
 
   /**
-   * Etkisi olmayan çocuk ayarları: motor listeler/uygular (ENGINE bu dalgada); adı bilinmediği için GameState'te
-   * adında "child" + ("inert"|"noeffect") geçen işlev/dizi aranır. Bulunursa o gruplar "etkisi yok" diye etiketlenir.
-   * Grup anahtarları: style | path | career | role (motorun adları: parentingStyle, educationPath, career, heirRole).
+   * Etkisi olmayan çocuk ayar GRUPLARI: motorun INERT_CHILD_SETTINGS listesi. Bir grup yalnız TÜM seçenekleri etkisizse
+   * "etkisi yok" diye etiketlenir (ebeveynlik: 'strict' etkisiz ama 'free' canlı → grup etiketlenmez).
    */
-  private inertChildSettings(s: GameState): Set<string> {
+  private inertChildSettings(): Set<string> {
     const out = new Set<string>()
-    const alias: Record<string, string> = { parentingstyle: 'style', style: 'style', educationpath: 'path', path: 'path', career: 'career', heirrole: 'role', role: 'role' }
-    const host = s as unknown as Record<string, unknown>
-    for (const k of Object.getOwnPropertyNames(Object.getPrototypeOf(s) as object).concat(Object.keys(host))) {
-      if (!/child/i.test(k) || !/inert|noeffect/i.test(k)) continue
-      let v: unknown = host[k]
-      if (typeof v === 'function') { try { v = (v as () => unknown).call(s) } catch { v = null } }
-      const list = v instanceof Set ? [...v] : Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v as object).filter(x => (v as Record<string, unknown>)[x]) : []
-      for (const x of list) { const g = alias[String(x).toLowerCase().replace(/[^a-z]/g, '')]; if (g) out.add(g) }
-    }
+    const I = INERT_CHILD_SETTINGS
+    if ((['strict', 'free'] as ParentingStyle[]).every(x => I.parentingStyle.includes(x))) out.add('style')
+    if (CHILD_EDUCATION_PATHS.every(x => I.educationPaths.includes(x.id))) out.add('path')
+    if (CHILD_CAREERS.every(x => I.careers.includes(x.id))) out.add('career')
+    if (HEIR_ROLES.every(x => I.heirRoles.includes(x.id))) out.add('role')
     return out
   }
 
@@ -872,7 +877,7 @@ export class RefLifePage implements RefPage {
         ].filter(Boolean).join(' ')
         return this.row({
           key: `c_${c.id}`, ico: age < 13 ? '👶' : '🧒',
-          name: c.name, tags,
+          name: escapeHtml(c.name), tags,
           effect: `🎂 ${age} · ${traitLabel(c.trait)} · ${role}`,
           state: ruler ? 'owned' : 'can',
           action: can ? btn(`child_time:${c.id}`, `❤️ ${t('ref_life_spend_time')}`) : btn('', `❤️ ${t('ref_life_spend_time')}`, { disabled: true }),
