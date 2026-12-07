@@ -414,6 +414,8 @@
   font-variant-numeric: tabular-nums;
 }
 .ref-empire-page .ref-emp-cd.urgent { background: var(--r-danger-bg); border-color: var(--r-danger-brd); color: var(--r-danger-text); }
+.ref-empire-page .ref-emp-payback { font-weight: 700; color: var(--r-text2); }
+.ref-empire-page .ref-emp-payback.bad { color: var(--r-danger-text); }
 .ref-empire-page .ref-emp-damage { margin-top: var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-danger-text); }
 .ref-empire-page .ref-emp-resps { display: grid; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
 .ref-empire-page .ref-emp-resp,

@@ -4865,4 +4865,25 @@ export interface Translations {
   todo_hint_manager: string
   todo_hint_card: string
   todo_hint_afford: string
+  hfix_pages_anchor: string
+  hp_mk_pl_net: string
+  hp_ins_open_anyway: string
+  hp_rivals_gate_desc: string
+  hp_enemy_payback_fmt: string
+  hp_enemy_payback_bad_fmt: string
+  hp_enemy_after_fmt: string
+  hp_undo_done_fmt: string
+  hp_imp_empty: string
+  hp_imp_invalid: string
+  hp_imp_corrupt: string
+  hp_imp_unverified: string
+  hp_imp_unreadable: string
+  hp_life_rest_shared_fmt: string
+  hp_disaster_insured_none: string
+  hp_disaster_nocash: string
+  hp_empire_goal_moves_title: string
+  hp_empire_goal_moves_desc: string
+  hp_empire_goal_firms_desc: string
+  hp_empire_pick_title: string
+  hp_offline_basis_fmt: string
 }
