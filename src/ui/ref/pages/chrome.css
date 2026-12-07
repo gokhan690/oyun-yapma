@@ -24,7 +24,7 @@
 /* HC-09: isim kesilmez; dar başlıkta en çok 2 satıra sarılır (eskiden "Deneme O…" olarak kırpılıyordu). */
 .ref-header__name {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  overflow-wrap: anywhere; word-break: break-word;
+  white-space: normal; text-overflow: clip; overflow-wrap: anywhere; word-break: break-word;
   font-size: var(--r-fs-md); font-weight: 800; line-height: 1.2; color: var(--r-on-dark);
   text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 60%, transparent);
 }
@@ -192,6 +192,10 @@
 }
 .ref-timebar__btn.resume,
 .ref-timebar__btn.restart { color: var(--r-on-dark); background: var(--r-fill-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
+/* Koyu temalar themes.css'te düğmeyi kırmızıya boyar (daha özgül seçici); duraklat yine nötr kalsın. */
+.ref-shell .ref-timebar__btn:not(.resume):not(.restart) { color: var(--r-text); background: var(--r-surface); border-color: var(--r-border); }
+.ref-shell .ref-timebar__btn.resume,
+.ref-shell .ref-timebar__btn.restart { background: var(--r-fill-success); }
 .ref-timebar__btn:active { filter: var(--r-pressed); transform: none; }
 .ref-timebar__btn:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-timebar__btn:disabled {

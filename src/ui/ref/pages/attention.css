@@ -46,6 +46,7 @@
   overflow-wrap: anywhere;
 }
 .v4-att__n { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--r-text2); }
+.v4-att__detail { flex-basis: 100%; font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); }
 .v4-att__tag {
   font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase;
   color: var(--r-muted);
@@ -73,12 +74,14 @@
   color: var(--r-blue-text); background: transparent; border: none; cursor: pointer;
 }
 
-/* ───────── Nav rozeti sınıfları (taban: chrome.css .ref-nav-btn__badge) ───────── */
-.ref-nav-btn__badge.is-decide { color: var(--r-on-dark); background: var(--r-fill-danger); }
-.ref-nav-btn__badge.is-claim,
-.ref-nav-btn__badge.is-milestone { color: var(--r-on-light-fill); background: var(--r-gold); }
-.ref-nav-btn__badge.is-today { color: var(--r-on-dark); background: var(--r-fill-ink); }
-.ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-fill); }
+/* ───────── Nav rozeti sınıfları ─────────
+   Önek "html .ref-shell": themes.css koyu temalarda rozeti kırmızıya boyar (0,2,1 özgüllük); burada daha özgül. */
+html .ref-shell .ref-nav-btn__badge { color: var(--r-on-dark); background: var(--r-fill-ink); }
+html .ref-shell .ref-nav-btn__badge.is-decide { color: var(--r-on-dark); background: var(--r-fill-danger); }
+html .ref-shell .ref-nav-btn__badge.is-claim,
+html .ref-shell .ref-nav-btn__badge.is-milestone { color: var(--r-on-light-fill); background: var(--r-gold); }
+html .ref-shell .ref-nav-btn__badge.is-today { color: var(--r-on-dark); background: var(--r-fill-ink); }
+html .ref-shell .ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-fill); }
 
 /* Bir kerelik giriş: rozet ilk kez görününce 300 ms büyür; sonsuz nabız yok. */
 @keyframes v4BadgeIn {

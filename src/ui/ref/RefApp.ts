@@ -165,6 +165,8 @@ export class RefApp {
   private attTimer: number | null = null
   private attDue = 0
   private lastAttAt = 0
+  /** Son görülen haberin kimliği (bellek kopyası; kalıcı kopya localStorage'da). null = henüz kurulmadı. */
+  private newsSeen: string | null = null
   /** Şerit: ana sayfa/sekme/gizli. Kapsam her sekme geçişinde mountBody'de belirlenir. */
   private strip!: RefAttentionStrip
   private lastCashAt = 0
@@ -339,6 +341,7 @@ export class RefApp {
     if (this.gameState) {
       this.updateCash(this.gameState, true)
       // Haber rozeti oturum başında da doğru olmalı (yenileme sonrası okunmamış haber kaybolmaz).
+      this.initNewsSeen(this.gameState)
       this.header.setNewsCount(this.unreadNews(this.gameState))
       this.updateAttention(this.gameState)
     }
@@ -488,21 +491,34 @@ export class RefApp {
     })
   }
 
-  /** Okunmamış haber sayısı: son görülen haberden (localStorage) bu yana gelen, oyuncu-dışı haberler. */
+  /**
+   * Görülen-haber işareti: kurulumda bir kez belirlenir (yoksa mevcut en yeni haber taban olur; böylece
+   * oturum içinde gelen ilk dünya haberi de sayılır). Bellekte de tutulur: depolama yoksa da rozet çalışır.
+   */
+  private initNewsSeen(st: GameState): void {
+    const stored = readNewsSeen()
+    if (stored !== null) { this.newsSeen = stored; return }
+    this.setNewsSeen(st.latestGazetteHeadlines(1)[0]?.id ?? '')
+  }
+
+  private setNewsSeen(id: string): void {
+    this.newsSeen = id
+    writeNewsSeen(id)
+  }
+
+  /** Okunmamış haber sayısı: görülen haberden bu yana gelen, oyuncu-dışı haberler. */
   private unreadNews(st: GameState): number {
     const entries = st.latestGazetteHeadlines(40)
     if (entries.length === 0) return 0
-    const seen = readNewsSeen()
-    if (!seen) { writeNewsSeen(entries[0]!.id); return 0 }
-    const idx = entries.findIndex((e) => e.id === seen)
+    const seen = this.newsSeen ?? ''
+    const idx = seen === '' ? -1 : entries.findIndex((e) => e.id === seen)
     const fresh = idx === -1 ? entries : entries.slice(0, idx)
     return fresh.filter((e) => e.category !== 'player').length
   }
 
   /** Bildirimler açıldı: en yeni haber görüldü → rozet söner ve kalıcı işaret güncellenir. */
   private markNewsSeen(st: GameState): void {
-    const newest = st.latestGazetteHeadlines(1)[0]
-    if (newest) writeNewsSeen(newest.id)
+    this.setNewsSeen(st.latestGazetteHeadlines(1)[0]?.id ?? '')
     this.header.setNewsCount(0)
   }
 

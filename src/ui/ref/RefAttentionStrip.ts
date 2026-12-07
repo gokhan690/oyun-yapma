@@ -171,6 +171,13 @@ export class RefAttentionStrip {
         n.textContent = fmt('v4_att_n', { n: row.count })
         txt.appendChild(n)
       }
+      if (row.detail) {
+        // Ad ikinci satırda (tam genişlik): firma/departman/şehir.
+        const detail = document.createElement('span')
+        detail.className = 'v4-att__detail'
+        detail.textContent = row.detail
+        txt.appendChild(detail)
+      }
 
       const go = document.createElement('button')
       go.className = 'v4-att__go'

@@ -1,5 +1,7 @@
 import type { AttentionItem, AttentionTab, GameState } from '../../game/GameState'
-import { PRODUCERS } from '../../game/Economy'
+import { PRODUCERS, producerName } from '../../game/Economy'
+import { DEPARTMENTS, departmentName } from '../../game/EmpireDepartments'
+import { EXPANSION_CITIES } from '../../game/ExpansionMap'
 import { reputationPoliticsBlocked } from '../../game/Reputation'
 
 /**
@@ -47,6 +49,9 @@ const PRIORITY: Readonly<Record<AttCountClass, number>> = { decide: 0, claim: 1,
 
 const TABS: readonly AttentionTab[] = ['home', 'career', 'firms', 'market', 'empire', 'life']
 
+/** Bir sekmenin şeridindeki en çok öneri satırı (öneriler sayılmaz). */
+const SUGGEST_PER_TAB = 3
+
 /** Hedef: navigate(tab, sub). `sub` yoksa yalnız sekme açılır. Sub kimlikleri sayfaların openSub'ına göre. */
 export interface AttTarget {
   tab: AttentionTab
@@ -63,6 +68,8 @@ export interface AttRow {
   target: AttTarget
   /** Motorun item.sub değeri; `data-att-sub` ile eşleşen öğeyi bulmak için. */
   dataSub?: string
+  /** İkinci satır: hangi firma/departman/şehir (başlık tek başına "Firma alınabilir" diyor). */
+  detail?: string
 }
 
 export interface AttTabSummary {
@@ -84,6 +91,27 @@ export interface AttSummary {
   claimTotal: number
   /** Değişim tespiti için imza: şeridin gereksiz yeniden çizilmesini önler. */
   signature: string
+}
+
+/** Öğenin adı (firma, departman, şehir) — yalnız gösterim için; yoksa undefined. */
+function detailOf(item: AttentionItem): string | undefined {
+  if (!item.sub) return undefined
+  switch (item.kind) {
+    case 'firm_buy':
+    case 'firm_levelup': {
+      const def = PRODUCERS.find((p) => p.id === item.sub)
+      return def ? producerName(def) : undefined
+    }
+    case 'reward_department':
+    case 'department_upgrade': {
+      const d = DEPARTMENTS.find((x) => x.id === item.sub)
+      return d ? departmentName(d) : undefined
+    }
+    case 'city_unlock':
+      return EXPANSION_CITIES.find((c) => c.id === item.sub)?.label
+    default:
+      return undefined
+  }
 }
 
 /** Motor bir firma önerisi/alımı veriyor ama itibar kapısı kapalı: siyasi firma (min itibar 30) yalnız önerilmez. */
@@ -143,6 +171,7 @@ export function attentionSummary(s: GameState): AttSummary {
       count: Math.max(1, Math.floor(item.count ?? 1)),
       target: targetOf(item),
       dataSub: item.sub,
+      detail: detailOf(item),
     }
     if (cls === 'suggest') suggest.push(row)
     else counted.push(row)
@@ -160,7 +189,11 @@ export function attentionSummary(s: GameState): AttSummary {
     if (row.cls === 'decide' && bucket.decide === null) bucket.decide = row.target
     bucket.rows.push(row)
   }
-  for (const row of suggest) tabs[row.tab].rows.push(row)
+  // Öneriler sayılmaz; şeritte en çok 3 tane (satın alınabilecek her firmayı listelemek gürültü olur).
+  for (const row of suggest) {
+    const bucket = tabs[row.tab]
+    if (bucket.rows.filter((r) => r.cls === 'suggest').length < SUGGEST_PER_TAB) bucket.rows.push(row)
+  }
 
   const signature = [...counted, ...suggest].map((r) => `${r.id}:${r.count}`).join(',')
   return { tabs, countedRows: counted, claimTotal, signature }
