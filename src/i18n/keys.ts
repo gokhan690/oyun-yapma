@@ -4512,4 +4512,6 @@ export interface Translations {
   ref_detail_maxed_toast_fmt: string
   ref_detail_modernize_ipo_reason: string
   ref_detail_manage_title: string
+  v4_fplay_anchor: string
+  firms_toast_bought_paid_fmt: string
 }

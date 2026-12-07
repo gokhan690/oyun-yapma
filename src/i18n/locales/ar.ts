@@ -4164,4 +4164,6 @@ export const ar: Translations = {
   ref_detail_maxed_toast_fmt: '{name} وصلت إلى حدها الأقصى · +{pct}% دخل',
   ref_detail_modernize_ipo_reason: 'يفتح التحديث بعد أول طرح عام أولي (IPO)',
   ref_detail_manage_title: 'الإدارة',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: 'تم شراء {name} ×{qty} · −{amount}',
 }

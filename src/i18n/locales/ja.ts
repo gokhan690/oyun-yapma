@@ -4157,4 +4157,6 @@ export const ja: Translations = {
   ref_detail_maxed_toast_fmt: '{name} が最大に到達 · 収益 +{pct}%',
   ref_detail_modernize_ipo_reason: '近代化は最初の株式公開（IPO）後に解放されます',
   ref_detail_manage_title: '運営',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} を購入 · −{amount}',
 }

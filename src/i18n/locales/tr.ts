@@ -4202,4 +4202,6 @@ export const tr: Translations = {
   ref_detail_maxed_toast_fmt: '{name} maksimuma ulaştı · gelire +%{pct} bonus',
   ref_detail_modernize_ipo_reason: 'Modernizasyon ilk halka arzdan (IPO) sonra açılır',
   ref_detail_manage_title: 'Yönetim',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} alındı · −{amount}',
 }

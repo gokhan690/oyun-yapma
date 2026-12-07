@@ -1034,8 +1034,10 @@ export class RefFirmsPage implements RefPage {
     p.card.classList.toggle('ref-prod-card--best', v.best)
     p.card.classList.toggle('expanded', row.open)
     p.card.style.display = this.tierVisible(row.def) ? '' : 'none'
-    setAttr(p.card, 'data-att', v.att)
-    setAttr(p.card, 'data-att-sub', v.att ? row.def.id : '')
+    // data-att kontratı (kabuk "Git"i): öğe düğmenin kendisi. Bir kart iki öneri taşıyabilir
+    // (alım + yükseltme), tek kart özniteliği ikincisini kaybettirirdi.
+    p.card.removeAttribute('data-att')
+    p.card.removeAttribute('data-att-sub')
     p.head.setAttribute('aria-expanded', String(row.open))
     p.head.setAttribute('aria-label', `${i18n.t('firms_expand_aria')}: ${producerName(row.def)}`)
     p.best.hidden = !v.best
@@ -1063,10 +1065,13 @@ export class RefFirmsPage implements RefPage {
 
     const buyOn = v.buyKind !== 'none'
     setHidden(p.buy, !buyOn)
+    if (!buyOn) { p.buy.removeAttribute('data-att'); p.buy.removeAttribute('data-att-sub') }
     if (buyOn) {
       const early = v.buyKind === 'early' || v.buyKind === 'early-nocash'
       setAttr(p.buy, 'data-act', early ? 'early' : 'buy')
       setAttr(p.buy, 'data-kind', v.buyKind)
+      setAttr(p.buy, 'data-att', v.buyKind === 'buy' ? 'firm_buy' : '')
+      setAttr(p.buy, 'data-att-sub', v.buyKind === 'buy' ? row.def.id : '')
       p.buy.classList.toggle('buyable', v.buyKind === 'buy')
       p.buy.disabled = v.buyKind === 'nocash' || v.buyKind === 'early-nocash'
       setText(p.buyTop, v.buyTop)
@@ -1079,6 +1084,9 @@ export class RefFirmsPage implements RefPage {
     setText(p.sec, v.secKind === 'expand' ? i18n.t('firms_details_btn') : v.secTxt)
     setAttr(p.sec, 'data-act', v.secKind === 'expand' ? 'expand' : 'level')
     setAttr(p.sec, 'data-kind', v.secKind)
+    const levelAtt = v.secKind === 'level'
+    setAttr(p.sec, 'data-att', levelAtt ? 'firm_levelup' : '')
+    setAttr(p.sec, 'data-att-sub', levelAtt ? row.def.id : '')
     p.sec.disabled = v.secKind === 'levelOff'
     p.sec.setAttribute('aria-expanded', String(row.open))
 
@@ -1346,15 +1354,26 @@ export class RefFirmsPage implements RefPage {
     if (!s) return
     let bought = false
     if (kind === 'buy') {
-      const n = Math.max(1, qty)
+      // Motor azami adede göre keser: toast, gerçekten alınan adedi ve motorun bu adet için
+      // düşürdüğü tutarı gösterir (istenen adet değil). Net nakit farkı yerine maliyet fonksiyonu:
+      // aynı anda gelen başarı ödülü nakdi artırabilir ve farkı bozar.
+      const ownedBefore = s.producers[def.id] ?? 0
+      const want = Math.max(1, Math.min(qty, s.producerUnitsLeft(def.id)))
+      const costPlanned = s.producerCostFor(def, ownedBefore, want)
       let ok = false
       this.actDepth++
-      try { ok = s.buyProducer(def.id, n) } finally { this.actDepth-- }
-      bought = ok
+      try { ok = s.buyProducer(def.id, qty) } finally { this.actDepth-- }
+      const units = (s.producers[def.id] ?? 0) - ownedBefore
+      bought = ok && units > 0
       const maxed = this.maxedMsgs.splice(0)
-      if (maxed.length) refToast(maxed[maxed.length - 1], 'ok')
-      else if (ok) refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: String(n) })}`, 'ok')
-      else refToast(i18n.t('firms_toast_buy_failed'), 'err')
+      if (bought) {
+        const paid = units === want ? costPlanned : s.producerCostFor(def, ownedBefore, units)
+        const line = `${def.emoji} ${fmt('firms_toast_bought_paid_fmt', { name: producerName(def), qty: String(units), amount: fmtMoney(paid) })}`
+        // Maksimum kutlaması aynı satırda: burst birleşiminde ayrı mesaj gizlenebiliyordu.
+        refToast(maxed.length ? `${line} · ${maxed[maxed.length - 1]}` : line, 'ok')
+      } else {
+        refToast(i18n.t('firms_toast_buy_failed'), 'err')
+      }
     } else {
       const ok = s.levelUpFirm(def.id)
       if (ok) {

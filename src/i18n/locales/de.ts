@@ -4156,4 +4156,6 @@ export const de: Translations = {
   ref_detail_maxed_toast_fmt: '{name} hat das Maximum erreicht · +{pct}% Einkommen',
   ref_detail_modernize_ipo_reason: 'Modernisierung wird nach dem ersten Börsengang freigeschaltet',
   ref_detail_manage_title: 'Verwaltung',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} gekauft · −{amount}',
 }

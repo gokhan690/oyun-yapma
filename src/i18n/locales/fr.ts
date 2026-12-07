@@ -4164,4 +4164,6 @@ export const fr: Translations = {
   ref_detail_maxed_toast_fmt: '{name} a atteint son maximum · +{pct} % de revenus',
   ref_detail_modernize_ipo_reason: 'La modernisation se débloque après votre première introduction en bourse',
   ref_detail_manage_title: 'Gestion',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} acheté · −{amount}',
 }

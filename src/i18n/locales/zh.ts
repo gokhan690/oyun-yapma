@@ -4156,4 +4156,6 @@ export const zh: Translations = {
   ref_detail_maxed_toast_fmt: '{name} 已达上限 · 收益 +{pct}%',
   ref_detail_modernize_ipo_reason: '首次 IPO 后解锁现代化改造',
   ref_detail_manage_title: '经营',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} 已购入 · −{amount}',
 }
