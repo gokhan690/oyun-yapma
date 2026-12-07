@@ -304,7 +304,6 @@ import {
   type PendingInvestment,
 } from './InvestmentOffers'
 import {
-  FRANCHISE_UNLOCK_COUNT,
   franchiseIncomeBonus,
   type FranchiseBranch,
   type FranchiseCity,
@@ -514,6 +513,7 @@ import {
   TIER_PCT,
   TIER_HYSTERESIS,
   branchEligible,
+  branchExtra,
   branchOpenCost,
   branchSectorMatch,
   branchShareOf,
@@ -3005,7 +3005,7 @@ export class GameState {
     }
     for (const city of buildCityPath(this.country)) {
       if (this.cities.unlocked.includes(city.id)) continue
-      if (city.unlockCost <= empireCap && this.cityUnlockStatus(city.id).ok) {
+      if (this.cityUnlockStatus(city.id).ok && this.cityUnlockCost(city) <= empireCap) {
         add(`city:${city.id}`, 'empire', 'city_unlock', { sub: city.id })
       }
     }
@@ -3455,8 +3455,8 @@ export class GameState {
       this.recordChronicle('business', def.emoji, `${def.name} kuruldu`)
     }
     this.addGazette(headlinePurchase(this.playerName, producerName(def), owned + count), 'player')
-    if ((this.producers[id] ?? 0) >= FRANCHISE_UNLOCK_COUNT) {
-      this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(FRANCHISE_UNLOCK_COUNT) }), 'player')
+    if ((this.producers[id] ?? 0) >= BRANCH_MIN_UNITS) {
+      this.addGazette(fmt('gz_franchise_ready', { name: this.playerName.trim() || 'Baron', firm: producerName(def), count: String(BRANCH_MIN_UNITS) }), 'player')
     }
     if (this.hasCodexLegalComplete()) {
       this.awardBadge('codex_legal')
@@ -7337,14 +7337,14 @@ export class GameState {
   }
 
   canOpenFranchise(producerId: string): boolean {
-    return (this.producers[producerId] ?? 0) >= FRANCHISE_UNLOCK_COUNT
+    return (this.producers[producerId] ?? 0) >= BRANCH_MIN_UNITS
   }
 
   /** @deprecated v5: franchise = şube. Eski çağrılar için; yeni arayüz `branchPreview` kullanır. */
   franchiseOpenStatus(producerId: string, city: FranchiseCity): { canOpen: boolean; reason: string | null; cost: number; owned: number; requiredOwned: number; repRequired: number } {
     const pv = this.branchPreview(producerId, city)
     const canOpen = pv.status === 'open' && pv.afford
-    return { canOpen, reason: canOpen ? null : pv.status, cost: pv.cost, owned: pv.owned, requiredOwned: FRANCHISE_UNLOCK_COUNT, repRequired: this.cityMetaOf(city).repReq }
+    return { canOpen, reason: canOpen ? null : pv.status, cost: pv.cost, owned: pv.owned, requiredOwned: BRANCH_MIN_UNITS, repRequired: this.cityMetaOf(city).repReq }
   }
 
   /** @deprecated v5: franchise = şube (eski kayıtlardaki +%8 global bonus ayrıca korunur). */
@@ -8210,7 +8210,7 @@ export class GameState {
     return v
   }
 
-  /** Bir firmanın tüm şubelerinin gelir çarpanı (1 + Σ pay). `producerIncomeFactors` 'branch' faktörü. */
+  /** Bir firmanın tüm şubelerinin gelir çarpanı (1 + yumuşak sınırlı Σ pay). `producerIncomeFactors` 'branch' faktörü. */
   private branchMultFor(producerId: string): number {
     const list = this.branchesByProducer().get(producerId)
     if (!list || list.length === 0) return 1
@@ -8218,7 +8218,7 @@ export class GameState {
     if (!def) return 1
     let sum = 0
     for (const b of list) sum += branchShareOf(this.cityMetaOf(b.cityId), def, b.level, this.cityBonusOf(b.cityId))
-    return 1 + sum
+    return 1 + branchExtra(sum)
   }
 
   private inIncomeScope<T>(fn: () => T): T {
@@ -8246,34 +8246,77 @@ export class GameState {
     })
   }
 
-  /** Şehirdeki şubelerin kademe bonusu hariç günlük geliri. */
-  private cityBaseSum(cityId: CityId, inc: Map<string, number>): number {
-    const meta = this.cityMetaOf(cityId)
-    let sum = 0
-    for (const b of this.cityBranches(cityId)) {
-      const def = PRODUCER_BY_ID.get(b.producerId)
-      if (def) sum += (inc.get(b.producerId) ?? 0) * branchShareOf(meta, def, b.level, 0)
+  /** Şube gelirinin tam hesabı (toplam + şehir kırılımı). `hypo` = hipotetik şube açma/yükseltme (önizleme). */
+  private branchCalc(
+    inc: Map<string, number>,
+    hypo?: { producerId: string; cityId: CityId; toLevel: number; bonus: number },
+  ): { total: number; byCity: Map<string, number> } {
+    const bonusMemo = new Map<string, number>()
+    const bonusOf = (c: CityId): number => {
+      if (hypo && c === hypo.cityId) return hypo.bonus
+      let v = bonusMemo.get(c)
+      if (v === undefined) { v = this.cityBonusOf(c); bonusMemo.set(c, v) }
+      return v
     }
-    return sum
+    const byProducer = this.branchesByProducer()
+    const pids = new Set<string>(byProducer.keys())
+    if (hypo) pids.add(hypo.producerId)
+    let total = 0
+    const byCity = new Map<string, number>()
+    for (const pid of pids) {
+      const def = PRODUCER_BY_ID.get(pid)
+      if (!def) continue
+      const f = inc.get(pid) ?? 0
+      let S = 0
+      const parts: { cityId: string; s: number }[] = []
+      let seen = false
+      for (const b of byProducer.get(pid) ?? []) {
+        let level = b.level
+        if (hypo && hypo.producerId === pid && b.cityId === hypo.cityId) { level = hypo.toLevel; seen = true }
+        const s = branchShareOf(this.cityMetaOf(b.cityId), def, level, bonusOf(b.cityId))
+        S += s
+        parts.push({ cityId: b.cityId, s })
+      }
+      if (hypo && hypo.producerId === pid && !seen) {
+        const s = branchShareOf(this.cityMetaOf(hypo.cityId), def, hypo.toLevel, hypo.bonus)
+        S += s
+        parts.push({ cityId: hypo.cityId, s })
+      }
+      if (S <= 0) continue
+      const extra = f * branchExtra(S)
+      total += extra
+      for (const p of parts) byCity.set(p.cityId, (byCity.get(p.cityId) ?? 0) + extra * p.s / S)
+    }
+    return { total, byCity }
+  }
+
+  private allBranchFirmIds(extra?: string): string[] {
+    const ids = [...this.branchesByProducer().keys()]
+    if (extra) ids.push(extra)
+    return ids
+  }
+
+  /** Şubesiz günlük gelir tablosu: verilen firmalar + şubesi olan tüm firmalar (arayüzde çok önizleme için). */
+  branchIncomeMap(ids: Iterable<string>): Map<string, number> {
+    return this.noBranchIncomes([...ids, ...this.allBranchFirmIds()])
   }
 
   /** Bir şehirdeki şubelerden gelen günlük gelir (₺/gün). */
   cityBranchIncome(cityId: CityId): number {
-    const brs = this.cityBranches(cityId)
-    if (brs.length === 0) return 0
-    const inc = this.noBranchIncomes(brs.map((b) => b.producerId))
-    return this.cityBaseSum(cityId, inc) * (1 + this.cityBonusOf(cityId))
+    if (!(this.cities.branches ?? []).some((b) => b.cityId === cityId)) return 0
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).byCity.get(cityId) ?? 0
+  }
+
+  /** Şehir başına şube geliri (tek hesapla; harita kartları için). */
+  cityBranchIncomes(): Map<string, number> {
+    if ((this.cities.branches ?? []).length === 0) return new Map()
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).byCity
   }
 
   /** Tüm şubelerden gelen günlük gelir (₺/gün). */
   branchIncomeTotal(): number {
-    const brs = this.cities.branches ?? []
-    if (brs.length === 0) return 0
-    const inc = this.noBranchIncomes(brs.map((b) => b.producerId))
-    const cities = new Set(brs.map((b) => b.cityId))
-    let t = 0
-    for (const c of cities) t += this.cityBaseSum(c, inc) * (1 + this.cityBonusOf(c))
-    return t
+    if ((this.cities.branches ?? []).length === 0) return 0
+    return this.branchCalc(this.noBranchIncomes(this.allBranchFirmIds())).total
   }
 
   /** Eski franchise'lardan gelen (korunan) global bonus oranı. */
@@ -8283,9 +8326,10 @@ export class GameState {
 
   /**
    * Şube önizlemesi (açma / yükseltme). Gösterilen bedel, gelir artışı ve pay değişimi motorun gerçekten uygulayacağı
-   * sayılardır: gelir artışı = şehrin şube geliri (kademe bonusu dahil) önce/sonra farkı.
+   * sayılardır: gelir artışı = tüm şube gelirinin (kademe bonusu ve firma sınırı dahil) işlemden önce/sonra farkı.
+   * `incIn` (ve `curTotalIn`) çok önizlemede yeniden hesaplamayı önler.
    */
-  branchPreview(producerId: string, cityId: CityId, incIn?: Map<string, number>): BranchPreview {
+  branchPreview(producerId: string, cityId: CityId, incIn?: Map<string, number>, curTotalIn?: number): BranchPreview {
     const def = PRODUCER_BY_ID.get(producerId)
     const owned = this.producers[producerId] ?? 0
     const base: BranchPreview = {
@@ -8302,17 +8346,17 @@ export class GameState {
     base.toLevel = level + 1
     if (cur && level >= BRANCH_MAX_LEVEL) return { ...base, status: 'max', toLevel: level }
     if (!cur && owned < BRANCH_MIN_UNITS) return { ...base, status: 'need_units' }
-    const inc = incIn ?? this.noBranchIncomes([producerId, ...this.cityBranches(cityId).map((b) => b.producerId)])
+    const inc = incIn ?? this.noBranchIncomes(this.allBranchFirmIds(producerId))
     const f = inc.get(producerId) ?? this.noBranchIncomes([producerId]).get(producerId) ?? 0
     const cost = level === 0 ? branchOpenCost(def, meta, f) : branchUpgradeCost(def, meta, f, level)!
-    const baseSum = this.cityBaseSum(cityId, inc)
-    const extraBase = f * (branchShareOf(meta, def, level + 1, 0) - (level > 0 ? branchShareOf(meta, def, level, 0) : 0))
     const wDelta = BRANCH_LEVEL_WEIGHT[level]! - (level > 0 ? BRANCH_LEVEL_WEIGHT[level - 1]! : 0)
     const now = this.cityShare(cityId)
     const after = computeShare(this.cityRt(), meta, { extraWeight: wDelta })
     const earnedAfter = Math.max(now.earned, tierOfPct(after.pct))
     const tierAfter = effectiveTier(after.pct, earnedAfter)
-    const gain = (baseSum + extraBase) * (1 + tierBonus(tierAfter)) - baseSum * (1 + now.bonus)
+    const curTotal = curTotalIn ?? this.branchCalc(inc).total
+    const nextTotal = this.branchCalc(inc, { producerId, cityId, toLevel: level + 1, bonus: tierBonus(tierAfter) }).total
+    const gain = nextTotal - curTotal
     return {
       status: level === 0 ? 'open' : 'upgrade', level, toLevel: level + 1, cost, gain,
       pctFrom: now.pct, pctTo: after.pct, tierFrom: now.tier, tierTo: tierAfter,
@@ -8557,8 +8601,17 @@ export class GameState {
   /**
    * Şehir açma koşulları (para + itibar [+ IPO] + yolda önceki şehirde pay). `money` verilirse o tutar sayılır.
    */
+  /** Şehir açılış bedeli: sabit taban ile günlük gelirin birkaç günü arasında büyük olan (iki basamağa yukarı yuvarlanır). */
+  cityUnlockCost(meta: CityMeta): number {
+    if (meta.costDays <= 0) return meta.unlockCost
+    const raw = Math.max(meta.unlockCost, meta.costDays * this.incomePerDay())
+    const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1))
+    return Math.ceil(raw / p) * p
+  }
+
   cityUnlockStatus(id: CityId, money = this.money): CityUnlockStatus {
     const meta = this.cityMetaOf(id)
+    const cost = this.cityUnlockCost(meta)
     const unlocked = this.isCityUnlocked(id)
     const reqs: CityReq[] = []
     if (meta.prev) {
@@ -8571,18 +8624,21 @@ export class GameState {
         reqs.push({ kind: 'share', have: sh.pct, need, ok: Math.max(sh.earned, tierOfPct(sh.pct)) >= meta.gateTier, cityId: meta.prev })
       }
     }
-    reqs.push({ kind: 'money', have: money, need: meta.unlockCost, ok: money >= meta.unlockCost })
+    reqs.push({ kind: 'money', have: money, need: cost, ok: money >= cost })
     reqs.push({ kind: 'rep', have: this.reputation, need: meta.repReq, ok: this.reputation >= meta.repReq })
     if (meta.ipoReq > 0) reqs.push({ kind: 'ipo', have: this.ipoCount, need: meta.ipoReq, ok: this.ipoCount >= meta.ipoReq })
-    return { unlocked, ok: !unlocked && reqs.every((r) => r.ok), cost: meta.unlockCost, reqs }
+    return { unlocked, ok: !unlocked && reqs.every((r) => r.ok), cost, reqs }
   }
 
-  unlockCity(id: CityId): boolean {
+  /** `quote` = düğmede gösterilen bedel (canlı bedel %5'ten fazla saparsa işlem yapılmaz; gösterilen tutar tahsil edilir). */
+  unlockCity(id: CityId, quote?: number): boolean {
     this.ensureDailyPlan()
     const st = this.cityUnlockStatus(id)
     if (!st.ok) return false
     const meta = this.cityMetaOf(id)
-    this.debitMoney(meta.unlockCost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
+    const cost = this.chargeQuote(st.cost, quote)
+    if (cost === null || !this.canAfford(cost)) return false
+    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'city_unlock', id } })
     this.cities.unlocked.push(id)
     this.cities.cityReputation[id] = Math.max(meta.repReq, 40)
     ;(this.cities.tiers ?? (this.cities.tiers = {}))[id] = 0
@@ -8641,7 +8697,7 @@ export class GameState {
    * En iyi şube hamlesi (açma/yükseltme): geri ödeme ≤ `maxPayback` gün, gelir artışı toplam gelirin ≥ %2'si.
    * `affordableOnly` false ise bütçeye bakmaz (koç "biriktir" satırı için).
    */
-  bestBranchMove(maxPayback = ATTENTION_BRANCH_MAX_PAYBACK_DAYS, affordableOnly = true): (BranchPreview & { producerId: string; cityId: CityId }) | null {
+  bestBranchMove(maxPayback = ATTENTION_BRANCH_MAX_PAYBACK_DAYS, affordableOnly = true, minGain = ATTENTION_BRANCH_MIN_INCOME_GAIN): (BranchPreview & { producerId: string; cityId: CityId }) | null {
     const open = this.cities.unlocked
     if (open.length === 0) return null
     const perDay = Math.max(1, this.incomePerDay())
@@ -8650,16 +8706,36 @@ export class GameState {
       return !!d && branchEligible(d) && (this.producers[pid] ?? 0) >= BRANCH_MIN_UNITS
     })
     if (pids.length === 0) return null
-    const inc = this.noBranchIncomes([...pids, ...(this.cities.branches ?? []).map((b) => b.producerId)])
-    let best: (BranchPreview & { producerId: string; cityId: CityId }) | null = null
+    const inc = this.noBranchIncomes([...pids, ...this.branchesByProducer().keys()])
+    // Aşama 1: ucuz tahmin (sınır/kademe etkisi yok) ile adayları sırala; Aşama 2: en iyi birkaçı tam hesapla.
+    const cand: { pid: string; cityId: CityId; est: number }[] = []
     for (const cityId of open) {
+      const meta = this.cityMetaOf(cityId)
+      const bonus = this.cityBonusOf(cityId)
       for (const pid of pids) {
-        const pv = this.branchPreview(pid, cityId, inc)
-        if ((pv.status !== 'open' && pv.status !== 'upgrade') || pv.gain <= 0) continue
-        if (affordableOnly && !pv.afford) continue
-        if (pv.payback > maxPayback || pv.gain / perDay < ATTENTION_BRANCH_MIN_INCOME_GAIN) continue
-        if (!best || pv.payback < best.payback) best = { ...pv, producerId: pid, cityId }
+        const def = PRODUCER_BY_ID.get(pid)!
+        const cur = this.branchOf(pid, cityId)
+        const level = cur?.level ?? 0
+        if (level >= BRANCH_MAX_LEVEL) continue
+        const f = inc.get(pid) ?? 0
+        if (f <= 0) continue
+        const cost = level === 0 ? branchOpenCost(def, meta, f) : branchUpgradeCost(def, meta, f, level)!
+        if (affordableOnly && !this.canAfford(cost)) continue
+        const gain = f * (branchShareOf(meta, def, level + 1, bonus) - (level > 0 ? branchShareOf(meta, def, level, bonus) : 0))
+        if (gain <= 0) continue
+        cand.push({ pid, cityId, est: cost / gain })
       }
+    }
+    if (cand.length === 0) return null
+    cand.sort((a, b) => a.est - b.est)
+    const curTotal = this.branchCalc(inc).total
+    let best: (BranchPreview & { producerId: string; cityId: CityId }) | null = null
+    for (const c of cand.slice(0, 6)) {
+      const pv = this.branchPreview(c.pid, c.cityId, inc, curTotal)
+      if ((pv.status !== 'open' && pv.status !== 'upgrade') || pv.gain <= 0) continue
+      if (affordableOnly && !pv.afford) continue
+      if (pv.payback > maxPayback || pv.gain / perDay < minGain) continue
+      if (!best || pv.payback < best.payback) best = { ...pv, producerId: c.pid, cityId: c.cityId }
     }
     return best
   }

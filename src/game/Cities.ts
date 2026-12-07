@@ -21,7 +21,10 @@ export interface CityMeta {
   /** Şehrin ülkesi (ev yuvaları için ev ülkesi). */
   country: CountryId
   slot: 0 | 1 | 2 | null
+  /** Açılış bedeli TABANI (₺); gerçek bedel = max(taban, costDays × günlük gelir) — bkz. GameState.cityUnlockCost. */
   unlockCost: number
+  /** Günlük gelirin kaç günü kadar (0 = yalnız sabit taban: eski 3 ev şehri). */
+  costDays: number
   repReq: number
   ipoReq: number
   /** Gelir çarpanı (büyük şehir = şube daha çok kazanır, daha pahalıdır). */
@@ -41,15 +44,27 @@ export interface CityMeta {
 
 /* ───────────────────────── sabitler ───────────────────────── */
 
-/** Şube açma koşulu: firmadan en az bu kadar birim (eski franchise kuralı). */
-export const BRANCH_MIN_UNITS = 10
+/**
+ * Şube açma koşulu: firmadan en az bu kadar birim. Eski franchise kuralı 10'du; ölçüm (60 dk simülasyon): 10 birimli
+ * firmalar toplam gelirin dk 15-30'da yalnız %3-13'ünü üretiyor (gelir yüksek tier'lardaki az birimden geliyor) → şube
+ * hiçbir zaman anlamlı olamazdı. 5 birimde %50-97'si kapsanır.
+ */
+export const BRANCH_MIN_UNITS = 3
 export const BRANCH_MAX_LEVEL = 3
 /** Seviye 1, 1 boyutlu şehirde, sektör bonusuz: firma gelirinin bu oranı. */
-export const BRANCH_BASE_SHARE = 0.04
+export const BRANCH_BASE_SHARE = 0.03
 export const BRANCH_LEVEL_MULT: readonly number[] = [1, 1.7, 2.4]
 /** Pazar ağırlığı (seviye başına). */
 export const BRANCH_LEVEL_WEIGHT: readonly number[] = [10, 16, 22]
 export const BRANCH_SECTOR_MULT = 1.5
+/**
+ * Bir firmanın şubelerinden gelen ek gelir yumuşak sınırlıdır: ek = CAP × (1 − e^(−Σpay / CAP)). Az şubede ≈ doğrusal;
+ * çok şubede firmanın kendi gelirinin en çok %CAP'ı kadar ek getirir (şube hiçbir zaman ana motor olamaz).
+ */
+export const BRANCH_FIRM_CAP = 0.9
+export function branchExtra(sumShares: number): number {
+  return sumShares <= 0 ? 0 : BRANCH_FIRM_CAP * (1 - Math.exp(-sumShares / BRANCH_FIRM_CAP))
+}
 /** Yükseltme bedeli = açılış bedeli × bu (1→2, 2→3). */
 export const BRANCH_UPGRADE_COST_FACTOR: readonly number[] = [0.8, 1.0]
 /** Gösterilen bedel ile canlı bedel arasında bu orana kadar fark kabul edilir (gösterilen tutar tahsil edilir). */
@@ -75,9 +90,12 @@ export function branchEligible(def: ProducerDef): boolean {
   return !def.illegal && def.category !== 'dark'
 }
 
-/** Geri ödeme hedefi (gün): firma tier'ına göre. Firma alımlarına benzer aralık. */
+/**
+ * Geri ödeme hedefi (gün): firma tier'ına göre. Ölçüm: firma alımlarının tipik geri ödemesi 7-22 gün (medyan ~13);
+ * şube de aynı aralıkta (tier 1: 8 gün, tier başına +0,5, üst sınır 30). Sektör uyumlu şube /1,5 ile daha çabuk öder.
+ */
 export function branchPaybackDays(tier: number): number {
-  return Math.min(150, 30 + 5 * (tier - 1))
+  return Math.min(30, 6 + 0.5 * (tier - 1))
 }
 
 const SECTOR_CACHE = new Map<string, BusinessSector>()
@@ -145,7 +163,7 @@ export function buildCityPath(home: CountryId): CityMeta[] {
     const p = HOME_PARAMS[slot]!
     push({
       id: HOME_SLOT_IDS[slot]!, region: 'home', country: home, slot: slot as 0 | 1 | 2,
-      unlockCost: p.cost, repReq: p.rep, ipoReq: 0, size: p.size, rivalMass: p.mass,
+      unlockCost: p.cost, costDays: 0, repReq: p.rep, ipoReq: 0, size: p.size, rivalMass: p.mass,
       sectors: CITY_SECTORS[`${home}-${slot}`] ?? ['retail', 'industry'], rivals: p.rivals,
       gateTier: slot === 0 ? 0 : 1, art: { group: 'ulke-sehirleri', id: `${home}-${slot}` }, emoji: CITY_EMOJI[`${home}-${slot}`] ?? '🏙️',
     })
@@ -159,7 +177,7 @@ export function buildCityPath(home: CountryId): CityMeta[] {
       const key = `${cc}-${slot}`
       push({
         id: key as CityId, region: 'abroad', country: cc, slot: slot as 0 | 1 | 2,
-        unlockCost: niceRound(500_000 * Math.pow(1.2, j)), repReq: 40 + Math.floor(1.1 * j), ipoReq: 0,
+        unlockCost: niceRound(500_000 * Math.pow(1.5, j)), costDays: 0.3 + 0.05 * j, repReq: 35 + Math.floor(0.8 * j), ipoReq: 0,
         size: Math.round((1.3 + 0.08 * j) * 100) / 100, rivalMass: 40 + 7 * j,
         sectors: CITY_SECTORS[key] ?? ['retail', 'industry'], rivals: abroadRivals(j),
         gateTier: firstOfCountry ? 2 : 1, art: { group: 'ulke-sehirleri', id: key }, emoji: CITY_EMOJI[key] ?? '🏙️',
@@ -169,13 +187,13 @@ export function buildCityPath(home: CountryId): CityMeta[] {
     }
   }
   push({
-    id: 'dubai', region: 'world', country: 'tr', slot: null, unlockCost: 25_000_000, repReq: 60, ipoReq: 1,
+    id: 'dubai', region: 'world', country: 'tr', slot: null, unlockCost: 25_000_000, costDays: 1.5, repReq: 60, ipoReq: 1,
     size: 3.0, rivalMass: 200, sectors: CITY_SECTORS.dubai!, rivals: [{ id: 'ozdemir', w: 12 }, { id: 'altin', w: 14 }, { id: 'karaca', w: 8 }],
     gateTier: 1, art: { group: 'sehirler', id: 'dubai' }, emoji: '🏜️',
   })
   if (home !== 'gb') {
     push({
-      id: 'london', region: 'world', country: 'gb', slot: null, unlockCost: 100_000_000, repReq: 70, ipoReq: 3,
+      id: 'london', region: 'world', country: 'gb', slot: null, unlockCost: 100_000_000, costDays: 2, repReq: 70, ipoReq: 3,
       size: 3.3, rivalMass: 240, sectors: CITY_SECTORS['gb-0']!, rivals: [{ id: 'altin', w: 14 }, { id: 'ozdemir', w: 14 }, { id: 'tek', w: 10 }],
       gateTier: 1, art: { group: 'sehirler', id: 'london' }, emoji: '🇬🇧',
     })
@@ -188,14 +206,17 @@ export function buildCityPath(home: CountryId): CityMeta[] {
  * Yolda olmayan ama kayıtta açık olabilen şehir (ör. İngiltere'li oyuncuda eski `london`, ülke değişince
  * artık ev olan bir şehir) için yedek tanım: dünya şehri parametreleri.
  */
+const metaMapCache = new Map<string, Map<string, CityMeta>>()
 export function cityMeta(id: CityId, home: CountryId): CityMeta {
-  const hit = buildCityPath(home).find((c) => c.id === id)
+  let mm = metaMapCache.get(home)
+  if (!mm) { mm = new Map(buildCityPath(home).map((c) => [c.id, c])); metaMapCache.set(home, mm) }
+  const hit = mm.get(id)
   if (hit) return hit
   const isLondon = id === 'london'
   const m = /^([a-z]{2})-([012])$/.exec(id)
   const slot = m ? (Number(m[2]) as 0 | 1 | 2) : null
   return {
-    id, index: 99, region: 'world', country: isLondon ? 'gb' : ((m?.[1] ?? 'tr') as CountryId), slot, unlockCost: 100_000_000, repReq: 70, ipoReq: 0,
+    id, index: 99, region: 'world', country: isLondon ? 'gb' : ((m?.[1] ?? 'tr') as CountryId), slot, unlockCost: 100_000_000, costDays: 2, repReq: 70, ipoReq: 0,
     size: 3.3, rivalMass: 240, sectors: CITY_SECTORS[isLondon ? 'gb-0' : (m ? `${m[1]}-${m[2]}` : 'dubai')] ?? ['finance', 'media'],
     rivals: [{ id: 'altin', w: 14 }, { id: 'ozdemir', w: 14 }], prev: null, gateTier: 0,
     art: isLondon ? { group: 'sehirler', id: 'london' } : { group: 'ulke-sehirleri', id: m ? `${m[1]}-${m[2]}` : 'tr-0' },
@@ -390,4 +411,4 @@ export type CityStep =
 
 /** Dikkat/koç şube önerisi: azami geri ödeme (gün) ve toplam gelirin asgari payı. */
 export const ATTENTION_BRANCH_MAX_PAYBACK_DAYS = 45
-export const ATTENTION_BRANCH_MIN_INCOME_GAIN = 0.02
+export const ATTENTION_BRANCH_MIN_INCOME_GAIN = 0.002

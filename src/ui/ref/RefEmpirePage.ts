@@ -1,4 +1,4 @@
-import { sectionTitle, fmtMoney, demoBanner, refToast, dailyNetIncomeOf } from './refShared'
+import { sectionTitle, fmtMoney, demoBanner, refToast, dailyNetIncomeOf, escapeHtml } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefPage } from './RefApp'
@@ -15,7 +15,10 @@ import { HEAT_SHIELD_DURATION_MS } from '../../game/Underground'
 import { HEAT_SHIELD_COOLDOWN_MS } from '../../game/GameState'
 import { tRaw } from '../../i18n'
 import { plural } from './extras/opportunities'
-import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId, type CityDef } from '../../game/ExpansionMap'
+import { EXPANSION_CITIES, cityLabel, type CityId } from '../../game/ExpansionMap'
+import { BRANCH_MIN_UNITS, type CityMeta, type CityStep, type CityUnlockStatus } from '../../game/Cities'
+import { COUNTRIES, countryDisplayName } from '../../game/Countries'
+import { openCitySheet, shareBarHtml, sectorLabel } from './RefCityPage'
 import { TORPIL_CONTACTS, torpilName, torpilRole, torpilDesc, type TorpilId } from '../../game/TorpilNetwork'
 import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, researchNodeName, researchNodeDesc } from '../../game/Research'
 import {
@@ -31,7 +34,7 @@ import {
 import { hasMechanic } from '../../game/VictoryUnlocks'
 import { REAL_SECONDS_PER_GAME_DAY, MS_PER_GAME_DAY } from '../../game/GameClock'
 import { producerName, upgradeName, upgradeDesc } from '../../game/Economy'
-import { artImg, artCover, hasArt } from './refArt'
+import { artImg, artCover } from './refArt'
 
 /** Paket ikonu (madalyon); görsel yoksa / yüklenemezse emoji yedeği. Dekoratif: alt boş. */
 function ico(group: string, id: string, size: number, fallback: string, cls = ''): string {
@@ -149,6 +152,13 @@ export class RefEmpirePage implements RefPage {
     this.updateLive()
 
     this.el.addEventListener('click', (e) => this.handleClick(e))
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      const card = (e.target as HTMLElement).closest<HTMLElement>('[role="button"][data-city-open]')
+      if (!card || !this.state) return
+      e.preventDefault()
+      openCitySheet({ state: this.state, cityId: card.dataset.cityOpen as CityId })
+    })
     // Canlı sayaçlar (olay son tarihi, sonuç bandı) — sayfa görünürken saniyede bir.
     this.liveTimer = window.setInterval(() => {
       if (!this.el.isConnected) return
@@ -343,10 +353,21 @@ export class RefEmpirePage implements RefPage {
   }
 
   private worldSig(s: GameState): string {
-    const cityRep = EXPANSION_CITIES.map(c => {
-      const ok = canUnlockCity(c.id, s.cities, s.money, s.reputation, s.ipoCount).ok
-      return `${c.id}:${s.cities.unlocked.includes(c.id) ? 1 : 0}:${ok ? 1 : 0}:${Math.round(s.cities.cityReputation[c.id] ?? 0)}`
+    const next = s.nextCityToUnlock()
+    const incs = s.cityBranchIncomes()
+    const cityRep = s.cityPath().map(c => {
+      if (!s.cities.unlocked.includes(c.id)) {
+        if (!next || next.id !== c.id) return c.id
+        const st = s.cityUnlockStatus(c.id)
+        return `${c.id}:n:${st.reqs.map(r => `${r.ok ? 1 : 0}${r.kind === 'share' ? r.have : ''}`).join('')}:${Math.round(Math.log2(st.cost + 1) * 6)}`
+      }
+      const sh = s.cityShare(c.id)
+      return `${c.id}:${sh.pct}:${sh.tier}:${s.cityBranches(c.id).length}:${Math.round(Math.log2((incs.get(c.id) ?? 0) + 1) * 8)}`
     }).join(',')
+    const step = s.cityNextStep()
+    const stepSig = `${step.kind}:${'n' in step ? step.n : ''}:${'missing' in step ? Math.round(Math.log2(step.missing + 1) * 6) : ''}`
+    const attB = this.attn.find(i => i.kind === 'city_branch')?.sub ?? '-'
+    const legacy = s.legacyFranchiseBonus()
     const torpil = s.torpil.map(t => {
       const def = TORPIL_CONTACTS.find(d => d.id === t.id)
       return `${t.id}:${t.active ? 1 : 0}:${t.giftDue ? 1 : 0}:${def && s.money >= def.hireCost ? 1 : 0}`
@@ -357,7 +378,7 @@ export class RefEmpirePage implements RefPage {
     const um = s.undergroundMarketActive.join(',')
     // Düğme etiketleri (rüşvet / avukat / kalkan bedeli) gelire ve nakde bağlı: değişince bölüm yeniden kurulur (bayat etiket yok).
     const prices = `${Math.round(s.undergroundActionCost('lawyer'))}:${Math.round(s.undergroundActionCost('bribe'))}:${Math.round(hs.cost)}`
-    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${hs.reason ?? '-'}:${Math.ceil(hs.remainingMs / 1000 / 10)}:${Math.ceil(hs.cooldownMs / 1000 / 10)}|${um}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}|${prices}`
+    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${hs.reason ?? '-'}:${Math.ceil(hs.remainingMs / 1000 / 10)}:${Math.ceil(hs.cooldownMs / 1000 / 10)}|${um}|${cityRep}|${stepSig}|${attB}|${legacy}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}|${prices}`
   }
 
   private rivalsSig(s: GameState): string {
@@ -373,7 +394,8 @@ export class RefEmpirePage implements RefPage {
     const events = s.activeRivalEvents.map(e => `${e.id}:${e.responses.map(r => `${Math.round(r.cost)}${s.money >= r.cost ? 1 : 0}`).join('')}`).join(',')
     const me = s.mentorEnemy
     const enemy = me?.enemyId ? `${me.enemyId}${me.enemyResolved ? 1 : 0}${this.enemyOptions(s).map(o => (s.money >= o.cost ? 1 : 0)).join('')}` : '-'
-    return `${rivals}|${offer}|${events}|${s.rivalEventsUnlocked() ? 1 : 0}|${enemy}|${Math.round(Math.log2(s.incomePerDay() + 1) * 4)}`
+    const cityBits = `${s.cities.branches?.length ?? 0}:${s.cities.unlocked.length}:${JSON.stringify(s.cities.presence ?? {})}:${JSON.stringify(s.cities.taken ?? {})}`
+    return `${rivals}|${cityBits}|${offer}|${events}|${s.rivalEventsUnlocked() ? 1 : 0}|${enemy}|${Math.round(Math.log2(s.incomePerDay() + 1) * 4)}`
   }
 
   /** Alt sekme düğmelerine dikkat rozeti: hazır görev / bekleyen olay-teklif-düşman. */
@@ -440,6 +462,13 @@ export class RefEmpirePage implements RefPage {
   /** Shell sözleşmesi: alt sekmeyi aç ve başa kaydır ('manage' | 'city' | 'rivals'; bilinmeyen yok sayılır). */
   openSub(sub: string): void {
     const map: Record<string, string> = { manage: 'manage', city: 'world', rivals: 'rivals' }
+    // 'city:<şehir>[:<firma>]' → harita + o şehrin ayrıntısı (dikkat şeridi / koç).
+    let cityTarget: { id: CityId; pid?: string } | null = null
+    if (sub.startsWith('city:')) {
+      const [, cid, pid] = sub.split(':')
+      if (cid && this.state?.cities.unlocked.includes(cid as CityId)) cityTarget = { id: cid as CityId, pid }
+      sub = 'city'
+    }
     const id = map[sub]
     if (!id) return
     this.tabs.setActive(id)
@@ -447,6 +476,7 @@ export class RefEmpirePage implements RefPage {
     const toTop = () => { (this.el.closest<HTMLElement>('.ref-body') ?? this.el.parentElement)?.scrollTo({ top: 0 }) }
     toTop()
     requestAnimationFrame(toTop)
+    if (cityTarget && this.state) openCitySheet({ state: this.state, cityId: cityTarget.id, focusProducerId: cityTarget.pid })
   }
 
   /** Aynı denetime 450 ms içinde gelen ikinci dokunuşu yok sayar. */
@@ -537,6 +567,12 @@ export class RefEmpirePage implements RefPage {
     const navBtn = target.closest<HTMLElement>('[data-nav]')
     if (navBtn) { this.navTo(navBtn.dataset.nav!, navBtn.dataset.navSub); return }
     if (!s) return
+
+    const cityBtn = target.closest<HTMLElement>('[data-city-open]')
+    if (cityBtn) {
+      openCitySheet({ state: s, cityId: cityBtn.dataset.cityOpen as CityId })
+      return
+    }
 
     const claimBtn = target.closest<HTMLButtonElement>('[data-claim-dept]')
     if (claimBtn && !claimBtn.disabled) {
@@ -642,9 +678,12 @@ export class RefEmpirePage implements RefPage {
 
     switch (kind) {
       case 'unlock_city': {
-        const def = EXPANSION_CITIES.find(c => c.id === id)
-        const ok = s.unlockCity(id as CityId)
-        refToast(ok && def ? fmt('ref_empire_city_unlocked_fmt', { city: cityLabel(def.id), cost: fmtMoney(def.unlockCost) }) : i18n.t('ref_empire_city_failed'), ok ? 'ok' : 'err')
+        const quote = Number(btn.dataset.quote)
+        const st0 = s.cityUnlockStatus(id as CityId)
+        const ok = s.unlockCity(id as CityId, Number.isFinite(quote) && quote > 0 ? quote : undefined)
+        if (ok) refToast(fmt('city2_unlock_done_toast', { city: cityLabel(id as CityId), cost: fmtMoney(Number.isFinite(quote) && quote > 0 ? quote : st0.cost) }), 'ok')
+        else if (st0.ok && Number.isFinite(quote) && quote !== st0.cost) refToast(i18n.t('v4_emp_price_changed'), 'err')
+        else refToast(i18n.t('ref_empire_city_failed'), 'err')
         break
       }
       case 'set_active': {
@@ -1082,7 +1121,7 @@ export class RefEmpirePage implements RefPage {
       <span>💰 ${i18n.t('ref_dash_total_daily_income_label')} <b>${fmtMoney(dailyNetIncomeOf(s))}</b>${i18n.t('ref_empire_per_day_suffix')}</span>
       <span>🏢 <b>${firmCount}</b></span>
       <span>🏛️ <b>${deptCount}/${DEPARTMENTS.length}</b></span>
-      <span>🏙️ <b>${s.cities.unlocked.length}/${EXPANSION_CITIES.length}</b></span>`
+      <span>🏙️ <b>${s.cities.unlocked.length}/${s.cityPath().length}</b></span>`
     wrap.appendChild(sum)
 
     // ── Departmanlar ──
@@ -1376,43 +1415,187 @@ export class RefEmpirePage implements RefPage {
     return `<div class="ref-emp-subhead">🕶️ ${i18n.t('ref_empire_ug_title')}</div><div class="ref-emp-rows">${rows}</div><div class="ref-emp-meta">${i18n.t('ref_empire_ug_note')}</div>`
   }
 
-  /* ── 🏙️ ŞEHİR ──────────────────────────────────────────────────────── */
+  /* ── 🏙️ ŞEHİR HARİTASI ─────────────────────────────────────────────── */
 
-  private gainChips(c: CityDef): string {
-    if (!c.categoryBonuses) return `<span class="ref-city-bonus-chip">${i18n.t('ref_empire_city_no_bonuses_label')}</span>`
-    return Object.entries(c.categoryBonuses).map(([cat, val]) =>
-      `<span class="ref-city-bonus-chip">+%${Math.round(val * 100)} ${categoryLabel(cat)}</span>`).join('')
+  /** Eski 5 şehrin "açılış bonusu" çipleri (kazanılmış hak; yeni şehirlerde yok). */
+  private legacyChips(id: CityId): string {
+    const def = EXPANSION_CITIES.find((c) => c.id === id)
+    if (!def?.categoryBonuses) return ''
+    return Object.entries(def.categoryBonuses).map(([cat, val]) =>
+      `<span class="cc-chip">+%${Math.round(val * 100)} ${categoryLabel(cat)}</span>`).join('')
   }
 
-  private cityReqs(c: CityDef, s: GameState): string {
-    const reqRow = (label: string, kind: PogKind, need: number) =>
-      `<div class="ref-emp-req"><span class="ref-emp-req__lbl">${label}</span>${this.progHtml(kind, need)}</div>`
-    let html = reqRow(i18n.t('ref_empire_city_req_cost'), 'm', c.unlockCost)
-    html += reqRow(i18n.t('ref_empire_city_kpi_reputation'), 'r', c.repReq)
-    if (c.ipoReq > 0) html += reqRow(i18n.t('ref_empire_city_req_ipo'), 'i', c.ipoReq) + this.glossBlock('ipo')
-    void s
+  /** Açılış koşulları: canlı ilerleme çubukları (para/itibar/IPO) + pay ve sıra satırları. */
+  private cityReqRows(st: CityUnlockStatus): string {
+    const bar = (label: string, body: string): string => `<div class="ref-emp-req"><span class="ref-emp-req__lbl">${label}</span>${body}</div>`
+    return st.reqs.map((r) => {
+      switch (r.kind) {
+        case 'money': return bar(i18n.t('city2_req_money'), this.progHtml('m', r.need))
+        case 'rep': return bar(i18n.t('city2_req_rep'), this.progHtml('r', r.need))
+        case 'ipo': return bar(i18n.t('city2_req_ipo'), this.progHtml('i', r.need)) + this.glossBlock('ipo')
+        case 'share': {
+          const pct = Math.max(0, Math.min(100, Math.round((r.have / r.need) * 100)))
+          return bar(fmt('city2_req_share', { city: cityLabel(r.cityId as CityId) }),
+            `<div class="cc-prog${r.ok ? ' met' : ''}"><div class="cc-prog__bar"><i style="width:${pct}%"></i></div><div class="cc-prog__txt">${r.ok ? '✓ ' : ''}${r.have}% / ${r.need}%</div></div>`)
+        }
+        default: return `<div class="cc-missing">${fmt('city2_req_order', { city: cityLabel(r.cityId as CityId) })}</div>`
+      }
+    }).join('')
+  }
+
+  private cityMissingList(st: CityUnlockStatus): string {
+    return st.reqs.filter((r) => !r.ok).map((r) => {
+      switch (r.kind) {
+        case 'money': return fmtMoney(Math.ceil(r.need - r.have))
+        case 'rep': return `${Math.ceil(r.need - r.have)} ${i18n.t('city2_req_rep')}`
+        case 'ipo': return `${i18n.t('city2_req_ipo')} ${r.need}`
+        case 'share': return fmt('city2_req_share', { city: cityLabel(r.cityId as CityId) }) + ` ${r.need}%`
+        default: return fmt('city2_req_order', { city: cityLabel(r.cityId as CityId) })
+      }
+    }).join(' · ')
+  }
+
+  /** "Sıradaki" satırı: motorun cityNextStep() çıktısı, tek cümle + varsa tek düğme. */
+  private cityStepHtml(s: GameState, step: CityStep): string {
+    const name = (id: CityId): string => cityLabel(id)
+    let text = ''
+    let extra = ''
+    let attr = ''
+    switch (step.kind) {
+      case 'unlock': {
+        text = fmt('city2_step_unlock', { city: name(step.cityId), cost: fmtMoney(step.cost) })
+        extra = `<button class="cc-btn" type="button" data-action="unlock_city:${step.cityId}" data-quote="${step.cost}" data-n="${step.cost}"><span class="cc-btn__l1">${fmt('city2_unlock_btn', { cost: fmtMoney(step.cost) })}</span></button>`
+        if (this.attnHas('city_unlock', step.cityId)) attr = ` data-att="city_unlock" data-att-sub="${step.cityId}"`
+        break
+      }
+      case 'save': {
+        text = fmt('city2_step_save', { city: name(step.cityId), missing: fmtMoney(Math.ceil(step.missing)) })
+        const cost = s.cityUnlockStatus(step.cityId).cost
+        extra = `<div class="cc-step__reqs"><div class="ref-emp-req"><span class="ref-emp-req__lbl">${i18n.t('city2_req_money')}</span>${this.progHtml('m', cost)}</div></div>`
+        break
+      }
+      case 'branches':
+        text = fmt('city2_step_branches', { city: name(step.cityId), n: step.n, target: step.targetPct })
+        extra = `<button class="cc-btn" type="button" data-city-open="${step.cityId}"><span class="cc-btn__l1">${i18n.t('city2_step_btn')}</span></button>`
+        break
+      case 'firms':
+        text = fmt('city2_step_firms', { city: name(step.cityId), n: step.more, target: step.targetPct, units: BRANCH_MIN_UNITS })
+        extra = `<button class="cc-btn" type="button" data-city-open="${step.cityId}"><span class="cc-btn__l1">${i18n.t('city2_step_btn')}</span></button>`
+        break
+      case 'order':
+        text = fmt('city2_step_order', { prev: name(step.prevId) })
+        break
+      case 'rep':
+        text = fmt('city2_step_rep', { city: name(step.cityId), need: step.need, have: step.have })
+        extra = `<div class="cc-step__reqs"><div class="ref-emp-req"><span class="ref-emp-req__lbl">${i18n.t('city2_req_rep')}</span>${this.progHtml('r', step.need)}</div></div>`
+        break
+      case 'ipo':
+        text = fmt('city2_step_ipo', { city: name(step.cityId), need: step.need, have: step.have })
+        break
+      default:
+        text = i18n.t('city2_step_done')
+    }
+    return `<div class="cc-step"${attr}>
+      <div class="cc-step__tag">🎯 ${i18n.t('city2_map_next')}</div>
+      <div class="cc-step__txt" data-step="${step.kind}">${text}</div>
+      ${extra}
+    </div>`
+  }
+
+  private openCityCard(s: GameState, meta: CityMeta, incomes: Map<string, number>, attSub: string | null): string {
+    const info = s.cityShare(meta.id)
+    const n = s.cityBranches(meta.id).length
+    const income = incomes.get(meta.id) ?? 0
+    const hq = s.cities.activeCity === meta.id
+    const name = cityLabel(meta.id)
+    const stateTxt = hq ? i18n.t('city2_hq') : i18n.t('city2_state_open')
+    const scrim = `<div class="cc-card__scrim-row"><span class="cc-card__name">${escapeHtml(name)}</span><span class="cc-card__state">${stateTxt}</span></div>`
+    const lead = info.tier >= 3 ? i18n.t('city2_dominant') : info.tier >= 2 ? i18n.t('city2_leader') : ''
+    const att = attSub ? ` data-att="city_branch" data-att-sub="${attSub}"` : ''
+    return `<div class="cc-card cc-card--open${hq ? ' cc-card--hq' : ''}" role="button" tabindex="0" data-city-open="${meta.id}" data-pct="${info.pct}" aria-label="${escapeHtml(name)}"${att}>
+      <div class="cc-card__cover">${artCover({ group: meta.art.group, id: meta.art.id, fallback: meta.emoji, scrim })}</div>
+      <div class="cc-card__body">
+        ${shareBarHtml(info, { compact: true })}
+        <div class="cc-card__row">
+          <span>${fmt('city2_share_pct', { pct: info.pct })}</span>
+          ${lead ? `<span class="cc-lead">★ ${lead}</span>` : ''}
+          <span>${fmt('city2_n_branches', { n })}</span>
+          <b data-n="${income}">${fmt('city2_per_day', { amount: fmtMoney(income) })}</b>
+        </div>
+        ${this.legacyChips(meta.id) ? `<div class="cc-card__row">${this.legacyChips(meta.id)}</div>` : ''}
+      </div>
+    </div>`
+  }
+
+  private nextCityCard(s: GameState, meta: CityMeta): string {
+    const st = s.cityUnlockStatus(meta.id)
+    const name = cityLabel(meta.id)
+    const can = st.ok
+    const scrim = `<div class="cc-card__scrim-row"><span class="cc-card__name">🔒 ${escapeHtml(name)}</span><span class="cc-card__state">${can ? i18n.t('city2_state_can') : i18n.t('city2_state_locked')}</span></div>`
+    const att = this.attnHas('city_unlock', meta.id) ? ` data-att="city_unlock" data-att-sub="${meta.id}"` : ''
+    const sectors = meta.sectors.map((x) => `<span class="cc-chip">★ ${sectorLabel(x)}</span>`).join('')
+    const btn = `<button class="cc-btn${can ? '' : ' is-off'}" type="button" data-action="unlock_city:${meta.id}" data-quote="${st.cost}" data-n="${st.cost}" ${can ? '' : 'disabled'}><span class="cc-btn__l1">${fmt('city2_unlock_btn', { cost: fmtMoney(st.cost) })}</span></button>`
+    return `<div class="cc-card cc-card--next cc-card--locked" data-city-next="${meta.id}"${att}>
+      <div class="cc-card__cover">${artCover({ group: meta.art.group, id: meta.art.id, fallback: '🔒', scrim })}</div>
+      <div class="cc-card__next-body">
+        <div class="cc-card__row">${sectors}${this.legacyChips(meta.id)}</div>
+        <div class="cc-step__reqs">${this.cityReqRows(st)}</div>
+        ${btn}
+        ${can ? '' : `<div class="cc-missing">${fmt('city2_unlock_missing', { list: this.cityMissingList(st) })}</div>`}
+      </div>
+    </div>`
+  }
+
+  private lockedCityRow(s: GameState, meta: CityMeta): string {
+    const st = s.cityUnlockStatus(meta.id)
+    return `<div class="cc-row" data-city-locked="${meta.id}">
+      <span class="cc-row__lock" aria-hidden="true">🔒</span>
+      <span class="cc-row__name">${escapeHtml(cityLabel(meta.id))}</span>
+      <span class="cc-row__cond">${fmt('city2_row_cond', { cost: fmtMoney(st.cost), rep: meta.repReq })}</span>
+    </div>`
+  }
+
+  private mapHtml(s: GameState): string {
+    const path = s.cityPath()
+    const next = s.nextCityToUnlock()
+    const incomes = s.cityBranchIncomes()
+    const attB = this.attn.find((i) => i.kind === 'city_branch')
+    const attCity = attB?.sub?.split(':')[0]
+    const attSub = attB?.sub ?? null
+    const open = s.cities.unlocked.length
+    const branches = s.cities.branches?.length ?? 0
+    const legacy = s.legacyFranchiseBonus()
+    let html = this.cityStepHtml(s, s.cityNextStep())
+    html += `<div class="cc-sum">${fmt('city2_summary', { open, total: path.length, branches, income: fmtMoney(s.branchIncomeTotal()) })}</div>`
+    if (legacy > 0) html += `<div class="cc-legacy">${fmt('city2_legacy', { pct: Math.round(legacy * 100) })}</div>`
+    const regions: { id: 'home' | 'abroad' | 'world'; title: string }[] = [
+      { id: 'home', title: fmt('city2_region_home', { country: countryDisplayName(s.country) }) },
+      { id: 'abroad', title: i18n.t('city2_region_abroad') },
+      { id: 'world', title: i18n.t('city2_region_world') },
+    ]
+    for (const reg of regions) {
+      const list = path.filter((c) => c.region === reg.id)
+      if (list.length === 0) continue
+      const openN = list.filter((c) => s.cities.unlocked.includes(c.id)).length
+      let lastCountry = ''
+      const cards = list.map((meta) => {
+        let sub = ''
+        if (reg.id === 'abroad' && meta.country !== lastCountry) {
+          lastCountry = meta.country
+          const flag = COUNTRIES.find((c) => c.id === meta.country)?.flag ?? ''
+          sub = `<div class="cc-country">${flag} ${escapeHtml(countryDisplayName(meta.country))}</div>`
+        }
+        let card: string
+        if (s.cities.unlocked.includes(meta.id)) card = this.openCityCard(s, meta, incomes, attCity === meta.id ? attSub : null)
+        else if (next && next.id === meta.id) card = this.nextCityCard(s, meta)
+        else card = this.lockedCityRow(s, meta)
+        return sub + card
+      }).join('')
+      html += `<section class="cc-region" data-region="${reg.id}">
+        <div class="cc-region__head"><h3>${reg.title}</h3><span>${openN}/${list.length}</span></div>
+        <div class="cc-path">${cards}</div></section>`
+    }
     return html
-  }
-
-  private missingList(c: CityDef, s: GameState): string {
-    const parts: string[] = []
-    if (s.money < c.unlockCost) parts.push(fmtMoney(Math.ceil(c.unlockCost - s.money)))
-    if (s.reputation < c.repReq) parts.push(`${Math.ceil(c.repReq - s.reputation)} ${i18n.t('ref_empire_city_kpi_reputation')}`)
-    if (s.ipoCount < c.ipoReq) parts.push(`${i18n.t('ref_empire_city_req_ipo')} ${c.ipoReq} (${i18n.t('v4_mkt_ipo_path')})`)
-    return parts.join(' · ')
-  }
-
-  private unlockBtn(c: CityDef, s: GameState): string {
-    const ok = canUnlockCity(c.id, s.cities, s.money, s.reputation, s.ipoCount).ok
-    return `<button class="ref-city-mgmt-btn${ok ? ' ref-city-mgmt-btn--unlock' : ' ref-city-mgmt-btn--off'}" type="button"
-        data-action="unlock_city:${c.id}" ${ok ? '' : 'disabled'}>${fmt('ref_empire_city_unlock_button_fmt', { cost: fmtMoney(c.unlockCost) })}</button>
-      ${ok ? '' : `<div class="ref-emp-missing">${fmt('ref_empire_city_unlock_blocked_fmt', { list: this.missingList(c, s) })}</div>`}`
-  }
-
-  /** Şehir kartı üst bandı: boyalı kapak (yazısız, dekoratif); kilitliyse soluk + kilit. Görsel yoksa boş (emoji kutusu kalır). */
-  private cityBanner(id: string, fallback: string, locked: boolean): string {
-    if (!hasArt('sehirler', id)) return ''
-    return `<div class="ref-city-mgmt-card__banner${locked ? ' is-locked' : ''}">${artCover({ group: 'sehirler', id, fallback, cls: 'emp-city-banner' })}${locked ? '<span class="ref-city-mgmt-card__lock" aria-hidden="true">🔒</span>' : ''}</div>`
   }
 
   private buildWorld(): void {
@@ -1421,95 +1604,11 @@ export class RefEmpirePage implements RefPage {
     const s = this.state
     if (!s) { wrap.appendChild(demoBanner(i18n.t('ref_empire_demo_city_panel'))); return }
 
-    const unlocked = s.cities.unlocked
-    const activeCity = s.cities.activeCity
-    const next = EXPANSION_CITIES.find(c => !unlocked.includes(c.id))
-
-    // ── Yolculuk ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_city_journey_title'), fmt('ref_empire_city_journey_subtitle_fmt', { count: String(unlocked.length) })))
-    const journey = document.createElement('div')
-    journey.className = 'ref-cities-journey'
-    journey.innerHTML = `<div class="ref-cities-journey__inner">${
-      EXPANSION_CITIES.map((c, i) => {
-        const isUnlocked = unlocked.includes(c.id)
-        const isNext = next?.id === c.id
-        const isLast = i === EXPANSION_CITIES.length - 1
-        return `
-          <div class="ref-journey-stop${isUnlocked ? ' ref-journey-stop--unlocked' : ''}${isNext ? ' ref-journey-stop--next' : ''}">
-            <div class="ref-journey-node">${isUnlocked ? c.emoji : isNext ? '🎯' : '🔒'}</div>
-            <div class="ref-journey-label">${cityLabel(c.id)}</div>
-          </div>
-          ${!isLast ? `<div class="ref-journey-connector${isUnlocked ? ' on' : ''}"></div>` : ''}`
-      }).join('')
-    }</div>`
-    wrap.appendChild(journey)
-
-    // ── Sıradaki şehir ──
-    const nextCard = document.createElement('div')
-    nextCard.className = 'ref-emp-nextcity'
-    if (next) {
-      if (this.attnHas('city_unlock', next.id)) { nextCard.setAttribute('data-att', 'city_unlock'); nextCard.setAttribute('data-att-sub', next.id) }
-      nextCard.innerHTML = `
-        <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_city_next_title')}</div>
-        ${hasArt('sehirler', next.id)
-          ? `<div class="ref-emp-nextcity__cover">${artCover({ group: 'sehirler', id: next.id, fallback: next.emoji, scrim: `<b class="ref-emp-nextcity__covername">${cityLabel(next.id)}</b>` })}</div>`
-          : `<div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">${next.emoji}</span><b>${cityLabel(next.id)}</b></div>`}
-        <div class="ref-emp-nextcity__gain"><span>${i18n.t('ref_empire_city_gain_title')}</span>${this.gainChips(next)}</div>
-        <div class="ref-emp-nextcity__reqs">${this.cityReqs(next, s)}</div>
-        ${this.unlockBtn(next, s)}`
-    } else {
-      nextCard.classList.add('done')
-      nextCard.innerHTML = `<div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">🏆</span><b>${i18n.t('ref_empire_city_all_done')}</b></div>`
-    }
-    wrap.appendChild(nextCard)
-
-    // ── Açık şehirler + aktif şehir ──
-    wrap.appendChild(sectionTitle(i18n.t('ref_empire_city_mgmt_title'), fmt('ref_empire_city_mgmt_subtitle_fmt', { city: cityLabel(activeCity) })))
-    const note = document.createElement('div')
-    note.className = 'ref-emp-note'
-    const financeBonus = Math.round(cityProducerBonus(s.cities, 'finance') * 100)
-    note.textContent = i18n.t('ref_empire_city_active_explain') + (financeBonus > 0 ? ` (${i18n.t('ref_empire_city_kpi_finance_bonus')} +%${financeBonus})` : '')
-    wrap.appendChild(note)
-    const mgmt = document.createElement('div')
-    mgmt.className = 'ref-city-mgmt-list'
-    mgmt.innerHTML = EXPANSION_CITIES.filter(c => unlocked.includes(c.id)).map(c => {
-      const isActive = c.id === activeCity
-      return `
-        <div class="ref-city-mgmt-card ref-city-mgmt-card--unlocked${isActive ? ' is-active' : ''}">
-          ${this.cityBanner(c.id, c.emoji, false)}
-          <div class="ref-city-mgmt-card__head">
-            ${hasArt('sehirler', c.id) ? '' : `<span class="ref-city-mgmt-card__emoji">${c.emoji}</span>`}
-            <div class="ref-city-mgmt-card__info">
-              <div class="ref-city-mgmt-card__name">${cityLabel(c.id)} <span class="ref-emp-own">${i18n.t('v4_emp_city_owned')}</span></div>
-              <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
-            </div>
-            ${isActive
-              ? `<span class="ref-city-active-badge">${i18n.t('ref_empire_city_active_badge')}</span>`
-              : `<button class="ref-city-mgmt-btn" type="button" data-action="set_active:${c.id}">${i18n.t('ref_empire_city_set_active_button')}</button>`}
-          </div>
-        </div>`
-    }).join('')
-    wrap.appendChild(mgmt)
-
-    // ── Diğer kilitli şehirler ──
-    const others = EXPANSION_CITIES.filter(c => !unlocked.includes(c.id) && c.id !== next?.id)
-    if (others.length > 0) {
-      const body = others.map(c => `
-        <div class="ref-city-mgmt-card ref-city-mgmt-card--locked"${this.attnHas('city_unlock', c.id) ? ` data-att="city_unlock" data-att-sub="${c.id}"` : ''}>
-          ${this.cityBanner(c.id, '🔒', true)}
-          <div class="ref-city-mgmt-card__head">
-            ${hasArt('sehirler', c.id) ? '' : `<span class="ref-city-mgmt-card__emoji">🔒</span>`}
-            <div class="ref-city-mgmt-card__info">
-              <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
-              <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
-            </div>
-          </div>
-          <div class="ref-emp-nextcity__reqs">${this.cityReqs(c, s)}</div>
-          ${this.unlockBtn(c, s)}
-        </div>`).join('')
-      wrap.appendChild(this.section('others', i18n.t('ref_empire_city_other_title'), `${others.length}`, `<div class="ref-city-mgmt-list">${body}</div>`, false))
-    }
-
+    // ── Harita: sıradaki adım + bölgelere ayrılmış şehir yolu ──
+    const map = document.createElement('div')
+    map.className = 'cc-map ref-cities-journey'
+    map.innerHTML = this.mapHtml(s)
+    wrap.appendChild(map)
 
     // ── Torpil Ağı ──
     const torpil = TORPIL_CONTACTS.map(def => {
@@ -1669,7 +1768,9 @@ export class RefEmpirePage implements RefPage {
       const note = o.waivesDamage
         ? i18n.t('ref_empire_ev_avoids')
         : o.moneyDamage > 0 || o.reputationDamage > 0 ? i18n.t('ref_empire_ev_still_hit') : ''
-      const txt = `<b>${fmt('ref_empire_ev_total_fmt', { total: this.evSummary(o) })}</b>${note ? `<br>${note}` : ''}${can ? '' : `<br>${this.missing(s, r.cost)}`}`
+      const ce = s.rivalEventCityEffect(ev.id, r.id)
+      const cityTxt = ce ? `<br>${fmt('city2_ev_city', { city: cityLabel(ce.cityId), from: ce.from, to: ce.to })}` : ''
+      const txt = `<b>${fmt('ref_empire_ev_total_fmt', { total: this.evSummary(o) })}</b>${note ? `<br>${note}` : ''}${cityTxt}${can ? '' : `<br>${this.missing(s, r.cost)}`}`
       const label = `${r.emoji} ${r.label}`
       const btn = r.cost > 0
         ? this.confirmBtn('ref-world-btn', `rival_event:${ev.id}@${r.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can)
@@ -1780,6 +1881,11 @@ export class RefEmpirePage implements RefPage {
       const lobbySim = { ...rival }; lobbyAgainstRival(lobbySim, lobby, globalLobby)
       const coopSim = { ...rival }; cooperateWithRival(coopSim)
       const mergeCost = mergeRivalCost(rival)
+      // v5: eylemin şehirlerdeki pay etkisi (motorun uygulayacağı aynı hesap) — en çok 3 şehir.
+      const cityLine = (a: 'lobby' | 'coop' | 'merge'): string => {
+        const list = s.rivalCityImpact(rival.id, a).filter(x => x.to !== x.from).slice(0, 3)
+        return list.length ? `<br>${fmt('city2_rv_cities', { list: list.map(x => `${cityLabel(x.cityId)} ${x.from}% → ${x.to}%`).join(' · ') })}` : ''
+      }
       const act = (action: string, cls: string, label: string, cost: number, desc: string, confirm = false) => {
         const can = s.money >= cost
         // Gösterilen fiyat (tam değer) düğmede: motor eski fiyatla işlemi reddeder.
@@ -1798,10 +1904,10 @@ export class RefEmpirePage implements RefPage {
         </div>
         <div class="ref-emp-meta">${def ? `${rivalStageLabel(def)} · ${rivalPersonalityLabel(def)}` : ''}</div>
         ${act('rival_lobby', 'danger', fmt('rival_action_lobby', { cost: fmtMoney(Math.round(lobby)) }), lobby,
-          fmt('ref_empire_act_lobby_fmt', { from: fmtMoney(Math.round(rival.netWorth)), to: fmtMoney(Math.round(lobbySim.netWorth)), att: attitudeLabel(lobbySim.attitude) }))}
+          fmt('ref_empire_act_lobby_fmt', { from: fmtMoney(Math.round(rival.netWorth)), to: fmtMoney(Math.round(lobbySim.netWorth)), att: attitudeLabel(lobbySim.attitude) }) + cityLine('lobby'))}
         ${act('rival_coop', '', fmt('rival_action_cooperate', { cost: fmtMoney(Math.round(coop)) }), coop,
-          fmt('ref_empire_act_coop_fmt', { att: attitudeLabel(coopSim.attitude) }) + (coopSim.relation === 'allied' && rival.relation !== 'allied' ? ` ${i18n.t('ref_empire_act_coop_ally')}` : ''))}
-        ${act('rival_merge', 'gold', fmt('rival_action_buy', { cost: fmtMoney(mergeCost) }), mergeCost, i18n.t('ref_empire_act_buy_desc'), true)}
+          fmt('ref_empire_act_coop_fmt', { att: attitudeLabel(coopSim.attitude) }) + (coopSim.relation === 'allied' && rival.relation !== 'allied' ? ` ${i18n.t('ref_empire_act_coop_ally')}` : '') + cityLine('coop'))}
+        ${act('rival_merge', 'gold', fmt('rival_action_buy', { cost: fmtMoney(mergeCost) }), mergeCost, i18n.t('ref_empire_act_buy_desc') + cityLine('merge'), true)}
         ${this.glossBlock('lobby')}`
     }
     return `<div class="ref-rival-card ${gone ? 'gone' : ''} ${rival.relation}${open ? ' open' : ''}">${head}<div class="ref-rival-card__body">${body}</div></div>`
