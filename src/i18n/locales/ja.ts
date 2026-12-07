@@ -4185,4 +4185,11 @@ export const ja: Translations = {
   v4_fp_notif_repeat_fmt: '×{n}',
   v4_fp_notif_go: '開く',
   v4_fp_offline_basis_fmt: '不在: {days}ゲーム日 × {rate}/日（最大{max}日）',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} を購入 · −{amount}',
+  ref_detail_sell_units_fmt: '数量を売却 · {count} 単位を保有',
+  ref_mgr_long_payback_warn_fmt: '回収まで{days}日かかり、1年を超えます。',
+  v4_home_chores_rewards_fmt: '報酬{n}件も受け取ります: +{amount}。',
+  v4_home_claim_total_fmt: '合計 +{amount}（{n}件）。これで解除される実績の報酬は別途加算されます。',
+  v4_home_chores_desc_fmt: 'すべて実行: {free}手、約{pay}の給与 + ボーナス + XP。ストレス {stressFrom}% → {stressTo}%。{warn}',
 }

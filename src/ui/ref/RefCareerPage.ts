@@ -1,4 +1,4 @@
-import { sectionTitle, fmtMoney, fmtMoneyTrim, refToast, escapeHtml } from './refShared'
+import { sectionTitle, fmtMoney, fmtMoneyTrim, refToast, refToastGain, escapeHtml } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefCareerVM } from './refAppDataAdapter'
@@ -977,9 +977,9 @@ export class RefCareerPage implements RefPage {
       const ws = s.wellbeingStatus(id)
       const isActive = ws.reason === 'active'
       const stressNow = Math.round(s.career.stress)
-      const stressAfter = Math.max(0, stressNow - act.stressReduction)
-      // Gerçek etki: motor stresi 0..100'e kelepçeler; gösterilen sayı yalnız gerçekten düşen kısım.
-      const effective = stressNow - stressAfter
+      // Anında etki: motorun wellbeingStatus().relief'i (Yaşam sayfasıyla aynı kural: min(stres, etki)).
+      const effective = ws.relief
+      const stressAfter = Math.max(0, stressNow - effective)
       // Günlük etki: motorun dailyStressDelta'sından (aktif/pasif farkı) — metinden değil.
       const lsBase = { ...s.lifestyle, therapyActiveUntilDay: 0, vacationActiveUntilDay: 0 }
       const lsAct = id === 'terapi'
@@ -1384,11 +1384,13 @@ export class RefCareerPage implements RefPage {
     if (btn.hasAttribute('data-career-doall')) {
       if (this.remainingActionIds().length === 0) { refToast('⚠️ ' + i18n.t('ref_career_toast_action_used'), 'err'); return }
       const before = this.snapshotLevel()
+      const m0 = s.money
       const res = runRemainingCareerChores(s, (id, r) => { this.results[id] = { money: r.money, bonus: r.bonus, xp: r.xp, stress: r.stress } })
       this.announceLevelUp(before)
       this.refresh(s)
       this.onPersist?.()
-      refToast(res.toast ?? '⚠️ ' + i18n.t('ref_career_toast_action_used'), res.n > 0 ? 'ok' : 'err')
+      if (res.n > 0 && res.toast) refToastGain(Math.round(s.money - m0), res.toast, i18n.t('v4_rw_unit_default'))
+      else refToast('⚠️ ' + i18n.t('ref_career_toast_action_used'), 'err')
       return
     }
 
@@ -1399,7 +1401,8 @@ export class RefCareerPage implements RefPage {
       const r = this.runAction(careerAction)
       const parts = this.moneyBits(r.money, r.bonus, r.xp, r.stress)
       if (r.levelUp) parts.push('🎉 ' + i18n.t('ref_career_toast_level_up'))
-      refToast(r.ok ? `✅ ${parts.join(' · ')}` : '⚠️ ' + i18n.t('ref_career_toast_action_used'), r.ok ? 'ok' : 'err')
+      if (r.ok) refToastGain(r.money, `✅ ${parts.join(' · ')}`, i18n.t('v4_rw_unit_default'))
+      else refToast('⚠️ ' + i18n.t('ref_career_toast_action_used'), 'err')
       if (r.ok) { this.announceLevelUp(before); this.markJustDone(careerAction) }
       this.refresh(s)
       if (r.ok) this.onPersist?.()

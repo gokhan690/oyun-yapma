@@ -4184,4 +4184,11 @@ export const es: Translations = {
   v4_fp_notif_repeat_fmt: '×{n}',
   v4_fp_notif_go: 'Ir',
   v4_fp_offline_basis_fmt: 'Ausencia: {days} días de juego × {rate}/día (máximo {max} días).',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} comprado · −{amount}',
+  ref_detail_sell_units_fmt: 'Vender unidades · {count} en propiedad',
+  ref_mgr_long_payback_warn_fmt: 'Se amortiza en {days} días, más de un año.',
+  v4_home_chores_rewards_fmt: 'También recoge {n} recompensa(s): +{amount}.',
+  v4_home_claim_total_fmt: 'Total +{amount} ({n} recompensas). El dinero de los logros desbloqueados se suma aparte.',
+  v4_home_chores_desc_fmt: 'Hacer todo: {free} acciones, ≈{pay} sueldo + prima + XP. Estrés {stressFrom}% → {stressTo}%.{warn}',
 }

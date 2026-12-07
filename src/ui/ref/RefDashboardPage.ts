@@ -1,5 +1,5 @@
 import './pages/dashboard.css'
-import { fmtMoney, fmtMoneyTrim, refToast, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss } from './refShared'
+import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss } from './refShared'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import type { RefDashboardVM } from './refAppDataAdapter'
@@ -8,10 +8,10 @@ import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
 import { PRODUCERS, producerName } from '../../game/Economy'
-import { computeNextActions, isEmpireProducer, readyDailyTaskIds, type NextAction, type NbaMissing } from '../../game/NextBestAction'
-import { runRemainingCareerChores, buyWellbeingWithToast } from './RefCareerPage'
+import { computeNextActions, isEmpireProducer, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
-import { claimAllReady } from './extras/opportunities'
+import { buildRewardRows, collectAllTotal, claimAllToast, type ClaimAllResult, type RewardRow } from './extras/opportunities'
 import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { DISEASES, diseaseName } from '../../game/Diseases'
 import { buildRefViewModel } from './refAppDataAdapter'
@@ -27,6 +27,17 @@ type Key = Parameters<typeof i18n.t>[0]
 type Goal = RefDashboardVM['goals'][number]
 type SheetKind = 'networth' | 'income' | 'goals'
 type TaskUiState = 'claimed' | 'ready_to_claim' | 'blocked_by_previous' | 'in_progress'
+/** "Hepsini yap / al" ile alınacak ödüllerin anlık görüntüsü (önizleme ve talep aynısını kullanır). */
+interface ChoreRewards {
+  taskIds: DailyTaskId[]
+  bonus: boolean
+  bonusAmount: number
+  hub: RewardRow[]
+  dailyAmount: number
+  hubAmount: number
+  /** Talep edilecek öğe sayısı (görev + bonus + ödül merkezi satırları). */
+  count: number
+}
 
 /** Günlük görev → gidilecek sekme (+ doğru alt sekme: görevin yapıldığı yer). */
 const DAILY_TASK_NAV_TARGETS: Record<DailyTaskId, { tab: RefNavTab; sub?: string }> = {
@@ -495,51 +506,93 @@ export class RefDashboardPage implements RefPage {
     }
   }
 
-  /** Alınabilir günlük görev ödülleri (+ hepsi alınınca günün bonusu): bedelsiz, karar gerektirmez. Kaç ödül alındığını döndürür. */
-  private claimReadyDaily(s: GameState): number {
-    let n = 0
-    for (let guard = 0; guard < 8; guard++) {
-      const id = readyDailyTaskIds(s)[0]
-      if (!id || !s.claimDailyTask(id)) break
-      n++
-    }
+  /**
+   * "Hepsini yap" ve "Hepsini al" ile alınacak ödüllerin anlık görüntüsü. Önizleme (koç metni) ve talep aynı
+   * görüntüyü kullanır: gösterilen tutar kredilenen tutarla eşleşir. Kariyer hamlelerinin yeni açacağı ödüller
+   * bu dokunuşta alınmaz; bir sonraki dokunuşta görünür.
+   */
+  private choreRewards(s: GameState): ChoreRewards {
+    const taskIds = readyDailyTaskIds(s)
     const plan = s.dailyPlan
-    if (plan && !plan.completionBonusClaimed && plan.taskIds.every((i) => plan.claimed.includes(i))) {
-      if (s.claimDailyCompletionBonus()) n++
+    const bonus = !!plan && plan.taskIds.length === 4 && !plan.completionBonusClaimed
+      && plan.taskIds.every((i) => plan.claimed.includes(i) || taskIds.includes(i))
+    const bonusAmount = bonus && plan ? dailyCompletionBonusAmount(plan.taskIds) : 0
+    const taskAmount = taskIds.reduce((a, id) => a + (TASK_DEFS.find((d) => d.id === id)?.reward ?? 0), 0)
+    const hub = buildRewardRows(s).filter((r) => r.ready && r.collectAll)
+    const hubTotal = collectAllTotal(hub)
+    return {
+      taskIds, bonus, bonusAmount, hub,
+      dailyAmount: taskAmount + bonusAmount,
+      hubAmount: hubTotal.amount,
+      count: taskIds.length + (bonus ? 1 : 0) + hubTotal.count,
     }
-    return n
   }
 
-  /**
-   * Bugün kalan kariyer hamlelerinin hepsi (Kariyer sayfasındaki "Kalan N aksiyonu yap" ile aynı yardımcı).
-   * Hamleler biter bitmez bekleyen ödüller de aynı dokunuşta alınır: bedelsiz, karar gerektirmeyen "Al" dokunuşları ayrı bir adım olmaz.
-   */
+  /** Anlık görüntüdeki ödülleri alır (günlük görevler, günün bonusu, ödül merkezi). Kredilenen taban tutarı döndürür. */
+  private claimChoreRewards(s: GameState, snap: ChoreRewards): number {
+    let credited = 0
+    for (const id of snap.taskIds) {
+      const def = TASK_DEFS.find((d) => d.id === id)
+      if (def && s.claimDailyTask(id)) {
+        credited += def.reward
+        refToastGain(def.reward, fmt('v4_home_task_toast_fmt', { amount: fmtMoney(def.reward), task: taskLabel(def) }), i18n.t('v4_rw_unit_default'))
+      }
+    }
+    if (snap.bonus && s.claimDailyCompletionBonus()) {
+      credited += snap.bonusAmount
+      refToastGain(snap.bonusAmount, fmt('v4_home_bonus_toast_fmt', { amount: fmtMoney(snap.bonusAmount) }), i18n.t('v4_rw_unit_default'))
+    }
+    const out: ClaimAllResult = { count: 0, base: 0, achMoney: 0, achievements: [] }
+    for (const row of snap.hub) {
+      for (let i = 0; i < row.repeat; i++) {
+        const res = row.claim()
+        if (!res) break
+        out.count++
+        out.base += res.base
+        out.achMoney += res.achMoney
+        out.achievements.push(...res.achievements)
+      }
+    }
+    if (out.count > 0) claimAllToast(out)
+    return credited + out.base
+  }
+
+  /** Kariyer hamlelerini yapar; görüntüdeki ödülleri de alır. Kazanç tek satırda birleşir ("+₺X · N hamle"). */
   private doChores(): void {
     const s = this.state
     if (!s) return
+    const snap = this.choreRewards(s)
+    const m0 = s.money
     const res = runRemainingCareerChores(s)
     if (res.n > 0 && res.toast) {
-      let claimed = this.claimReadyDaily(s)
-      try { claimed += claimAllReady(s) } catch { /* ödül merkezi okunamadı */ }
-      refToast(claimed > 0 ? `${res.toast} · 🎁 ×${claimed}` : res.toast, 'ok')
+      refToastGain(Math.round(s.money - m0), res.toast, i18n.t('v4_rw_unit_default'))
+      if (snap.count > 0) this.claimChoreRewards(s, snap)
       this.onPersist?.()
     } else refToast('⚠️ ' + i18n.t('ref_career_toast_action_used'), 'err')
   }
 
-  /** Günlük görev ödülleri + günün bonusu + ödül merkezi: hepsini tek dokunuşta al. Hiçbiri alınamazsa ödül sayfasını aç. */
+  /** Günlük görev ödülleri + günün bonusu + ödül merkezi: hepsini tek dokunuşla al. Hiçbiri alınamazsa ödül sayfasını aç. */
   private doClaimAll(): void {
     const s = this.state
     if (!s) return
-    const m0 = s.money
-    let n = this.claimReadyDaily(s)
-    try { n += claimAllReady(s) } catch { /* ödül merkezi okunamadı */ }
-    if (n > 0) {
-      const gain = Math.round(s.money - m0)
-      refToast(fmt('ref_rw_claimed_toast_fmt', { reward: gain > 0 ? `×${n} · +${fmtMoney(gain)}` : `×${n}` }), 'ok')
+    const snap = this.choreRewards(s)
+    if (snap.count > 0) {
+      this.claimChoreRewards(s, snap)
       this.onPersist?.()
     } else {
       this.el.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } }))
     }
+  }
+
+  /** Koç metnine eklenen ödül satırı: "Hepsini yap" ve "Hepsini al" kendi ödüllerini ve toplamı söyler. */
+  private rewardNote(a: NextAction): string {
+    if (a.id !== 'career_actions' && a.id !== 'claim_all') return ''
+    const s = this.state
+    if (!s) return ''
+    const snap = this.choreRewards(s)
+    if (snap.count <= 0) return ''
+    const total = fmtMoney(snap.dailyAmount + snap.hubAmount)
+    return ' ' + fmt(a.id === 'career_actions' ? 'v4_home_chores_rewards_fmt' : 'v4_home_claim_total_fmt', { n: String(snap.count), amount: total })
   }
 
   /** En iyi hamle: 1 adet satın al (tek adet → Firmalar sayfasındaki gibi onay yok; çoklu alım orada onaylı kalır). */
@@ -619,6 +672,11 @@ export class RefDashboardPage implements RefPage {
   private actionParams(a: NextAction): Record<string, string | number> {
     const p: Record<string, string | number> = { ...a.params }
     for (const [k, v] of Object.entries(a.money)) p[k] = fmtMoney(v)
+    // Kariyer maaşı: Kariyer sayfasıyla aynı hesap (arka plan prim bonusu dahil; koçun ortak önizlemesi bunu içermez).
+    if (a.id === 'career_actions' && this.state) {
+      const s = this.state
+      p.pay = fmtMoney(remainingCareerActions(s).reduce((sum, id) => sum + careerPayWithBg(s, id), 0))
+    }
     // Stres önizlemesi: eşik aşılıyorsa gelir cezası uyarısı
     if ('penaltyPct' in p) p.warn = Number(p.penaltyPct) > 0 ? ` ⚠ ${fmt('ref_career_penalty_now_fmt', { pct: String(p.penaltyPct) })}` : ''
     return p
@@ -669,7 +727,9 @@ export class RefDashboardPage implements RefPage {
     if (top) {
       const p = this.actionParams(top)
       setText(this.todayTitleEl, fmt(top.titleKey, p))
-      setText(this.todayDescEl, fmt(top.descKey, p))
+      // Kariyer hamleleri: maaş + prim + XP (prim engine'de rastgele; Kariyer sayfasıyla aynı dil).
+      const descKey: Key = top.id === 'career_actions' ? 'v4_home_chores_desc_fmt' : top.descKey
+      setText(this.todayDescEl, fmt(descKey, p) + this.rewardNote(top))
     } else {
       setText(this.todayTitleEl, '')
       setText(this.todayDescEl, '')
@@ -739,6 +799,9 @@ export class RefDashboardPage implements RefPage {
     if (mode === this.loginMode) return
     this.loginMode = mode
     this.loginTick = null
+    // Kabuk "Git" hedefi: yalnız alınabilir günlük giriş ödülü (data-att kontratı).
+    if (mode === 'claim') this.loginEl.setAttribute('data-att', 'reward_daily')
+    else this.loginEl.removeAttribute('data-att')
     if (mode === 'claim') {
       this.loginEl.className = 'ref-dash-login'
       setHtml(this.loginEl, `
@@ -788,7 +851,7 @@ export class RefDashboardPage implements RefPage {
       return
     }
     this.loginReceipt = { amount: got, day: s.dailyLastClaim ?? '', streak: s.dailyStreak }
-    refToast(fmt('v4_home_login_toast_fmt', { amount: fmtMoney(got), day: String(s.dailyStreak) }), 'ok')
+    refToastGain(got, fmt('v4_home_login_toast_fmt', { amount: fmtMoney(got), day: String(s.dailyStreak) }), i18n.t('v4_rw_unit_default'))
     this.onPersist?.()
     this.loginMode = 'hidden'
     this.renderLogin(s)
@@ -893,7 +956,7 @@ export class RefDashboardPage implements RefPage {
       const hintKey = uiState === 'in_progress' ? DAILY_TASK_HINTS[taskId] : undefined
       const hint = hintKey ? `<div class="ref-daily-task-hint">${escapeHtml(i18n.t(hintKey))}</div>` : ''
       return `
-        <div class="ref-daily-task-row ref-daily-task-row--${uiState}">
+        <div class="ref-daily-task-row ref-daily-task-row--${uiState}"${uiState === 'ready_to_claim' ? ` data-att="reward_daily_task" data-att-sub="${taskId}"` : ''}>
           <span class="ref-daily-task-icon">${uiState === 'claimed' ? '✅' : def.icon}</span>
           <div class="ref-daily-task-info">
             <div class="ref-daily-task-name">${escapeHtml(taskLabel(def))}</div>
@@ -909,7 +972,7 @@ export class RefDashboardPage implements RefPage {
     const bonusAmt = dailyCompletionBonusAmount(plan.taskIds)
     const bonusText = fmt('ref_daily_bonus_all_fmt', { amount: String(bonusAmt), rep: String(DAILY_BONUS_REPUTATION) })
     const bonusHtml = `
-      <div class="ref-daily-bonus-row">
+      <div class="ref-daily-bonus-row"${allClaimed && !plan.completionBonusClaimed ? ' data-att="reward_daily_bonus"' : ''}>
         <span class="ref-daily-bonus-label"><b>${bonusText}</b></span>
         ${allClaimed
           ? plan.completionBonusClaimed
@@ -931,14 +994,14 @@ export class RefDashboardPage implements RefPage {
       const plan = s.dailyPlan
       const amount = plan ? dailyCompletionBonusAmount(plan.taskIds) : 0
       if (s.claimDailyCompletionBonus()) {
-        refToast(fmt('v4_home_bonus_toast_fmt', { amount: fmtMoney(amount) }), 'ok')
+        refToastGain(amount, fmt('v4_home_bonus_toast_fmt', { amount: fmtMoney(amount) }), i18n.t('v4_rw_unit_default'))
         this.onPersist?.()
       }
     } else if (action.startsWith('daily-claim:')) {
       const taskId = action.slice('daily-claim:'.length) as DailyTaskId
       const def = TASK_DEFS.find((d) => d.id === taskId)
       if (def && s.claimDailyTask(taskId)) {
-        refToast(fmt('v4_home_task_toast_fmt', { amount: fmtMoney(def.reward), task: taskLabel(def) }), 'ok')
+        refToastGain(def.reward, fmt('v4_home_task_toast_fmt', { amount: fmtMoney(def.reward), task: taskLabel(def) }), i18n.t('v4_rw_unit_default'))
         this.onPersist?.()
       }
     } else if (action.startsWith('daily-go:')) {

@@ -4205,4 +4205,11 @@ export const en: Translations = {
   v4_fp_notif_repeat_fmt: '×{n}',
   v4_fp_notif_go: 'Go',
   v4_fp_offline_basis_fmt: 'Away: {days} game days × {rate}/day (counts up to {max} days).',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} bought · −{amount}',
+  ref_detail_sell_units_fmt: 'Sell units · {count} owned',
+  ref_mgr_long_payback_warn_fmt: 'Pays back in {days} days, more than a year.',
+  v4_home_chores_rewards_fmt: 'Also claims {n} reward(s): +{amount}.',
+  v4_home_claim_total_fmt: 'Total +{amount} ({n} rewards). Money from achievements unlocked by it is added separately.',
+  v4_home_chores_desc_fmt: 'Do all: {free} moves, ≈{pay} salary + bonus + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
 }

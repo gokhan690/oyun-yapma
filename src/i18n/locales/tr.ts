@@ -4230,4 +4230,11 @@ export const tr: Translations = {
   v4_fp_notif_repeat_fmt: '×{n}',
   v4_fp_notif_go: 'Git',
   v4_fp_offline_basis_fmt: 'Yokluk: {days} oyun günü × {rate}/gün (en fazla {max} gün sayılır).',
+  v4_fplay_anchor: 'fplay',
+  firms_toast_bought_paid_fmt: '{name} ×{qty} alındı · −{amount}',
+  ref_detail_sell_units_fmt: 'Birim sat · {count} birim',
+  ref_mgr_long_payback_warn_fmt: 'Geri dönüş {days} gün: bir yılı aşıyor.',
+  v4_home_chores_rewards_fmt: 'Ayrıca {n} ödül alınır: +{amount}.',
+  v4_home_claim_total_fmt: 'Toplam +{amount} ({n} ödül). Açılan başarıların parası ayrıca eklenir.',
+  v4_home_chores_desc_fmt: 'Hepsini yap: {free} hamle, ≈{pay} maaş + prim + XP. Stres {stressFrom}% → {stressTo}%.{warn}',
 }
