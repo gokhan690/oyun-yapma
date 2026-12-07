@@ -143,17 +143,19 @@ export function install(ctx: ExtrasCtx): void {
     const y = r.top + r.height / 2
     const top = document.elementFromPoint(x, y)
     if (!top || !top.closest('.ref-hdr-cash')) return null
-    return { x, y }
+    // Çapa nakit değerinin HEMEN ALTI: rakam, değerin üstünde değil yanında/altında okunur kalır.
+    return { x, y: r.bottom + 2 }
   }
 
   const showDelta = (amount: number, credit: boolean, stackIndex: number): void => {
     const a = cashAnchor()
     if (!a) return
     const el = document.createElement('span')
-    el.className = 'ii-delta ' + (credit ? 'up' : 'down') + (reduced() ? ' is-static' : '')
+    // Yerinde solan (yükselmez): rakam nakit değerinin üstünden geçip başlığı örtmesin.
+    el.className = 'ii-delta ' + (credit ? 'up' : 'down') + ' is-static'
     el.textContent = `${credit ? '+' : '−'}${fmtMoney(Math.abs(amount))}`
     const x = Math.min(Math.max(a.x, 56), window.innerWidth - 56)
-    const y = Math.max(a.y + stackIndex * 22, 8)
+    const y = Math.max(a.y + stackIndex * 20, 8)
     el.style.left = `${x}px`
     el.style.top = `${y}px`
     getLayer().appendChild(el)
