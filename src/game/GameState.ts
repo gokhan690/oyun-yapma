@@ -7411,7 +7411,7 @@ export class GameState {
     const rival = rivalById(this.rivals, this.pendingRivalOffer.rivalId)
     if (!rival) return false
     acceptRivalAlliance(rival)
-    this.addGazette(fmt('gz_rival_deal', { rival: rival.name }), 'rival')
+    this.addGazette(fmt('gz_rival_deal', { rival: rival.name }), 'player') // oyuncunun kendi anlaşması
     this.pendingRivalOffer = null
     return true
   }
@@ -7583,7 +7583,9 @@ export class GameState {
   executeUndo(): boolean {
     const u = this.pendingUndo
     if (!u || Date.now() > u.expiresAt) return false
-    if (!this.canAfford(u.cost)) return false
+    // Geri alma bedeli ve satış iadesi tek seferde karşılanabilmeli; yetmezse hiçbir değişiklik yapılmaz
+    // (eskiden bedel düşülüp iade kısmı sessizce 0'a kırpılıyordu).
+    if (!this.canAfford(u.cost + (u.soldCost ?? 0))) return false
     this.debitMoney(u.cost, { source: 'expense', metadata: { kind: 'undo' } })
     if (u.kind === 'manager_hire' && u.producerId) {
       this.managers[u.producerId] = false
