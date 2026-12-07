@@ -4572,4 +4572,8 @@ export const fr: Translations = {
   rival_sector_luxury: 'luxe',
   rival_sector_science: 'science',
   rival_sector_sport: 'sport',
+  undo_manager_fmt: 'Annuler l\'embauche du gérant de {name}',
+  undo_named_manager_fmt: 'Annuler l\'embauche de {name}',
+  undo_sell_fmt: 'Annuler la vente de {name}',
+  chronicle_business_founded_fmt: '{name} fondée',
 }

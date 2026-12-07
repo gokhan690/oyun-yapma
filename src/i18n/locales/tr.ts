@@ -4610,4 +4610,8 @@ export const tr: Translations = {
   rival_sector_luxury: 'lüks',
   rival_sector_science: 'bilim',
   rival_sector_sport: 'spor',
+  undo_manager_fmt: '{name} yöneticisini geri al',
+  undo_named_manager_fmt: '{name} işe alımını geri al',
+  undo_sell_fmt: '{name} satışını geri al',
+  chronicle_business_founded_fmt: '{name} kuruldu',
 }

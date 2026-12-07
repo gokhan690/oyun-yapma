@@ -4565,4 +4565,8 @@ export const ja: Translations = {
   rival_sector_luxury: 'ラグジュアリー',
   rival_sector_science: '科学',
   rival_sector_sport: 'スポーツ',
+  undo_manager_fmt: '{name}のマネージャー雇用を取り消す',
+  undo_named_manager_fmt: '{name}の雇用を取り消す',
+  undo_sell_fmt: '{name}の売却を取り消す',
+  chronicle_business_founded_fmt: '{name}を設立',
 }

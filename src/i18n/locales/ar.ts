@@ -4572,4 +4572,8 @@ export const ar: Translations = {
   rival_sector_luxury: 'الفخامة',
   rival_sector_science: 'العلوم',
   rival_sector_sport: 'الرياضة',
+  undo_manager_fmt: 'تراجع عن توظيف مدير {name}',
+  undo_named_manager_fmt: 'تراجع عن توظيف {name}',
+  undo_sell_fmt: 'تراجع عن بيع {name}',
+  chronicle_business_founded_fmt: 'تأسيس {name}',
 }

@@ -4564,4 +4564,8 @@ export const pt: Translations = {
   rival_sector_luxury: 'luxo',
   rival_sector_science: 'ciência',
   rival_sector_sport: 'esporte',
+  undo_manager_fmt: 'Desfazer a contratação do gerente de {name}',
+  undo_named_manager_fmt: 'Desfazer a contratação de {name}',
+  undo_sell_fmt: 'Desfazer a venda de {name}',
+  chronicle_business_founded_fmt: '{name} fundada',
 }

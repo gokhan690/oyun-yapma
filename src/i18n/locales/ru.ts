@@ -4564,4 +4564,8 @@ export const ru: Translations = {
   rival_sector_luxury: 'люкс',
   rival_sector_science: 'наука',
   rival_sector_sport: 'спорт',
+  undo_manager_fmt: 'Отменить найм управляющего в {name}',
+  undo_named_manager_fmt: 'Отменить найм {name}',
+  undo_sell_fmt: 'Отменить продажу {name}',
+  chronicle_business_founded_fmt: '{name} основана',
 }

@@ -324,6 +324,7 @@ import {
 } from './Franchise'
 import {
   namedManagerDef,
+  managerDisplayName,
   NAMED_MANAGERS,
   namedManagerFirmBonus,
   managerApplicability,
@@ -347,6 +348,7 @@ import {
   dailyDiagnosisChance,
   pickRandomDisease,
   diseaseDef,
+  diseaseName,
 } from './Diseases'
 import {
   type Sibling,
@@ -988,7 +990,6 @@ const OFFLINE_MIN_AWAY_MS = 10 * MS_PER_GAME_DAY
 /** Geri dönüş bonusu: ≥ 24 sa yokluk, en çok 7 yokluk günü sayılır (ENG2-08). */
 export const COMEBACK_MIN_AWAY_MS = 24 * 60 * 60_000
 export const COMEBACK_MAX_DAYS = 7
-const BASE_OFFLINE_CAP_MS = BASE_OFFLINE_CAP_GAME_DAYS * MS_PER_GAME_DAY
 const AD_BOOST_DURATION_MS = 5 * 60 * 1000
 const STREAK_MILESTONES = [7, 14, 30]
 const META_SYSTEMS_MIN_PLAY_MS = 180_000
@@ -2157,8 +2158,19 @@ export class GameState {
   }
 
 
+  /**
+   * H1-17: çevrimdışı birikim sınırı oyuncunun AŞAMASINA göre büyür: yeni oyuncu 30 oyun günü (~6 dk gerçek)
+   * ile başlar, toplam kazanç ₺10K → ₺1B arasında log ölçekte 365 güne (tam sınır) çıkar. 24 saat yokluk artık
+   * yeni oyuncunun servetinin katlarını ödemez. Araştırma/prestij bonusları üstüne eklenir.
+   */
+  offlineBaseCapDays(): number {
+    const earned = Math.max(this.totalEarned, this.lifetimeTotalEarned)
+    const t = Math.max(0, Math.min(1, Math.log10(Math.max(1, earned) / 10_000) / 5))
+    return Math.round(30 + (BASE_OFFLINE_CAP_GAME_DAYS - 30) * t)
+  }
+
   offlineCapMs(): number {
-    return BASE_OFFLINE_CAP_MS + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
+    return this.offlineBaseCapDays() * MS_PER_GAME_DAY + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
   }
 
   /** REW-11 (salt okunur): bekleyen çevrimdışı ödülün dayanağı. Ödül yoksa ya da dayanak bilinmiyorsa null. */
@@ -3531,7 +3543,7 @@ export class GameState {
       this.addReputation(reputationFromLegalBusiness() * count)
     }
     if (owned === 0) {
-      this.recordChronicle('business', def.emoji, `${def.name} kuruldu`)
+      this.recordChronicle('business', def.emoji, fmt('chronicle_business_founded_fmt', { name: producerName(def) }))
     }
     this.addGazette(headlinePurchase(this.playerName, producerName(def), owned + count), 'player')
     if ((this.producers[id] ?? 0) >= FRANCHISE_UNLOCK_COUNT) {
@@ -4952,7 +4964,7 @@ export class GameState {
     this.pendingUndo = {
       id: `mgr_${producerId}_${Date.now()}`,
       kind: 'manager_hire',
-      label: `${def.name} yöneticisini geri al`,
+      label: fmt('undo_manager_fmt', { name: producerName(def) }),
       cost: Math.max(500, Math.floor(cost * 0.25)),
       expiresAt: Date.now() + 60_000,
       producerId,
@@ -5663,6 +5675,11 @@ export class GameState {
     if (lastDay != null && day - lastDay < MINOR_RIVAL_NOTICE_COOLDOWN_DAYS) return false
     this.eventPacing.lastByDedupeKey[key] = day
     return true
+  }
+
+  /** H2-07: gerçekten aktif rakip aile sayısı (kilidi açık, iflas etmemiş, satın alınmamış/birleşmemiş). */
+  activeRivalCount(): number {
+    return this.rivals.filter((r) => isRivalUnlocked(r.id, this.totalEarned) && r.relation !== 'bankrupt' && r.relation !== 'merged').length
   }
 
   /** Rakip olayları için "anlamlı iş" kapısı (salt-okunur). */
@@ -6691,7 +6708,7 @@ export class GameState {
     this.debitMoney(def.treatCost, { source: 'expense', metadata: { kind: 'treatment', id } })
     this.emit({ type: 'money_changed' })
     this.diseases = this.diseases.filter((d) => d.id !== id)
-    this.emit({ type: 'disease_treated', diseaseId: id, name: def.name })
+    this.emit({ type: 'disease_treated', diseaseId: id, name: diseaseName(def) })
     return true
   }
 
@@ -7578,7 +7595,7 @@ export class GameState {
     this.pendingUndo = {
       id: `nm_${id}_${Date.now()}`,
       kind: 'named_manager',
-      label: `${def.name} işe alımını geri al`,
+      label: fmt('undo_named_manager_fmt', { name: managerDisplayName(def) }),
       cost: Math.max(1000, Math.floor(this.namedManagerHireCost(id) * 0.2)),
       expiresAt: Date.now() + 60_000,
       namedManagerId: id,
@@ -8358,7 +8375,7 @@ export class GameState {
     this.pendingUndo = {
       id: `sell_${id}_${Date.now()}`,
       kind: 'sell_producer',
-      label: `${def.name} satışını geri al`,
+      label: fmt('undo_sell_fmt', { name: producerName(def) }),
       cost: Math.max(200, Math.floor(refund * 0.12)),
       // LS-15: iki düğmeyi okuyup seçmek için 10 sn kısaydı; satış geri alma penceresi 25 sn.
       expiresAt: Date.now() + 25_000,

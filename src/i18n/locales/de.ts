@@ -4564,4 +4564,8 @@ export const de: Translations = {
   rival_sector_luxury: 'Luxus',
   rival_sector_science: 'Wissenschaft',
   rival_sector_sport: 'Sport',
+  undo_manager_fmt: 'Manager-Einstellung bei {name} rückgängig machen',
+  undo_named_manager_fmt: 'Einstellung von {name} rückgängig machen',
+  undo_sell_fmt: 'Verkauf von {name} rückgängig machen',
+  chronicle_business_founded_fmt: '{name} gegründet',
 }

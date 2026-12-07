@@ -4564,4 +4564,8 @@ export const zh: Translations = {
   rival_sector_luxury: '奢侈品',
   rival_sector_science: '科学',
   rival_sector_sport: '体育',
+  undo_manager_fmt: '撤销 {name} 的经理雇用',
+  undo_named_manager_fmt: '撤销雇用 {name}',
+  undo_sell_fmt: '撤销出售 {name}',
+  chronicle_business_founded_fmt: '{name} 成立',
 }

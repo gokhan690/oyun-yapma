@@ -4919,4 +4919,8 @@ export interface Translations {
   rival_sector_luxury: string
   rival_sector_science: string
   rival_sector_sport: string
+  undo_manager_fmt: string
+  undo_named_manager_fmt: string
+  undo_sell_fmt: string
+  chronicle_business_founded_fmt: string
 }

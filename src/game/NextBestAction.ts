@@ -24,7 +24,7 @@ import { EXPANSION_CITIES, canUnlockCity, cityLabel } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
 import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty, type WellbeingActivityId } from './Lifestyle'
 import { currentTier } from './SeasonPass'
-import { DISEASES } from './Diseases'
+import { DISEASES, diseaseName } from './Diseases'
 import { TASK_DEFS, TASK_SEQUENTIAL_DEPS, taskLabel, dailyCompletionBonusAmount, type DailyTaskId } from './DailyPlan'
 import { NAMED_MANAGERS, managerDisplayName, type NamedManagerId } from './NamedManagers'
 import { LONG_TERM_PAYBACK_DAYS } from './CompanyEconomy'
@@ -176,7 +176,7 @@ function diseaseAction(s: GameState, perDay: number): NextAction | null {
   return make({
     id: 'treat_disease', priority: ok ? 30 : 82, emoji: def.emoji,
     titleKey: 'ref_dash_nba_treat_t', descKey: 'ref_dash_nba_treat_d', ctaKey: 'ref_dash_nba_cta_treat',
-    params: { name: def.name }, money: { cost: def.treatCost },
+    params: { name: diseaseName(def) }, money: { cost: def.treatCost },
     target: ok ? { kind: 'treat', diseaseId: def.id } : tab('career', 'health'), ready: ok, inPlace: ok,
     missing: ok ? undefined : moneyMissing(def.treatCost, money, perDay),
   })
