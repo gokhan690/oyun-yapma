@@ -4868,4 +4868,14 @@ export interface Translations {
   hfix_engine_anchor: string
   mgr_spec_one_fmt: string
   mgr_spec_any_fmt: string
+  mission_fmt_buy_business: string
+  mission_fmt_buy_upgrade: string
+  mission_fmt_earn_money: string
+  mission_fmt_season_xp: string
+  mission_fmt_autobuy_enable: string
+  mission_fmt_use_underground: string
+  mission_fmt_claim_daily: string
+  mission_fmt_season_tier: string
+  mission_fmt_stock_trade: string
+  mission_fmt_reach_heat: string
 }

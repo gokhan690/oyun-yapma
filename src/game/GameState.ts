@@ -33,7 +33,7 @@ import {
 import { EVENT_DEFS, pickRandomEvent, type GameEventDef } from './Events'
 import { computeGoldenEventDelay, EVENT_PREVIEW_LEAD_MS, NEAR_MISS_COOLDOWN_MS } from './EventDirector'
 import { achievementPayout, checkNewAchievements, type AchievementDef, type AchievementContext } from './Achievements'
-import { generateDailyMissions, type MissionProgress } from './Missions'
+import { generateDailyMissions, missionAllowed, type MissionContext, type MissionProgress } from './Missions'
 import { managerCost, managerMultiplier, hasManager } from './Managers'
 import {
   createStockState,
@@ -4831,11 +4831,18 @@ export class GameState {
     this.rewardedAdsToday++
   }
 
+  /** H1-11: görev üretiminin oyuncu durumu (yapılamayacak görev önerilmez). */
+  missionContext(): MissionContext {
+    const hasIllegalBusiness = PRODUCERS.some((p) => p.illegal && (this.producers[p.id] ?? 0) > 0)
+    const canAutoBuy = PRODUCERS.some((p) => (this.producers[p.id] ?? 0) > 0 && this.canAutoBuyFirm(p.id))
+    return { hasIllegalBusiness, canAutoBuy, marketOpen: this.isMarketUnlocked(), seasonOpen: this.totalEarned >= 1_000_000 }
+  }
+
   ensureMissions(): void {
     const today = todayKey()
     if (this.missionsDay === today && this.missions.length > 0) return
     this.missionsDay = today
-    this.missions = generateDailyMissions(today)
+    this.missions = generateDailyMissions(today, this.missionContext())
     this.sessionEarned = 0
     this.businessesBoughtSession = 0
     this.upgradesBoughtSession = 0
@@ -9657,6 +9664,15 @@ export class GameState {
     this.pendingDecisions = data.pendingDecisions ?? []
     this.ensureDailyGoal()
     this.ensureMissions()
+    // H1-11: eski kayıtta bugün üretilmiş ama oyuncunun yapamayacağı görevler (henüz ilerlemeyen) yenisiyle değişir.
+    {
+      const ctx = this.missionContext()
+      const fresh = generateDailyMissions(this.missionsDay || 'x', ctx)
+      this.missions = this.missions.map((m) => {
+        if (m.claimed || m.progress > 0 || missionAllowed(m.type, ctx)) return m
+        return fresh.find((f) => f.tier === m.tier && missionAllowed(f.type, ctx)) ?? fresh.find((f) => missionAllowed(f.type, ctx) && !this.missions.some((x) => x.id === f.id)) ?? m
+      })
+    }
     this.ensureWeekly()
     this.ensureSeason()
     this.ensureDailyPlan()
