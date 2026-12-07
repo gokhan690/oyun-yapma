@@ -4612,7 +4612,7 @@ export const ja: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: '売却時の損益（手数料込み）',
   hp_ins_open_anyway: 'それでも有効にする',
-  hp_rivals_gate_desc: 'ライバル一族の攻撃は、事業が{firms}件以上かつ1日の収入が{income}以上になると始まります。単独の敵（監査官や悪徳ライバル）はそれとは別に現れることがあり、いる場合は下に表示されます。',
+  hp_rivals_gate_desc: 'ライバル一族の攻撃は、事業ユニットが合計{firms}以上かつ1日の収入が{income}以上になると始まります。単独の敵（監査官や悪徳ライバル）はそれとは別に現れることがあり、いる場合は下に表示されます。',
   hp_enemy_payback_fmt: '約{days}日で元が取れる',
   hp_enemy_payback_bad_fmt: '割に合いません：回収に約{days}日。評判や平穏のためで、お金のためではありません。',
   hp_enemy_after_fmt: '解決すると1日の収入が +{gain} 増えます',

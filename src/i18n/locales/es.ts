@@ -4611,7 +4611,7 @@ export const es: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: 'G/P si vendes (con comisión)',
   hp_ins_open_anyway: 'Activar igualmente',
-  hp_rivals_gate_desc: 'Los ataques de familias rivales empiezan con al menos {firms} negocios y {income} diarios. Un enemigo suelto (inspector, rival corrupto) puede aparecer aparte; si hay uno, lo verás abajo.',
+  hp_rivals_gate_desc: 'Los ataques de familias rivales empiezan con al menos {firms} unidades de negocio en total y {income} diarios. Un enemigo suelto (inspector, rival corrupto) puede aparecer aparte; si hay uno, lo verás abajo.',
   hp_enemy_payback_fmt: 'Se recupera en ≈ {days} días',
   hp_enemy_payback_bad_fmt: 'Mal trato: tarda ≈ {days} días en recuperarse. Vale por reputación o paz, no por dinero.',
   hp_enemy_after_fmt: 'Al resolverlo, tu ingreso diario sube +{gain}',

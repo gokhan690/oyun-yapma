@@ -415,8 +415,11 @@
 }
 .ref-life-page .life-chip__lab {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); line-height: 1.3;
-  overflow-wrap: anywhere; letter-spacing: -0.01em;
+  overflow-wrap: break-word; hyphens: auto; letter-spacing: -0.01em;
 }
+/* Uzun kelimeli diller (Almanca): üç sütunlu çip dar kalır, simge üstte durur ki etiket tam genişliği kullansın. */
+html[lang="de"] .ref-life-page .life-chip, html[lang="ru"] .ref-life-page .life-chip { grid-template-columns: 1fr; justify-items: start; row-gap: 2px; }
+html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .life-chip__ico { grid-row: auto; }
 .ref-life-page .life-next {
   display: flex; flex-direction: column; gap: var(--r-sp-2);
   padding: var(--r-sp-2) var(--r-sp-3);
@@ -453,10 +456,10 @@
 .ref-life-page .life-row__main { min-width: 0; }
 .ref-life-page .life-row__main.tap { cursor: pointer; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
 .ref-life-page .life-row__main.tap:focus-visible { outline: none; box-shadow: var(--r-focus-ring); border-radius: var(--r-sm); }
-.ref-life-page .life-row__name { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.2; overflow-wrap: anywhere; }
+.ref-life-page .life-row__name { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
 .ref-life-page .life-row__chev { margin-left: var(--r-sp-2); color: var(--r-muted); font-size: var(--r-fs-sm); }
 .ref-life-page .life-row__effect {
-  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-teal-text); line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere;
+  font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-teal-text); line-height: 1.4; margin-top: 2px; overflow-wrap: break-word; hyphens: auto;
 }
 .ref-life-page .life-row__act { display: flex; flex-direction: column; gap: var(--r-sp-2); align-items: stretch; justify-self: end; }
 .ref-life-page .life-row__act:empty { display: none; }

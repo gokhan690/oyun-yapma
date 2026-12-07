@@ -4611,7 +4611,7 @@ export const zh: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: '卖出盈亏（含手续费）',
   hp_ins_open_anyway: '仍然开启',
-  hp_rivals_gate_desc: '对手家族的攻击在你拥有至少 {firms} 家企业且日收入达到 {income} 后开始。单个敌人（稽查员、不正当对手）可能与此无关地出现；如有，会显示在下方。',
+  hp_rivals_gate_desc: '对手家族的攻击在你拥有累计至少 {firms} 个企业单位且日收入达到 {income} 后开始。单个敌人（稽查员、不正当对手）可能与此无关地出现；如有，会显示在下方。',
   hp_enemy_payback_fmt: '约 {days} 天回本',
   hp_enemy_payback_bad_fmt: '不划算：约 {days} 天才回本。为声誉或和平而做，而非为了钱。',
   hp_enemy_after_fmt: '解决后日收入增加 +{gain}',

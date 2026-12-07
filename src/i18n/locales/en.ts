@@ -4632,7 +4632,7 @@ export const en: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: 'P/L if sold (fees incl.)',
   hp_ins_open_anyway: 'Turn on anyway',
-  hp_rivals_gate_desc: 'Rival family attacks start once you own at least {firms} businesses and earn {income} a day. A single enemy (an inspector, a crooked rival) can appear independently of that; if there is one you will see it below.',
+  hp_rivals_gate_desc: 'Rival family attacks start once you own at least {firms} business units in total and earn {income} a day. A single enemy (an inspector, a crooked rival) can appear independently of that; if there is one you will see it below.',
   hp_enemy_payback_fmt: 'Pays back in ≈ {days} days',
   hp_enemy_payback_bad_fmt: 'Poor deal: takes ≈ {days} days to earn back. Worth it for reputation or peace, not for money.',
   hp_enemy_after_fmt: 'Resolving it adds +{gain} to your daily income',

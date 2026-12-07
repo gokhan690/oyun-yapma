@@ -4619,7 +4619,7 @@ export const fr: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: 'G/P si vendu (frais inclus)',
   hp_ins_open_anyway: 'Activer quand même',
-  hp_rivals_gate_desc: 'Les attaques des familles rivales commencent à {firms} entreprises et {income} par jour. Un ennemi isolé (inspecteur, rival véreux) peut apparaître indépendamment ; s\'il y en a un, il est ci-dessous.',
+  hp_rivals_gate_desc: 'Les attaques des familles rivales commencent à {firms} unités d'entreprise au total et {income} par jour. Un ennemi isolé (inspecteur, rival véreux) peut apparaître indépendamment ; s\'il y en a un, il est ci-dessous.',
   hp_enemy_payback_fmt: 'Rentabilisé en ≈ {days} jours',
   hp_enemy_payback_bad_fmt: 'Mauvaise affaire : ≈ {days} jours pour rentabiliser. À faire pour la réputation ou la paix, pas pour l\'argent.',
   hp_enemy_after_fmt: 'En le réglant, ton revenu quotidien augmente de +{gain}',

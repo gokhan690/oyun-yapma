@@ -4611,7 +4611,7 @@ export const pt: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: 'L/P se vender (com taxas)',
   hp_ins_open_anyway: 'Ativar mesmo assim',
-  hp_rivals_gate_desc: 'Os ataques de famílias rivais começam com pelo menos {firms} negócios e {income} por dia. Um inimigo isolado (fiscal, rival corrupto) pode surgir à parte; se houver, aparece abaixo.',
+  hp_rivals_gate_desc: 'Os ataques de famílias rivais começam com pelo menos {firms} unidades de negócio no total e {income} por dia. Um inimigo isolado (fiscal, rival corrupto) pode surgir à parte; se houver, aparece abaixo.',
   hp_enemy_payback_fmt: 'Retorno em ≈ {days} dias',
   hp_enemy_payback_bad_fmt: 'Mau negócio: leva ≈ {days} dias para compensar. Vale pela reputação ou paz, não pelo dinheiro.',
   hp_enemy_after_fmt: 'Ao resolver, sua renda diária sobe +{gain}',

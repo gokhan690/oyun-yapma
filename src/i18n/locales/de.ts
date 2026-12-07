@@ -4611,7 +4611,7 @@ export const de: Translations = {
   hfix_pages_anchor: 'hfix_pages_anchor',
   hp_mk_pl_net: 'G/V bei Verkauf (inkl. Gebühren)',
   hp_ins_open_anyway: 'Trotzdem aktivieren',
-  hp_rivals_gate_desc: 'Angriffe rivalisierender Familien beginnen ab {firms} Geschäften und {income} Tageseinkommen. Ein einzelner Feind (Prüfer, unlauterer Rivale) kann unabhängig davon auftauchen; falls vorhanden, siehst du ihn unten.',
+  hp_rivals_gate_desc: 'Angriffe rivalisierender Familien beginnen ab insgesamt {firms} Geschäftseinheiten und {income} Tageseinkommen. Ein einzelner Feind (Prüfer, unlauterer Rivale) kann unabhängig davon auftauchen; falls vorhanden, siehst du ihn unten.',
   hp_enemy_payback_fmt: 'Amortisiert sich in ≈ {days} Tagen',
   hp_enemy_payback_bad_fmt: 'Schlechter Deal: ≈ {days} Tage bis zur Amortisation. Lohnt für Ruf oder Frieden, nicht fürs Geld.',
   hp_enemy_after_fmt: 'Löst du es, steigt dein Tageseinkommen um +{gain}',
