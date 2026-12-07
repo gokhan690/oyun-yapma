@@ -23,8 +23,6 @@ export interface BankState {
 }
 
 export const INTEREST_TICK_MS = 60_000
-export const IPO_START_BASE = 12_000
-export const IPO_START_PER_POINT = 40_000
 export const MAX_LOAN_RATIO = 0.35
 
 export function createBankState(): BankState {
@@ -83,17 +81,6 @@ export function interestTickCountdownMs(bank: BankState, now: number): number {
 export function maxLoan(totalEarned: number, netWorth: number): number {
   const cap = Math.max(50_000, totalEarned * MAX_LOAN_RATIO)
   return Math.floor(Math.min(cap, netWorth * 0.6))
-}
-
-export function calcIpoStartingCash(
-  pointsEarned: number,
-  prestigePoints: number,
-  liquidationNet: number,
-): number {
-  const fromPoints = pointsEarned * IPO_START_PER_POINT
-  const fromPrestige = prestigePoints * 8_000
-  const fromLiquid = Math.min(5_000_000, Math.floor(Math.max(0, liquidationNet) * 0.18))
-  return IPO_START_BASE + fromPoints + fromPrestige + fromLiquid
 }
 
 export interface InterestTickResult {
@@ -161,23 +148,33 @@ export function tickBankInterest(
 }
 
 export interface IpoPreviewData {
+  /** Yapılacak tur numarası. */
+  round: number
   pointsToEarn: number
+  /** Tur sonrası toplam kazanılan prestij puanı (çarpanın okuduğu değer). */
   newTotal: number
   newMultiplier: number
-  portfolioValue: number
-  depositValue: number
-  bondValue: number
-  loanDebt: number
-  liquidationNet: number
-  /** Başlangıç parası: tohum + bu IPO'nun tetiklediği başarı ödülleri (ENG3-06; doPrestige ile birebir). */
-  startingCash: number
-  /** Bu IPO'nun tetiklediği başarı nakdi (startingCash'in içinde). */
+  /** Bu turun açacağı içerik (adıyla). */
+  unlocks: import('./IpoRounds').IpoUnlock[]
+  /** Bu turun tetikleyeceği başarı nakdi. */
   firstIpoBonus: number
   businessesOwned: number
   upgradesOwned: number
   managersOwned: number
   keepsPrestigeTree: boolean
   keepsResearch: boolean
+  /** @deprecated Halka arz artık hiçbir şeyi sıfırlamaz/nakde çevirmez; yalnız ölü (kullanılmayan) arayüz derlensin diye 0 döner. */
+  portfolioValue: number
+  /** @deprecated bkz. portfolioValue */
+  depositValue: number
+  /** @deprecated bkz. portfolioValue */
+  bondValue: number
+  /** @deprecated bkz. portfolioValue */
+  loanDebt: number
+  /** @deprecated bkz. portfolioValue */
+  liquidationNet: number
+  /** @deprecated bkz. portfolioValue */
+  startingCash: number
 }
 
 export function netWorth(

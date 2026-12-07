@@ -153,13 +153,13 @@ export const PRODUCERS: ProducerDef[] = [
   // —— MEGA PROJELER (tier 12–20) — geri dönüş 1-3 hafta real ——
   { id: 'uzay_turizmi', name: 'Uzay Turizmi Şirketi', emoji: '🌠', description: 'Suborbital ve lunar excursion.', tier: 12, unlockAt: 15_000_000_000, baseCost: 12_000_000_000, baseIncome: 10_197_564_747, costMultiplier: 1.22 },
   { id: 'kuantum', name: 'Kuantum Bilgisayar Kampüsü', emoji: '⚛️', description: 'Qubit kapasitesi sat.', tier: 13, unlockAt: 35_000_000_000, baseCost: 30_000_000_000, baseIncome: 25_990_547_558, costMultiplier: 1.23 },
-  { id: 'fuzyon', name: 'Füzyon Reaktörü', emoji: '🔥', description: 'Sonsuz enerji, trilyonluk yatırım.', tier: 14, unlockAt: 80_000_000_000, baseCost: 70_000_000_000, baseIncome: 110_281_028_929, costMultiplier: 1.23, ipoRequirement: 1 },
-  { id: 'mars', name: 'Mars Kolonisi', emoji: '🔴', description: 'Kırmızı gezegende şehir kur.', tier: 15, unlockAt: 180_000_000_000, baseCost: 160_000_000_000, baseIncome: 272_633_991_481, costMultiplier: 1.24, ipoRequirement: 1 },
+  { id: 'fuzyon', name: 'Füzyon Reaktörü', emoji: '🔥', description: 'Sonsuz enerji, trilyonluk yatırım.', tier: 14, unlockAt: 80_000_000_000, baseCost: 70_000_000_000, baseIncome: 110_281_028_929, costMultiplier: 1.23, ipoRequirement: 11 },
+  { id: 'mars', name: 'Mars Kolonisi', emoji: '🔴', description: 'Kırmızı gezegende şehir kur.', tier: 15, unlockAt: 180_000_000_000, baseCost: 160_000_000_000, baseIncome: 272_633_991_481, costMultiplier: 1.24, ipoRequirement: 11 },
   { id: 'asteroid', name: 'Asteroit Madenciliği', emoji: '☄️', description: 'Platin ve nadir element.', tier: 16, unlockAt: 400_000_000_000, baseCost: 360_000_000_000, baseIncome: 894_733_557_126, costMultiplier: 1.24 },
-  { id: 'sovereign_fund', name: 'Ulusal Varlık Fonu', emoji: '💰', description: 'Ülke bütçesinden pay al.', tier: 17, unlockAt: 900_000_000_000, baseCost: 800_000_000_000, baseIncome: 1_600_000_000_000, costMultiplier: 1.25, category: 'finance', ipoRequirement: 2 },
-  { id: 'su_monopol', name: 'Küresel Su Hakları', emoji: '💧', description: 'Nehir ve aquifer lisansları.', tier: 18, unlockAt: 2_000_000_000_000, baseCost: 1_800_000_000_000, baseIncome: 6_729_351_536_910, costMultiplier: 1.25, ipoRequirement: 2 },
-  { id: 'dunya_duzeni', name: 'Dünya Ekonomik Konseyi', emoji: '🌐', description: 'Küresel ticaret kurallarını yaz.', tier: 19, unlockAt: 4_500_000_000_000, baseCost: 4_000_000_000_000, baseIncome: 13_333_333_333_333, costMultiplier: 1.26, category: 'politics', ipoRequirement: 2 },
-  { id: 'multiverse', name: 'Çoklu Evren Ticaret Ağı', emoji: '♾️', description: 'Son sınır — başka boyutlardan vergi.', tier: 20, unlockAt: 10_000_000_000_000, baseCost: 9_000_000_000_000, baseIncome: 30_000_000_000_000, costMultiplier: 1.26, ipoRequirement: 3 },
+  { id: 'sovereign_fund', name: 'Ulusal Varlık Fonu', emoji: '💰', description: 'Ülke bütçesinden pay al.', tier: 17, unlockAt: 900_000_000_000, baseCost: 800_000_000_000, baseIncome: 1_600_000_000_000, costMultiplier: 1.25, category: 'finance', ipoRequirement: 13 },
+  { id: 'su_monopol', name: 'Küresel Su Hakları', emoji: '💧', description: 'Nehir ve aquifer lisansları.', tier: 18, unlockAt: 2_000_000_000_000, baseCost: 1_800_000_000_000, baseIncome: 6_729_351_536_910, costMultiplier: 1.25, ipoRequirement: 13 },
+  { id: 'dunya_duzeni', name: 'Dünya Ekonomik Konseyi', emoji: '🌐', description: 'Küresel ticaret kurallarını yaz.', tier: 19, unlockAt: 4_500_000_000_000, baseCost: 4_000_000_000_000, baseIncome: 13_333_333_333_333, costMultiplier: 1.26, category: 'politics', ipoRequirement: 13 },
+  { id: 'multiverse', name: 'Çoklu Evren Ticaret Ağı', emoji: '♾️', description: 'Son sınır — başka boyutlardan vergi.', tier: 20, unlockAt: 10_000_000_000_000, baseCost: 9_000_000_000_000, baseIncome: 30_000_000_000_000, costMultiplier: 1.26, ipoRequirement: 15 },
 
   // —— Ek işletmeler (düzeltilmiş geri dönüş oranları) ——
   { id: 'market_zincir', name: 'Market Zinciri', emoji: '🛍️', description: 'Mahalle marketlerinden zincire.', tier: 2, unlockAt: 4_000, baseCost: 7_000, baseIncome: 20_577, costMultiplier: 1.17 },
@@ -424,7 +424,8 @@ export function isProducerUnlocked(
   forcedUnlocks?: ReadonlySet<string>,
   ipoCount?: number,
 ): boolean {
-  if ((def.ipoRequirement ?? 0) > (ipoCount ?? 0)) return false
+  // IPO2: halka arz turu şartı; eski kayıtta o şarta zaten sahip olanlar `ipo:<id>` işaretiyle muaf (GameState.migrateIpo2).
+  if ((def.ipoRequirement ?? 0) > (ipoCount ?? 0) && forcedUnlocks?.has('ipo:' + def.id) !== true) return false
   return totalEarned >= scaledUnlockAt(def) || forcedUnlocks?.has(def.id) === true
 }
 

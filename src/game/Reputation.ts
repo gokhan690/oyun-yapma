@@ -56,8 +56,3 @@ export function reputationFromScandal(): number {
 }
 
 /** IPO sonrası taşınan itibar oranı */
-export const REPUTATION_IPO_CARRY_RATIO = 0.3
-
-export function carryReputationAfterIpo(reputation: number): number {
-  return clampReputation(Math.floor(reputation * REPUTATION_IPO_CARRY_RATIO + REPUTATION_START * 0.5))
-}

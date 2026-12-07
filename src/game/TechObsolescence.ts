@@ -1,13 +1,12 @@
 import { producerEconomyMult, producerCostExtraMult, type ProducerDef } from './Economy'
 
-/** IPO sonrası düşük tier işletmelerin gelir çarpanı */
-export function obsolescenceMult(producerTier: number, ipoCount: number): number {
-  if (ipoCount <= 0) return 1
-  const maxTier = 11
-  const tiersBehind = Math.max(0, maxTier - producerTier - ipoCount)
-  if (tiersBehind <= 0) return 1
-  const penalty = ipoCount * 0.1 * (tiersBehind / maxTier)
-  return Math.max(0.25, 1 - penalty)
+/**
+ * IPO2: teknoloji eskimesi kaldırıldı. Halka arz artık hiçbir şeyi sıfırlamadığı için "her turda eski firmalar
+ * değer kaybeder, modernize ederek geri al" bir ilerleme vergisi olurdu. Çarpan her zaman 1'dir; fonksiyon
+ * yalnız eski çağrılar derlensin diye durur.
+ */
+export function obsolescenceMult(_producerTier: number, _ipoCount: number): number {
+  return 1
 }
 
 export const MODERNIZE_COST_BASE = 25_000

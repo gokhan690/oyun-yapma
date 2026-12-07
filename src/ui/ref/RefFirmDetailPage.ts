@@ -10,7 +10,6 @@ import { hasManager } from '../../game/Managers'
 import { openManagersSheet, closeManagersSheet } from './RefManagersSheet'
 import { firmUpgradesForProducer, firmTrack } from '../../game/FirmUpgrades'
 import { artImg, choiceKey } from './refArt'
-import { modernizeCost } from '../../game/TechObsolescence'
 import { FRANCHISE_CITIES, FRANCHISE_COST, FRANCHISE_UNLOCK_COUNT, type FranchiseCity } from '../../game/Franchise'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 
@@ -170,13 +169,6 @@ export function openConfirmSheet(opts: {
     }
   })
   document.body.appendChild(overlay)
-}
-
-/** Modernize sonrası günlük gelir (motorun producerIncome'u; bayrak geçici açılır). */
-function modernizedIncome(s: GameState, def: ProducerDef): number {
-  const prev = s.producerModernized[def.id]
-  s.producerModernized[def.id] = true
-  try { return Math.round(s.producerIncome(def)) } finally { if (prev) s.producerModernized[def.id] = prev; else delete s.producerModernized[def.id] }
 }
 
 export class RefFirmDetailPage {
@@ -622,7 +614,6 @@ export class RefFirmDetailPage {
     const lv = lvStatus.level
     const maxed = lvStatus.atMax
     const canLevel = lvStatus.canLevelUp
-    const owned = s.producers[def.id] ?? 0
 
     const assignedId = s.firmAssignedManager(def.id)
     const assignedDef = assignedId ? namedManagerDef(assignedId) : undefined
@@ -640,26 +631,6 @@ export class RefFirmDetailPage {
           <span class="ref-detail-develop-main">${fmt('ref_detail_develop_level_fmt', { lv: lvStatus.nextLevel, cost: fmtMoney(lvStatus.cost) })}</span>
           <span class="ref-detail-develop-preview">${fmt('firms_levelup_arrow_fmt', { from: String(lv), to: String(lvStatus.nextLevel) })} · ${fmtMoney(lvStatus.currentIncome)}→${fmtMoney(lvStatus.nextIncome)} · ${fmt('firms_levelup_income_pct_fmt', { pct: String(lvStatus.incomePct) })}</span>
         </button>${lvDisabledReason}</div>`
-
-    // Modernize: bedel + etki + yetersiz bakiye nedeni (liste satırıyla aynı kaynak: modernizeCost).
-    // Kilitliyse neden düğmenin ALTINDA yazılır (düğme içinde değil).
-    const isModern = !!s.producerModernized[def.id]
-    let modBlock: string
-    if (s.ipoCount <= 0) {
-      modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" disabled>${i18n.t('ref_detail_modernize_button')}</button>
-          <span class="ref-detail-develop-hint">${i18n.t('ref_detail_modernize_ipo_reason')}</span></div>`
-    } else if (isModern) {
-      modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" disabled>${i18n.t('ref_detail_modernized_done')}</button></div>`
-    } else {
-      const cost = modernizeCost(def, owned)
-      const afford = s.money >= cost
-      const nowInc = Math.round(s.producerIncome(def))
-      const afterInc = modernizedIncome(s, def)
-      modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" data-act="modern" ${afford ? '' : 'disabled'}>
-          <span class="ref-detail-develop-main">${fmt('firmx_mod_btn', { cost: fmtMoney(cost) })}</span>
-          <span class="ref-detail-develop-preview">${fmt('firmx_mod_effect', { from: fmtMoney(nowInc), to: fmtMoney(afterInc) })}</span>
-        </button>${afford ? '' : `<span class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })}</span></span>`}</div>`
-    }
 
     // Yönetici bloğu — kim yönetiyor + motorun assignedManagerSummary'si (maaş, brüt/net katkı: tek kaynak)
     let manBlock: string
@@ -711,7 +682,6 @@ export class RefFirmDetailPage {
       <div class="ref-detail-lvl-pips${pop}">${pips}</div>
       <div class="ref-detail-actions live two">
         ${lvBtn}
-        ${modBlock}
       </div>
       <div class="ref-mgr-block">${manBlock}</div>`
   }
@@ -788,14 +758,6 @@ export class RefFirmDetailPage {
     return i18n.t('ref_detail_upgrade_failed')
   }
 
-  /** Modernize başarısızlığının gerçek nedeni. */
-  private modernizeFailReason(s: GameState, def: ProducerDef): string {
-    if (s.ipoCount <= 0) return i18n.t('ref_detail_modernize_ipo_reason')
-    if (s.producerModernized[def.id]) return i18n.t('ref_detail_modernized_done')
-    if (s.money < modernizeCost(def, s.producers[def.id] ?? 0)) return i18n.t('firms_insufficient')
-    return i18n.t('firms_toast_modernize_failed')
-  }
-
   private onClick(e: MouseEvent): void {
     const t = e.target as HTMLElement
     if (t.closest('.ref-detail-back')) { this.onBack?.(); return }
@@ -817,15 +779,6 @@ export class RefFirmDetailPage {
         this.paint(true)
         ctx.onPersist?.()
       } else refToast(this.levelUpFailReason(s, def), 'err')
-    } else if (act === 'modern') {
-      if (!this.gate('modern')) return
-      const ok = s.modernizeProducer(def.id)
-      if (ok) {
-        this.pendingPop.add('manage')
-        refToast(fmt('ref_detail_modernize_ok_toast', { name: producerName(def) }), 'ok')
-        this.paint(true)
-        ctx.onPersist?.()
-      } else refToast(this.modernizeFailReason(s, def), 'err')
     } else if (act === 'manager-panel') {
       this.openManagerPanel(s, def)
     } else if (act === 'manager-takeback') {

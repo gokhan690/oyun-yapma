@@ -490,6 +490,17 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
+  // 6b) Halka arz turu: ücretsiz, hiçbir şeyi sıfırlamaz ve her zaman kazandırır → hazırsa hemen öner.
+  const ipo = s.ipoAdvice()
+  if (ipo.ready) {
+    out.push(make({
+      id: 'ipo_round', priority: 32, emoji: '📈',
+      titleKey: 'ipo2_nba_t', descKey: 'ipo2_nba_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { n: ipo.round, pts: ipo.pointsToEarn },
+      target: tab('market', 'ins'), ready: true,
+    }))
+  }
+
   // 7) Ödüller: günlük görev ödülleri + günün bonusu + ödül merkezi → TEK satır, yerinde "hepsini al"
   const plan = s.dailyPlan
   const readyTasks = readyDailyTaskIds(s)
