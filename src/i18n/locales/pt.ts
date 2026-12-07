@@ -4157,7 +4157,7 @@ export const pt: Translations = {
   v4_chest_lucky_title: 'Baú da sorte',
   v4_career_done_reason: 'Feito hoje · renova amanhã',
   v4_career_goal_rule_fmt: 'Primeira empresa: {actions}/{needed} ações · cada ação conta uma vez por dia',
-  v4_mig_card_desc: 'Reembolso das opções de clique e prestígio removidas na versão anterior. O valor já está na sua conta.',
+  v4_mig_card_desc: 'Reembolso das opções removidas ou alteradas nesta atualização. O valor já está na sua conta.',
   v4_mig_pp_fmt: '{n} pontos de prestígio',
   v4_mig_total_fmt: 'Total: {amount}',
   v4_mig_ack: 'OK',
@@ -4769,4 +4769,8 @@ export const pt: Translations = {
   hfix_notice_life_expired: 'Um evento sem resposta foi encerrado: {title}. Escolhido: {choice}.',
   hfix_notice_bill_skipped: 'Conta mensal não paga: {due}. Sem dinheiro, pulada neste mês.',
   hfix_autobuy_reserve_fmt: 'A compra automática não toca em {amount} do seu dinheiro ({pct}% do caixa, ao menos um dia de custos).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Abrir filial',
+  chk_a_nba_up_t: "{city}: melhorar a filial de {name} (nv. {level})",
+  chk_a_cta_branch_up: "Melhorar filial",
 }

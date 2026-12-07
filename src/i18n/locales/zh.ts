@@ -4157,7 +4157,7 @@ export const zh: Translations = {
   v4_chest_lucky_title: '幸运宝箱',
   v4_career_done_reason: '今日已完成 · 明天刷新',
   v4_career_goal_rule_fmt: '首家公司：{actions}/{needed} 次行动 · 每项行动每天只计一次',
-  v4_mig_card_desc: '上一版本中移除的点击和声望选项的退款。金额已经存入你的账户。',
+  v4_mig_card_desc: '本次更新中被移除或更改的选项的退款。金额已计入你的账户。',
   v4_mig_pp_fmt: '{n} 声望点',
   v4_mig_total_fmt: '合计：{amount}',
   v4_mig_ack: '知道了',
@@ -4769,4 +4769,8 @@ export const zh: Translations = {
   hfix_notice_life_expired: '未回应的事件已结束：{title}。已选：{choice}。',
   hfix_notice_bill_skipped: '月度费用未支付：{due}。现金不足，本月跳过。',
   hfix_autobuy_reserve_fmt: '自动购买不会动用{amount}现金（现金的{pct}%，至少一天的开销）。',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: '开设分店',
+  chk_a_nba_up_t: "{city}：升级{name}分店（Lv.{level}）",
+  chk_a_cta_branch_up: "升级分店",
 }

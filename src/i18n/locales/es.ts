@@ -4157,7 +4157,7 @@ export const es: Translations = {
   v4_chest_lucky_title: 'Cofre de la suerte',
   v4_career_done_reason: 'Hecho hoy · se renueva mañana',
   v4_career_goal_rule_fmt: 'Primera empresa: {actions}/{needed} acciones · cada acción cuenta una vez al día',
-  v4_mig_card_desc: 'Reembolso por las opciones de clic y prestigio eliminadas en la versión anterior. El importe ya está en tu cuenta.',
+  v4_mig_card_desc: 'Reembolso de las opciones que se eliminaron o cambiaron en esta actualización. El importe ya está en tu cuenta.',
   v4_mig_pp_fmt: '{n} puntos de prestigio',
   v4_mig_total_fmt: 'Total: {amount}',
   v4_mig_ack: 'Entendido',
@@ -4769,4 +4769,8 @@ export const es: Translations = {
   hfix_notice_life_expired: 'Se cerró un evento sin respuesta: {title}. Elegido: {choice}.',
   hfix_notice_bill_skipped: 'Gasto mensual sin pagar: {due}. Falta efectivo, se omitió este mes.',
   hfix_autobuy_reserve_fmt: 'La compra automática no toca {amount} de tu efectivo ({pct}% del efectivo, al menos un día de gastos).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Abrir sucursal',
+  chk_a_nba_up_t: "{city}: mejorar la sucursal de {name} (nv. {level})",
+  chk_a_cta_branch_up: "Mejorar sucursal",
 }

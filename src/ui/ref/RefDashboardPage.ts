@@ -8,6 +8,7 @@ import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
 import { PRODUCERS, producerName } from '../../game/Economy'
+import { cityLabel, type CityId } from '../../game/ExpansionMap'
 import { computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
 import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
@@ -539,6 +540,7 @@ export class RefDashboardPage implements RefPage {
       case 'claimAll': this.doClaimAll(); break
       case 'buy': this.doBuy(t.producerId); break
       case 'level': this.doLevel(t.producerId); break
+      case 'branch': this.doBranch(t.producerId, t.cityId as CityId, t.quote, t.upgrade); break
       case 'rest': this.doRest(t.activityId); break
       case 'treat': this.doTreat(t.diseaseId); break
     }
@@ -647,6 +649,27 @@ export class RefDashboardPage implements RefPage {
       refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: '1' })}`, 'ok')
       this.onPersist?.()
     } else refToast(i18n.t('firms_toast_buy_failed'), 'err')
+  }
+
+  /** Şube açar/yükseltir (Empire › Şehir ile aynı motor çağrıları; gösterilen bedel `quote` tahsil edilir). */
+  private doBranch(producerId: string, cityId: CityId, quote: number, upgrade: boolean): void {
+    const s = this.state
+    const def = PRODUCERS.find((p) => p.id === producerId)
+    if (!s || !def) return
+    this.busyUntil = Date.now() + 600
+    const i0 = s.incomePerDay()
+    const ok = upgrade ? s.upgradeBranch(producerId, cityId, quote) : s.openBranch(producerId, cityId, quote)
+    if (ok) {
+      const gain = fmtMoneyTrim(s.incomePerDay() - i0)
+      refToast(upgrade
+        ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(cityId), level: s.branchOf(producerId, cityId)?.level ?? 1, gain })
+        : fmt('city2_t_branch', { firm: producerName(def), city: cityLabel(cityId), gain }), 'ok')
+      this.onPersist?.()
+    } else if (!s.canAfford(quote)) refToast(i18n.t('firms_insufficient'), 'err')
+    else {
+      const pv = upgrade ? 'upgrade' : 'open'
+      refToast(i18n.t(s.branchPreview(producerId, cityId).status === pv ? 'v4_emp_price_changed' : 'ref_action_failed'), 'err')
+    }
   }
 
   private doLevel(producerId: string): void {
@@ -769,7 +792,7 @@ export class RefDashboardPage implements RefPage {
 
     // Önerilen firma alımı/yükseltmesi: o firmanın ikonu; diğerleri emoji.
     const tg = top?.target
-    const firmId = tg && (tg.kind === 'buy' || tg.kind === 'level') ? tg.producerId : ''
+    const firmId = tg && (tg.kind === 'buy' || tg.kind === 'level' || tg.kind === 'branch') ? tg.producerId : ''
     if (firmId) setHtml(this.todayIcoEl, artImg({ group: 'firmalar', id: firmId, kind: 'icon', size: 40, fallback: top?.emoji ?? '🧭' }))
     else { htmlCache.delete(this.todayIcoEl); setText(this.todayIcoEl, top?.emoji ?? '🧭') }
     if (top) {

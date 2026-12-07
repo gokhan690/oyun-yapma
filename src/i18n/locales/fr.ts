@@ -4165,7 +4165,7 @@ export const fr: Translations = {
   v4_chest_lucky_title: 'Coffre porte-bonheur',
   v4_career_done_reason: 'Fait aujourd’hui · se renouvelle demain',
   v4_career_goal_rule_fmt: 'Première entreprise : {actions}/{needed} actions · chaque action compte une fois par jour',
-  v4_mig_card_desc: 'Remboursement des options de clic et de prestige retirées de la version précédente. Le montant est déjà sur votre compte.',
+  v4_mig_card_desc: 'Remboursement des options supprimées ou modifiées dans cette mise à jour. Le montant est déjà sur ton compte.',
   v4_mig_pp_fmt: '{n} points de prestige',
   v4_mig_total_fmt: 'Total : {amount}',
   v4_mig_ack: 'OK',
@@ -4777,4 +4777,8 @@ export const fr: Translations = {
   hfix_notice_life_expired: 'Un événement sans réponse s\'est clos : {title}. Choix : {choice}.',
   hfix_notice_bill_skipped: 'Facture mensuelle impayée : {due}. Pas assez de cash, ignorée ce mois-ci.',
   hfix_autobuy_reserve_fmt: 'L\'achat auto ne touche pas à {amount} de ton cash ({pct} % du cash, au moins un jour de frais).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Ouvrir une succursale',
+  chk_a_nba_up_t: "{city} : améliorer la succursale {name} (niv. {level})",
+  chk_a_cta_branch_up: "Améliorer la succursale",
 }

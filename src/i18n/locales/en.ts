@@ -4178,7 +4178,7 @@ export const en: Translations = {
   v4_chest_lucky_title: 'Lucky chest',
   v4_career_done_reason: 'Done today · renews tomorrow',
   v4_career_goal_rule_fmt: 'First firm: {actions}/{needed} actions · each action counts once a day',
-  v4_mig_card_desc: 'Refund for click and prestige options removed in the previous version. The amount is already in your account.',
+  v4_mig_card_desc: 'Refund for options that were removed or changed in this update. The amount is already in your account.',
   v4_mig_pp_fmt: '{n} prestige points',
   v4_mig_total_fmt: 'Total: {amount}',
   v4_mig_ack: 'OK',
@@ -4790,4 +4790,8 @@ export const en: Translations = {
   hfix_notice_life_expired: 'An unanswered event closed: {title}. Chosen: {choice}.',
   hfix_notice_bill_skipped: 'Monthly bill not paid: {due}. Not enough cash, skipped this month.',
   hfix_autobuy_reserve_fmt: 'Auto-buy never touches {amount} of your cash ({pct}% of cash, at least one day of costs).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Open branch',
+  chk_a_nba_up_t: "{city}: upgrade the {name} branch (Lv.{level})",
+  chk_a_cta_branch_up: "Upgrade branch",
 }

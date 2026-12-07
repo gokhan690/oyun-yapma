@@ -4158,7 +4158,7 @@ export const ja: Translations = {
   v4_chest_lucky_title: '幸運の宝箱',
   v4_career_done_reason: '本日済み・明日更新',
   v4_career_goal_rule_fmt: '最初の会社：{actions}/{needed} 回 · 各行動は1日1回まで',
-  v4_mig_card_desc: '前のバージョンで削除されたクリックとプレステージの項目の払い戻しです。金額はすでに口座に入っています。',
+  v4_mig_card_desc: 'このアップデートで削除・変更された項目の払い戻しです。金額はすでに口座に加算されています。',
   v4_mig_pp_fmt: 'プレステージ{n}pt',
   v4_mig_total_fmt: '合計：{amount}',
   v4_mig_ack: 'OK',
@@ -4770,4 +4770,8 @@ export const ja: Translations = {
   hfix_notice_life_expired: '未回答のイベントが終了：{title}。選択：{choice}。',
   hfix_notice_bill_skipped: '月額費用を支払えず：{due}。現金不足で今月はスキップ。',
   hfix_autobuy_reserve_fmt: '自動購入は現金{amount}には手を付けない（現金の{pct}%、最低1日分の支出）。',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: '支店を開く',
+  chk_a_nba_up_t: "{city}：{name}の支店を強化（Lv.{level}）",
+  chk_a_cta_branch_up: "支店を強化",
 }

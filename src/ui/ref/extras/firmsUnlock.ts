@@ -23,7 +23,7 @@ export function install(ctx: ExtrasCtx): void {
   state.subscribe((ev) => {
     switch (ev.type) {
       case 'firms_unlocked':
-        refToast(`🏢 ${ev.text || i18n.t('hfix_firms_unlocked_toast')}`, 'ok')
+        refToast(`🏢 ${ev.text || i18n.t('hfix_firms_unlocked_toast')}`, 'ok', true)
         return
       case 'rank_up':
         refToast(fmt('ref_career_rankup_fmt', { rank: ev.label }), 'ok')

@@ -4157,7 +4157,7 @@ export const ru: Translations = {
   v4_chest_lucky_title: 'Счастливый сундук',
   v4_career_done_reason: 'Сделано сегодня · обновится завтра',
   v4_career_goal_rule_fmt: 'Первая фирма: {actions}/{needed} действий · каждое действие считается раз в день',
-  v4_mig_card_desc: 'Возврат за опции кликов и престижа, удалённые в прошлой версии. Сумма уже на вашем счёте.',
+  v4_mig_card_desc: 'Возврат за варианты, которые убрали или изменили в этом обновлении. Сумма уже зачислена на твой счёт.',
   v4_mig_pp_fmt: '{n} очк. престижа',
   v4_mig_total_fmt: 'Итого: {amount}',
   v4_mig_ack: 'Понятно',
@@ -4769,4 +4769,8 @@ export const ru: Translations = {
   hfix_notice_life_expired: 'Неотвеченное событие закрыто: {title}. Выбрано: {choice}.',
   hfix_notice_bill_skipped: 'Месячный платёж не оплачен: {due}. Не хватило денег, пропущен.',
   hfix_autobuy_reserve_fmt: 'Автопокупка не тронет {amount} наличных ({pct}% денег, не менее суточных расходов).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Открыть филиал',
+  chk_a_nba_up_t: "{city}: улучшить филиал «{name}» (ур. {level})",
+  chk_a_cta_branch_up: "Улучшить филиал",
 }

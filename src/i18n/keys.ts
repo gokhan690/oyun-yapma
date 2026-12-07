@@ -5124,4 +5124,8 @@ export interface Translations {
   hfix_notice_life_expired: string
   hfix_notice_bill_skipped: string
   hfix_autobuy_reserve_fmt: string
+  chk_a_anchor: string
+  chk_a_cta_branch: string
+  chk_a_nba_up_t: string
+  chk_a_cta_branch_up: string
 }

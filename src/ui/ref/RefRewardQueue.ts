@@ -244,7 +244,14 @@ export class RefRewardQueue {
         if (!r) return null
         const money = r.items.filter((i) => i.currency === 'money').reduce((n, i) => n + i.amount, 0)
         const pp = r.items.filter((i) => i.currency === 'prestige').reduce((n, i) => n + i.amount, 0)
-        const lines = r.items.map((i) => `<p class="ref-reward-detail">${T(i.reasonKey)} · <b>${i.currency === 'money' ? fmtMoney(i.amount) : F('v4_mig_pp_fmt', { n: String(i.amount) })}</b></p>`)
+        // Aynı nedenli kalemler tek satırda toplanır ("modernizasyon iadesi ×4 · ₺2.2M"): 7 benzer satır yerine kısa liste.
+        const grouped = new Map<string, { reasonKey: string; currency: 'money' | 'prestige'; amount: number; n: number }>()
+        for (const i of r.items) {
+          const k = `${i.reasonKey}|${i.currency}`
+          const g = grouped.get(k)
+          if (g) { g.amount += i.amount; g.n++ } else grouped.set(k, { reasonKey: i.reasonKey, currency: i.currency, amount: i.amount, n: 1 })
+        }
+        const lines = [...grouped.values()].map((g) => `<p class="ref-reward-detail">${T(g.reasonKey)}${g.n > 1 ? ` ×${g.n}` : ''} · <b>${g.currency === 'money' ? fmtMoney(g.amount) : F('v4_mig_pp_fmt', { n: String(g.amount) })}</b></p>`)
         if (money > 0 && pp > 0) lines.push(`<p class="ref-reward-detail"><b>${F('v4_mig_total_fmt', { amount: fmtMoney(money) })}</b> + ${F('v4_mig_pp_fmt', { n: String(pp) })}</p>`)
         else if (money > 0) lines.push(`<p class="ref-reward-detail"><b>${F('v4_mig_total_fmt', { amount: fmtMoney(money) })}</b></p>`)
         return {

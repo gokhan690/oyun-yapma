@@ -45,6 +45,7 @@ export type NbaTarget =
   | { kind: 'claimAll' }
   | { kind: 'buy'; producerId: string }
   | { kind: 'level'; producerId: string }
+  | { kind: 'branch'; producerId: string; cityId: string; quote: number; upgrade: boolean }
   | { kind: 'rest'; activityId: WellbeingActivityId }
   | { kind: 'treat'; diseaseId: string }
 
@@ -582,17 +583,20 @@ export function computeNextActions(s: GameState): NextAction[] {
     const bdef = PRODUCERS.find((p) => p.id === branchMove.producerId)
     out.push(make({
       id: 'branch', priority: 49, emoji: '🏙️',
-      titleKey: 'city2_nba_branch_t', descKey: 'city2_nba_branch_d', ctaKey: 'ref_dash_nba_cta_open',
-      params: { name: bdef ? producerName(bdef) : branchMove.producerId, city: cityLabel(branchMove.cityId), days: Math.max(1, Math.round(branchMove.payback)) },
+      // Hamle şube AÇMA ya da şube YÜKSELTME olabilir: metin ve düğme gerçeği söyler.
+      titleKey: branchMove.status === 'upgrade' ? 'chk_a_nba_up_t' : 'city2_nba_branch_t', descKey: 'city2_nba_branch_d',
+      ctaKey: branchMove.status === 'upgrade' ? 'chk_a_cta_branch_up' : 'chk_a_cta_branch',
+      params: { name: bdef ? producerName(bdef) : branchMove.producerId, city: cityLabel(branchMove.cityId), days: Math.max(1, Math.round(branchMove.payback)), level: branchMove.toLevel },
       money: { cost: branchMove.cost, income: branchMove.gain },
-      target: tab('empire', `city:${branchMove.cityId}:${branchMove.producerId}`), ready: true,
+      // Tek dokunuşla açar/yükseltir (gösterilen bedel tahsil edilir); sayfa açmaz.
+      target: { kind: 'branch', producerId: branchMove.producerId, cityId: branchMove.cityId, quote: branchMove.cost, upgrade: branchMove.status === 'upgrade' }, ready: true, inPlace: true,
     }))
   }
   // Haritanın "sıradaki adımı" şube gerektiriyorsa tek satırda göster (hedef şehir ayrıntısı açılır).
   const cityStep = ownedFirms.length > 0 ? s.cityNextStep() : null
   if (cityStep && cityStep.kind === 'branches') {
     out.push(make({
-      id: 'city_step', priority: 47, emoji: '🗺️',
+      id: 'city_step', priority: 62, emoji: '🗺️',
       titleKey: 'city2_nba_step_t', descKey: 'city2_nba_step_d', ctaKey: 'ref_dash_nba_cta_open',
       params: { city: cityLabel(cityStep.cityId), n: cityStep.n, pct: cityStep.pct, target: cityStep.targetPct },
       target: tab('empire', `city:${cityStep.cityId}`), ready: true,

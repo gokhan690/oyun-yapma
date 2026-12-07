@@ -4157,7 +4157,7 @@ export const de: Translations = {
   v4_chest_lucky_title: 'Glückstruhe',
   v4_career_done_reason: 'Heute erledigt · morgen erneuert',
   v4_career_goal_rule_fmt: 'Erste Firma: {actions}/{needed} Aktionen · jede Aktion zählt einmal pro Tag',
-  v4_mig_card_desc: 'Erstattung für Klick- und Prestige-Optionen, die in der letzten Version entfernt wurden. Der Betrag ist bereits auf deinem Konto.',
+  v4_mig_card_desc: 'Erstattung für Optionen, die in diesem Update entfernt oder geändert wurden. Der Betrag ist bereits auf deinem Konto.',
   v4_mig_pp_fmt: '{n} Prestigepunkte',
   v4_mig_total_fmt: 'Gesamt: {amount}',
   v4_mig_ack: 'OK',
@@ -4769,4 +4769,8 @@ export const de: Translations = {
   hfix_notice_life_expired: 'Ein unbeantwortetes Ereignis wurde beendet: {title}. Gewählt: {choice}.',
   hfix_notice_bill_skipped: 'Monatsrechnung nicht bezahlt: {due}. Zu wenig Bargeld, diesen Monat übersprungen.',
   hfix_autobuy_reserve_fmt: 'Auto-Kauf rührt {amount} Bargeld nicht an ({pct} % des Bargelds, mindestens ein Tag Kosten).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'Filiale eröffnen',
+  chk_a_nba_up_t: "{city}: {name}-Filiale ausbauen (St. {level})",
+  chk_a_cta_branch_up: "Filiale ausbauen",
 }

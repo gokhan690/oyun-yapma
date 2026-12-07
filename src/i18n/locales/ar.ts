@@ -4165,7 +4165,7 @@ export const ar: Translations = {
   v4_chest_lucky_title: 'صندوق الحظ',
   v4_career_done_reason: 'تم اليوم · يتجدد غدًا',
   v4_career_goal_rule_fmt: 'أول شركة: {actions}/{needed} إجراءات · كل إجراء يُحسب مرة واحدة في اليوم',
-  v4_mig_card_desc: 'استرداد لخيارات النقر والمكانة المحذوفة في الإصدار السابق. المبلغ أُضيف إلى حسابك بالفعل.',
+  v4_mig_card_desc: 'استرداد للخيارات التي حُذفت أو تغيّرت في هذا التحديث. المبلغ أُضيف إلى حسابك بالفعل.',
   v4_mig_pp_fmt: '{n} نقطة مكانة',
   v4_mig_total_fmt: 'الإجمالي: {amount}',
   v4_mig_ack: 'حسنًا',
@@ -4777,4 +4777,8 @@ export const ar: Translations = {
   hfix_notice_life_expired: 'أُغلق حدث بلا رد: {title}. المختار: {choice}.',
   hfix_notice_bill_skipped: 'لم تُدفع الفاتورة الشهرية: {due}. النقد غير كافٍ، تم التخطي.',
   hfix_autobuy_reserve_fmt: 'لن يمسّ الشراء التلقائي {amount} من نقدك ({pct}% من النقد، يومًا من التكاليف على الأقل).',
+  chk_a_anchor: 'chk_a',
+  chk_a_cta_branch: 'افتح فرعًا',
+  chk_a_nba_up_t: "{city}: ارفع فرع {name} (مستوى {level})",
+  chk_a_cta_branch_up: "ارفع الفرع",
 }
