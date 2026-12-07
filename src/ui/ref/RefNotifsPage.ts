@@ -4,6 +4,8 @@ import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
 import type { GazetteCategory, GazetteEntry } from '../../game/BaronGazette'
 import { attentionSummary, type AttRow } from './refAttention'
+import { artImg } from './refArt'
+import { ATT_ART } from './RefAttentionStrip'
 
 const CATEGORY_EMOJI: Record<GazetteCategory, string> = {
   player:   '👤',
@@ -105,7 +107,7 @@ export class RefNotifsPage implements RefPage {
     const title = tRaw(`v4_att_${r.kind}`) ?? r.kind
     const go = i18n.t('v4_fp_notif_go')
     return `<button type="button" class="ref-nfp-todo__row cls-${r.cls}" data-go-tab="${esc(r.target.tab)}"${r.target.sub ? ` data-go-sub="${esc(r.target.sub)}"` : ''}>
-      <span class="ref-nfp-todo__ico" aria-hidden="true">${CLASS_EMOJI[r.cls] ?? '•'}</span>
+      <span class="ref-nfp-todo__ico" aria-hidden="true">${ATT_ART[r.kind] ? artImg({ group: ATT_ART[r.kind]![0], id: ATT_ART[r.kind]![1], kind: 'icon', size: 28, fallback: CLASS_EMOJI[r.cls] ?? '•' }) : (CLASS_EMOJI[r.cls] ?? '•')}</span>
       <span class="ref-nfp-todo__txt"><b>${esc(title)}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span>
       <span class="ref-nfp-todo__go">${go} ›</span>
     </button>`

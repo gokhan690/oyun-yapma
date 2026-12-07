@@ -102,3 +102,6 @@
 .ref-nfp-sub { margin: var(--r-sp-2) 0 var(--r-sp-1); font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .ref-nfp-rep { font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .ref-nfp-todo__row { transition: none; } }
+
+/* Görsel paketi (V3): yapılacak satırı ikonu */
+.ref-nfp-todo__ico .art-img { width: 28px; height: 28px; margin: 0 auto; }

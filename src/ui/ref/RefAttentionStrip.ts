@@ -1,5 +1,6 @@
 import { i18n, fmt } from '../../i18n'
 import type { AttentionTab } from '../../game/GameState'
+import { artImg } from './refArt'
 import { countedTotal, type AttRow, type AttSummary, type AttClass } from './refAttention'
 
 type I18nKey = Parameters<typeof fmt>[0]
@@ -39,6 +40,16 @@ const ICON: Readonly<Record<string, string>> = {
   firm_buy: '🏢',
   firm_levelup: '⬆️',
   department_upgrade: '🏛️',
+}
+
+/** Paket ikonu olan satır türleri: [grup, kimlik]. Diğerleri emoji kalır. */
+export const ATT_ART: Readonly<Record<string, readonly [string, string]>> = {
+  reward_offline: ['oduller', 'offline'],
+  reward_comeback: ['oduller', 'comeback'],
+  reward_daily: ['oduller', 'daily'],
+  reward_bankruptcy: ['oduller', 'bankruptcy'],
+  reward_boost: ['guclendirmeler', 'income_2x'],
+  reward_chest: ['sandiklar', 'common'],
 }
 
 const TOP_CLASS: Readonly<Record<AttClass, string>> = {
@@ -164,7 +175,10 @@ export class RefAttentionStrip {
       const ico = document.createElement('span')
       ico.className = 'v4-att__ico'
       ico.setAttribute('aria-hidden', 'true')
-      ico.textContent = ICON[row.kind] ?? '•'
+      const emoji = ICON[row.kind] ?? '•'
+      const art = ATT_ART[row.kind]
+      if (art) ico.innerHTML = artImg({ group: art[0], id: art[1], kind: 'icon', size: 28, fallback: emoji })
+      else ico.textContent = emoji
 
       const txt = document.createElement('span')
       txt.className = 'v4-att__txt'

@@ -90,3 +90,6 @@
 .ref-nav-btn__badge.v4-badge-in { animation: v4BadgeIn 300ms var(--r-ease) 1 both; }
 @media (prefers-reduced-motion: reduce) { .ref-nav-btn__badge.v4-badge-in { animation: none; } }
 html.reduced-motion .ref-nav-btn__badge.v4-badge-in { animation: none; }
+
+/* Görsel paketi (V3): satır ikonu madalyonu */
+.v4-att__ico .art-img { width: 28px; height: 28px; margin: 0 auto; }
