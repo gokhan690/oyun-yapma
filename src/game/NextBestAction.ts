@@ -20,7 +20,7 @@ import { PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from '.
 import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview, careerStressPenalty } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL } from './FirmLevels'
-import { EXPANSION_CITIES, canUnlockCity, cityLabel } from './ExpansionMap'
+import { cityLabel } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
 import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty, type WellbeingActivityId } from './Lifestyle'
 import { currentTier } from './SeasonPass'
@@ -559,12 +559,23 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 12) Yeni şehir
-  const nextCity = EXPANSION_CITIES.find((c) => !s.cities.unlocked.includes(c.id))
+  // 12) Şehir haritası (v5): şube önerisi (geri ödemesi en iyi firma hamlesinden iyiyse) + yeni şehir
+  const branchMove = ownedFirms.length > 0 ? s.bestBranchMove() : null
+  if (branchMove && keepsReserve(branchMove.cost) && (!best || !best.affordable || branchMove.payback < best.payback * 0.9)) {
+    const bdef = PRODUCERS.find((p) => p.id === branchMove.producerId)
+    out.push(make({
+      id: 'branch', priority: 49, emoji: '🏙️',
+      titleKey: 'city2_nba_branch_t', descKey: 'city2_nba_branch_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { name: bdef ? producerName(bdef) : branchMove.producerId, city: cityLabel(branchMove.cityId), days: Math.max(1, Math.round(branchMove.payback)) },
+      money: { cost: branchMove.cost, income: branchMove.gain },
+      target: tab('empire', `city:${branchMove.cityId}:${branchMove.producerId}`), ready: true,
+    }))
+  }
+  const nextCity = s.nextCityToUnlock()
   if (nextCity && ownedFirms.length > 0) {
-    const chk = canUnlockCity(nextCity.id, s.cities, money, s.reputation, s.ipoCount)
-    const gatesOk = s.reputation >= nextCity.repReq && s.ipoCount >= nextCity.ipoReq
-    if (chk.ok && keepsReserve(nextCity.unlockCost)) {
+    const st = s.cityUnlockStatus(nextCity.id, money)
+    const gatesOk = st.reqs.every((r) => r.kind === 'money' || r.ok)
+    if (st.ok && keepsReserve(nextCity.unlockCost)) {
       out.push(make({
         id: 'city', priority: 66, emoji: nextCity.emoji,
         titleKey: 'ref_dash_nba_city_t', descKey: 'ref_dash_nba_city_d', ctaKey: 'ref_dash_nba_cta_open',

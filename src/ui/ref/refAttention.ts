@@ -1,7 +1,7 @@
 import type { AttentionItem, AttentionTab, GameState } from '../../game/GameState'
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { DEPARTMENTS, departmentName } from '../../game/EmpireDepartments'
-import { EXPANSION_CITIES } from '../../game/ExpansionMap'
+import { cityLabel, type CityId } from '../../game/ExpansionMap'
 import { TASK_DEFS, taskLabel } from '../../game/DailyPlan'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 
@@ -46,6 +46,7 @@ const KIND_CLASS: Readonly<Record<string, AttClass>> = {
   career_action: 'today',
   ipo_ready: 'milestone',
   city_unlock: 'milestone',
+  city_branch: 'suggest',
   firm_buy: 'suggest',
   firm_levelup: 'suggest',
   manager_idle: 'suggest',
@@ -124,7 +125,13 @@ function detailOf(item: AttentionItem): string | undefined {
       return d ? departmentName(d) : undefined
     }
     case 'city_unlock':
-      return EXPANSION_CITIES.find((c) => c.id === item.sub)?.label
+      return cityLabel(item.sub as CityId)
+    // sub = `<şehir>:<firma>` → "Kahve Zinciri · İzmir"
+    case 'city_branch': {
+      const [cityId, firmId] = item.sub.split(':')
+      const def = PRODUCERS.find((p) => p.id === firmId)
+      return def && cityId ? `${producerName(def)} · ${cityLabel(cityId as CityId)}` : undefined
+    }
     // UI-FIX 5: aynı başlıklı günlük görev satırları görev adıyla ayrışır (ör. "Kariyerini İncele").
     case 'reward_daily_task': {
       const def = TASK_DEFS.find((d) => d.id === item.sub)
@@ -164,6 +171,9 @@ function targetOf(item: AttentionItem): AttTarget {
       return { tab: 'life' }
     case 'city_unlock':
       return { tab: 'empire', sub: 'city' }
+    // Şube önerisi: şehir ayrıntısı açılır ve önerilen firma satırı vurgulanır (sub: city:<şehir>:<firma>).
+    case 'city_branch':
+      return { tab: 'empire', sub: item.sub ? `city:${item.sub}` : 'city' }
     case 'firm_buy':
     case 'firm_levelup':
       return { tab: 'firms', sub: item.sub ? `normal:focus:${item.sub}` : undefined }

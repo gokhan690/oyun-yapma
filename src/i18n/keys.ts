@@ -4863,4 +4863,14 @@ export interface Translations {
   v4_emp_rec_done_title: string
   v4_emp_rec_done_fx: string
   v4_emp_rec_done_btn: string
+  city2_anchor: string
+  city2_nba_branch_t: string
+  city2_nba_branch_d: string
+  v4_att_city_branch: string
+  city2_gz_branch: string
+  city2_gz_upgrade: string
+  city2_gz_tier: string
+  city2_gz_leader: string
+  city2_gz_takeover: string
+  city2_gz_counter: string
 }
