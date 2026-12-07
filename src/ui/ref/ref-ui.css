@@ -477,16 +477,6 @@
   padding: 4px 14px 10px;
 }
 
-/* Gerçek veri var ama firma yok → dürüst boş durum (mock firmalar yerine) */
-.ref-firms-empty {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  gap: 6px; margin: 24px 14px; padding: 30px 20px;
-  background: var(--r-card-soft);
-  border: 1.5px dashed var(--r-border); border-radius: var(--r-lg);
-}
-.ref-firms-empty__ico { font-size: 42px; opacity: 0.7; }
-.ref-firms-empty__title { font-size: 16px; font-weight: 800; color: var(--r-text); }
-.ref-firms-empty__desc { font-size: 12.5px; font-weight: 600; color: var(--r-muted); max-width: 240px; line-height: 1.4; }
 
 /* Firmalar sayfası kart-aksiyon önizleme notu (summary'nin hemen altında) */
 .ref-firms-note { margin: 2px 14px 0; justify-content: flex-start; text-align: left; }
@@ -748,7 +738,7 @@
   gap: 3px;
   padding: 8px 4px;
   border-radius: var(--r-sm);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1px;
   cursor: pointer;
@@ -1052,7 +1042,7 @@
 .ref-detail-upg.live.owned { border-color: rgba(40,199,111,0.35); background: rgba(40,199,111,0.06); }
 .ref-detail-upg__head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .ref-detail-upg__emoji { width: 28px; flex: 0 0 28px; font-size: 22px; line-height: 1.1; text-align: center; }
-.ref-detail-upg__desc { margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--r-muted); overflow-wrap: anywhere; }
+.ref-detail-upg__desc { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--r-muted); overflow-wrap: anywhere; }
 .ref-detail-upg__metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1867,45 +1857,6 @@ body.ref-sheet-open { overflow: hidden !important; }
   border-bottom-color: rgba(234,84,85,0.25);
 }
 .ref-timebar__main { flex: 1; min-width: 0; }
-.ref-timebar__clock-row { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
-.ref-timebar__clock {
-  font-size: 13px; font-weight: 900; color: var(--r-text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.ref-timebar__status {
-  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-  font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em;
-  color: var(--r-success);
-}
-.ref-timebar__status.paused { color: var(--r-danger); }
-.ref-timebar__dot {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--r-success);
-  box-shadow: 0 0 0 0 rgba(40,199,111,0.5); animation: refPulse 1.6s ease-out infinite;
-}
-.ref-timebar__status.paused .ref-timebar__dot { background: var(--r-danger); animation: none; }
-@keyframes refPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(40,199,111,0.5); }
-  70%  { box-shadow: 0 0 0 5px rgba(40,199,111,0); }
-  100% { box-shadow: 0 0 0 0 rgba(40,199,111,0); }
-}
-.ref-timebar__meta {
-  display: flex; gap: 12px; font-size: 10.5px; font-weight: 700; color: var(--r-muted);
-}
-.ref-timebar__btn {
-  flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%;
-  font-size: 14px; font-weight: 900; border: none; cursor: pointer; transition: all 0.15s;
-  background: linear-gradient(135deg, #EA5455, #c73a3a); color: #fff;
-  box-shadow: 0 3px 9px rgba(234,84,85,0.32);
-  display: flex; align-items: center; justify-content: center;
-}
-.ref-timebar__btn:active { transform: scale(0.92); }
-.ref-timebar__btn.resume {
-  background: linear-gradient(135deg, var(--r-success), #1fa557);
-  box-shadow: 0 3px 9px rgba(40,199,111,0.32);
-}
-.ref-timebar__btn:disabled {
-  background: rgba(0,0,0,0.07); color: var(--r-muted-lt); box-shadow: none; cursor: default;
-}
 
 /* ===== Ana sekmeler (Normal İşletmeler / İmparatorluk Yatırımları) ===== */
 .ref-main-tabs {
@@ -1953,10 +1904,6 @@ body.ref-sheet-open { overflow: hidden !important; }
   font-size: 13px; font-weight: 800; color: var(--r-text);
   display: flex; align-items: center; gap: 6px;
 }
-.ref-prod-owned-badge {
-  background: var(--r-teal); color: #fff; border-radius: var(--r-pill);
-  font-size: 10px; font-weight: 900; padding: 1px 7px; line-height: 1.6; flex-shrink: 0;
-}
 .ref-prod-desc {
   font-size: 10.5px; font-weight: 600; color: var(--r-muted); margin-top: 2px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1971,7 +1918,6 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-prod-stat small { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--r-muted-lt); }
 .ref-prod-stat b { font-size: 12px; font-weight: 800; color: var(--r-text); }
 .ref-prod-stat b.inc { color: var(--r-success); }
-.ref-prod-card__foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 
 .ref-prod-btn {
   padding: 7px 14px; border-radius: var(--r-pill);
@@ -1987,7 +1933,6 @@ body.ref-sheet-open { overflow: hidden !important; }
   background: rgba(0,0,0,0.06); color: var(--r-muted-lt);
   cursor: default; box-shadow: none;
 }
-.ref-prod-locked-lbl { font-size: 10.5px; font-weight: 700; color: var(--r-muted); }
 
 /* Tur 3 (B3): gerçek ekonomi satırı (net kâr / geri dönüş / menajer maaşı) */
 .ref-prod-econ-line {
@@ -3357,7 +3302,6 @@ body.ref-sheet-open { overflow: hidden !important; }
 }
 .ref-timebar--stopped .ref-timebar__progress-fill { background: var(--r-danger, #ea5455); }
 .ref-timebar--stopped .ref-timebar__status { color: var(--r-danger, #ea5455); }
-.ref-timebar--stopped .ref-timebar__dot { background: var(--r-danger, #ea5455); animation: none; }
 
 /* ===== Profile: settings button ===== */
 .ref-profile-settings-btn {

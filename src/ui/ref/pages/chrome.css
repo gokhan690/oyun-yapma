@@ -142,10 +142,10 @@
   background: color-mix(in srgb, var(--r-danger) 9%, var(--r-card-soft));
   border-bottom-color: var(--r-danger-brd);
 }
-.ref-timebar__clock-row { gap: var(--r-sp-2); margin-bottom: 0; flex-wrap: nowrap; min-width: 0; }
+.ref-timebar__clock-row { display: flex; align-items: center; gap: var(--r-sp-2); margin-bottom: 0; flex-wrap: nowrap; min-width: 0; }
 .ref-timebar--stopped .ref-timebar__age { display: none; }
 .ref-timebar__clock {
-  flex: 0 0 auto;
+  flex: 0 1 auto; min-width: 0;
   font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -154,6 +154,7 @@
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-text2);
 }
 .ref-timebar__status {
+  display: inline-flex; align-items: center; flex: 0 1 auto; max-width: 58%;
   gap: var(--r-sp-1); padding: 1px var(--r-sp-2); min-width: 0;
   font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
   color: var(--r-success-text);
@@ -181,21 +182,21 @@
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted);
   min-width: 64px; line-height: 1.2;
 }
-/* HC-10: Duraklat nötr (yüzey + çerçeve); kırmızı YALNIZ durdurma/tehlike için. Başlat/devam yeşil. */
+/* HC-10: Duraklat nötr (yüzey + çerçeve) — her temada; başlat/devam yeşil. Simge + etiket (ör. "Duraklat"). */
 .ref-timebar__btn {
-  width: 44px; height: 44px; font-size: var(--r-fs-lg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-width: 64px; height: 44px; padding: 0 var(--r-sp-2);
+  border-radius: var(--r-md);
   color: var(--r-text);
   background: var(--r-surface);
   border: 1px solid var(--r-border);
   box-shadow: var(--r-elev-1), var(--r-card-inset);
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
 }
+.ref-timebar__btn-ico { font-size: var(--r-fs-md); line-height: 1; }
+.ref-timebar__btn-lbl { font-size: var(--r-fs-xs); font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .ref-timebar__btn.resume,
 .ref-timebar__btn.restart { color: var(--r-on-dark); background: var(--r-fill-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
-/* Koyu temalar themes.css'te düğmeyi kırmızıya boyar (daha özgül seçici); duraklat yine nötr kalsın. */
-.ref-shell .ref-timebar__btn:not(.resume):not(.restart) { color: var(--r-text); background: var(--r-surface); border-color: var(--r-border); }
-.ref-shell .ref-timebar__btn.resume,
-.ref-shell .ref-timebar__btn.restart { background: var(--r-fill-success); }
 .ref-timebar__btn:active { filter: var(--r-pressed); transform: none; }
 .ref-timebar__btn:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-timebar__btn:disabled {
@@ -359,6 +360,16 @@ body:has(.ref-shell--utility) .ref-toast { bottom: calc(env(safe-area-inset-bott
 /* Üst bant: alt bant bir katmanın/sheet'in/dock'un düğmesini örteceğinde refShared.placeToast bunu açar (--toast-top ölçülür). */
 .ref-toast.is-top, body:has(.ref-shell--utility) .ref-toast.is-top { top: var(--toast-top, 8px); bottom: auto; transform: translate(-50%, -14px); }
 .ref-toast.is-top.show { transform: translate(-50%, 0); }
+/* Karar veya ödül modalı açıkken bant EKRANIN ÜSTÜNDE kalır: alt bant modalın düğmelerini örterdi. Modal bu
+   bantı görmeye devam eder (z 10100 > 10001). Üst kenar güvenli alanın altında. */
+body:has(> .ref-decision-overlay) .ref-toast,
+body:has(> .ref-reward-overlay) .ref-toast,
+body:has(> .ref-decision-overlay) .ref-toast.is-top,
+body:has(> .ref-reward-overlay) .ref-toast.is-top {
+  top: calc(env(safe-area-inset-top, 0px) + 8px); bottom: auto; transform: translate(-50%, -14px);
+}
+body:has(> .ref-decision-overlay) .ref-toast.show,
+body:has(> .ref-reward-overlay) .ref-toast.show { transform: translate(-50%, 0); }
 html.reduced-motion .ref-toast { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ref-toast { transition: none; } }
 
