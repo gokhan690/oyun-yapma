@@ -4360,6 +4360,14 @@ export interface Translations {
   v4_emp_all_upg_desc: string
   v4_emp_all_upg_go_btn: string
   v4_emp_city_owned: string
+  v4_emp_raid_fmt: string
+  v4_emp_price_changed: string
+  v4_emp_tier_title: string
+  v4_emp_tier_fmt: string
+  v4_emp_tier_hint: string
+  v4_emp_tier_locked: string
+  v4_emp_tier_no_firm: string
+  v4_emp_tier_gain_fmt: string
   v4_engine2_anchor: string
   v4_att_enemy: string
   v4_att_life_event: string

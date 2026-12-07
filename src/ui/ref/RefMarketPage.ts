@@ -11,7 +11,7 @@ import {
   STOCK_TICK_MS, STOCK_COMMISSION, isBankruptTicker,
 } from '../../game/StockMarket'
 import {
-  interestTickCountdownMs, tickBankInterest, INTEREST_TICK_MS, calcIpoStartingCash,
+  interestTickCountdownMs, tickBankInterest, INTEREST_TICK_MS,
   depositRate, bondRate, loanRate,
   perTickDepositRate, perTickBondRate, perTickLoanRate,
   type BankState,
@@ -26,8 +26,7 @@ import * as PrestigeTreeMod from '../../game/PrestigeTree'
 import { COMMODITIES, createCommodityMarket, tickCommodityPrices, commodityChangePct, type CommodityId } from '../../game/Commodities'
 const { PRESTIGE_SHOP_ITEMS } = PrestigeShopMod
 const { PRESTIGE_TREE_NODES, hasNode } = PrestigeTreeMod
-import { calcPrestigePoints, prestigeMultiplier } from '../../game/Prestige'
-import { legacyWealthBonus } from '../../game/Dynasty'
+import { calcPrestigePoints } from '../../game/Prestige'
 
 /* ── Kredi güvenliği: motorun KENDİ iflas kuralı, saf fonksiyon olarak sorgulanır ──
  * tickBankInterest(bank, rate, now, otherLiquid) iflas kararını verir; motor artık nakdi ve hisse
@@ -811,11 +810,10 @@ export class RefMarketPage implements RefPage {
         <button class="ref-ipo-confirm-btn" type="button" data-ipo-action="confirm1" disabled>${i18n.t('ref_market_ipo_start_btn')}</button>`
     } else {
       const pv = s.ipoPreview()
-      // Başlangıç nakdi: motor önizlemesi mağaza (×2) ve miras bonuslarını katmıyorsa gerçek formülle tamamla.
-      const raw = calcIpoStartingCash(pv.pointsToEarn, s.prestigePoints, pv.liquidationNet)
-      const startCash = pv.startingCash !== raw ? pv.startingCash
-        : (s.prestigeShopPurchased.includes('start_cash_2x') ? raw * 2 : raw) + legacyWealthBonus(s.dynasty)
-      const nowMult = prestigeMultiplier(s.prestigePoints)
+      // Başlangıç nakdi: motorun IPO önizlemesi (IPO'nun kendi formülüyle aynı).
+      const startCash = pv.startingCash
+      // Gelir çarpanı: yalnız KAZANILAN prestij (harcama çarpanı düşürmez).
+      const nowMult = s.prestigeIncomeMultiplier()
       const gainPct = nowMult > 0 ? Math.round((pv.newMultiplier / nowMult - 1) * 100) : 0
       const base = calcPrestigePoints(s.totalEarned, s.ipoCount)
       const waitPts = base > 0 ? Math.floor(calcPrestigePoints(s.totalEarned * 2, s.ipoCount) * (pv.pointsToEarn / base)) : 0
@@ -888,7 +886,7 @@ export class RefMarketPage implements RefPage {
         ${open(k) ? `<div class="mk-pres__list">${rows}</div>` : ''}
       </div>`
     return `
-      <div class="mk-pres__bal"><span>⭐ ${fmt('ref_mkx_pp_balance_fmt', { n: String(pts) })}</span><b>${fmt('ref_mkx_pp_mult_fmt', { m: prestigeMultiplier(pts).toFixed(2) })}</b></div>
+      <div class="mk-pres__bal"><span>⭐ ${fmt('ref_mkx_pp_balance_fmt', { n: String(pts) })}</span><b>${fmt('ref_mkx_pp_mult_fmt', { m: s.prestigeIncomeMultiplier().toFixed(2) })}</b></div>
       ${pts <= 0 && s.ipoCount === 0 ? `<div class="mk-why" role="note">${i18n.t('ref_mkx_pp_none')}</div>` : ''}
       ${this.presNote ? `<div class="mk-pres__note" role="status">${this.presNote}</div>` : ''}
       ${group('shop', i18n.t('ref_mkx_pp_shop'), fmt('v4_mkt_pres_count_fmt', { n: shopOwned, m: PRESTIGE_SHOP_ITEMS.length }), sorted(shopRows))}

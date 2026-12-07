@@ -63,6 +63,7 @@ interface Row {
   afford: boolean
   delta: number         // ≈ gelir artışı (₺/gün): motorun önizlemesi, yoksa ölçüm
   noEffect?: boolean    // alınabilir ama şu an gelire etkisi yok (sıfır etkili yükseltme)
+  raidPct?: number      // baskın riski yükseltmesi: riskteki indirim yüzdesi
   payback: number       // gün (cost/delta), delta yoksa Infinity
   task?: { label: string; ready: boolean; claimed: boolean }
 }
@@ -155,7 +156,7 @@ export class RefEmpirePage implements RefPage {
 
   /** Motor türünü Empire alt sekmesine eşler. SUGGEST türleri (department_upgrade, firm_*) rozet almaz. */
   private static readonly SUB_OF_KIND: Record<string, 'manage' | 'world' | 'rivals'> = {
-    reward_department: 'manage', rival_offer: 'rivals', rival_event: 'rivals', city_unlock: 'world',
+    reward_department: 'manage', rival_offer: 'rivals', rival_event: 'rivals', enemy: 'rivals', city_unlock: 'world',
   }
 
   /** Bir alt sekmenin rozet sayısı = o sekmeye eşlenen dikkat öğelerinin sayısı (nav ile aynı kaynak). */
@@ -216,21 +217,6 @@ export class RefEmpirePage implements RefPage {
       undo()
     }
     return i1 - i0
-  }
-
-  /** Motorun yükseltme önizlemesi (varsa); yoksa null — çağıran ölçüme döner. */
-  private previewDelta(s: GameState, id: string): number | null {
-    const fn = (s as unknown as { upgradeEffectPreview?: unknown }).upgradeEffectPreview
-    if (typeof fn !== 'function') return null
-    const r: unknown = (fn as (x: string) => unknown).call(s, id)
-    if (typeof r === 'number') return Number.isFinite(r) ? r : null
-    if (r && typeof r === 'object') {
-      const o = r as Record<string, unknown>
-      for (const k of ['incomeDelta', 'delta', 'dIncome']) {
-        if (typeof o[k] === 'number' && Number.isFinite(o[k] as number)) return o[k] as number
-      }
-    }
-    return null
   }
 
   private fxText(base: string, delta: number): string {
@@ -334,7 +320,8 @@ export class RefEmpirePage implements RefPage {
     const tasks = DEPARTMENTS.map(d => (s.departmentTaskReady(d.id) ? 1 : 0) + (s.departmentTasksClaimed.includes(d.id) ? 2 : 0)).join('')
     const fb = s.empire.football.map(c => `${c.clubId}${c.leagueLevel}${c.stadiumLevel}${c.wins}${Math.floor(c.fanBase / 250)}${c.lastMatch?.gameDay ?? 0}${s.money >= stadiumUpgradeCost(c.stadiumLevel) ? 1 : 0}${s.money >= leagueUpgradeCost(c.leagueLevel) ? 1 : 0}`).join(',')
     const ug = UNDERGROUND_TREE_NODES.map(n => { const c = s.undergroundTreeNodeCost(n.id); return `${s.undergroundTree[n.id] ?? 0}${c !== null && s.money >= c ? 1 : 0}` }).join('')
-    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}`
+    const te = [...new Set(PRODUCERS.map(p => p.tier))].map(t => { const st = s.tierEfficiencyStatus(t); return `${st.level}${st.reason ?? '-'}${Math.round(st.cost)}` }).join(',')
+    return `${tasks}|${fb}|${ug}|${owned}|${s.cities.unlocked.length}|${Math.round(s.illegalHeat)}|${s.empire.politics.level}|${depts}|${research}|${upgrades}|${inc}|${rs}|${s.career.jobId ?? '-'}|${te}`
   }
 
   private worldSig(s: GameState): string {
@@ -388,7 +375,7 @@ export class RefEmpirePage implements RefPage {
     return s ? DEPARTMENTS.filter(d => s.departmentTaskReady(d.id)).length : 0
   }
 
-  /** Rozetler motorun attentionItems() öğelerinden okunur. Düşman (mentor) motorda dikkat öğesi değil: rozet almaz. */
+  /** Rozetler motorun attentionItems() öğelerinden okunur (düşman dahil, sub: rivals). */
   private updateBadges(_s: GameState): void {
     this.setBadge('manage', this.attnCount('manage'))
     this.setBadge('world', this.attnCount('world'))
@@ -409,8 +396,8 @@ export class RefEmpirePage implements RefPage {
     })
   }
 
-  private confirmBtn(cls: string, action: string, label: string, clabel: string, disabled = false): string {
-    return `<button class="${cls}" type="button" data-action="${action}" data-confirm="1" data-label="${label.replace(/"/g, '&quot;')}" data-clabel="${clabel.replace(/"/g, '&quot;')}" ${disabled ? 'disabled' : ''}>${label}</button>`
+  private confirmBtn(cls: string, action: string, label: string, clabel: string, disabled = false, extra = ''): string {
+    return `<button class="${cls}" type="button" data-action="${action}" data-confirm="1" data-label="${label.replace(/"/g, '&quot;')}" data-clabel="${clabel.replace(/"/g, '&quot;')}"${extra ? ` ${extra}` : ''} ${disabled ? 'disabled' : ''}>${label}</button>`
   }
 
   refresh(state: GameState): void {
@@ -599,6 +586,22 @@ export class RefEmpirePage implements RefPage {
       return
     }
 
+    const tierBtn = target.closest<HTMLButtonElement>('[data-tier-eff]')
+    if (tierBtn && !tierBtn.disabled) {
+      if (this.isDoubleTap('tier:' + tierBtn.dataset.tierEff)) return
+      const tier = Number(tierBtn.dataset.tierEff)
+      const st0 = s.tierEfficiencyStatus(tier)
+      const i0 = s.incomePerDay()
+      if (s.buyTierEfficiency(tier)) {
+        this.markPop(`te:${tier}`)
+        this.confirmPurchase(fmt('v4_emp_tier_fmt', { n: tier }) + ` ${st0.level + 1}/${st0.max}`, st0.cost, i0, '🏭')
+      } else {
+        refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
+      }
+      this.refresh(s)
+      return
+    }
+
     const btn = target.closest<HTMLElement>('[data-action]')
     if (!btn) return
     if ((btn as HTMLButtonElement).disabled) return
@@ -697,23 +700,21 @@ export class RefEmpirePage implements RefPage {
         else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
         break
       }
-      case 'rival_lobby': {
-        const cost = this.lobbyCost(s, id)
-        const ok = s.rivalLobby(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_lobby_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_lobby_failed'), ok ? 'ok' : 'err')
-        break
-      }
-      case 'rival_coop': {
-        const cost = this.coopCost(s)
-        const ok = s.rivalCooperate(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_cooperation_success'), cost: fmtMoney(Math.round(cost)) }) : i18n.t('ref_empire_cooperation_failed'), ok ? 'ok' : 'err')
-        break
-      }
+      case 'rival_lobby':
+      case 'rival_coop':
       case 'rival_merge': {
-        const rv = s.rivals.find(r => r.id === id)
-        const cost = rv ? mergeRivalCost(rv) : 0
-        const ok = s.rivalMerge(id)
-        refToast(ok ? fmt('ref_empire_spent_fmt', { msg: i18n.t('ref_empire_rival_acquired'), cost: fmtMoney(cost) }) : i18n.t('ref_empire_acquisition_failed'), ok ? 'ok' : 'err')
+        // Düğmenin gösterdiği fiyat motora verilir; eski fiyatsa işlem yapılmaz ve "fiyat değişti" denir.
+        const quote = Number(btn.dataset.quote)
+        const cur = kind === 'rival_lobby' ? s.rivalLobbyCost(id) : kind === 'rival_coop' ? s.rivalCooperateCost() : (() => { const rv = s.rivals.find(r => r.id === id); return rv ? mergeRivalCost(rv) : Infinity })()
+        const ok = kind === 'rival_lobby' ? s.rivalLobby(id, quote) : kind === 'rival_coop' ? s.rivalCooperate(id, quote) : s.rivalMerge(id, quote)
+        if (ok) {
+          const okMsg = kind === 'rival_lobby' ? 'ref_empire_lobby_success' : kind === 'rival_coop' ? 'ref_empire_cooperation_success' : 'ref_empire_rival_acquired'
+          refToast(fmt('ref_empire_spent_fmt', { msg: i18n.t(okMsg), cost: fmtMoney(Math.round(quote)) }), 'ok')
+        } else if (Number.isFinite(cur) && cur !== quote && s.money >= cur) {
+          refToast(i18n.t('v4_emp_price_changed'), 'err')
+        } else {
+          refToast(i18n.t(kind === 'rival_lobby' ? 'ref_empire_lobby_failed' : kind === 'rival_coop' ? 'ref_empire_cooperation_failed' : 'ref_empire_acquisition_failed'), 'err')
+        }
         break
       }
       case 'rival_acquire': {
@@ -812,11 +813,8 @@ export class RefEmpirePage implements RefPage {
       if (!unlocked && !maxed) row.block = fmt('ref_empire_req_prereq_fmt', { name: researchPrereqName(n.id) ?? '?' })
       if (!maxed && unlocked) {
         // Prestij düğümünde kazanç (₺/gün) ve bedel (⭐) ayrı gösterilir; kazanç yalnız seviye etkisini ölçer.
-        row.delta = this.measure(s, () => {
-          const prev = s.research[n.id]
-          s.research[n.id] = level + 1
-          return () => { if (prev === undefined) delete s.research[n.id]; else s.research[n.id] = prev }
-        })
+        const rp = s.researchEffectPreview(n.id)
+        row.delta = rp ? rp.gainPerDay : 0
         if (!prestige) row.fx = this.fxText(row.fx, row.delta)
       }
       return row
@@ -850,13 +848,15 @@ export class RefEmpirePage implements RefPage {
         }
       }
       if (!owned && avail) {
-        // Motorun önizlemesi varsa o kullanılır; yoksa durumu geçici uygulayıp ölçülür.
-        const pv = this.previewDelta(s, u.id)
-        row.delta = pv ?? this.measure(s, () => {
-          s.purchasedUpgrades.add(u.id)
-          return () => { s.purchasedUpgrades.delete(u.id) }
-        })
-        row.noEffect = row.delta <= 0.5
+        const pv = s.upgradeEffectPreview(u.id)
+        row.delta = pv.deltaPerDay
+        if (u.effect === 'raid_mult') {
+          // Baskın riski yükseltmesi: gelire dokunmaz (₺0 değil); etkisi riskte gösterilir.
+          row.raidPct = Math.round((1 - u.value) * 100)
+          row.noEffect = false
+        } else {
+          row.noEffect = !pv.hasEffect
+        }
         row.afford = s.money >= cost && !row.noEffect
         row.fx = this.fxText(row.fx, row.delta)
       }
@@ -930,7 +930,9 @@ export class RefEmpirePage implements RefPage {
     } else if (r.afford) {
       cls = 'is-buy'
       right = `<button type="button" class="ref-emp-buy" ${attr}>${costTxt}</button>`
-      if (r.payback < Infinity) {
+      if (r.raidPct !== undefined) {
+        sub = fmt('v4_emp_raid_fmt', { pct: r.raidPct })
+      } else if (r.payback < Infinity) {
         sub = this.paybackText(r.payback)
         more += this.glossBlock('payback')
       }
@@ -1063,6 +1065,37 @@ export class RefEmpirePage implements RefPage {
 
     // ── Yatırımlar (Firmalar sayfasındaki "İmparatorluk yatırımları"na yönlendirir) ──
     wrap.appendChild(this.buildInvestments(s))
+
+    // ── Kademe verimliliği (geç oyun): yatırımların altında; kilit açılmadan görünmez ──
+    const te = this.tierEffHtml(s)
+    if (te) wrap.appendChild(this.section('tier', i18n.t('v4_emp_tier_title'), te.count, te.body, false))
+  }
+
+  /** Kademe verimliliği satırları. Kilitliyse boş (bölüm hiç çizilmez). */
+  private tierEffHtml(s: GameState): { count: string; body: string } | null {
+    const tiers = [...new Set(PRODUCERS.map(p => p.tier))].sort((a, b) => a - b)
+    const sts = tiers.map(t => s.tierEfficiencyStatus(t))
+    if (sts.every(st => st.reason === 'locked')) return null
+    const rows = sts.map(st => {
+      const name = fmt('v4_emp_tier_fmt', { n: st.tier })
+      const lvl = `${st.level}/${st.max}`
+      const can = st.reason === null
+      let sub: string
+      if (st.reason === 'locked') sub = i18n.t('v4_emp_tier_locked')
+      else if (st.reason === 'maxed') sub = i18n.t('ref_empire_dept_badge_max')
+      else if (st.reason === 'no_firm') sub = i18n.t('v4_emp_tier_no_firm')
+      else if (st.reason === 'money') sub = this.missing(s, st.cost)
+      else sub = fmt('v4_emp_tier_gain_fmt', { gain: fmtMoney(st.gainPerDay) })
+      const act = st.reason === 'maxed'
+        ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`
+        : `<button type="button" class="ref-emp-buy" data-tier-eff="${st.tier}" data-quote="${st.cost}" ${can ? '' : 'disabled'}>${can ? '' : '🔒 '}${fmtMoney(st.cost)}</button>`
+      return this.lineRow({
+        key: `te:${st.tier}`, cls: can ? 'is-buy' : st.reason === 'maxed' ? 'is-max' : 'is-wait', icon: '🏭', name, lvl,
+        sub, act, more: `<div class="ref-emp-row__fx">${i18n.t('v4_emp_tier_hint')}</div>`,
+      })
+    }).join('')
+    const bought = sts.filter(st => st.level > 0).length
+    return { count: `${bought}/${sts.length}`, body: `<div class="ref-emp-meta">${i18n.t('v4_emp_tier_hint')}</div><div class="ref-emp-rows">${rows}</div>` }
   }
 
   private buildRecommendation(s: GameState, rows: Row[], income: number): HTMLElement {
@@ -1620,7 +1653,7 @@ export class RefEmpirePage implements RefPage {
         </div>`
     }).join('')
     return `
-      <div class="ref-emp-enemy">
+      <div class="ref-emp-enemy" data-att="enemy">
         <div class="ref-rival-offer-banner__head">${def.emoji} ${enemyName(def)} <small>· ${enemyTitle(def)}</small></div>
         <div class="ref-rival-offer-banner__msg">${enemyBackstory(def)}</div>
         <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(s.enemyResolveOptions().incomePenaltyPct) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
@@ -1668,9 +1701,11 @@ export class RefEmpirePage implements RefPage {
       const mergeCost = mergeRivalCost(rival)
       const act = (action: string, cls: string, label: string, cost: number, desc: string, confirm = false) => {
         const can = s.money >= cost
+        // Gösterilen fiyat (tam değer) düğmede: motor eski fiyatla işlemi reddeder.
+        const quote = `data-quote="${cost}"`
         const btn = confirm
-          ? this.confirmBtn(`ref-world-btn sm ${cls}`, `${action}:${rival.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can)
-          : `<button class="ref-world-btn sm ${cls}" type="button" data-action="${action}:${rival.id}" ${can ? '' : 'disabled'}>${label}</button>`
+          ? this.confirmBtn(`ref-world-btn sm ${cls}`, `${action}:${rival.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can, quote)
+          : `<button class="ref-world-btn sm ${cls}" type="button" data-action="${action}:${rival.id}" ${quote} ${can ? '' : 'disabled'}>${label}</button>`
         return `<div class="ref-emp-act${can ? '' : ' off'}">
           ${btn}
           <div class="ref-emp-act__txt">${desc}${can ? '' : `<br><b>${this.missing(s, cost)}</b>`}</div></div>`
