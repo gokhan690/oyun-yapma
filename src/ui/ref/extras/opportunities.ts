@@ -101,6 +101,10 @@ export interface RewardRow {
   units: number
   /** "Hepsini topla" kapsamında mı (sandık, bonus ve iflas kurtarma hariç: bunlar ayrı karar ister). */
   collectAll: boolean
+  /** "Hepsini topla"da bu satırdan kaç talep yapılır (sezon: gösterilen her kademe). */
+  repeat: number
+  /** Öğenin alt kimliği (departman, günlük görev, boost) — data-att-sub için. */
+  subId?: string
   /** Talep; başarıda sonuç (kredilenen tutar + tetiklenen başarılar), yoksa null. */
   claim: () => ClaimOutcome | null
 }
@@ -193,8 +197,8 @@ const moneyOf = (r: { type: string; value: number }): number => (r.type === 'mon
 function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
   const rows: RewardRow[] = []
   const ready = (
-    r: Omit<RewardRow, 'ready' | 'claimed' | 'pct' | 'progress' | 'units' | 'collectAll'> & { units?: number; collectAll?: boolean },
-  ): RewardRow => ({ ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, ...r })
+    r: Omit<RewardRow, 'ready' | 'claimed' | 'pct' | 'progress' | 'units' | 'collectAll' | 'repeat'> & { units?: number; collectAll?: boolean; repeat?: number },
+  ): RewardRow => ({ ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, repeat: r.repeat ?? 1, ...r })
   let chestUnits = 0
   for (const it of items) {
     switch (it.kind) {
@@ -241,7 +245,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: `boost:${b.id}`, kind: 'boost', icon: b.emoji, title: b.label,
           sub: fmt('ref_rw_income_mult_fmt', { mult: BOOST_MULT[b.kind] ?? '2' }),
-          reward: fmt('ref_ach_boost_reward_fmt', { min: String(Math.round(b.durationMs / 60_000)) }), amount: 0, collectAll: false,
+          reward: fmt('ref_ach_boost_reward_fmt', { min: String(Math.round(b.durationMs / 60_000)) }), amount: 0, collectAll: false, subId: b.id,
           claim: () => (s.activatePendingBoost(b.id) ? { base: 0, achMoney: 0, achievements: [] } : null),
         }))
         break
@@ -268,7 +272,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
           title: `${departmentName(d)} · ${i18n.t('ref_empire_task_ready')}`, sub: i18n.t('ref_empire_tab_manage'),
-          reward: i18n.t('ref_empire_task_reward'), amount: 0,
+          reward: i18n.t('ref_empire_task_reward'), amount: 0, subId: d.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDepartmentTask(d.id), money: 0 })),
         }))
         break
@@ -320,13 +324,18 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
           id: `season:${first.tier}:${first.track}`, kind: 'season', icon: '🎖️',
           title: fmt('ref_rw_season_tier_fmt', { tier: String(first.tier) }) + trackLbl,
           sub: tiers.length > 1 ? fmt('v4_rw_season_more_fmt', { n: String(tiers.length - 1) }) : '',
-          reward: seasonRewardText(first.tier, first.track), amount: total,
-          claim: () => measureClaim(s, () => {
-            const money = moneyOf(rewardForTier(first.tier, first.track))
-            const ok = s.claimSeasonTier(first.tier, first.track)
-            if (ok && first.track === 'free') ensureTierTheme(s, first.tier)
-            return { ok, money: ok ? money : 0 }
-          }),
+          reward: seasonRewardText(first.tier, first.track), amount: total, repeat: tiers.length,
+          // Her çağrı o an en düşük hazır kademeyi alır (Hepsini topla bu satırı kademe sayısı kadar çağırır).
+          claim: () => {
+            const next = readySeasonTiers(s)[0]
+            if (!next) return null
+            return measureClaim(s, () => {
+              const money = moneyOf(rewardForTier(next.tier, next.track))
+              const ok = s.claimSeasonTier(next.tier, next.track)
+              if (ok && next.track === 'free') ensureTierTheme(s, next.tier)
+              return { ok, money: ok ? money : 0 }
+            })
+          },
         }))
         break
       }
@@ -338,7 +347,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         if (!def) break
         rows.push(ready({
           id: `daily_task:${def.id}`, kind: 'daily_task', icon: def.icon, title: def.label, sub: '',
-          reward: fmtMoney(def.reward), amount: def.reward,
+          reward: fmtMoney(def.reward), amount: def.reward, subId: def.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDailyTask(def.id), money: def.reward })),
         }))
         break
@@ -387,7 +396,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
       sub: fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, target - earned)) }),
       reward: fmtMoney(s.dailyGoalRewardPreview()), amount: 0, ready: false, claimed: s.dailyGoalClaimed,
       pct: clampPct(earned, target), progress: `${fmtMoney(Math.min(earned, target))} / ${fmtMoney(target)}`,
-      units: 0, collectAll: false, claim: () => null,
+      units: 0, repeat: 0, collectAll: false, claim: () => null,
     })
   }
   s.ensureWeekly()
@@ -398,7 +407,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
       sub: fmt('ref_rw_left_fmt', { left: fmtMoney(Math.max(0, w.target - w.progress)) }),
       reward: fmtMoney(s.weeklyRewardPreview()), amount: 0, ready: false, claimed: w.claimed,
       pct: clampPct(w.progress, w.target), progress: `${fmtMoney(Math.min(w.progress, w.target))} / ${fmtMoney(w.target)}`,
-      units: 0, collectAll: false, claim: () => null,
+      units: 0, repeat: 0, collectAll: false, claim: () => null,
     })
   }
   {
@@ -417,7 +426,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
           reward: [step.rewardMoney > 0 ? fmtMoney(step.rewardMoney) : '', step.rewardBoostMinutes > 0 ? fmt('ref_ach_boost_reward_fmt', { min: String(step.rewardBoostMinutes) }) : ''].filter(Boolean).join(' + ') || '+XP',
           amount: 0, ready: false, claimed: false,
           pct: unlocked ? clampPct(cur, step.target) : 0,
-          progress: unlocked ? `${Math.min(cur, step.target)} / ${step.target}` : '', units: 0, collectAll: false,
+          progress: unlocked ? `${Math.min(cur, step.target)} / ${step.target}` : '', units: 0, repeat: 0, collectAll: false,
           claim: () => null,
         })
       }
@@ -434,7 +443,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
       sub: fmt('ref_rw_season_xp_left_fmt', { xp: String(nextNeed) }),
       reward: seasonRewardText(nextTier, 'free'), amount: 0, ready: false, claimed: false,
       pct: Math.round(tp.pct), progress: `${Math.floor(tp.current)} / ${Math.ceil(tp.needed || xpForTier(nextTier))} XP`,
-      units: 0, collectAll: false, claim: () => null,
+      units: 0, repeat: 0, collectAll: false, claim: () => null,
     })
   }
   // Kabul edilmiş yatırım: sonuç otomatik ödenir; burada yalnız gösterilir (talep değil, sayılmaz).
@@ -444,7 +453,7 @@ export function buildRewardRows(s: GameState): RewardRow[] {
       title: i18n.t('ref_rw_inv_title'),
       sub: fmt('v4_rw_investment_fmt', { day: String(inv.resolveGameDay) }),
       reward: fmtMoney(Math.floor(inv.cost * inv.minReturn)) + '–' + fmtMoney(Math.floor(inv.cost * inv.maxReturn)),
-      amount: 0, ready: false, claimed: false, pct: 0, progress: '', units: 0, collectAll: false, claim: () => null,
+      amount: 0, ready: false, claimed: false, pct: 0, progress: '', units: 0, repeat: 0, collectAll: false, claim: () => null,
     })
   }
   return rows
@@ -471,15 +480,18 @@ export interface ClaimAllResult { count: number; base: number; achMoney: number;
  */
 export function claimAllDetailed(s: GameState): ClaimAllResult {
   const out: ClaimAllResult = { count: 0, base: 0, achMoney: 0, achievements: [] }
-  for (let guard = 0; guard < 300; guard++) {
-    const row = buildRewardRows(s).find((r) => r.ready && r.collectAll)
-    if (!row) break
-    const res = row.claim()
-    if (!res) break
-    out.count++
-    out.base += res.base
-    out.achMoney += res.achMoney
-    out.achievements.push(...res.achievements)
+  // Yalnız dokunuş anında GÖSTERİLEN satırlar alınır. Bir talebin açtığı yeni ödüller (ör. görev) bu dokunuşta
+  // sessizce alınmaz; ödül kutusunda görünür kalır ve ayrıca gösterilir.
+  const snapshot = buildRewardRows(s).filter((r) => r.ready && r.collectAll)
+  for (const row of snapshot) {
+    for (let i = 0; i < row.repeat; i++) {
+      const res = row.claim()
+      if (!res) break
+      out.count++
+      out.base += res.base
+      out.achMoney += res.achMoney
+      out.achievements.push(...res.achievements)
+    }
   }
   return out
 }

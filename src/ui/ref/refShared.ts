@@ -192,9 +192,13 @@ function burstText(b: ToastBurst): string {
       : fmt('v4_rw_gain_burst_fmt', { amount: fmtMoney(b.sum), n: String(b.gains), unit: b.unit }))
   }
   if (b.others.length > 0) {
-    const last = b.others[b.others.length - 1]!
-    const more = b.others.length - 1
-    parts.push(more > 0 ? `${last} · ${fmt('v4_rw_toast_more_fmt', { n: String(more) })}` : last)
+    // İlk (birincil, ör. talep sonucu) ve en son farklı sonuç görünür; aradakiler "N işlem daha" ile sayılır.
+    const distinct: string[] = []
+    for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
+    const shown = distinct.length >= 2 ? [distinct[0]!, distinct[distinct.length - 1]!] : [distinct[0]!]
+    const extra = b.others.length - shown.length
+    const text = shown.join(' · ')
+    parts.push(extra > 0 ? `${text} · ${fmt('v4_rw_toast_more_fmt', { n: String(extra) })}` : text)
   }
   return parts.join(' · ')
 }

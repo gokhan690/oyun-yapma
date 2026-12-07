@@ -50,6 +50,14 @@ function achRewardText(a: AchievementDef): string {
   return achievementRewardLabel(a) ?? '—'
 }
 
+/** Hub satırı türü → state.attentionItems() kind'ı (data-att). Yatırım bilgi satırıdır: öğesi yok. */
+const ATT_OF_KIND: Partial<Record<RewardRow['kind'], string>> = {
+  offline: 'reward_offline', comeback: 'reward_comeback', daily: 'reward_daily', bankruptcy: 'reward_bankruptcy',
+  mission: 'reward_mission', dept: 'reward_department', daily_goal: 'reward_daily_goal', weekly: 'reward_weekly',
+  campaign: 'reward_campaign', season: 'reward_season', chest: 'reward_chest', boost: 'reward_boost',
+  daily_task: 'reward_daily_task', daily_bonus: 'reward_daily_bonus',
+}
+
 /* ── Kupa görseli: ödül büyüklüğüne göre kademe ── */
 function cupForReward(reward: number): string {
   if (reward >= 1_000_000) return A.cupBlue
@@ -282,7 +290,7 @@ export class RefAchievementsPage implements RefPage {
       if (!row || !row.ready) return
       const outcome = row.claim()
       if (outcome) {
-        claimToast(outcome, row.reward)
+        claimToast(outcome, fmt('ref_rw_claimed_toast_fmt', { reward: row.reward }))
         this.popFeedback(`+${fmtMoney(outcome.base + outcome.achMoney)}`)
         this.afterClaim()
       }
@@ -344,13 +352,16 @@ export class RefAchievementsPage implements RefPage {
   }
 
   private hubRowHtml(r: RewardRow): string {
+    // data-att: şerit ve sayaçlar aynı öğeye (state.attentionItems kind'ı) bağlanır.
+    const att = ATT_OF_KIND[r.kind]
+    const attAttrs = att ? ` data-att="${att}"${r.subId ? ` data-att-sub="${r.subId}"` : ''}` : ''
     if (r.ready) {
       const isChest = r.kind === 'chest'
       const label = isChest
         ? i18n.t('ref_chest_open')
         : r.kind === 'boost' ? i18n.t('ref_rw_boost_activate') : i18n.t('ref_rw_claim')
       return `
-        <div class="ref-rw-row ready" data-rid="${r.id}">
+        <div class="ref-rw-row ready" data-rid="${r.id}"${attAttrs}>
           <span class="ref-rw-ico">${r.icon}</span>
           <div class="ref-rw-main">
             <div class="ref-rw-title">${r.title}</div>
