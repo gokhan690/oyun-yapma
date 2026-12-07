@@ -159,15 +159,8 @@ const TOAST_INTERACTIVE = 'button, a[href], input, select, textarea, summary, [r
  */
 function coversProtectedControl(x: number, y: number): boolean {
   const top = document.elementsFromPoint(x, y).find((el) => !(el as HTMLElement).classList?.contains('ref-toast'))
-  const ctl = top?.closest(TOAST_INTERACTIVE) as HTMLElement | null
-  if (!ctl) return false
-  const body = ctl.closest('.ref-body')
-  if (!body) return true // dock / alt çubuk / karar-ödül katmanı / header düğmeleri
-  // Gövde içinde: yalnız position: fixed bir sheet/scrim içindeyse korunur.
-  for (let el: HTMLElement | null = ctl; el && el !== body; el = el.parentElement) {
-    if (getComputedStyle(el).position === 'fixed') return true
-  }
-  return false
+  // Her etkileşimli öğe korunur (sayfa düğmesi, dock, alt çubuk, sheet): bant hiçbir düğmenin üstüne oturmaz.
+  return !!top?.closest(TOAST_INTERACTIVE)
 }
 
 function bandIsFree(rect: DOMRect): boolean {
@@ -189,8 +182,8 @@ function placeToast(el: HTMLElement): void {
   el.style.removeProperty('--toast-top')
   if (bandIsFree(el.getBoundingClientRect())) return
   // Üst konum yalnız başlığın (zaman çubuğu + header) ALTINA iner: bant hiçbir zaman başlığın üstüne çıkmaz.
-  const chrome = document.querySelector('.ref-timebar, .ref-header')
-  const top = chrome ? Math.max(chrome.getBoundingClientRect().bottom + 8, 8) : 8
+  const chromeBottom = Math.max(0, ...[...document.querySelectorAll('.ref-timebar, .ref-header')].map((c) => c.getBoundingClientRect().bottom))
+  const top = Math.max(chromeBottom + 8, 8)
   el.classList.add('is-top')
   el.style.setProperty('--toast-top', `${Math.round(top)}px`)
 }
