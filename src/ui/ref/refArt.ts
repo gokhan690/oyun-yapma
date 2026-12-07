@@ -86,6 +86,14 @@ function kindOf(group: string, path: string): ArtKind {
 
 const failed = new Set<string>()
 
+/** ≤ bu boyutta (CSS px) gösterilen ikon/portre için 128 px WebP varyantı (`<ad>.s.webp`, ≈3 KB) kullanılır. */
+const SMALL_MAX = 64
+
+/** Büyük dosyanın küçük varyantı: scripts/build-art-small.mjs her PNG ikon ve kare WebP için üretir. */
+function smallRel(rel: string): string {
+  return rel.replace(/\.(png|webp)$/, '.s.webp')
+}
+
 function url(rel: string): string {
   return assetUrl(ROOT + rel)
 }
@@ -105,14 +113,14 @@ export function artPath(group: string, id: string): string | null {
 
 /**
  * Küçük kare ikon: önce `iconPath`; yoksa ana görsel ikon/portre ise o. Kapaktan ASLA ikon üretmez
- * (liste satırı kapak indirmez). Yoksa null.
+ * (liste satırı kapak indirmez). Yoksa null. `size` (CSS px) ≤ 64 ise 128 px WebP varyantı döner.
  */
-export function artIcon(group: string, id: string): string | null {
+export function artIcon(group: string, id: string, size?: number): string | null {
   const e = entry(group, id)
   if (!e) return null
   const rel = e[2] ?? (kindOf(group, e[1]) === 'cover' ? null : e[1])
   if (!rel || failed.has(rel)) return null
-  return url(rel)
+  return url(size !== undefined && size <= SMALL_MAX ? smallRel(rel) : rel)
 }
 
 /** Kalite: 'A' öne çıkar, 'B' küçük boyutta kullan; görsel yoksa null. `kind: 'icon'` firma ikonu için boyalı/izometrik ayrımını yapar. */
@@ -163,13 +171,18 @@ function fallbackSpan(o: { fallback?: string; fallbackHtml?: string; size?: numb
   return `<span class="art-fb${big ? ' art-cover__fb' : ''}${o.cls ? ' ' + esc(o.cls) : ''}" aria-hidden="true"${st}>${esc(o.fallback)}</span>`
 }
 
-function resolveSrc(o: ArtImgOptions): string | null {
-  if (o.kind === 'icon') return artIcon(o.group, o.id)
+function resolveSrc(o: ArtImgOptions): { src: string; big?: string } | null {
+  const small = o.kind !== 'cover' && (o.size ?? 40) <= SMALL_MAX
+  if (o.kind === 'icon') {
+    const src = artIcon(o.group, o.id, o.size ?? 40)
+    return src ? { src, big: small ? artIcon(o.group, o.id) ?? undefined : undefined } : null
+  }
   const e = entry(o.group, o.id)
   if (!e || failed.has(e[1])) return null
   // kapak istenirse yalnız gerçek kapak, portre istenirse yalnız portre/ikon-kayıt kullanılır
-  if (o.kind === 'cover') return kindOf(o.group, e[1]) === 'cover' ? url(e[1]) : null
-  return kindOf(o.group, e[1]) === 'portrait' ? url(e[1]) : null
+  if (o.kind === 'cover') return kindOf(o.group, e[1]) === 'cover' ? { src: url(e[1]) } : null
+  if (kindOf(o.group, e[1]) !== 'portrait') return null
+  return small ? { src: url(smallRel(e[1])), big: url(e[1]) } : { src: url(e[1]) }
 }
 
 /**
@@ -177,8 +190,9 @@ function resolveSrc(o: ArtImgOptions): string | null {
  * Görsel yoksa yedeğin kendisini (ya da '' ) döndürür. Yükleme hatasında img yedekle değiştirilir.
  */
 export function artImg(o: ArtImgOptions): string {
-  const src = resolveSrc(o)
-  if (!src) return fallbackSpan(o)
+  const r = resolveSrc(o)
+  if (!r) return fallbackSpan(o)
+  const src = r.src
   const size = o.size ?? 40
   const sized = o.kind !== 'cover'
   const cls = [
@@ -188,7 +202,7 @@ export function artImg(o: ArtImgOptions): string {
   ].filter(Boolean).join(' ')
   const dims = sized ? ` width="${size}" height="${size}"` : ' width="744" height="324"'
   const fb = fallbackSpan(o)
-  const fbAttr = fb ? ` data-art-fb="${esc(fb)}"` : ''
+  const fbAttr = (fb ? ` data-art-fb="${esc(fb)}"` : '') + (r.big ? ` data-art-big="${r.big}"` : '')
   return `<img class="${esc(cls)}" src="${src}" alt="${esc(o.alt ?? '')}"${dims} loading="${o.eager ? 'eager' : 'lazy'}" decoding="async" draggable="false" data-art="${o.kind}"${fbAttr}>`
 }
 
@@ -229,6 +243,9 @@ function installListeners(): void {
     const t = ev.target
     if (!(t instanceof HTMLImageElement) || !t.hasAttribute('data-art')) return
     const src = t.getAttribute('src') ?? ''
+    // Küçük varyant yoksa/bozuksa bir kez büyük dosyaya düş (yedek emoji ancak o da düşerse).
+    const big = t.getAttribute('data-art-big')
+    if (big && src !== big) { t.removeAttribute('data-art-big'); t.setAttribute('src', big); return }
     // Başarısız yolu hatırla: sonraki render'lar doğrudan yedeği çizer, tekrar istek atılmaz.
     const i = src.indexOf(ROOT)
     if (i >= 0) failed.add(src.slice(i + ROOT.length))
