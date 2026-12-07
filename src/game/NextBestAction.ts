@@ -20,7 +20,7 @@ import { formatMoney, PRODUCERS, isProducerUnlocked, producerName, type Producer
 import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview, careerStressPenalty } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL } from './FirmLevels'
-import { EXPANSION_CITIES, canUnlockCity, cityLabel } from './ExpansionMap'
+import { cityLabel } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
 import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty, type WellbeingActivityId } from './Lifestyle'
 import { currentTier } from './SeasonPass'
@@ -576,25 +576,47 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 12) Yeni şehir
-  const nextCity = EXPANSION_CITIES.find((c) => !s.cities.unlocked.includes(c.id))
+  // 12) Şehir haritası (v5): şube önerisi (geri ödemesi en iyi firma hamlesinden iyiyse) + yeni şehir
+  const branchMove = ownedFirms.length > 0 ? s.bestBranchMove() : null
+  if (branchMove && keepsReserve(branchMove.cost) && (!best || branchMove.payback < best.payback * 0.9)) {
+    const bdef = PRODUCERS.find((p) => p.id === branchMove.producerId)
+    out.push(make({
+      id: 'branch', priority: 49, emoji: '🏙️',
+      titleKey: 'city2_nba_branch_t', descKey: 'city2_nba_branch_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { name: bdef ? producerName(bdef) : branchMove.producerId, city: cityLabel(branchMove.cityId), days: Math.max(1, Math.round(branchMove.payback)) },
+      money: { cost: branchMove.cost, income: branchMove.gain },
+      target: tab('empire', `city:${branchMove.cityId}:${branchMove.producerId}`), ready: true,
+    }))
+  }
+  // Haritanın "sıradaki adımı" şube gerektiriyorsa tek satırda göster (hedef şehir ayrıntısı açılır).
+  const cityStep = ownedFirms.length > 0 ? s.cityNextStep() : null
+  if (cityStep && cityStep.kind === 'branches') {
+    out.push(make({
+      id: 'city_step', priority: 47, emoji: '🗺️',
+      titleKey: 'city2_nba_step_t', descKey: 'city2_nba_step_d', ctaKey: 'ref_dash_nba_cta_open',
+      params: { city: cityLabel(cityStep.cityId), n: cityStep.n, pct: cityStep.pct, target: cityStep.targetPct },
+      target: tab('empire', `city:${cityStep.cityId}`), ready: true,
+    }))
+  }
+  const nextCity = s.nextCityToUnlock()
   if (nextCity && ownedFirms.length > 0) {
-    const chk = canUnlockCity(nextCity.id, s.cities, money, s.reputation, s.ipoCount)
-    const gatesOk = s.reputation >= nextCity.repReq && s.ipoCount >= nextCity.ipoReq
-    if (chk.ok && keepsReserve(nextCity.unlockCost)) {
+    const st = s.cityUnlockStatus(nextCity.id, money)
+    const cityCost = st.cost
+    const gatesOk = st.reqs.every((r) => r.kind === 'money' || r.ok)
+    if (st.ok && keepsReserve(cityCost)) {
       out.push(make({
         id: 'city', priority: 66, emoji: nextCity.emoji,
         titleKey: 'ref_dash_nba_city_t', descKey: 'ref_dash_nba_city_d', ctaKey: 'ref_dash_nba_cta_open',
-        params: { name: cityLabel(nextCity.id) }, money: { cost: nextCity.unlockCost },
+        params: { name: cityLabel(nextCity.id) }, money: { cost: cityCost },
         target: { kind: 'openCity' }, ready: true,
       }))
-    } else if (gatesOk && money >= nextCity.unlockCost * 0.25) {
+    } else if (gatesOk && money >= cityCost * 0.25) {
       out.push(make({
         id: 'save_city', priority: 84, emoji: nextCity.emoji,
         titleKey: 'ref_dash_nba_save_city_t', descKey: 'ref_dash_nba_save_city_d', ctaKey: 'ref_dash_nba_cta_open',
-        params: { name: cityLabel(nextCity.id) }, money: { cost: nextCity.unlockCost },
+        params: { name: cityLabel(nextCity.id) }, money: { cost: cityCost },
         target: tab('empire', 'city'), ready: false,
-        missing: moneyMissing(nextCity.unlockCost, money, perDay),
+        missing: moneyMissing(cityCost, money, perDay),
       }))
     }
   }

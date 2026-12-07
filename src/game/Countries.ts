@@ -1,4 +1,4 @@
-import { EXPANSION_CITIES } from './ExpansionMap'
+import { EXPANSION_CITIES, setHomeCountryForLabels } from './ExpansionMap'
 import { FRANCHISE_CITIES } from './Franchise'
 import { requiredDomainText } from '../i18n'
 
@@ -121,6 +121,7 @@ export function countryCityDisplayName(id: CountryId, cityIndex: number): string
  */
 export function applyCountry(id: CountryId): void {
   const def = countryDef(id)
+  setHomeCountryForLabels(id)
   const slotOrder = ['istanbul', 'ankara', 'izmir'] as const
   slotOrder.forEach((cityId, i) => {
     const slot = def.cities[i]

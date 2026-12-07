@@ -477,6 +477,8 @@ export interface RivalEvent {
   moneyDamage: number
   responses: RivalEventResponse[]
   expiresAtDay: number
+  /** v5: rakibin karşı hamlesinin hedef şehri (business_competition olaylarında; yoksa genel saldırı). */
+  cityId?: string
 }
 
 /** Rakip olayları ancak anlamlı bir işi olan oyuncuya gelir: günlük pasif gelir eşiği. */

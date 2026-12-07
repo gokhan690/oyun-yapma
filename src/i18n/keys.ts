@@ -1324,7 +1324,6 @@ export interface Translations {
   ref_gl_ipo: string
   ref_gl_torpil: string
   ref_gl_prim: string
-  ref_gl_franchise: string
   ref_gl_synergy: string
   ref_gl_finance: string
   ref_gl_dynasty: string
@@ -1657,7 +1656,6 @@ export interface Translations {
   firmx_early_failed: string
   firmx_politics_rep: string
   firmx_politics_rep_long: string
-  firmx_franchise_btn: string
   firmx_gross_minus_salary: string
   firmx_autobuy_title: string
   firmx_autobuy_desc: string
@@ -4462,7 +4460,6 @@ export interface Translations {
   ref_detail_own_of_fmt: string
   ref_detail_own_left_fmt: string
   ref_detail_own_max_pill: string
-  ref_detail_own_next_franchise_fmt: string
   ref_detail_own_next_max_fmt: string
   ref_detail_own_maxed_fmt: string
   ref_detail_buy_title: string
@@ -4923,4 +4920,125 @@ export interface Translations {
   undo_named_manager_fmt: string
   undo_sell_fmt: string
   chronicle_business_founded_fmt: string
+  city2_anchor: string
+  city2_close: string
+  city2_d_share: string
+  city2_d_you: string
+  city2_d_local: string
+  city2_d_tiers: string
+  city2_tier1: string
+  city2_tier2: string
+  city2_tier3: string
+  city2_tier_reached: string
+  city2_tier_pending: string
+  city2_d_size: string
+  city2_d_sectors: string
+  city2_d_income: string
+  city2_d_branches: string
+  city2_d_branches_sub: string
+  city2_b_open: string
+  city2_b_upgrade: string
+  city2_b_gain_pct: string
+  city2_b_level: string
+  city2_b_max: string
+  city2_b_need: string
+  city2_b_star: string
+  city2_b_locked_n: string
+  city2_b_show: string
+  city2_b_hide: string
+  city2_b_none: string
+  city2_hq_set: string
+  city2_hq_is: string
+  city2_hq_toast: string
+  city2_d_rivals: string
+  city2_r_share: string
+  city2_r_lobby: string
+  city2_r_coop: string
+  city2_r_takeover: string
+  city2_r_effect: string
+  city2_r_takeover_need: string
+  city2_r_unmet: string
+  city2_r_taken: string
+  city2_r_merged: string
+  city2_r_allied: string
+  city2_r_bankrupt: string
+  city2_d_history: string
+  city2_d_history_empty: string
+  city2_log_day: string
+  city2_log_open: string
+  city2_log_branch: string
+  city2_log_upgrade: string
+  city2_log_tier: string
+  city2_log_counter: string
+  city2_log_handled: string
+  city2_log_takeover: string
+  city2_log_merge: string
+  city2_log_lobby: string
+  city2_log_coop: string
+  city2_t_branch: string
+  city2_t_upgrade: string
+  city2_t_takeover: string
+  city2_ev_city: string
+  city2_rv_cities: string
+  city2_fd_title: string
+  city2_fd_count: string
+  city2_fd_desc: string
+  city2_fd_map: string
+  city2_fd_more: string
+  firmx_franchise_btn: string
+  ref_detail_own_next_franchise_fmt: string
+  ref_gl_franchise: string
+  city2_sec_retail: string
+  city2_sec_industry: string
+  city2_sec_tech: string
+  city2_sec_finance: string
+  city2_sec_media: string
+  city2_sec_politics: string
+  city2_sec_luxury: string
+  city2_sec_science: string
+  city2_sec_sport: string
+  city2_map_next: string
+  city2_step_unlock: string
+  city2_step_save: string
+  city2_step_branches: string
+  city2_step_firms: string
+  city2_step_order: string
+  city2_step_rep: string
+  city2_step_ipo: string
+  city2_step_done: string
+  city2_step_btn: string
+  city2_region_home: string
+  city2_region_abroad: string
+  city2_region_world: string
+  city2_state_open: string
+  city2_state_locked: string
+  city2_state_can: string
+  city2_hq: string
+  city2_n_branches: string
+  city2_share_pct: string
+  city2_leader: string
+  city2_dominant: string
+  city2_req_money: string
+  city2_req_rep: string
+  city2_req_ipo: string
+  city2_req_share: string
+  city2_req_order: string
+  city2_unlock_btn: string
+  city2_unlock_missing: string
+  city2_unlock_done_toast: string
+  city2_legacy: string
+  city2_per_day: string
+  city2_summary: string
+  city2_row_cond: string
+  city2_nba_step_t: string
+  city2_nba_step_d: string
+  city2_nba_branch_t: string
+  city2_nba_branch_d: string
+  v4_att_city_branch: string
+  city2_gz_branch: string
+  city2_gz_upgrade: string
+  city2_gz_tier: string
+  city2_gz_leader: string
+  city2_gz_takeover: string
+  city2_gz_counter: string
 }
