@@ -769,7 +769,7 @@ export class RefFirmDetailPage {
   private liveSellHtml(s: GameState, def: ProducerDef): string {
     const owned = s.producers[def.id] ?? 0
     if (owned <= 0) return ''
-    return `<div class="ref-detail-danger-zone"><button class="ref-btn sell-firm" type="button" data-act="sell">${fmt('ref_detail_sell_button_fmt', { count: String(owned) })}</button></div>`
+    return `<div class="ref-detail-danger-zone"><button class="ref-btn sell-firm" type="button" data-act="sell">${fmt('ref_detail_sell_units_fmt', { count: String(owned) })}</button></div>`
   }
 
   /** Geliştir başarısızlığında gerçek nedeni döndürür (genel "başarısız" yerine). */
@@ -1051,6 +1051,7 @@ export class RefFirmDetailPage {
           <div class="ref-trade-row"><span>${i18n.t('firmx_cash_after')}</span><b>${fmtMoney(Math.max(0, s.money - pv.hireCost))}</b></div>
         </div>
         ${pv.netDailyDelta < 0 ? `<div class="ref-sale-warn">⚠️ ${fmt('ref_mgr_loss_warn', { amount: fmtMoneyTrim(Math.abs(pv.netDailyDelta)) })}</div>` : ''}
+        ${pv.paybackDays != null && pv.paybackDays > 365 ? `<div class="ref-sale-warn">⚠️ ${fmt('ref_mgr_long_payback_warn_fmt', { days: String(pv.paybackDays) })}</div>` : ''}
         <div class="ref-confirm-actions">
           <button class="ref-confirm-cancel" type="button" data-mgr-back>${i18n.t('firmx_confirm_cancel')}</button>
           <button class="ref-confirm-ok buy" type="button" data-mgr-assign="${mid}" ${pv.canAssign ? '' : 'disabled'}>${fmt('firmx_mgr_hire_confirm', { cost: fmtMoneyTrim(pv.hireCost) })}</button>

@@ -4158,4 +4158,6 @@ export const zh: Translations = {
   ref_detail_manage_title: '经营',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: '{name} ×{qty} 已购入 · −{amount}',
+  ref_detail_sell_units_fmt: '出售单位 · 持有 {count} 个',
+  ref_mgr_long_payback_warn_fmt: '需要 {days} 天才能回本，超过一年。',
 }

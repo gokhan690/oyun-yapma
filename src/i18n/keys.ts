@@ -4514,4 +4514,6 @@ export interface Translations {
   ref_detail_manage_title: string
   v4_fplay_anchor: string
   firms_toast_bought_paid_fmt: string
+  ref_detail_sell_units_fmt: string
+  ref_mgr_long_payback_warn_fmt: string
 }

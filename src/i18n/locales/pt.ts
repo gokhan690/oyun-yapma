@@ -4158,4 +4158,6 @@ export const pt: Translations = {
   ref_detail_manage_title: 'Gestão',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: '{name} ×{qty} comprado · −{amount}',
+  ref_detail_sell_units_fmt: 'Vender unidades · {count} possuídas',
+  ref_mgr_long_payback_warn_fmt: 'Retorno em {days} dias, mais de um ano.',
 }

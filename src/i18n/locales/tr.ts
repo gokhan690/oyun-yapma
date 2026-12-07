@@ -4204,4 +4204,6 @@ export const tr: Translations = {
   ref_detail_manage_title: 'Yönetim',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: '{name} ×{qty} alındı · −{amount}',
+  ref_detail_sell_units_fmt: 'Birim sat · {count} birim',
+  ref_mgr_long_payback_warn_fmt: 'Geri dönüş {days} gün: bir yılı aşıyor.',
 }

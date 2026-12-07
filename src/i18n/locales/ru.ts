@@ -4158,4 +4158,6 @@ export const ru: Translations = {
   ref_detail_manage_title: 'Управление',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: '{name} ×{qty} куплено · −{amount}',
+  ref_detail_sell_units_fmt: 'Продать единицы · {count} в наличии',
+  ref_mgr_long_payback_warn_fmt: 'Окупится за {days} дн., это больше года.',
 }

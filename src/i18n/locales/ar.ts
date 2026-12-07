@@ -4166,4 +4166,6 @@ export const ar: Translations = {
   ref_detail_manage_title: 'الإدارة',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: 'تم شراء {name} ×{qty} · −{amount}',
+  ref_detail_sell_units_fmt: 'بيع وحدات · {count} مملوكة',
+  ref_mgr_long_payback_warn_fmt: 'يسترد التكلفة خلال {days} يومًا، أي أكثر من سنة.',
 }

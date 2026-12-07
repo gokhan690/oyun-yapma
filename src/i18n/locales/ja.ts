@@ -4159,4 +4159,6 @@ export const ja: Translations = {
   ref_detail_manage_title: '運営',
   v4_fplay_anchor: 'fplay',
   firms_toast_bought_paid_fmt: '{name} ×{qty} を購入 · −{amount}',
+  ref_detail_sell_units_fmt: '数量を売却 · {count} 単位を保有',
+  ref_mgr_long_payback_warn_fmt: '回収まで{days}日かかり、1年を超えます。',
 }
