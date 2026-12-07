@@ -10,7 +10,9 @@ import { hasManager } from '../../game/Managers'
 import { openManagersSheet, closeManagersSheet } from './RefManagersSheet'
 import { firmUpgradesForProducer, firmTrack } from '../../game/FirmUpgrades'
 import { artImg, choiceKey } from './refArt'
-import { FRANCHISE_CITIES, FRANCHISE_COST, FRANCHISE_UNLOCK_COUNT, type FranchiseCity } from '../../game/Franchise'
+import { BRANCH_MIN_UNITS, BRANCH_MAX_LEVEL, branchEligible } from '../../game/Cities'
+import { cityLabel, type CityId } from '../../game/ExpansionMap'
+import './pages/city.css'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 
 type TickKind = 'int' | 'money'
@@ -412,8 +414,8 @@ export class RefFirmDetailPage {
     const bonusPct = Math.round(FIRM_MAXED_INCOME_BONUS * 100)
     const milestone = maxed
       ? fmt('ref_detail_own_maxed_fmt', { pct: String(bonusPct) })
-      : owned < FRANCHISE_UNLOCK_COUNT
-        ? fmt('ref_detail_own_next_franchise_fmt', { n: String(FRANCHISE_UNLOCK_COUNT) })
+      : owned < BRANCH_MIN_UNITS
+        ? fmt('ref_detail_own_next_franchise_fmt', { n: String(BRANCH_MIN_UNITS) })
         : fmt('ref_detail_own_next_max_fmt', { max: String(max), pct: String(bonusPct) })
     const cls = ['ref-detail-own', maxed ? 'is-maxed' : '', this.pendingPop.has('own') ? 'fd-pop' : '', this.celebrate ? 'fd-celebrate' : ''].filter(Boolean).join(' ')
     return `
@@ -702,43 +704,50 @@ export class RefFirmDetailPage {
       </div>`
   }
 
-  /** Franchise: şehir başına şube; motor kuralları (adet, itibar, bedel). */
+  /**
+   * Şubeler (v5; eski franchise bunun içine alındı): açık şehirlerde bu firmanın şubeleri. Bedel, gelir artışı ve pay
+   * değişimi motorun `branchPreview` çıktısıdır; düğme aynı bedeli `quote` olarak geri verir (tek dokunuş).
+   */
   private liveFranchiseHtml(s: GameState, def: ProducerDef): string {
     const owned = s.producers[def.id] ?? 0
-    if (owned <= 0) return ''
-    const mine = s.franchises.filter((f) => f.producerId === def.id)
-    const rows = FRANCHISE_CITIES.map((c) => {
-      const open = mine.some((f) => f.city === c.id)
-      const st = s.franchiseOpenStatus(def.id, c.id)   // tek kaynak: motorun açılabilirlik kuralı
-      const openLbl = fmt('firmx_franchise_open', { cost: fmtMoney(st.cost) })
-      let btn: string
-      let reason = ''
-      if (open) {
-        btn = `<button class="ref-btn manager sm" type="button" disabled>✓ ${i18n.t('firmx_franchise_open_state')}</button>`
-      } else if (st.canOpen) {
-        btn = `<button class="ref-btn develop sm" type="button" data-franchise-open="${c.id}">${openLbl}</button>`
-      } else {
-        btn = `<button class="ref-btn manager sm" type="button" disabled>${openLbl}</button>`
-        // Motor nedeni Türkçe metindir; oyuncunun diline sınıflanıp çevrilir (sayılar motorun alanlarından).
-        if (st.owned < st.requiredOwned) reason = fmt('firmx_franchise_need_units', { n: String(st.requiredOwned), owned: String(st.owned) })
-        else if (s.reputation < st.repRequired) reason = fmt('firmx_franchise_rep', { min: String(st.repRequired), rep: String(Math.floor(s.reputation)) })
-        else reason = `${i18n.t('firms_insufficient')} · <span data-missing-cost="${st.cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, st.cost - s.money)) })}</span>`
+    if (owned <= 0 || !branchEligible(def)) return ''
+    const openIds = new Set(s.cities.unlocked)
+    const path = s.cityPath()
+    const incMap = s.branchIncomeMap([def.id])
+    const curTotal = s.branchIncomeTotal()
+    const rows = path.filter((c) => openIds.has(c.id)).map((meta) => ({ meta, pv: s.branchPreview(def.id, meta.id, incMap, curTotal) }))
+    const mine = rows.filter((r) => r.pv.level > 0)
+    const rest = rows.filter((r) => r.pv.level === 0).sort((a, b) => (a.pv.status === 'open' ? 0 : 1) - (b.pv.status === 'open' ? 0 : 1) || a.pv.payback - b.pv.payback)
+    const shown = [...mine, ...rest].slice(0, 8)
+    const lockedLeft = path.length - rows.length
+    const html = shown.map(({ meta, pv }) => {
+      const name = `${meta.emoji} ${cityLabel(meta.id)}`
+      const star = pv.sector ? ` <span class="cc-chip cc-chip--star">★ ${i18n.t('city2_b_star')}</span>` : ''
+      let status = ''
+      let btn = ''
+      if (pv.level > 0) status = fmt('city2_b_level', { level: pv.level, max: BRANCH_MAX_LEVEL })
+      if (pv.status === 'need_units') status = fmt('city2_b_need', { need: BRANCH_MIN_UNITS, have: pv.owned })
+      if (pv.status === 'max') status += ` · ${i18n.t('city2_b_max')}`
+      if (pv.status === 'open' || pv.status === 'upgrade') {
+        const up = pv.status === 'upgrade'
+        const miss = pv.afford ? '' : `<span class="cc-btn__miss">${fmt('ref_empire_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(pv.cost - s.money))) })}</span>`
+        btn = `<button class="cc-btn${pv.afford ? '' : ' is-off'}" type="button" data-branch-act="${up ? 'upgrade' : 'open'}" data-branch-city="${meta.id}" data-quote="${pv.cost}" data-n="${pv.cost}" data-gain="${pv.gain}" ${pv.afford ? '' : 'disabled'}>
+          <span class="cc-btn__l1">${up ? fmt('city2_b_upgrade', { level: pv.toLevel }) : i18n.t('city2_b_open')} · ${fmtMoneyTrim(pv.cost)}</span>
+          <span class="cc-btn__l2">${fmt('city2_b_gain_pct', { gain: fmtMoneyTrim(pv.gain), from: pv.pctFrom, to: pv.pctTo })}</span>${miss}</button>`
       }
-      return `<div class="ref-franchise-row">
-          <div class="ref-franchise-row__info"><b>${c.label}</b>${reason ? `<span class="ref-franchise-row__reason">${reason}</span>` : ''}</div>
-          ${btn}
-        </div>`
+      return `<div class="cc-fd__row" data-branch-row="${meta.id}"><div class="cc-fd__top"><span class="cc-fd__city">${name}${star}</span></div>${status ? `<div class="cc-fd__meta">${status}</div>` : ''}${btn}</div>`
     }).join('')
-    const fb = s.franchiseBonusInfo()
-    const bonusLine = fb.branches > 0
-      ? `<div class="ref-detail-card__txt"><b>${fmt('firmx_franchise_bonus_fmt', { n: String(fb.branches), pct: String(fb.pct) })}</b></div>`
-      : `<div class="ref-detail-card__txt">${fmt('firmx_franchise_perbranch_fmt', { pct: String(Math.round(fb.perBranch * 1000) / 10) })}</div>`
+    const legacy = s.legacyFranchiseBonus()
+    const legacyLine = legacy > 0 ? `<div class="ref-detail-card__txt"><b>${fmt('city2_legacy', { pct: String(Math.round(legacy * 100)) })}</b></div>` : ''
+    const more = lockedLeft > 0 ? `<div class="ref-detail-card__txt">${fmt('city2_fd_more', { n: String(lockedLeft) })}</div>` : ''
     return `
-      <div class="ref-detail-section-title" data-franchise-section>${i18n.t('firmx_franchise_title')}${mine.length ? ` · ${fmt('firmx_franchise_count', { n: String(mine.length) })}` : ''}</div>
+      <div class="ref-detail-section-title" data-franchise-section>${i18n.t('city2_fd_title')}${mine.length ? ` · ${fmt('city2_fd_count', { n: String(mine.length) })}` : ''}</div>
       <div class="ref-detail-card ref-franchise">
-        <div class="ref-detail-card__txt">${fmt('firmx_franchise_desc', { n: String(FRANCHISE_UNLOCK_COUNT) })}</div>
-        ${bonusLine}
-        ${rows}
+        <div class="ref-detail-card__txt">${fmt('city2_fd_desc', { n: String(BRANCH_MIN_UNITS) })}</div>
+        ${legacyLine}
+        <div class="cc-fd">${html}</div>
+        ${more}
+        <button class="cc-btn cc-btn--wide cc-fd__go" type="button" data-branch-map>${i18n.t('city2_fd_map')}</button>
       </div>`
   }
 
@@ -798,8 +807,25 @@ export class RefFirmDetailPage {
       ctx.onPersist?.()
     } else if (btn.dataset.buy) {
       this.buyUnits(s, def, Number(btn.dataset.qty))
-    } else if (btn.dataset.franchiseOpen) {
-      this.confirmFranchise(s, def, btn.dataset.franchiseOpen as FranchiseCity)
+    } else if (btn.dataset.branchAct) {
+      const city = btn.dataset.branchCity as CityId
+      if (!this.gate(`branch:${city}`, 600)) return
+      const quote = Number(btn.dataset.quote)
+      const q = Number.isFinite(quote) ? quote : undefined
+      const i0 = s.incomePerDay()
+      const isUp = btn.dataset.branchAct === 'upgrade'
+      const ok = isUp ? s.upgradeBranch(def.id, city, q) : s.openBranch(def.id, city, q)
+      if (ok) {
+        const gain = s.incomePerDay() - i0
+        const lvl = s.branchOf(def.id, city)?.level ?? 1
+        refToast(isUp
+          ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(city), level: lvl, gain: fmtMoneyTrim(gain) })
+          : fmt('city2_t_branch', { firm: producerName(def), city: cityLabel(city), gain: fmtMoneyTrim(gain) }), 'ok')
+        this.paint(true)
+        ctx.onPersist?.()
+      } else refToast(i18n.t('v4_emp_price_changed'), 'err')
+    } else if (btn.dataset.branchMap !== undefined) {
+      this.el.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'empire', sub: 'city' } }))
     } else if (btn.dataset.upgradeBuy) {
       const upgradeId = btn.dataset.upgradeBuy
       if (!this.gate(`upg:${upgradeId}`)) return
@@ -815,30 +841,6 @@ export class RefFirmDetailPage {
         refToast(i18n.t('ref_detail_upgrade_failed'), 'err')
       }
     }
-  }
-
-  private confirmFranchise(s: GameState, def: ProducerDef, city: FranchiseCity): void {
-    const cityDef = FRANCHISE_CITIES.find((c) => c.id === city)
-    if (!cityDef) return
-    openConfirmSheet({
-      title: fmt('firmx_franchise_confirm_title', { city: cityDef.label, name: producerName(def) }),
-      rows: [
-        { label: i18n.t('firmx_franchise_cost'), value: fmtExact(FRANCHISE_COST), strong: true },
-        { label: i18n.t('firmx_cash_after'), value: fmtExact(Math.max(0, s.money - FRANCHISE_COST)) },
-      ],
-      note: i18n.t('firmx_franchise_effect'),
-      confirmLabel: fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) }),
-      onConfirm: () => {
-        if (!this.gate(`franchise:${city}`, 800)) return
-        const before = Math.round(s.incomePerDay())
-        const ok = s.openFranchise(def.id, city)
-        if (ok) {
-          const delta = Math.round(s.incomePerDay()) - before
-          refToast(fmt('firmx_franchise_done_toast', { city: cityDef.label, delta: formatSignedMoneyPerDay(delta).replace(/<[^>]+>/g, '') }), 'ok')
-          this.paint(true); this.live?.onPersist?.()
-        } else refToast(i18n.t('firmx_franchise_failed'), 'err')
-      },
-    })
   }
 
   /* ── Menajer seçimi / geri çekme: ortak kadro sheet'i (RefManagersSheet) ── */

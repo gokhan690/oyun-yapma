@@ -29,6 +29,7 @@ export type IncomeFactorId =
   | 'obsolescence'
   | 'hobby'
   | 'city'
+  | 'branch'
   | 'firm_level'
   | 'firm_upgrades'
   | 'departments'
