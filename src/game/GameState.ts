@@ -5313,6 +5313,27 @@ export class GameState {
     this.emit({ type: 'dynasty_update', kind: 'child_education', name: child.name })
   }
 
+  /**
+   * H2-04/H3-10 — "Firma" ve "birim" sayılarının TEK tanımı. Firma = elinde en az 1 birim olan her işletme türü
+   * (imparatorluk/spor/yasa dışı dahil); birim = tüm adetlerin toplamı. `legalFirms/legalUnits` ayrı alt toplam
+   * (UI "normal firma" demek isterse). `firmsIncome` = günlük kırılımdaki "Firmalar" satırı (tek tanım);
+   * `otherIncome` = hanedan + karakter bonusu. Home, Firmalar ve Profil BUNU kullanır.
+   */
+  ownedFirmStats(): { firms: number; units: number; unitCap: number; legalFirms: number; legalUnits: number; empireFirms: number; empireUnits: number; firmsIncome: number; otherIncome: number } {
+    let firms = 0, units = 0, unitCap = 0, empireFirms = 0, empireUnits = 0, firmsIncome = 0
+    for (const p of PRODUCERS) {
+      const n = this.producers[p.id] ?? 0
+      if (n <= 0) continue
+      firms++
+      units += n
+      unitCap += maxUnitsFor(p)
+      firmsIncome += this.producerIncome(p)
+      const emp = p.category === 'sport' || p.category === 'politics' || p.category === 'dark' || p.category === 'luxury' || p.category === 'science' || p.category === 'finance' || !!p.illegal
+      if (emp) { empireFirms++; empireUnits += n }
+    }
+    return { firms, units, unitCap, legalFirms: firms - empireFirms, legalUnits: units - empireUnits, empireFirms, empireUnits, firmsIncome, otherIncome: this.dynastyPassiveIncome + this.characterIncomeDailyBonus }
+  }
+
   /** Her oyun günü kesilen sigorta primi (tickInsurance ve günlük kırılım TEK formül). */
   dailyInsurancePremium(): number {
     const totalBiz = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
