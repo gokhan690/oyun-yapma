@@ -115,21 +115,23 @@ type FocusDecisionIdentity =
   | { type: 'age_milestone'; age: number }
 
 const MAX_TOAST_QUEUE = 8
-const SESSION_START_DECISION_SUPPRESS_MS = 90_000
-const DECISION_CLOSE_GAP_MS = 15_000
 /**
  * ENG-09: hiçbir karar oyuncu görmeden sonuçlanmaz. Tempo kuralları (oturum başı bekleme, modal arası boşluk,
  * günlük pacing) kararı GECİKTİRİR, asla düşürmez; bir karar bu süreden uzun beklediyse ya da süresi dolmak
  * üzereyse kapılar atlanır ve gösterilir.
  */
-const DECISION_MAX_WAIT_MS = 30_000
 const DECISION_URGENT_MS = 40_000
 const DECISION_INPUT_LOCK_MS = 700
 const DECISION_WATCHDOG_MS = 700
 /** V4 LS-03: "Sonra karar ver" ile ertelenen karar bu kadar süre sonra yeniden sorulur (kapatma = sonsuz engel değil). */
 const DECISION_PARK_MS = 90_000
-/** V4: gezinme dokunuşundan sonra 2 sn içinde hiçbir karar modalı açılmaz. */
+/** V4: gezinme dokunuşundan sonra 2 sn içinde hiçbir karar modalı açılmaz. UI-FIX: artık HER dokunuştan sonra. */
 const NAV_OPEN_GUARD_MS = 2000
+/**
+ * UI-FIX: rakip/düşman kararı 10 oyun günü sürer. Bu süreden önce sayfanın üstüne AÇILMAZ; DECIDE şeridinde
+ * bekler (oyuncu oradan açar). Son 2 oyun günü kala "son çağrı" olarak açılır (sheet/dokunuş korumalarıyla).
+ */
+const RIVAL_LAST_CALL_GAME_DAYS = 2
 /** Açılamayan (başka modal açık / gezinme koruması) karar için yeniden deneme aralığı. */
 const DECISION_RETRY_MS = 1000
 /** Bu seçicilerden biri görünürse başka bir katman açıktır: karar modalı onun üstüne binmez. */
@@ -149,7 +151,6 @@ export class RefNotificationBridge {
   private readonly onResolved: () => void
   private readonly canShowDecision: () => boolean
   private readonly now: () => number
-  private readonly sessionStartedAt: number
   private queue: QueuedDecision[] = []
   private queuedDecisionKeys = new Set<string>()
   private currentDecisionKey: string | null = null
@@ -164,8 +165,6 @@ export class RefNotificationBridge {
   private undoBannerKey: string | null = null
   private undoBannerTimer: ReturnType<typeof setTimeout> | null = null
   private lastSeenGameDay = -1
-  private lastDecisionClosedAtMs = 0
-  private lastExternalModalClosedAtMs = 0
   /** Süresi dolabilen rakip saldırısının "yanıtsız bırakılırsa" sonucu (olay motordan silinince oyuncuya anlatılır). */
   private rivalIgnoreSnapshot = new Map<string, { rep: number; money: number; name: string }>()
   private decisionUnlockTimer: ReturnType<typeof setTimeout> | null = null
@@ -189,7 +188,6 @@ export class RefNotificationBridge {
     this.onResolved = onResolved
     this.canShowDecision = opts.canShowDecision ?? (() => true)
     this.now = opts.now ?? (() => Date.now())
-    this.sessionStartedAt = this.now()
     document.addEventListener('pointerdown', this.onDocPointerDown, true)
     document.addEventListener('ref-nav', this.onNavEvent)
     document.addEventListener('ref-decide', this.onDecideEvent)
@@ -222,9 +220,9 @@ export class RefNotificationBridge {
     this.reopenNow(ev, getEventPacingMeta(ev))
   }
 
-  private readonly onDocPointerDown = (e: Event): void => {
-    const target = e.target as Element | null
-    if (target && typeof target.closest === 'function' && target.closest('.ref-bottom-nav')) this.lastNavTapAt = this.now()
+  /** UI-FIX: her dokunuş (hedef ne olursa olsun) 2 sn'lik açılış korumasını başlatır. */
+  private readonly onDocPointerDown = (): void => {
+    this.lastNavTapAt = this.now()
   }
 
   private readonly onNavEvent = (): void => { this.lastNavTapAt = this.now() }
@@ -239,7 +237,6 @@ export class RefNotificationBridge {
 
   notifyExternalModalClosed(): void {
     if (this.destroyed) return
-    this.lastExternalModalClosedAtMs = this.now()
     this.pump()
   }
 
@@ -430,9 +427,15 @@ export class RefNotificationBridge {
         continue
       }
       if (!this.canShowDecision()) { this.scheduleRetry(DECISION_RETRY_MS); return }
+      // UI-FIX (V4 UI-FIX-2): yalnız ÖLÜM ve SÜRESİ DOLMAK ÜZERE olan karar kendiliğinden açılır.
+      // Sıradan kararlar (yaşam olayı, rakip, yıllık özet…) sayfa listesinin üstüne binmez: DECIDE şeridinde
+      // bekler ve oradan (Git) açılır. Rakip kararı 10 oyun günü sürer; son 2 oyun günü kala "son çağrı" olur.
+      const remaining = this.remainingMs(item.ev)
+      const urgentMs = isNormalSeriousDecision(item.meta) ? RIVAL_LAST_CALL_GAME_DAYS * MS_PER_GAME_DAY : DECISION_URGENT_MS
+      const mayPop = item.bypass || remaining <= urgentMs
+      if (!mayPop) continue
       if (item.bypass || item.restored) { this.removeQueued(item); this.render(spec, item.key, item); return }
-      const forced = now - item.queuedAt >= DECISION_MAX_WAIT_MS || this.remainingMs(item.ev) <= DECISION_URGENT_MS
-      if (isNormalSeriousDecision(item.meta) && !forced && !this.canOpenNormalDecisionNow()) continue
+      const forced = true
       const pacingOpts = this.decisionPacingOptions(item)
       const paced = canConsumePacedEvent(this.state.eventPacing, item.meta, day, pacingOpts)
       if (!paced && !forced) continue
@@ -591,14 +594,6 @@ export class RefNotificationBridge {
         tone: 'warn',
       })
     }
-  }
-
-  private canOpenNormalDecisionNow(): boolean {
-    const now = this.now()
-    if (now - this.sessionStartedAt < SESSION_START_DECISION_SUPPRESS_MS) return false
-    const lastModalClosedAt = Math.max(this.lastDecisionClosedAtMs, this.lastExternalModalClosedAtMs)
-    if (now - lastModalClosedAt < DECISION_CLOSE_GAP_MS) return false
-    return this.canShowDecision()
   }
 
   private decisionPacingOptions(item: QueuedDecision): { firmLevel: number; seedKey: string } {
@@ -1278,7 +1273,6 @@ export class RefNotificationBridge {
     this.currentDecisionKey = null
     this.decisionBusy = false
     this.decisionInputLockedUntilMs = 0
-    this.lastDecisionClosedAtMs = this.now()
     if (syncPersistent) this.syncPersistentDecisions()
     this.drainToastQueue()
     this.pump()
