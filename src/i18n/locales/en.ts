@@ -2800,7 +2800,7 @@ export const en: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: 'Unlock New City',
-  ref_goal_cities_meta: '{count} / 5 cities',
+  ref_goal_cities_meta: '{count} / {total} cities',
   ref_goal_wealth_fmt: '{amount} Wealth',
 
   // Toast messages
@@ -4953,4 +4953,8 @@ export const en: Translations = {
   life_conseq_city_investment_return: "🌆 The city investment returned 4x!",
   life_conseq_mentor_wisdom: "🧑‍🏫 Your mentor's advice cleared your mind — you gained a new perspective",
   life_conseq_talent_productivity: "👔 The director you hired grew the company — productivity is up",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "{n#one=1 boost|other={n} boosts} activated",
+  chk_fin_chests_open_fmt: "{n#one=1 chest|other={n} chests} opened: +{amount}",
+  fin_goal_city_next_fmt: "Next city: {city}",
 }

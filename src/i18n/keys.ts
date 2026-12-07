@@ -5287,4 +5287,8 @@ export interface Translations {
   life_conseq_city_investment_return: string
   life_conseq_mentor_wisdom: string
   life_conseq_talent_productivity: string
+  fin_anchor: string
+  chk_fin_boosts_on_fmt: string
+  chk_fin_chests_open_fmt: string
+  fin_goal_city_next_fmt: string
 }

@@ -3106,8 +3106,10 @@ export class GameState {
 
     // Kariyer
     const c = this.career
-    if (c.jobId == null && !c.isEntrepreneur) add('career_job', 'career', 'career_job')
-    else if (c.jobId != null) {
+    // "İş seç" yalnız firma alımı hâlâ kilitliyken eylem gerektirir; firması olan (işten ayrılmış) oyuncuda iş isteğe bağlıdır.
+    if (c.jobId == null && !c.isEntrepreneur) {
+      if (!this.firmsPurchaseUnlocked()) add('career_job', 'career', 'career_job')
+    } else if (c.jobId != null) {
       // Aynı gün kontrolü remainingCareerActions ile birebir (gün değiştiyse bugünkü kullanım sıfırdır).
       const usedToday = c.lastActionDay === gameDay(this.gameTimeMs) ? c.actionsUsedToday : []
       const unused = BINDABLE_CAREER_ACTION_IDS.filter((id) => !usedToday.includes(id)).length
@@ -8568,6 +8570,24 @@ export class GameState {
   /** Yolda ilk kilitli şehir (yoksa null). */
   nextCityToUnlock(): CityMeta | null {
     return buildCityPath(this.country).find((c) => !this.cities.unlocked.includes(c.id)) ?? null
+  }
+
+  /**
+   * Ana sayfa şehir hedefi: haritadaki toplam şehir, açılanlar ve sıradaki şehrin gerçek açılış koşullarındaki ilerleme
+   * (para / itibar / önceki şehirde pay / halka arz; `cityUnlockStatus` ile aynı koşullar). Sayı UI'da yazılmaz.
+   */
+  cityGoal(): { owned: number; total: number; next: CityMeta | null; pct: number } {
+    const path = buildCityPath(this.country)
+    const owned = this.cities.unlocked.length
+    const total = Math.max(path.length, owned)
+    const next = this.nextCityToUnlock()
+    let pct = 100
+    if (next) {
+      const reqs = this.cityUnlockStatus(next.id).reqs
+      const sum = reqs.reduce((a, r) => a + (r.need > 0 ? Math.min(1, Math.max(0, r.have / r.need)) : 1), 0)
+      pct = reqs.length > 0 ? Math.floor((sum / reqs.length) * 100) : 0
+    }
+    return { owned, total, next, pct }
   }
 
   private branchesByProducer(): Map<string, CityBranch[]> {

@@ -70,6 +70,12 @@ export function fmtMoneyTrim(n: number): string {
 }
 
 /** "Net servet" — oyun genelinde TEK tanım: motorun `empireNetWorth()`'ı (nakit + yatırımlar + firmalar − borç). */
+/** Servet hedefi: sıradaki 10'un kuvveti (en az ₺1K). Sabit liste yok: ₺1T'nin ötesindeki oyuncu da gerçek bir hedef görür. */
+export function nextWealthMilestone(wealth: number): number {
+  if (!Number.isFinite(wealth) || wealth < 0) return 1_000
+  return 10 ** Math.max(3, Math.floor(Math.log10(Math.max(1, wealth))) + 1)
+}
+
 export function netWorthOf(state: GameState): number {
   return Math.round(state.empireNetWorth())
 }

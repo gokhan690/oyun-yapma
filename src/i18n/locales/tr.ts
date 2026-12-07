@@ -2841,7 +2841,7 @@ export const tr: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: 'Yeni Şehir Aç',
-  ref_goal_cities_meta: '{count} / 5 şehir',
+  ref_goal_cities_meta: '{count} / {total} şehir',
   ref_goal_wealth_fmt: '{amount} Servet',
 
   // Toast messages
@@ -4978,4 +4978,8 @@ export const tr: Translations = {
   life_conseq_city_investment_return: "🌆 Şehir yatırımı 4x getiriyle döndü!",
   life_conseq_mentor_wisdom: "🧑‍🏫 Mentorun tavsiyesi zihnini açtı — yeni perspektif kazandın",
   life_conseq_talent_productivity: "👔 İşe aldığın direktör şirketi büyüttü — verimlilik arttı",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "{n} güçlendirme etkinleştirildi",
+  chk_fin_chests_open_fmt: "{n} sandık açıldı: +{amount}",
+  fin_goal_city_next_fmt: "Sıradaki şehir: {city}",
 }

@@ -2787,7 +2787,7 @@ export const ar: Translations = {
 
   // Goal labels
   ref_goal_city_unlock: 'فتح مدينة جديدة',
-  ref_goal_cities_meta: '{count} / 5 مدن',
+  ref_goal_cities_meta: '{count} / {total} مدن',
   ref_goal_wealth_fmt: 'ثروة {amount}',
 
   // Toast messages
@@ -4940,4 +4940,8 @@ export const ar: Translations = {
   life_conseq_city_investment_return: "🌆 استثمار المدينة عاد بأربعة أضعاف!",
   life_conseq_mentor_wisdom: "🧑‍🏫 نصيحة مرشدك صفّت ذهنك — اكتسبتَ منظورًا جديدًا",
   life_conseq_talent_productivity: "👔 المدير الذي وظّفته نمّى الشركة — ارتفعت الإنتاجية",
+  fin_anchor: "·",
+  chk_fin_boosts_on_fmt: "{n#zero=تم تفعيل {n} معززات|one=تم تفعيل معزز واحد|two=تم تفعيل معززين|few=تم تفعيل {n} معززات|many=تم تفعيل {n} معززًا|other=تم تفعيل {n} معزز}",
+  chk_fin_chests_open_fmt: "{n#zero=تم فتح {n} صناديق|one=تم فتح صندوق واحد|two=تم فتح صندوقين|few=تم فتح {n} صناديق|many=تم فتح {n} صندوقًا|other=تم فتح {n} صندوق}: +{amount}",
+  fin_goal_city_next_fmt: "المدينة التالية: {city}",
 }
