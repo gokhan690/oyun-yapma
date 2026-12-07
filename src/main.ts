@@ -226,7 +226,6 @@ function mountProductionShell(
   saveManager: SaveManager,
   sound: SoundManager | null = null,
 ): RefApp {
-  ;(window as unknown as { __TEST_STATE__?: GameState }).__TEST_STATE__ = state
   liveState = state
   if (state.isIntroFlowReady() && !state.isTicking()) {
     state.startTick()

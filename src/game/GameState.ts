@@ -6652,7 +6652,9 @@ export class GameState {
       // zarar için ₺3K değil; tanım tavanını aşmaz. UI "≈ N günde kendini öder" satırını days'den yazar.
       const days = Math.max(6, Math.min(48, Math.round(o.moneyCost / 12_500)))
       const cost = Math.max(100, Math.min(o.moneyCost, Math.ceil(lossPerDay * days)))
-      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost, days }
+      // Gösterilen geri dönüş = gerçek bedel / gerçek günlük zarar (tanım tavanı bedeli kıstığında 'days' yanıltırdı).
+      const paybackDays = lossPerDay > 0 ? Math.max(1, Math.ceil(cost / lossPerDay)) : days
+      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost, days: paybackDays }
     })
     return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, lossPerDay, options }
   }
