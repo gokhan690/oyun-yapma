@@ -2,7 +2,7 @@ import { i18n, fmt } from '../../i18n'
 import type { GameState } from '../../game/GameState'
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from '../../game/EmpireDepartments'
-import { EXPANSION_CITIES, cityLabel, type CityId } from '../../game/ExpansionMap'
+import { cityLabel, type CityId } from '../../game/ExpansionMap'
 import { enemyDef, enemyName, enemyBackstory, enemyResolveLabel, enemyResolveDesc } from '../../game/MentorEnemy'
 import { remainingCareerActions } from '../../game/NextBestAction'
 import type { DepartmentId } from '../../game/EmpireDepartments'
@@ -141,11 +141,24 @@ export function describeAtt(s: GameState, rows: readonly AttRow[]): Map<string, 
         break
       }
       case 'city_unlock': {
-        const city = EXPANSION_CITIES.find((c) => c.id === row.dataSub)
-        if (!city) { out.set(row.id, goView(i18n.t('todo_hint_card'))); break }
+        // Gerçek bedel: motorun canlı şehir bedeli (taban ile günlük gelirin birkaç günü arasında büyük olan).
+        const id = row.dataSub as CityId | undefined
+        if (!id || !s.cityPath().some((c) => c.id === id)) { out.set(row.id, goView(i18n.t('todo_hint_card'))); break }
         out.set(row.id, {
-          act: 'buy', label: fmt('todo_btn_unlock_fmt', { price: fmtMoney(city.unlockCost) }),
+          act: 'buy', label: fmt('todo_btn_unlock_fmt', { price: fmtMoney(s.cityUnlockCost(s.cityMetaOf(id))) }),
           effect: i18n.t('todo_eff_city'),
+        })
+        break
+      }
+      case 'city_branch': {
+        const [cityId, firmId] = (row.dataSub ?? '').split(':')
+        const def = firmOf(firmId)
+        const pv = def && cityId ? s.branchPreview(def.id, cityId as CityId) : null
+        if (!def || !pv || (pv.status !== 'open' && pv.status !== 'upgrade')) { out.set(row.id, goView(i18n.t('todo_hint_card'))); break }
+        out.set(row.id, {
+          act: 'buy',
+          label: `${pv.status === 'upgrade' ? fmt('city2_b_upgrade', { level: pv.toLevel }) : i18n.t('city2_b_open')} · ${fmtMoney(pv.cost)}`,
+          effect: fmt('city2_b_gain_pct', { gain: fmtMoney(Math.round(pv.gain)), from: pv.pctFrom, to: pv.pctTo }),
         })
         break
       }
@@ -308,11 +321,34 @@ function runBuy(host: AttHost, row: AttRow): void {
       return
     }
     case 'city_unlock': {
-      const city = EXPANSION_CITIES.find((c) => c.id === row.dataSub)
-      if (!city || s.money < city.unlockCost) return afford()
-      withConfirm(host, `🌍 ${cityLabel(city.id)}`, city.unlockCost, view.label, 0, () => {
-        const o = measureClaim(s, () => ({ ok: s.unlockCity(city.id as CityId), money: 0 }))
-        refToast(o ? fmt('ref_empire_city_unlocked_fmt', { city: cityLabel(city.id), cost: fmtMoney(city.unlockCost) }) + ach(o) : i18n.t('ref_empire_city_failed'), o ? 'ok' : 'err')
+      const id = row.dataSub as CityId | undefined
+      if (!id) return afford()
+      const cost = s.cityUnlockCost(s.cityMetaOf(id))
+      if (!s.cityUnlockStatus(id).ok) return afford()
+      withConfirm(host, `🌍 ${cityLabel(id)}`, cost, view.label, 0, () => {
+        const o = measureClaim(s, () => ({ ok: s.unlockCity(id, cost), money: 0 }))
+        refToast(o ? fmt('ref_empire_city_unlocked_fmt', { city: cityLabel(id), cost: fmtMoney(cost) }) + ach(o) : i18n.t('ref_empire_city_failed'), o ? 'ok' : 'err')
+        host.done()
+      })
+      return
+    }
+    case 'city_branch': {
+      const [cityId, firmId] = (row.dataSub ?? '').split(':')
+      const def = firmOf(firmId)
+      if (!def || !cityId) return afford()
+      const pv = s.branchPreview(def.id, cityId as CityId)
+      if ((pv.status !== 'open' && pv.status !== 'upgrade') || !pv.afford) return afford()
+      const up = pv.status === 'upgrade'
+      withConfirm(host, `${def.emoji} ${producerName(def)} · ${cityLabel(cityId as CityId)}`, pv.cost, view.label, pv.gain, () => {
+        const i0 = s.incomePerDay()
+        const o = measureClaim(s, () => ({ ok: up ? s.upgradeBranch(def.id, cityId as CityId, pv.cost) : s.openBranch(def.id, cityId as CityId, pv.cost), money: 0 }))
+        if (o) {
+          const gain = fmtMoney(Math.round(s.incomePerDay() - i0))
+          const lvl = s.branchOf(def.id, cityId as CityId)?.level ?? 1
+          refToast(up
+            ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(cityId as CityId), level: lvl, gain })
+            : fmt('city2_t_branch', { firm: producerName(def), city: cityLabel(cityId as CityId), gain }), 'ok')
+        } else refToast(i18n.t('v4_emp_price_changed'), 'err')
         host.done()
       })
       return
