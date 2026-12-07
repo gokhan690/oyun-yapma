@@ -7,7 +7,7 @@ export interface CampaignStep {
   id: string
   title: string
   description: string
-  type: 'clicks' | 'earn_run' | 'buy_business' | 'buy_upgrade' | 'total_earned' | 'ipo' | 'daily_claim' | 'season_tier' | 'reach_reputation' | 'unlock_city'
+  type: 'earn_run' | 'buy_business' | 'buy_upgrade' | 'total_earned' | 'ipo' | 'daily_claim' | 'season_tier' | 'reach_reputation' | 'unlock_city'
   target: number
   rewardMoney: number
   rewardBoostMinutes: number
@@ -36,7 +36,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     subtitle: 'Limonata tezgahından dijital dünyaya',
     unlockAtTotalEarned: 0,
     steps: [
-      { id: 'c1_s1', title: '50 tıklama', description: 'İlk müşterilerini kazan.', type: 'clicks', target: 50, rewardMoney: 200, rewardBoostMinutes: 2, storyBeatId: 'chapter_1_start' },
+      { id: 'c1_s1', title: '200₺ kazan', description: 'İlk müşterilerini kazan.', type: 'earn_run', target: 200, rewardMoney: 200, rewardBoostMinutes: 2, storyBeatId: 'chapter_1_start' },
       { id: 'c1_s2', title: '3 işletme', description: 'Portföyünü genişlet.', type: 'buy_business', target: 3, rewardMoney: 450, rewardBoostMinutes: 0 },
       { id: 'c1_s3', title: '5.000₺ kazan', description: 'Bu run\'da kazanç hedefi.', type: 'earn_run', target: 5_000, rewardMoney: 800, rewardBoostMinutes: 5, storyBeatId: 'chapter_1_done' },
     ],
@@ -69,7 +69,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     subtitle: 'Halka arz ve miras',
     unlockAtTotalEarned: 1_000_000,
     steps: [
-      { id: 'c4_s1', title: '200 tıklama', description: 'Son sprint.', type: 'clicks', target: 200, rewardMoney: 8_000, rewardBoostMinutes: 0 },
+      { id: 'c4_s1', title: 'Günlük ödül', description: 'Son sprint.', type: 'daily_claim', target: 1, rewardMoney: 8_000, rewardBoostMinutes: 0 },
       { id: 'c4_s2', title: '1 IPO', description: 'Borsaya çık.', type: 'ipo', target: 1, rewardMoney: 25_000, rewardBoostMinutes: 20, storyBeatId: 'chapter_4_ipo' },
       { id: 'c4_s3', title: '5M₺ toplam', description: 'Efsane statüsü.', type: 'total_earned', target: 5_000_000, rewardMoney: 50_000, rewardBoostMinutes: 30, storyBeatId: 'chapter_4_done' },
     ],
@@ -220,8 +220,6 @@ export function isChapterUnlocked(chapter: CampaignChapter, lifetimeEarned: numb
 
 export function campaignStepSnapshot(game: GameState, step: CampaignStep): number {
   switch (step.type) {
-    case 'clicks':
-      return game.totalClicks
     case 'earn_run':
       return game.totalEarned
     case 'buy_business':

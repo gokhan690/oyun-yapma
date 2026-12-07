@@ -673,10 +673,6 @@ export interface Translations {
   upg_purchased: string
 
   // Upgrade names and descriptions
-  upg_click_x2: string
-  upg_click_x2_desc: string
-  upg_click_x5: string
-  upg_click_x5_desc: string
   upg_global_x2: string
   upg_global_x2_desc: string
   upg_stajyer_x2: string
@@ -709,8 +705,6 @@ export interface Translations {
   upg_mobil_app_x2_desc: string
   upg_enerji_x2: string
   upg_enerji_x2_desc: string
-  upg_click_x10: string
-  upg_click_x10_desc: string
   upg_offshore_laundry: string
   upg_offshore_laundry_desc: string
   upg_otel_x2: string
@@ -735,8 +729,6 @@ export interface Translations {
   upg_reklam_ajansi_x2_desc: string
   upg_cikolata_x2: string
   upg_cikolata_x2_desc: string
-  upg_click_x3: string
-  upg_click_x3_desc: string
   upg_early_global_15: string
   upg_early_global_15_desc: string
   upg_insaat_x2: string
@@ -803,8 +795,6 @@ export interface Translations {
   upg_private_equity_x2_desc: string
   upg_family_office_x2: string
   upg_family_office_x2_desc: string
-  upg_click_ultimate: string
-  upg_click_ultimate_desc: string
   upg_guzellik_x2: string
   upg_guzellik_x2_desc: string
   upg_spor_okulu_x2: string
@@ -1871,7 +1861,6 @@ export interface Translations {
   ref_pres_dynasty_income_boost_desc: string
   ref_pres_passive_5_name: string
   ref_pres_passive_5_desc: string
-  ref_pres_click_10_name: string
   ref_pres_offline_2h_name: string
   ref_pres_offline_2h_desc: string
   ref_pres_cost_5_name: string
@@ -4036,7 +4025,6 @@ export interface Translations {
   camp_ch8_sub: string
   camp_ch9_sub: string
   camp_ch10_sub: string
-  camp_t_clicks: string
   camp_t_buy_business: string
   camp_t_earn_run: string
   camp_t_buy_upgrade: string
@@ -4325,4 +4313,11 @@ export interface Translations {
   stress_lvl_high: string
   stress_lvl_critical: string
   stress_lvl_burnout: string
+  ref_pres_passive_10_name: string
+  ref_pres_passive_10_desc: string
+  ref_pres_passive_bonus_15_name: string
+  ref_pres_passive_bonus_15_desc: string
+  ref_pres_day_10_name: string
+  ref_pres_day_10_desc: string
+  v4_engine_anchor: string
 }

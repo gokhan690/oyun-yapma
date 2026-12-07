@@ -3,17 +3,16 @@ import {
   TASK_DEFS, DAILY_TASK_SPEND_BUFFER, DAILY_BONUS_REPUTATION, dailyCompletionBonusAmount,
   selectDailyTasks, createDailyPlanState, sanitizeDailyPlanState,
 } from './DailyPlan'
-import { PRODUCERS, UPGRADES, producerCost, maxAffordable, isProducerUnlocked, earlyUnlockCost, formatMoney, formatIncomeRate, scaledBaseIncome, ECONOMY_UPGRADE_COST_SCALE, producerName, type ProducerDef, type UpgradeDef } from './Economy'
+import { PRODUCERS, UPGRADES, producerCost, maxAffordable, isProducerUnlocked, earlyUnlockCost, formatMoney, formatIncomeRate, scaledBaseIncome, ECONOMY_UPGRADE_COST_SCALE, REMOVED_CLICK_UPGRADE_REFUNDS, producerName, type ProducerDef, type UpgradeDef } from './Economy'
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
 import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
-import { PRESTIGE_SHOP_ITEMS } from './PrestigeShop'
+import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS } from './PrestigeShop'
 import { PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, prestigeMultiplier } from './Prestige'
 import { getActiveSynergies, globalSynergyBonus, producerSynergyBonus } from './Synergies'
 import {
   RESEARCH_NODES,
   researchCost,
-  researchClickBonus,
   researchPassiveBonus,
   researchOfflineBonusMs,
   researchSynergyMultiplier,
@@ -91,13 +90,11 @@ import {
   PRESTIGE_TREE_NODES,
   canBuyNode,
   passiveBonus,
-  clickBonus,
   offlineBonusMs,
   producerCostDiscount,
   upgradeCostDiscount,
   managerCostDiscount,
   seasonXpBonus,
-  freeStockHint,
   nightBonusExtra,
   dayBonusExtra,
   autoBuyCooldownMs,
@@ -138,7 +135,6 @@ import {
   randomChildTrait,
   spouseOption,
   spouseProducerBonus,
-  traitClickMult,
   traitCostMult,
   traitIllegalMult,
   traitPassiveMult,
@@ -281,7 +277,6 @@ import {
   activeCalendarEvents,
   calendarHeadline,
   calendarPassiveMult,
-  calendarClickMult,
 } from './CalendarEvents'
 import {
   mechanicForVictory,
@@ -424,7 +419,6 @@ import {
   skillName,
   skillDesc,
   skillCostMult,
-  skillClickMult,
   skillPrestigeMult,
   skillPassiveMult,
   skillEventStressMult,
@@ -462,7 +456,6 @@ import {
   mentorQuestLabel,
   mentorIncomeMult,
   mentorCostMult,
-  mentorClickMult,
   mentorPrestigeMult,
   type MentorEnemyState,
 } from './MentorEnemy'
@@ -859,9 +852,6 @@ export type GameEvent =
   | { type: 'daily_plan_updated' }
 
 const MILESTONE_THRESHOLDS = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]
-const CRIT_CHANCE = 0.1
-const CRIT_MULT = 5
-const BASE_CLICK = 6
 const BASE_OFFLINE_CAP_GAME_DAYS = 365
 /** Rastgele olay kaybının nakde oranı üst sınırı. */
 const RANDOM_LOSS_CASH_FRACTION = 0.4
@@ -875,7 +865,6 @@ export const COMEBACK_MAX_DAYS = 7
 const BASE_OFFLINE_CAP_MS = BASE_OFFLINE_CAP_GAME_DAYS * MS_PER_GAME_DAY
 const AD_BOOST_DURATION_MS = 5 * 60 * 1000
 const STREAK_MILESTONES = [7, 14, 30]
-const COMBO_WINDOW_MS = 1500
 const META_SYSTEMS_MIN_PLAY_MS = 180_000
 const META_SYSTEMS_AFTER_FIRST_BUSINESS_MS = 120_000
 const DAILY_REWARD_MIN_PLAY_MS = 90_000
@@ -904,6 +893,7 @@ const MARRIAGE_CRISIS_COST = 100_000
 export class GameState {
   money = 0
   totalEarned = 0
+  /** @deprecated v4: dokunma kaldırıldı; her zaman 0. */
   totalClicks = 0
   producers: Record<string, number> = {}
   purchasedUpgrades = new Set<string>()
@@ -926,6 +916,7 @@ export class GameState {
   achievements = new Set<string>()
   missions: MissionProgress[] = []
   missionsDay = ''
+  /** @deprecated v4: combo kaldırıldı; her zaman 0. */
   comboBest = 0
   eventsSeen = 0
   sessionEarned = 0
@@ -1121,9 +1112,8 @@ export class GameState {
   lastBankruptcyAt = 0
   bankruptcyCashGraceSince = 0
 
-  comboCount = 0
+  /** @deprecated v4: dokunma/combo kaldırıldı; ölü UI derlensin diye sabit 1. */
   comboMultiplier = 1
-  private lastClickTime = 0
   private activeEvent: GameEventDef | null = null
   private activeEventExpires = 0
   private missedEvent: GameEventDef | null = null
@@ -1343,7 +1333,6 @@ export class GameState {
           }
         }
       }
-      this.updateComboDecay(now)
       if (flowReady && !this.gamePaused) {
         this.tickStock(now)
         this.tickDayNight(now)
@@ -1604,13 +1593,6 @@ export class GameState {
     return Date.now() < this.eventBoostUntil
   }
 
-  private updateComboDecay(now: number): void {
-    if (this.comboCount > 0 && now - this.lastClickTime > COMBO_WINDOW_MS) {
-      this.comboCount = 0
-      this.comboMultiplier = 1
-      this.emit({ type: 'combo_changed', combo: 0, multiplier: 1 })
-    }
-  }
 
   private lastBankruptcyCheck = 0
 
@@ -1895,14 +1877,19 @@ export class GameState {
     }
   }
 
-  dayNightClickBonus(): number {
-    if (this.isNight) return 0
-    return 0.07 + dayBonusExtra(this.prestigeTree)
+
+  /** Gece: +%10 (+Gece Kuşu). Gündüz: yalnız 'Sabah Enerjisi' düğümü (eski tıklama bonusu kaldırıldı). */
+  dayNightPassiveBonus(): number {
+    if (!this.isNight) return dayBonusExtra(this.prestigeTree)
+    return 0.1 + nightBonusExtra(this.prestigeTree)
   }
 
-  dayNightPassiveBonus(): number {
-    if (!this.isNight) return 0
-    return 0.1 + nightBonusExtra(this.prestigeTree)
+  /** Haftalık tüm-işletme çarpanı (Yatırım Maratonu). */
+  weeklyGlobalMult(): number {
+    this.ensureWeekly()
+    const def = getWeeklyDef(this.weekly)
+    if (def.id === 'marathon_week' && def.bonus) return 1 + def.bonus * (this.weekly.adDoubled ? 2 : 1)
+    return 1
   }
 
   weeklyProducerBonus(producerId: string): number {
@@ -1921,12 +1908,6 @@ export class GameState {
     return 1
   }
 
-  weeklyComboCapMult(): number {
-    this.ensureWeekly()
-    const def = getWeeklyDef(this.weekly)
-    if (def.comboCapMult) return def.comboCapMult * (this.weekly.adDoubled ? 1.5 : 1)
-    return 1
-  }
 
   researchCostWithWeekly(baseCost: number): number {
     this.ensureWeekly()
@@ -1935,14 +1916,6 @@ export class GameState {
     return baseCost
   }
 
-  comboMultFromCount(count: number): number {
-    const cap = this.weeklyComboCapMult()
-    let mult = 1
-    if (count >= 30 * cap) mult = 3
-    else if (count >= 15 * cap) mult = 2
-    else if (count >= 5 * cap) mult = 1.5
-    return mult
-  }
 
   offlineCapMs(): number {
     return BASE_OFFLINE_CAP_MS + researchOfflineBonusMs(this.research) + offlineBonusMs(this.prestigeTree)
@@ -2026,6 +1999,7 @@ export class GameState {
     if (this.hasCodexLegalComplete()) mult *= 1.05
     if (this.ownerFlag('income_x2')) mult *= 2
     mult *= this.marketNewsGlobalMult()
+    mult *= this.weeklyGlobalMult()
     const trait = activeDynastyTrait(this.dynasty)
     // Eş memnuniyeti trait bonusunu güçlendirir (yüksek memnuniyette +%50)
     const traitBase = traitPassiveMult(trait)
@@ -2082,29 +2056,9 @@ export class GameState {
     const bgResearch = (backgroundDef(this.characterBackground)?.researchBonus ?? 0) + this.profileResearchBonus
     const heirResearch = (this.activeHeirRole()?.researchBonus ?? 0) + this.heirCareerEffects().research
     const argeRes = argeBonus(this.departments['arge'] ?? 0)
-    return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
+    return this.globalMultiplier() * researchPassiveBonus(this.research) * (1 + this.dayNightPassiveBonus()) * (this.prestigeShopPurchased.includes('passive_bonus_15') ? 1.15 : 1) * (1 + eduResearch + hobResearch + travelRes + homeRes + bgResearch + heirResearch + argeRes)
   }
 
-  clickMultiplier(): number {
-    let mult = 1
-    for (const id of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === id)
-      if (u?.effect === 'click_mult') mult *= u.value
-    }
-    if (this.prestigeShopPurchased.includes('click_bonus_50')) mult *= 1.5
-    mult *= this.globalMultiplier()
-    mult *= researchClickBonus(this.research)
-    mult *= this.comboMultiplier
-    mult *= 1 + clickBonus(this.prestigeTree)
-    mult *= 1 + (backgroundDef(this.characterBackground)?.clickBonus ?? 0) // SHELL-05: Satışçı aktif gelir bonusu
-    mult *= 1 + this.dayNightClickBonus()
-    mult *= traitClickMult(activeDynastyTrait(this.dynasty))
-    mult *= this.marketNewsClickMult()
-    mult *= calendarClickMult()
-    mult *= skillClickMult(this.playerSkills)
-    mult *= mentorClickMult(this.mentorEnemy)
-    return mult
-  }
 
   /**
    * TUR15-B — Gelir pipeline'ının faktör ayrıştırması. `producerIncome` bu
@@ -2251,8 +2205,8 @@ export class GameState {
     const chips: { emoji: string; label: string; detail: string }[] = []
     if (this.isNight) {
       chips.push({ emoji: '📅', label: 'Hafta sonu', detail: `Pasif +${Math.round(this.dayNightPassiveBonus() * 100)}%` })
-    } else {
-      chips.push({ emoji: '📅', label: 'Hafta içi', detail: `Tıklama +${Math.round(this.dayNightClickBonus() * 100)}%` })
+    } else if (this.dayNightPassiveBonus() > 0) {
+      chips.push({ emoji: '📅', label: 'Hafta içi', detail: `Pasif +${Math.round(this.dayNightPassiveBonus() * 100)}%` })
     }
     const news = this.activeMarketNewsDef()
     if (news) {
@@ -2318,11 +2272,6 @@ export class GameState {
     return 1
   }
 
-  private marketNewsClickMult(): number {
-    const n = this.activeMarketNewsDef()
-    if (n?.effect === 'click_up') return 1 + n.value
-    return 1
-  }
 
   private marketNewsProducerMult(producerId: string): number {
     const n = this.activeMarketNewsDef()
@@ -2652,26 +2601,11 @@ export class GameState {
     return scaledBaseIncome(def.baseIncome, def) * count * mult * this.passiveMultiplier()
   }
 
-  /** Ortalama tıklama başına kazanç (combo/krit hariç) */
+  /** @deprecated v4: dokunma geliri kaldırıldı; her zaman 0. */
   clickIncomePerTap(): number {
-    return BASE_CLICK * this.clickMultiplier()
+    return 0
   }
 
-  /** HUD chip — combo hariç sabit tıklama geliri */
-  baseClickIncomePerTap(): number {
-    let mult = 1
-    for (const id of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === id)
-      if (u?.effect === 'click_mult') mult *= u.value
-    }
-    mult *= this.globalMultiplier()
-    mult *= researchClickBonus(this.research)
-    mult *= 1 + clickBonus(this.prestigeTree)
-    mult *= 1 + this.dayNightClickBonus()
-    mult *= traitClickMult(activeDynastyTrait(this.dynasty))
-    mult *= this.marketNewsClickMult()
-    return BASE_CLICK * mult
-  }
 
   /** HUD için yuvarlanmış pasif hız — format titremesini önler */
   displayPassiveIncomePerSecond(): number {
@@ -2684,13 +2618,9 @@ export class GameState {
     return Math.round(v / 1_000_000) * 1_000_000
   }
 
-  /** HUD için yuvarlanmış tıklama geliri */
+  /** @deprecated v4: dokunma geliri kaldırıldı; her zaman 0. */
   displayClickIncomePerTap(): number {
-    const v = this.baseClickIncomePerTap()
-    if (v <= 0) return 0
-    if (v < 100) return Math.round(v * 10) / 10
-    if (v < 10_000) return Math.round(v)
-    return Math.round(v / 100) * 100
+    return 0
   }
 
   /** Son penceredeki gerçek pasif hız — teorik ile karşılaştırma için */
@@ -2940,29 +2870,8 @@ export class GameState {
     this.emit({ type: 'weekly_updated', progress: this.weekly.progress, target: this.weekly.target })
   }
 
-  click(x: number, y: number): void {
-    const now = performance.now()
-    if (now - this.lastClickTime < COMBO_WINDOW_MS) {
-      this.comboCount++
-    } else {
-      this.comboCount = 1
-    }
-    this.lastClickTime = now
-    this.comboMultiplier = this.comboMultFromCount(this.comboCount)
-    if (this.comboCount > this.comboBest) this.comboBest = this.comboCount
-
-    this.totalClicks++
-    this.updateMissionProgress('clicks', 1)
-
-    const critical = Math.random() < CRIT_CHANCE
-    const amount = BASE_CLICK * this.clickMultiplier() * (critical ? CRIT_MULT : 1)
-    this.addMoney(amount)
-    this.emit({ type: 'click', amount, critical, x, y, combo: this.comboCount })
-    this.emit({ type: 'combo_changed', combo: this.comboCount, multiplier: this.comboMultiplier })
-
-    if (Math.random() < 0.002) this.luckyChestReady = true
-    this.checkAchievements()
-  }
+  /** @deprecated v4: dokunma kaldırıldı. Yalnız ölü UI kodunun derlenmesi için; hiçbir şey yapmaz. */
+  click(_x: number, _y: number): void {}
 
   canAfford(cost: number): boolean {
     return this.money >= cost
@@ -3241,7 +3150,6 @@ export class GameState {
     this.purchasedUpgrades.clear()
     this.assetPaid = {}
     this.luckyChestReady = false
-    this.comboCount = 0
     this.comboMultiplier = 1
     for (const p of PRODUCERS) this.managers[p.id] = false
     for (const p of PRODUCERS) this.managerAutoBuy[p.id] = false
@@ -3961,11 +3869,6 @@ export class GameState {
       this.emit({ type: 'near_miss', kind: 'season', message: 'Sezon tier\'ına az kaldı!' })
       return
     }
-    if (this.comboCount >= this.comboBest - 2 && this.comboBest >= 10 && !this.nudgeFlags.has('combo')) {
-      this.nudgeFlags.add('combo')
-      this.lastNearMissToastAt = now
-      this.emit({ type: 'near_miss', kind: 'combo', message: 'Combo rekoruna yakınsın!' })
-    }
   }
 
   peekDailyStreakReset(): boolean {
@@ -4358,15 +4261,12 @@ export class GameState {
   }
 
   activateStockHint(hours = 1): void {
-    if (freeStockHint(this.prestigeTree)) {
-      this.stock.trendHintUntil = Date.now() + hours * 3600_000
-      return
-    }
     this.stock.trendHintUntil = Date.now() + hours * 3600_000
   }
 
+  /** @deprecated v4: ücretsiz borsa ipucu düğümü kaldırıldı; her zaman false. */
   isStockHintFree(): boolean {
-    return freeStockHint(this.prestigeTree)
+    return false
   }
 
   claimWeeklyReward(doubleWithAd = false): number {
@@ -7530,8 +7430,8 @@ export class GameState {
     const currentDay = gameDay(this.gameTimeMs)
     const result = applyCareerAction(this.career, actionId, currentDay, this.incomePerDay())
     this.setStress(this.career.stress)
-    // Satışçı geçmişi: 'Aktif gelir +%12' sözü kariyer aksiyonu gelirine uygulanır (eskiden yalnız ölü tıklama yolundaydı).
-    const activeBonus = backgroundDef(this.characterBackground)?.clickBonus ?? 0
+    // Satışçı geçmişi: 'Kariyer aksiyonu geliri +%12' kariyer aksiyonu gelirine uygulanır.
+    const activeBonus = backgroundDef(this.characterBackground)?.activeIncomeBonus ?? 0
     if (activeBonus > 0 && result.money > 0) result.money = Math.floor(result.money * (1 + activeBonus))
     if (result.money > 0) this.creditMoney(result.money, { source: 'career_action', countsAsEarned: true, metadata: auto ? { action: actionId, auto: 1 } : { action: actionId } })
     if (!this.career.firstGoalComplete && this.totalEarned >= FIRST_GOAL_TARGET) {
@@ -8103,6 +8003,45 @@ export class GameState {
     }
   }
 
+  /**
+   * v4: tıklama geliri kaldırıldı. Eski kayıtlardaki tıklama içeriğini taşır (idempotent):
+   * - tıklama yükseltmesi: ödenen tutar iade (assetPaid yoksa taban fiyat × maliyet ölçeği)
+   * - prestij mağazası / ağacı: PRESTIGE_REMOVED_IDS'e göre yeni kimlik ya da puan iadesi
+   * - mentor tıklama bonusu: gelir bonusuna eklenir
+   * - tıklama haftası: Yatırım Maratonu
+   * - tıklama görevi (tamamlanamaz hale gelir): tamamlanmış sayılır, ödülü alınabilir
+   */
+  private migrateV4RemovedContent(data: SerializableState): void {
+    const raw = data as unknown as {
+      assetPaid?: Record<string, number>
+      prestigeShopPurchased?: string[]
+      mentorEnemy?: { mentorClickBonusPct?: number }
+      weekly?: { eventId?: string }
+    }
+    for (const id of Object.keys(REMOVED_CLICK_UPGRADE_REFUNDS)) {
+      if (!this.purchasedUpgrades.has(id)) continue
+      this.purchasedUpgrades.delete(id)
+      const paid = raw.assetPaid?.[`g:${id}`]
+      this.money += paid ?? Math.floor(REMOVED_CLICK_UPGRADE_REFUNDS[id]! * ECONOMY_UPGRADE_COST_SCALE)
+    }
+    if (Array.isArray(raw.prestigeShopPurchased)) {
+      this.prestigeShopPurchased = [...new Set(raw.prestigeShopPurchased.map((id) => PRESTIGE_REMOVED_IDS[id]?.replacedBy ?? id))]
+    }
+    for (const [id, info] of Object.entries(PRESTIGE_REMOVED_IDS)) {
+      if (this.prestigeTree[id] !== true) continue
+      delete this.prestigeTree[id]
+      if (info.replacedBy) this.prestigeTree[info.replacedBy] = true
+      if (info.refundPoints) this.prestigePoints += info.refundPoints
+    }
+    const mentorTap = raw.mentorEnemy?.mentorClickBonusPct ?? 0
+    if (mentorTap > 0) this.mentorEnemy.mentorIncomeBonusPct += mentorTap
+    delete (this.mentorEnemy as unknown as Record<string, unknown>).mentorClickBonusPct
+    if (raw.weekly?.eventId === 'click_marathon') this.weekly.eventId = 'marathon_week'
+    for (const m of this.missions as unknown as { type?: string; progress: number; target: number }[]) {
+      if (m.type === 'clicks') m.progress = m.target
+    }
+  }
+
   loadFrom(data: SerializableState): void {
     this.money = data.money
     this.totalEarned = data.totalEarned
@@ -8509,6 +8448,7 @@ export class GameState {
     this.ensureWeekly()
     this.ensureSeason()
     this.ensureDailyPlan()
+    this.migrateV4RemovedContent(data)
   }
 }
 

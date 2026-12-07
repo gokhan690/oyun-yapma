@@ -13,7 +13,7 @@ export interface PlayerSkillDef {
   emoji: string
   description: string
   /** İlerleme istatistiği — hangi sayaç takip edilir */
-  metric: 'businessesOwned' | 'totalClicks' | 'ipoCount' | 'lifeEventsResolved' | 'totalEarned'
+  metric: 'businessesOwned' | 'ipoCount' | 'lifeEventsResolved' | 'totalEarned'
   /** Beceriyi kazanmak için gereken eşik */
   threshold: number
 }
@@ -36,17 +36,17 @@ export const PLAYER_SKILLS: PlayerSkillDef[] = [
     id: 'entrepreneur_spirit',
     name: 'Girişimci Ruhu',
     emoji: '👆',
-    description: '500 tıklama yaptın. Tıklama geliri +%10.',
-    metric: 'totalClicks',
-    threshold: 500,
+    description: '10 işletme sahibi oldun. Pasif gelir +%10.',
+    metric: 'businessesOwned',
+    threshold: 10,
   },
   {
     id: 'master_clicker',
-    name: 'Tıklama Ustası',
+    name: 'Kurumsal Usta',
     emoji: '⚡',
-    description: '5000 tıklama yaptın. Tıklama geliri +%20.',
-    metric: 'totalClicks',
-    threshold: 5000,
+    description: '10M₺ toplam kazanç. Pasif gelir +%20.',
+    metric: 'totalEarned',
+    threshold: 10_000_000,
   },
   {
     id: 'veteran_baron',
@@ -121,19 +121,17 @@ export function skillCostMult(state: PlayerSkillsState): number {
   return hasSkill(state, 'businessman') ? 0.95 : 1
 }
 
-export function skillClickMult(state: PlayerSkillsState): number {
-  let mult = 1
-  if (hasSkill(state, 'entrepreneur_spirit')) mult *= 1.1
-  if (hasSkill(state, 'master_clicker')) mult *= 1.2
-  return mult
-}
 
 export function skillPrestigeMult(state: PlayerSkillsState): number {
   return hasSkill(state, 'veteran_baron') ? 1.2 : 1
 }
 
 export function skillPassiveMult(state: PlayerSkillsState): number {
-  return hasSkill(state, 'wealth_magnet') ? 1.1 : 1
+  let mult = 1
+  if (hasSkill(state, 'wealth_magnet')) mult *= 1.1
+  if (hasSkill(state, 'entrepreneur_spirit')) mult *= 1.1 // v4: eski tıklama bonusu
+  if (hasSkill(state, 'master_clicker')) mult *= 1.2 // v4: eski tıklama bonusu
+  return mult
 }
 
 export function skillEventStressMult(state: PlayerSkillsState): number {

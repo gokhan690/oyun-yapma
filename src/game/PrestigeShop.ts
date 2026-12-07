@@ -8,15 +8,24 @@ export interface PrestigeShopItem {
 }
 
 /**
- * Canlı oyunda HİÇBİR şeyi tetiklemeyen prestij kalemleri (shop + ağaç kimlikleri). Canlı arayüzde dokunma geliri
- * ve borsa ipucu ekranı yoktur; bu yüzden tıklama/gündüz-tıklama bonusları ve ücretsiz borsa ipucu etkisizdir.
- * (manager_discount / manager_25: isimli menajer işe alma bedelinde; autobuy: menajerli firmada otomatik alımda CANLI.)
+ * Canlı oyunda hiçbir etkisi olmayan prestij kalemleri. v4 sonrası boş: dokunma geliri kaldırıldı, tıklama
+ * kalemleri pasif gelir bonusuna çevrildi, etkisiz 'stock_free' ağaçtan kaldırıldı (bkz. PRESTIGE_REMOVED_IDS).
  */
-export const PRESTIGE_INERT_IDS: readonly string[] = ['click_bonus_50', 'click_10', 'day_10', 'stock_free']
+export const PRESTIGE_INERT_IDS: readonly string[] = []
+
+/**
+ * v4'te kaldırılan prestij kimlikleri → yerine geçen kimlik (varsa) ve kayıt geri ödemesi.
+ * GameState.load bunu kullanarak eski kayıtları taşır (aynı kimlik → yeni kimlik; yoksa prestij puanı iadesi).
+ */
+export const PRESTIGE_REMOVED_IDS: Readonly<Record<string, { replacedBy?: string; refundPoints?: number }>> = {
+  click_bonus_50: { replacedBy: 'passive_bonus_15' },
+  click_10: { replacedBy: 'passive_10' },
+  stock_free: { refundPoints: 3 },
+}
 
 export const PRESTIGE_SHOP_ITEMS: PrestigeShopItem[] = [
   { id: 'start_stajyer_10', name: '10 Tezgah Başlangıcı', description: 'Her IPO başında 10 adet Limonata Tezgahı otomatik açılır.', emoji: '🍋', cost: 5 },
-  { id: 'click_bonus_50', name: 'Tıklama Ustası', description: 'Tıklama geliri kalıcı olarak +%50 artar.', emoji: '👆', cost: 8 },
+  { id: 'passive_bonus_15', name: 'Kalıcı Pasif Gelir', description: 'Pasif gelir kalıcı olarak +%15 artar.', emoji: '📈', cost: 8 },
   { id: 'start_cash_2x', name: 'Miras Serveti', description: 'IPO başlangıç parası her seferinde ×2 olur.', emoji: '💰', cost: 6 },
   { id: 'auto_tier4', name: 'Hızlı Başlangıç', description: 'Her koşuda ilk tier 4 işletme otomatik açık gelir.', emoji: '🚀', cost: 12 },
   { id: 'manager_discount', name: 'İnsan Kaynakları', description: 'Tüm yönetici ücretleri daima -%15 indirimli.', emoji: '🤝', cost: 10 },

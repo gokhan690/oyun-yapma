@@ -25,7 +25,7 @@ export interface MentorQuest {
   requiresBusinessCount?: number
   /** Ödül */
   rewardLabel: string
-  rewardType: 'income_pct' | 'cost_pct' | 'click_pct' | 'prestige_pct' | 'reputation'
+  rewardType: 'income_pct' | 'cost_pct' | 'prestige_pct' | 'reputation'
   rewardValue: number
 }
 
@@ -78,8 +78,8 @@ export const MENTORS: MentorDef[] = [
         label: 'On İşletme',
         description: '10 farklı işletme türüne sahip ol',
         requiresBusinessCount: 10,
-        rewardLabel: 'Tıklama gücü +%8',
-        rewardType: 'click_pct',
+        rewardLabel: 'Pasif gelir +%8',
+        rewardType: 'income_pct',
         rewardValue: 0.08,
       },
       {
@@ -213,7 +213,6 @@ export interface MentorEnemyState {
   /** Kalıcı bonus birikimi */
   mentorIncomeBonusPct: number
   mentorCostBonusPct: number
-  mentorClickBonusPct: number
   mentorPrestigeBonusPct: number
   mentorReputationBonus: number
   enemyId: EnemyId | null
@@ -228,7 +227,6 @@ export function createMentorEnemyState(): MentorEnemyState {
     completedQuests: [],
     mentorIncomeBonusPct: 0,
     mentorCostBonusPct: 0,
-    mentorClickBonusPct: 0,
     mentorPrestigeBonusPct: 0,
     mentorReputationBonus: 0,
     enemyId: null,
@@ -318,7 +316,6 @@ export function completeMentorQuest(state: MentorEnemyState, questId: string): s
   switch (quest.rewardType) {
     case 'income_pct': state.mentorIncomeBonusPct += quest.rewardValue; break
     case 'cost_pct': state.mentorCostBonusPct += quest.rewardValue; break
-    case 'click_pct': state.mentorClickBonusPct += quest.rewardValue; break
     case 'prestige_pct': state.mentorPrestigeBonusPct += quest.rewardValue; break
     case 'reputation': state.mentorReputationBonus += quest.rewardValue; break
   }
@@ -338,9 +335,6 @@ export function mentorIncomeMult(state: MentorEnemyState): number {
 }
 export function mentorCostMult(state: MentorEnemyState): number {
   return 1 + state.mentorCostBonusPct
-}
-export function mentorClickMult(state: MentorEnemyState): number {
-  return 1 + state.mentorClickBonusPct
 }
 export function mentorPrestigeMult(state: MentorEnemyState): number {
   return 1 + state.mentorPrestigeBonusPct
