@@ -1345,7 +1345,7 @@ export const en: Translations = {
   ref_dash_nba_claim_all_t: 'Rewards ready: {n}',
   ref_dash_nba_claim_all_d: 'Daily tasks, the daily bonus and the reward center: collect them with one tap.',
   ref_dash_nba_career_go_d3: 'Do all: {free} moves, ≈{pay} wage + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} moves done; firms unlock at {need}. Do all: {free} moves, ≈{pay} + XP, stress {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} moves done. Firms unlock after {need} moves or {wage} of career income. Do all: {free} moves, ≈{pay} + XP, stress {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'Auto-buy cannot be turned on for an assigned (named) manager yet.',
   ref_dash_nba_waiting: 'Nothing to do right now: your income is flowing. This card will guide you once the money is there.',
   ref_dash_nba_pick_job_late_d: 'You can pick a job for wages and experience; your firm purchases are not affected.',
@@ -4544,4 +4544,6 @@ export const en: Translations = {
   mission_fmt_season_tier: 'Claim season tier rewards: {n}',
   mission_fmt_stock_trade: 'Make stock trades: {n}',
   mission_fmt_reach_heat: 'Reach heat level: {n}%',
+  firms_unlocked_actions_fmt: 'Firms unlocked: you completed {n} career moves.',
+  firms_unlocked_wage_fmt: 'Firms unlocked: your career income passed {n}.',
 }

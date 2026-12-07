@@ -1340,7 +1340,7 @@ export const ar: Translations = {
   ref_dash_nba_claim_all_t: 'مكافآت جاهزة: {n}',
   ref_dash_nba_claim_all_d: 'المهام اليومية ومكافأة اليوم ومركز المكافآت: استلمها كلها بنقرة واحدة.',
   ref_dash_nba_career_go_d3: 'نفّذ الكل: {free} حركة، ≈{pay} راتب + XP. التوتر {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} حركة منجزة؛ تُفتح الشركات عند {need}. نفّذ الكل: {free} حركة، ≈{pay} + XP، التوتر {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} حركة منجزة. تُفتح الشركات بعد {need} حركات أو عند بلوغ دخل مهني {wage}. نفّذ الكل: {free} حركة، ≈{pay} + XP، التوتر {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'لا يمكن تشغيل الشراء التلقائي بعد مع مدير معيّن (مسمّى).',
   ref_dash_nba_waiting: 'لا شيء تفعله الآن: دخلك يتدفق. ستوجّهك هذه البطاقة عندما يتوفر المال.',
   ref_dash_nba_pick_job_late_d: 'يمكنك اختيار وظيفة للراتب والخبرة؛ لا يؤثر ذلك على شراء الشركات.',
@@ -4531,4 +4531,6 @@ export const ar: Translations = {
   mission_fmt_season_tier: 'استلم مكافآت مراحل الموسم: {n}',
   mission_fmt_stock_trade: 'نفّذ صفقات في البورصة: {n}',
   mission_fmt_reach_heat: 'بلغ مستوى الحرارة: {n}%',
+  firms_unlocked_actions_fmt: 'تم فتح الشركات: أكملت {n} حركات مهنية.',
+  firms_unlocked_wage_fmt: 'تم فتح الشركات: تجاوز دخلك المهني {n}.',
 }

@@ -1340,7 +1340,7 @@ export const fr: Translations = {
   ref_dash_nba_claim_all_t: 'Récompenses prêtes : {n}',
   ref_dash_nba_claim_all_d: 'Tâches du jour, bonus du jour et centre de récompenses : tout récupérer d\'une touche.',
   ref_dash_nba_career_go_d3: 'Tout faire : {free} coups, ≈{pay} salaire + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} coups faits ; les entreprises s\'ouvrent à {need}. Tout faire : {free} coups, ≈{pay} + XP, stress {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} coups faits. Les entreprises s\'ouvrent après {need} coups ou {wage} de revenus de carrière. Tout faire : {free} coups, ≈{pay} + XP, stress {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'L\'achat automatique ne peut pas encore être activé avec un directeur nommé assigné.',
   ref_dash_nba_waiting: 'Rien à faire pour l\'instant : tes revenus coulent. Cette carte te guidera quand l\'argent sera là.',
   ref_dash_nba_pick_job_late_d: 'Tu peux choisir un emploi pour le salaire et l\'expérience ; tes achats d\'entreprises ne changent pas.',
@@ -4531,4 +4531,6 @@ export const fr: Translations = {
   mission_fmt_season_tier: 'Récupère les récompenses de palier de saison : {n}',
   mission_fmt_stock_trade: 'Fais des opérations en Bourse : {n}',
   mission_fmt_reach_heat: 'Atteins le niveau de chaleur : {n}%',
+  firms_unlocked_actions_fmt: 'Entreprises débloquées : tu as terminé {n} coups de carrière.',
+  firms_unlocked_wage_fmt: 'Entreprises débloquées : tes revenus de carrière ont dépassé {n}.',
 }

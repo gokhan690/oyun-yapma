@@ -4878,4 +4878,6 @@ export interface Translations {
   mission_fmt_season_tier: string
   mission_fmt_stock_trade: string
   mission_fmt_reach_heat: string
+  firms_unlocked_actions_fmt: string
+  firms_unlocked_wage_fmt: string
 }

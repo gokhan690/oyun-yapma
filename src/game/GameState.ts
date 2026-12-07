@@ -876,6 +876,7 @@ export type GameEvent =
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
+  | { type: 'firms_unlocked'; reason: 'actions' | 'wage' | 'other'; text: string }
   | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
   | { type: 'manager_hired'; producerId: string }
   | { type: 'stock_trade'; action: 'buy' | 'sell'; amount: number }
@@ -2429,6 +2430,21 @@ export class GameState {
     if (this.anyProducerOwned()) return true
     if (this.career.jobId == null) return false
     return (this.career.actionsTotal ?? 0) >= 3 || this.career.totalWageEarned >= 1000
+  }
+
+  private firmsUnlockSeen = false
+  /**
+   * H1-15: firma kilidi açıldığı AN tek olay (`firms_unlocked` + sebep) — pasif maaşla açılsa da duyurulur.
+   * Kural tek yerde (`firmsPurchaseUnlocked`): ≥3 kariyer aksiyonu VEYA ≥₺1.000 kariyer geliri.
+   */
+  checkFirmsUnlock(): void {
+    if (this.firmsUnlockSeen) return
+    if (!this.firmsPurchaseUnlocked()) return
+    this.firmsUnlockSeen = true
+    const actions = this.career.actionsTotal ?? 0
+    const reason: 'actions' | 'wage' | 'other' = actions >= 3 ? 'actions' : this.career.totalWageEarned >= 1000 ? 'wage' : 'other'
+    const text = reason === 'actions' ? fmt('firms_unlocked_actions_fmt', { n: 3 }) : reason === 'wage' ? fmt('firms_unlocked_wage_fmt', { n: formatMoney(1000) }) : ''
+    this.emit({ type: 'firms_unlocked', reason, text })
   }
 
   /** UI ilerleme ipucu için kilit durumu (eşik: 3 aksiyon / ₺1.000 kariyer geliri). */
@@ -5894,6 +5910,7 @@ export class GameState {
     this.tickHobby(day)
     this.tickFriendshipsDaily(day)
     this.tickMentorEnemy(day)
+    this.checkFirmsUnlock()
     this.tickLifeEvents(day)
     this.tickInsurance(day)
     this.tickCommodities()
@@ -8477,6 +8494,7 @@ export class GameState {
     if (result.money > 0) this.emit({ type: 'money_changed' })
     if (result.money > 0 || result.xp > 0) {
       this.career.actionsTotal = (this.career.actionsTotal ?? 0) + 1
+      this.checkFirmsUnlock()
       this.recordDailyEvent('career_action_completed')
     }
     return result
@@ -9663,6 +9681,7 @@ export class GameState {
     this.dailyPlan = sanitizeDailyPlanState(data.dailyPlan ?? null)
     this.pendingDecisions = data.pendingDecisions ?? []
     this.ensureDailyGoal()
+    this.firmsUnlockSeen = this.firmsPurchaseUnlocked()
     this.ensureMissions()
     // H1-11: eski kayıtta bugün üretilmiş ama oyuncunun yapamayacağı görevler (henüz ilerlemeyen) yenisiyle değişir.
     {

@@ -1340,7 +1340,7 @@ export const es: Translations = {
   ref_dash_nba_claim_all_t: 'Recompensas listas: {n}',
   ref_dash_nba_claim_all_d: 'Tareas diarias, bono del día y centro de recompensas: cóbralo todo con un toque.',
   ref_dash_nba_career_go_d3: 'Hazlas todas: {free} jugadas, ≈{pay} sueldo + XP. Estrés {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} jugadas hechas; las empresas se abren en {need}. Hazlas todas: {free} jugadas, ≈{pay} + XP, estrés {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} jugadas hechas. Las empresas se abren tras {need} jugadas o {wage} de ingresos de carrera. Hazlas todas: {free} jugadas, ≈{pay} + XP, estrés {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'La compra automática aún no puede activarse con un gerente asignado (con nombre).',
   ref_dash_nba_waiting: 'Nada que hacer por ahora: tus ingresos fluyen. Esta tarjeta te guiará cuando haya dinero.',
   ref_dash_nba_pick_job_late_d: 'Puedes elegir un empleo para sueldo y experiencia; tus compras de empresas no se ven afectadas.',
@@ -4523,4 +4523,6 @@ export const es: Translations = {
   mission_fmt_season_tier: 'Reclama recompensas de nivel de temporada: {n}',
   mission_fmt_stock_trade: 'Haz operaciones en bolsa: {n}',
   mission_fmt_reach_heat: 'Alcanza nivel de calor: {n}%',
+  firms_unlocked_actions_fmt: 'Empresas desbloqueadas: completaste {n} jugadas de carrera.',
+  firms_unlocked_wage_fmt: 'Empresas desbloqueadas: tus ingresos de carrera superaron {n}.',
 }

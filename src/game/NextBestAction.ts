@@ -16,7 +16,7 @@
  */
 import type { GameState } from './GameState'
 import type { Translations } from '../i18n/keys'
-import { PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
+import { formatMoney, PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
 import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview, careerStressPenalty } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL } from './FirmLevels'
@@ -361,7 +361,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       out.push(make({
         id: 'career_unlock', priority: 20, emoji: '🔨',
         titleKey: 'ref_dash_nba_career_unlock_t', descKey: 'ref_dash_nba_career_unlock_d2', ctaKey: 'ref_dash_nba_cta_do_all',
-        params: { cur, need: lock.actionsNeeded, ...choreParams }, money: { pay: pv.pay },
+        params: { cur, need: lock.actionsNeeded, wage: formatMoney(lock.incomeNeeded), ...choreParams }, money: { pay: pv.pay },
         target: { kind: 'careerAll' }, ready: true, inPlace: true,
         missing: { kind: 'progress', cur, need: lock.actionsNeeded },
       }))

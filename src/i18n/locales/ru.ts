@@ -1340,7 +1340,7 @@ export const ru: Translations = {
   ref_dash_nba_claim_all_t: 'Награды готовы: {n}',
   ref_dash_nba_claim_all_d: 'Задания дня, бонус дня и центр наград: забери всё одним касанием.',
   ref_dash_nba_career_go_d3: 'Сделать всё: {free} ходов, ≈{pay} зарплата + XP. Стресс {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} ходов сделано; фирмы открываются на {need}. Сделать всё: {free} ходов, ≈{pay} + XP, стресс {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} ходов сделано. Фирмы откроются после {need} ходов или {wage} дохода от карьеры. Сделать всё: {free} ходов, ≈{pay} + XP, стресс {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'Автопокупку пока нельзя включить с назначенным (именным) менеджером.',
   ref_dash_nba_waiting: 'Сейчас делать нечего: доход идёт. Когда накопятся деньги, эта карточка подскажет шаг.',
   ref_dash_nba_pick_job_late_d: 'Можно выбрать работу ради зарплаты и опыта; покупка фирм от этого не зависит.',
@@ -4523,4 +4523,6 @@ export const ru: Translations = {
   mission_fmt_season_tier: 'Забери награды уровней сезона: {n}',
   mission_fmt_stock_trade: 'Соверши сделки на бирже: {n}',
   mission_fmt_reach_heat: 'Достигни уровня розыска: {n}%',
+  firms_unlocked_actions_fmt: 'Фирмы открыты: ты выполнил {n} карьерных ходов.',
+  firms_unlocked_wage_fmt: 'Фирмы открыты: доход от карьеры превысил {n}.',
 }

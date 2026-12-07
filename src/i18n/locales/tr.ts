@@ -1345,7 +1345,7 @@ export const tr: Translations = {
   ref_dash_nba_claim_all_t: 'Ödüller hazır: {n}',
   ref_dash_nba_claim_all_d: 'Günlük görevler, günün bonusu ve ödül merkezi: tek dokunuşla topla.',
   ref_dash_nba_career_go_d3: 'Hepsini yap: {free} hamle, ≈{pay} maaş + XP. Stres {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} hamle tamam, firmalar {need} hamlede açılır. Hepsini yap: {free} hamle, ≈{pay} + XP, stres {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} hamle tamam. Firmalar {need} hamlede ya da kariyer gelirin {wage}\'yi geçince açılır. Hepsini yap: {free} hamle, ≈{pay} + XP, stres {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'Otomatik alım şimdilik atanmış (isimli) yöneticide açılamıyor.',
   ref_dash_nba_waiting: 'Şimdilik yapılacak bir şey yok: gelirin akıyor. Para birikince bu kart seni yönlendirir.',
   ref_dash_nba_pick_job_late_d: 'Maaş ve deneyim için bir iş seçebilirsin; firma alımların bundan etkilenmez.',
@@ -4569,4 +4569,6 @@ export const tr: Translations = {
   mission_fmt_season_tier: 'Sezon kademe ödülü topla: {n}',
   mission_fmt_stock_trade: 'Borsada işlem yap: {n}',
   mission_fmt_reach_heat: 'Heat seviyesine ulaş: %{n}',
+  firms_unlocked_actions_fmt: 'Firmalar açıldı: {n} kariyer hamlesini tamamladın.',
+  firms_unlocked_wage_fmt: 'Firmalar açıldı: kariyer gelirin {n}\'yi geçti.',
 }

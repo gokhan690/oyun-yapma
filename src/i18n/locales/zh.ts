@@ -1340,7 +1340,7 @@ export const zh: Translations = {
   ref_dash_nba_claim_all_t: '可领取奖励：{n}',
   ref_dash_nba_claim_all_d: '每日任务、每日奖励和奖励中心：一键全部领取。',
   ref_dash_nba_career_go_d3: '全部执行：{free} 步，≈{pay} 薪资 + XP。压力 {stressFrom}% → {stressTo}%。{warn}',
-  ref_dash_nba_career_unlock_d2: '已完成 {cur}/{need} 步；{need} 步后解锁公司。全部执行：{free} 步，≈{pay} + XP，压力 {stressFrom}% → {stressTo}%。{warn}',
+  ref_dash_nba_career_unlock_d2: '已完成 {cur}/{need} 步。完成 {need} 步或职业收入达到 {wage} 后解锁公司。全部执行：{free} 步，≈{pay} + XP，压力 {stressFrom}% → {stressTo}%。{warn}',
   firmx_autobuy_named_refused: '目前无法为已分配的（具名）经理开启自动购买。',
   ref_dash_nba_waiting: '暂时无事可做：收入正在累积。攒够钱后，这张卡片会为你指路。',
   ref_dash_nba_pick_job_late_d: '你可以选择一份工作来赚取工资和经验；这不影响购买公司。',
@@ -4523,4 +4523,6 @@ export const zh: Translations = {
   mission_fmt_season_tier: '领取赛季阶段奖励：{n}',
   mission_fmt_stock_trade: '进行股票交易：{n}',
   mission_fmt_reach_heat: '达到热度等级：{n}%',
+  firms_unlocked_actions_fmt: '企业已解锁：你完成了 {n} 次职业行动。',
+  firms_unlocked_wage_fmt: '企业已解锁：你的职业收入已超过 {n}。',
 }

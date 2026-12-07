@@ -1340,7 +1340,7 @@ export const ja: Translations = {
   ref_dash_nba_claim_all_t: '受け取れる報酬：{n}',
   ref_dash_nba_claim_all_d: 'デイリータスク、デイリーボーナス、報酬センターをワンタップでまとめて受け取れます。',
   ref_dash_nba_career_go_d3: 'すべて実行: {free}手、≈{pay}の給料 + XP。ストレス {stressFrom}% → {stressTo}%。{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need}手完了。{need}手で会社が開きます。すべて実行: {free}手、≈{pay} + XP、ストレス {stressFrom}% → {stressTo}%。{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need}手完了。{need}手、またはキャリア収入が{wage}に達すると会社が開きます。すべて実行: {free}手、≈{pay} + XP、ストレス {stressFrom}% → {stressTo}%。{warn}',
   firmx_autobuy_named_refused: '割り当て済み（名前付き）のマネージャーでは、まだ自動購入をオンにできません。',
   ref_dash_nba_waiting: '今はすることがありません。収入は入り続けています。お金が貯まるとこのカードが案内します。',
   ref_dash_nba_pick_job_late_d: '給料と経験のために仕事を選べます。会社の購入には影響しません。',
@@ -4524,4 +4524,6 @@ export const ja: Translations = {
   mission_fmt_season_tier: 'シーズンティア報酬を受け取る: {n}',
   mission_fmt_stock_trade: '株の取引をする: {n}',
   mission_fmt_reach_heat: 'ヒートレベルに到達: {n}%',
+  firms_unlocked_actions_fmt: '企業が解放されました: キャリア行動を{n}回完了。',
+  firms_unlocked_wage_fmt: '企業が解放されました: キャリア収入が{n}を超えました。',
 }

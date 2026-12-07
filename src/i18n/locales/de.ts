@@ -1340,7 +1340,7 @@ export const de: Translations = {
   ref_dash_nba_claim_all_t: 'Belohnungen bereit: {n}',
   ref_dash_nba_claim_all_d: 'Tagesaufgaben, Tagesbonus und Belohnungszentrale: mit einem Tipp einsammeln.',
   ref_dash_nba_career_go_d3: 'Alle machen: {free} Züge, ≈{pay} Lohn + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
-  ref_dash_nba_career_unlock_d2: '{cur}/{need} Züge geschafft; Firmen öffnen sich bei {need}. Alle machen: {free} Züge, ≈{pay} + XP, Stress {stressFrom}% → {stressTo}%.{warn}',
+  ref_dash_nba_career_unlock_d2: '{cur}/{need} Züge geschafft. Firmen öffnen sich nach {need} Zügen oder {wage} Karriereeinkommen. Alle machen: {free} Züge, ≈{pay} + XP, Stress {stressFrom}% → {stressTo}%.{warn}',
   firmx_autobuy_named_refused: 'Auto-Kauf lässt sich mit einem zugewiesenen (namentlichen) Manager noch nicht einschalten.',
   ref_dash_nba_waiting: 'Gerade nichts zu tun: Dein Einkommen fließt. Sobald genug Geld da ist, führt dich diese Karte weiter.',
   ref_dash_nba_pick_job_late_d: 'Du kannst einen Job für Lohn und Erfahrung wählen; deine Firmenkäufe bleiben unberührt.',
@@ -4523,4 +4523,6 @@ export const de: Translations = {
   mission_fmt_season_tier: 'Saison-Stufenbelohnungen abholen: {n}',
   mission_fmt_stock_trade: 'Börsengeschäfte tätigen: {n}',
   mission_fmt_reach_heat: 'Erreiche Hitzelevel: {n}%',
+  firms_unlocked_actions_fmt: 'Firmen freigeschaltet: Du hast {n} Karrierezüge abgeschlossen.',
+  firms_unlocked_wage_fmt: 'Firmen freigeschaltet: Dein Karriereeinkommen hat {n} überschritten.',
 }
