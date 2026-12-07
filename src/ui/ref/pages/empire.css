@@ -550,3 +550,23 @@
 @media (prefers-reduced-motion: reduce) {
   .ref-empire-page .ref-emp-row.is-pop { animation: none; }
 }
+
+/* ── Görsel paketi (refArt) ── */
+.ref-empire-page .art-img { transition: none; animation: none; }
+.ref-empire-page .art-icon, .ref-empire-page .art-portrait { opacity: 1; }
+.ref-empire-page .ref-emp-row__ico { display: inline-flex; align-items: center; justify-content: center; width: 36px; min-height: 36px; }
+.ref-empire-page .ref-emp-row__ico .art-fb { border-radius: 50%; }
+.ref-empire-page .emp-inl { display: inline-block; vertical-align: middle; margin-inline-end: var(--r-sp-2); }
+.ref-empire-page .ref-emp-task__txt b, .ref-empire-page .ref-um__head b { display: flex; align-items: center; }
+.ref-empire-page .ref-empire-cat-card__ico { display: inline-flex; min-height: 40px; align-items: center; }
+.ref-empire-page .ref-torpil-row__ico { display: inline-flex; width: 48px; flex: none; }
+.ref-empire-page .ref-torpil-row .art-portrait { border: 2px solid var(--r-border-gold, var(--r-border)); }
+.ref-empire-page .ref-city-mgmt-card__banner { position: relative; margin-bottom: var(--r-sp-3); }
+.ref-empire-page .emp-city-banner { aspect-ratio: 744 / 170; border-radius: var(--r-md); }
+.ref-empire-page .emp-city-banner .art-cover__fb { font-size: 32px; }
+.ref-empire-page .ref-city-mgmt-card__banner.is-locked .art-cover { filter: grayscale(0.8) brightness(0.8); }
+.ref-empire-page .ref-city-mgmt-card__lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+.ref-empire-page .ref-emp-nextcity__cover { margin-top: var(--r-sp-2); }
+.ref-empire-page .ref-emp-nextcity__covername { font-size: var(--r-fs-xl); font-weight: 800; }
+.ref-empire-page .ref-emp-enemy__who { display: flex; align-items: center; gap: var(--r-sp-3); }
+.ref-empire-page .ref-emp-enemy__who .art-portrait { border: 2px solid var(--r-danger-brd); }

@@ -31,6 +31,16 @@ import {
 import { hasMechanic } from '../../game/VictoryUnlocks'
 import { REAL_SECONDS_PER_GAME_DAY, MS_PER_GAME_DAY } from '../../game/GameClock'
 import { producerName, upgradeName, upgradeDesc } from '../../game/Economy'
+import { artImg, artCover, hasArt } from './refArt'
+
+/** Paket ikonu (madalyon); görsel yoksa / yüklenemezse emoji yedeği. Dekoratif: alt boş. */
+function ico(group: string, id: string, size: number, fallback: string, cls = ''): string {
+  return artImg({ group, id, kind: 'icon', size, fallback, cls })
+}
+/** Yuvarlak portre (kare WebP, yüz kırpılmaz); görsel yoksa emoji yedeği. */
+function face(group: string, id: string, size: number, fallback: string, cls = ''): string {
+  return artImg({ group, id, kind: 'portrait', size, round: true, fallback, cls })
+}
 
 /** Şehir bonus kategorisi → mevcut çeviri anahtarı (yoksa ham id gösterilir). */
 const CATEGORY_KEYS: Record<string, 'firms_cat_turizm' | 'ref_empire_cat_football' | 'ref_empire_cat_politics' | 'ref_empire_cat_underground' | 'ref_empire_cat_luxury' | 'ref_empire_cat_science' | 'ref_empire_cat_finance'> = {
@@ -987,7 +997,9 @@ export class RefEmpirePage implements RefPage {
     }
     const attn = r.kind === 'dept' && this.attnHas('department_upgrade', r.id) ? ` data-att="department_upgrade" data-att-sub="${r.id}"` : ''
     const pop = this.popKey === `${r.kind}:${r.id}` ? ' is-pop' : ''
-    return this.lineRow({ key: `${r.kind}:${r.id}`, cls: cls + pop, icon: r.icon, name: r.name, lvl, sub, act: right, more, attr: attn.trim() || undefined })
+    // Yalnız departmanlar paket ikonu alır: Ar-Ge'nin yarısı aynı "atom" simgesini, yükseltmelerin yarısı hiç simge taşımıyor (karışık liste emojiden kötü).
+    const rowIcon = r.kind === 'dept' ? ico('imparatorluk-departmanlari', r.id, 36, r.icon) : r.icon
+    return this.lineRow({ key: `${r.kind}:${r.id}`, cls: cls + pop, icon: rowIcon, name: r.name, lvl, sub, act: right, more, attr: attn.trim() || undefined })
   }
 
   /** Sözlük: terim adı düğmesi + gizli açıklama (yeni oyuncu için tek cümle). */
@@ -1051,7 +1063,7 @@ export class RefEmpirePage implements RefPage {
       tc.className = 'ref-emp-tasks'
       tc.innerHTML = `<div class="ref-emp-rec__tag">🎁 ${plural('v4_fp_dept_ready_one_fmt', 'v4_fp_dept_ready_other_fmt', readyTasks.length)}</div>${readyTasks.map(d => `
         <div class="ref-emp-task" data-att="reward_department" data-att-sub="${d.id}">
-          <span class="ref-emp-task__txt"><b>${d.emoji} ${departmentName(d)}</b><small>${i18n.t('ref_empire_task_reward')}</small></span>
+          <span class="ref-emp-task__txt"><b>${ico('imparatorluk-departmanlari', d.id, 28, d.emoji, 'emp-inl')}${departmentName(d)}</b><small>${i18n.t('ref_empire_task_reward')}</small></span>
           <button type="button" class="ref-emp-buy" data-claim-dept="${d.id}">${i18n.t('ref_rw_claim')}</button>
         </div>`).join('')}`
       wrap.appendChild(tc)
@@ -1188,12 +1200,12 @@ export class RefEmpirePage implements RefPage {
     const sciOwned      = owned(p => p.category === 'science')
     const finOwned      = owned(p => p.category === 'finance')
     const cats = [
-      { icon: '⚽', name: i18n.t('ref_empire_cat_football'),    owned: sportOwned },
-      { icon: '🏛️', name: i18n.t('ref_empire_cat_politics'),    owned: politicsOwned },
-      { icon: '🔥', name: i18n.t('ref_empire_cat_underground'), owned: darkOwned },
-      { icon: '💎', name: i18n.t('ref_empire_cat_luxury'),      owned: luxOwned },
-      { icon: '🔬', name: i18n.t('ref_empire_cat_science'),     owned: sciOwned },
-      { icon: '📊', name: i18n.t('ref_empire_cat_finance'),     owned: finOwned },
+      { id: 'futbol',  icon: '⚽', name: i18n.t('ref_empire_cat_football'),    owned: sportOwned },
+      { id: 'siyaset', icon: '🏛️', name: i18n.t('ref_empire_cat_politics'),    owned: politicsOwned },
+      { id: 'yeralti', icon: '🔥', name: i18n.t('ref_empire_cat_underground'), owned: darkOwned },
+      { id: 'luks',    icon: '💎', name: i18n.t('ref_empire_cat_luxury'),      owned: luxOwned },
+      { id: 'bilim',   icon: '🔬', name: i18n.t('ref_empire_cat_science'),     owned: sciOwned },
+      { id: 'finans',  icon: '📊', name: i18n.t('ref_empire_cat_finance'),     owned: finOwned },
     ]
     const active = cats.filter(c => c.owned.length > 0)
     let body = ''
@@ -1206,7 +1218,7 @@ export class RefEmpirePage implements RefPage {
       body = `<div class="ref-empire-cat-grid">${active.map(c => {
         const income = Math.round(c.owned.reduce((sum, p) => sum + s.producerIncome(p), 0))
         return `<div class="ref-empire-cat-card">
-          <span class="ref-empire-cat-card__ico">${c.icon}</span>
+          <span class="ref-empire-cat-card__ico">${ico('imparatorluk-kategorileri', c.id, 40, c.icon)}</span>
           <div class="ref-empire-cat-card__name">${c.name}</div>
           <div class="ref-empire-cat-card__meta">${c.owned.length} ${i18n.t('ref_empire_assets_label')} · ${fmtMoney(income)}${i18n.t('ref_empire_per_day_suffix')}</div>
         </div>`
@@ -1332,7 +1344,7 @@ export class RefEmpirePage implements RefPage {
       const name = tRaw(`ref_empire_ugn_${node.id}`) ?? node.name
       const fx = (tRaw(`ref_empire_ugd_${node.id}`) ?? node.description).replace('{pct}', String(Math.round(node.effectPerLevel * 100)))
       return this.lineRow({
-        key: `ug:${node.id}`, cls: maxed ? 'is-max' : ok ? 'is-buy' : 'is-wait', icon: node.emoji, name,
+        key: `ug:${node.id}`, cls: maxed ? 'is-max' : ok ? 'is-buy' : 'is-wait', icon: ico('yer-alti-agaci', node.id, 36, node.emoji), name,
         lvl: fmt('ref_empire_research_level_fmt', { level: lv, max: node.maxLevel }),
         sub: maxed ? '' : ok ? fx : this.missing(s, cost),
         act: maxed ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`
@@ -1376,6 +1388,12 @@ export class RefEmpirePage implements RefPage {
       ${ok ? '' : `<div class="ref-emp-missing">${fmt('ref_empire_city_unlock_blocked_fmt', { list: this.missingList(c, s) })}</div>`}`
   }
 
+  /** Şehir kartı üst bandı: boyalı kapak (yazısız, dekoratif); kilitliyse soluk + kilit. Görsel yoksa boş (emoji kutusu kalır). */
+  private cityBanner(id: string, fallback: string, locked: boolean): string {
+    if (!hasArt('sehirler', id)) return ''
+    return `<div class="ref-city-mgmt-card__banner${locked ? ' is-locked' : ''}">${artCover({ group: 'sehirler', id, fallback, cls: 'emp-city-banner' })}${locked ? '<span class="ref-city-mgmt-card__lock" aria-hidden="true">🔒</span>' : ''}</div>`
+  }
+
   private buildWorld(): void {
     const wrap = this.tabs.section('world')
     wrap.innerHTML = ''
@@ -1412,7 +1430,9 @@ export class RefEmpirePage implements RefPage {
       if (this.attnHas('city_unlock', next.id)) { nextCard.setAttribute('data-att', 'city_unlock'); nextCard.setAttribute('data-att-sub', next.id) }
       nextCard.innerHTML = `
         <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_city_next_title')}</div>
-        <div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">${next.emoji}</span><b>${cityLabel(next.id)}</b></div>
+        ${hasArt('sehirler', next.id)
+          ? `<div class="ref-emp-nextcity__cover">${artCover({ group: 'sehirler', id: next.id, fallback: next.emoji, scrim: `<b class="ref-emp-nextcity__covername">${cityLabel(next.id)}</b>` })}</div>`
+          : `<div class="ref-emp-nextcity__head"><span class="ref-emp-nextcity__emoji">${next.emoji}</span><b>${cityLabel(next.id)}</b></div>`}
         <div class="ref-emp-nextcity__gain"><span>${i18n.t('ref_empire_city_gain_title')}</span>${this.gainChips(next)}</div>
         <div class="ref-emp-nextcity__reqs">${this.cityReqs(next, s)}</div>
         ${this.unlockBtn(next, s)}`
@@ -1435,8 +1455,9 @@ export class RefEmpirePage implements RefPage {
       const isActive = c.id === activeCity
       return `
         <div class="ref-city-mgmt-card ref-city-mgmt-card--unlocked${isActive ? ' is-active' : ''}">
+          ${this.cityBanner(c.id, c.emoji, false)}
           <div class="ref-city-mgmt-card__head">
-            <span class="ref-city-mgmt-card__emoji">${c.emoji}</span>
+            ${hasArt('sehirler', c.id) ? '' : `<span class="ref-city-mgmt-card__emoji">${c.emoji}</span>`}
             <div class="ref-city-mgmt-card__info">
               <div class="ref-city-mgmt-card__name">${cityLabel(c.id)} <span class="ref-emp-own">${i18n.t('v4_emp_city_owned')}</span></div>
               <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
@@ -1454,8 +1475,9 @@ export class RefEmpirePage implements RefPage {
     if (others.length > 0) {
       const body = others.map(c => `
         <div class="ref-city-mgmt-card ref-city-mgmt-card--locked"${this.attnHas('city_unlock', c.id) ? ` data-att="city_unlock" data-att-sub="${c.id}"` : ''}>
+          ${this.cityBanner(c.id, '🔒', true)}
           <div class="ref-city-mgmt-card__head">
-            <span class="ref-city-mgmt-card__emoji">🔒</span>
+            ${hasArt('sehirler', c.id) ? '' : `<span class="ref-city-mgmt-card__emoji">🔒</span>`}
             <div class="ref-city-mgmt-card__info">
               <div class="ref-city-mgmt-card__name">${cityLabel(c.id)}</div>
               <div class="ref-city-mgmt-card__bonuses">${this.gainChips(c)}</div>
@@ -1485,7 +1507,7 @@ export class RefEmpirePage implements RefPage {
       }
       return `
         <div class="ref-torpil-row ${active ? 'active' : ''} ${giftDue ? 'gift-due' : ''}">
-          <span class="ref-torpil-row__ico">${def.emoji}</span>
+          <span class="ref-torpil-row__ico">${face('network-kisileri', def.id, 48, def.emoji)}</span>
           <div class="ref-torpil-row__main">
             <div class="ref-torpil-row__name">${torpilName(def)} <small>· ${torpilRole(def)}</small></div>
             <div class="ref-torpil-row__desc">${torpilDesc(def)}</div>
@@ -1562,7 +1584,7 @@ export class RefEmpirePage implements RefPage {
         : this.confirmBtn('ref-world-btn', `um_toggle:${d.id}`, i18n.t('ref_empire_um_turn_on'), `✔ ${i18n.t('ref_empire_confirm_btn')} · ${fmtMoney(st.dailyCost)}`, !st.canToggleOn)
       const why = st.reason === 'insufficient' ? this.missing(s, st.dailyCost) : ''
       return `<div class="ref-rushvet-act ref-um${st.active ? ' on' : ''}">
-          <div class="ref-um__head"><b>${d.emoji} ${name}</b>${st.active ? ` <span class="ref-um__on">${i18n.t('ref_empire_um_active')}</span>` : ''}</div>
+          <div class="ref-um__head"><b>${ico('yer-alti-pazari', d.id, 32, d.emoji, 'emp-inl')}${name}</b>${st.active ? ` <span class="ref-um__on">${i18n.t('ref_empire_um_active')}</span>` : ''}</div>
           <div class="ref-emp-act__txt">${eff}</div>
           ${btn}
           ${why ? `<div class="ref-emp-act__txt">${why}</div>` : ''}
@@ -1676,7 +1698,7 @@ export class RefEmpirePage implements RefPage {
     if (!m?.enemyId) return ''
     const def: EnemyDef = enemyDef(m.enemyId)
     if (m.enemyResolved) {
-      return `<div class="ref-emp-enemy done"><div class="ref-emp-enemy__head">${def.emoji} ${enemyName(def)} · ${i18n.t('enemy_defeated')}</div><div class="ref-emp-meta">${i18n.t('ref_empire_enemy_resolved_note')}</div></div>`
+      return `<div class="ref-emp-enemy done"><div class="ref-emp-enemy__head ref-emp-enemy__who">${face('rakip-kisiler', def.id, 48, def.emoji, 'emp-enemy-face')}<span>${enemyName(def)} · ${i18n.t('enemy_defeated')}</span></div><div class="ref-emp-meta">${i18n.t('ref_empire_enemy_resolved_note')}</div></div>`
     }
     const loss = this.enemyLoss(s)
     const income = s.incomePerDay()
@@ -1692,7 +1714,7 @@ export class RefEmpirePage implements RefPage {
     }).join('')
     return `
       <div class="ref-emp-enemy" data-att="enemy">
-        <div class="ref-rival-offer-banner__head">${def.emoji} ${enemyName(def)} <small>· ${enemyTitle(def)}</small></div>
+        <div class="ref-rival-offer-banner__head ref-emp-enemy__who">${face('rakip-kisiler', def.id, 56, def.emoji, 'emp-enemy-face')}<span>${enemyName(def)} <small>· ${enemyTitle(def)}</small></span></div>
         <div class="ref-rival-offer-banner__msg">${enemyBackstory(def)}</div>
         <div class="ref-emp-damage">${fmt('enemy_daily_penalty', { pct: Math.round(s.enemyResolveOptions().incomePenaltyPct) })} · ${fmt('ref_empire_enemy_loss_fmt', { amount: fmtMoney(Math.round(loss)) })}</div>
         <div class="ref-emp-meta">${fmt('ref_empire_enemy_after_fmt', { from: fmtMoney(Math.round(income)), to: fmtMoney(Math.round(income + loss)) })}</div>
