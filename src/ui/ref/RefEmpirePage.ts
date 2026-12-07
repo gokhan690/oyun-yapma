@@ -1127,7 +1127,8 @@ export class RefEmpirePage implements RefPage {
         ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`
         : `<button type="button" class="ref-emp-buy" data-tier-eff="${st.tier}" data-quote="${st.cost}" ${can ? '' : 'disabled'}>${can ? '' : '🔒 '}${fmtMoney(st.cost)}</button>`
       return this.lineRow({
-        key: `te:${st.tier}`, cls: can ? 'is-buy' : st.reason === 'maxed' ? 'is-max' : 'is-wait', icon: '🏭', name, lvl,
+        // Kademe verimliliği asla "en iyi hamle" gibi vurgulanmaz (is-buy vurgusu yok); alım düğmesi yeter.
+        key: `te:${st.tier}`, cls: st.reason === 'maxed' ? 'is-max' : 'is-tier', icon: '🏭', name, lvl,
         sub, act, more: `<div class="ref-emp-row__fx">${i18n.t('v4_emp_tier_hint')}</div>`,
       })
     }).join('')
