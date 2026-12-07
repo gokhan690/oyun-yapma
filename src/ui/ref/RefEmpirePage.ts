@@ -1186,7 +1186,7 @@ export class RefEmpirePage implements RefPage {
       // Firma var, bu sekmede alınacak bir şey kalmadı: gerçek bir sonraki adımı göster.
       const ipo = s.ipoAdvice()
       card.classList.add('goal')
-      if (ipo.recommended) {
+      if (ipo.ready) {
         card.innerHTML = `
           <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
           <div class="ref-emp-rec__name">📈 ${i18n.t('v4_emp_rec_ipo_title')}</div>

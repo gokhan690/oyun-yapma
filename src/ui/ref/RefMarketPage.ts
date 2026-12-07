@@ -27,7 +27,7 @@ import * as PrestigeTreeMod from '../../game/PrestigeTree'
 import { COMMODITIES, createCommodityMarket, tickCommodityPrices, commodityChangePct, type CommodityId } from '../../game/Commodities'
 const { PRESTIGE_SHOP_ITEMS } = PrestigeShopMod
 const { PRESTIGE_TREE_NODES, hasNode } = PrestigeTreeMod
-import { calcPrestigePoints } from '../../game/Prestige'
+import type { IpoUnlock } from '../../game/IpoRounds'
 
 /* ── Kredi güvenliği: motorun KENDİ iflas kuralı, saf fonksiyon olarak sorgulanır ──
  * tickBankInterest(bank, rate, now, otherLiquid) iflas kararını verir; motor artık nakdi ve hisse
@@ -153,6 +153,11 @@ function sparkSvg(history: number[], w: number, h: number, cls: string): string 
 }
 
 const m = (n: number): string => fmtMoneyTrim(Math.round(n))
+/** Azaltılmış hareket: oyun içi ayar (html.reduced-motion) veya işletim sistemi tercihi. */
+function reducedMotion(): boolean {
+  return document.documentElement.classList.contains('reduced-motion')
+    || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
 const signed = (n: number): string => `${n > 0 ? '+' : ''}${m(n)}`
 const plDir = (n: number): string => (n > 0 ? 'up' : n < 0 ? 'down' : 'muted')
 
@@ -183,7 +188,11 @@ export class RefMarketPage implements RefPage {
   private lastBankSig = ''
   private lastInsSig = ''
   private lastIpoSig = ''
-  private ipoConfirming = false
+  private ipoSheet: HTMLElement | null = null
+  private ipoSheetDismiss: (() => void) | null = null
+  private ipoBusy = false
+  /** Son tamamlanan turun kısa kutlama durumu (kart içi; reduced-motion'da animasyonsuz). */
+  private ipoJustDone: { round: number; pts: number; until: number } | null = null
   private bkMode: Record<BankCard, BankMode> = { save: 'in', bond: 'buy', loan: 'borrow' }
   // Güvenli varsayılanlar: tek dokunuşla büyük tutar hareket etmez (COMFORT-17).
   private bkPct: Record<BankMode, number> = { in: 10, out: 100, buy: 10, sell: 100, borrow: 10, repay: 100 }
@@ -254,6 +263,7 @@ export class RefMarketPage implements RefPage {
     document.removeEventListener('pointerup', this.onPointerUp, true)
     document.removeEventListener('pointercancel', this.onPointerUp, true)
     this.closeTradePanel()
+    this.closeIpoSheet()
   }
 
   /** Kabuk `ref-nav` {sub} ile çağırır: 'stocks' | 'bank' | 'insurance'. Bilinmeyeni yok say. */
@@ -298,14 +308,14 @@ export class RefMarketPage implements RefPage {
     } else el?.remove()
   }
 
-  /** Halka arz hazırsa başlatma kontrolü Sigorta & IPO sekmesinin en üstüne çıkar; değilse sigorta üstte kalır. */
-  private placeIpo(s: GameState): void {
-    const ready = s.ipoProgress().ready
-    if (!this.secIns || !this.ipoBlock || ready === this.ipoTop) return
-    this.ipoTop = ready
-    const parts = ready
-      ? [this.ipoBlock, this.insTitleEl, this.insGrid, this.presTitleEl, this.presGrid]
-      : [this.insTitleEl, this.insGrid, this.ipoBlock, this.presTitleEl, this.presGrid]
+  /**
+   * Halka arz kartı (ilerleme çubuğu ve sonraki eşik) bu sekmede HER ZAMAN en üsttedir; hemen altında prestij
+   * mağazası (puanlar orada harcanır), sonra sigorta. Tur yapılınca kart yer değiştirmez.
+   */
+  private placeIpo(_s: GameState): void {
+    if (!this.secIns || !this.ipoBlock || this.ipoTop === true) return
+    this.ipoTop = true
+    const parts = [this.ipoBlock, this.presTitleEl, this.presGrid, this.insTitleEl, this.insGrid]
     for (const el of parts) if (el) this.secIns.appendChild(el)
   }
 
@@ -391,7 +401,7 @@ export class RefMarketPage implements RefPage {
 
     this.ipoBlock = document.createElement('div')
     this.ipoBlock.className = 'mk-ipo-block'
-    const ipoTitle = sectionTitle(i18n.t('ref_market_ipo_title'), `${s.ipoCount} IPO`)
+    const ipoTitle = sectionTitle(i18n.t('ref_market_ipo_title'), fmt('ipo2_rounds_done_fmt', { n: String(s.ipoCount) }))
     this.ipoCountEl = ipoTitle.querySelector<HTMLElement>('.ref-sec-action')
     ipoTitle.firstElementChild?.insertAdjacentHTML('afterbegin', ico('piyasa-sekmeleri', 'ipo', 28, '', 'mk-inl'))
     this.ipoBlock.appendChild(ipoTitle)
@@ -805,69 +815,125 @@ export class RefMarketPage implements RefPage {
     }).join('')
   }
 
-  /* ── IPO ── */
+  /* ── IPO (hiçbir şeyi sıfırlamayan kilometre taşı) ── */
   private ipoSig(s: GameState): string {
     const ipo = s.ipoProgress()
-    const advice = ipo.ready ? s.ipoAdvice().recommended : false
-    return `${s.prestigePoints}|${s.ipoCount}|${Math.round(ipo.pct)}|${ipo.ready}|${this.ipoConfirming}|${ipo.ready ? Math.round(s.money) : 0}|${advice}`
+    const done = this.ipoJustDone && this.ipoJustDone.until > Date.now() ? this.ipoJustDone.round : 0
+    return `${s.prestigePoints}|${s.ipoCount}|${Math.round(ipo.pct * 10)}|${ipo.ready}|${s.ipoHistory.length}|${done}|${i18n.getLang()}`
   }
 
-  /** UI-FIX 8: IPO tavsiyesi (engine ipoAdvice). Öneri: "Şimdi IPO mantıklı"; değilse "Bekle" + neden + sonraki eşik. */
-  private ipoAdviceHtml(s: GameState): string {
-    const a = s.ipoAdvice()
-    const gain = `<span>${fmt('v4_ipo_gain_line_fmt', { pct: String(a.gainPct) })}</span>`
-    if (a.recommended) {
-      return `<div class="mk-ipo__advice mk-ipo__advice--now" role="status"><b>✅ ${i18n.t('v4_ipo_now_title')}</b>${gain}</div>`
-    }
-    const reason = i18n.t(`v4_ipo_reason_${a.reasonKey}` as Parameters<typeof i18n.t>[0])
-    const next = a.nextBetterAt !== undefined ? ` · ${fmt('v4_ipo_next_fmt', { amount: m(a.nextBetterAt) })}` : ''
-    return `<div class="mk-ipo__advice mk-ipo__advice--wait" role="status"><b>⏳ ${i18n.t('v4_ipo_wait_title')}</b>${gain}<span>${reason}${next}</span></div>`
+  private unlockListHtml(unlocks: IpoUnlock[]): string {
+    if (unlocks.length === 0) return `<div class="mk-ipo__none">${i18n.t('ipo2_unlocks_none')}</div>`
+    return `<ul class="mk-ipo__unlocks">${unlocks.map((u) => `<li><span aria-hidden="true">${u.emoji}</span><b>${u.name}</b><small>${i18n.t(`ipo2_kind_${u.kind}` as never)}</small></li>`).join('')}</ul>`
+  }
+
+  /** Ödül özeti: puan, çarpan, açılanlar. Hazır değilken de görünür (oyuncu ne için biriktirdiğini bilir). */
+  private ipoRewardHtml(a: ReturnType<GameState['ipoAdvice']>): string {
+    return `<div class="mk-ipo__reward">
+      <div class="mk-ipo__rew-title">${i18n.t('ipo2_reward_title')}</div>
+      <div class="mk-ipo__rew-pts">${fmt('ipo2_reward_pts_fmt', { pts: String(a.pointsToEarn) })}</div>
+      <div class="mk-ipo__rew-line">${fmt('ipo2_reward_mult_fmt', { from: a.multiplierNow.toFixed(2), to: a.multiplierAfter.toFixed(2), pct: String(a.gainPct) })}</div>
+      <div class="mk-ipo__rew-title">${i18n.t('ipo2_unlocks_title')}</div>
+      ${this.unlockListHtml(a.unlocks)}
+    </div>`
+  }
+
+  private ipoHistoryHtml(s: GameState): string {
+    const rows = [...s.ipoHistory].reverse().slice(0, 8)
+    if (rows.length === 0) return `<div class="mk-ipo__none">${i18n.t('ipo2_history_empty')}</div>`
+    return `<ul class="mk-ipo__hist">${rows.map((r) => `<li><b>${fmt('ipo2_history_row_fmt', { n: String(r.round), pts: String(r.points) })}</b><span>${m(r.value)}</span></li>`).join('')}</ul>`
   }
 
   private ipoHtml(s: GameState): string {
-    const ipo = s.ipoProgress()
-    const pending = s.pendingPrestigePoints()
-    let body = ''
-    if (!ipo.ready) {
-      const left = Math.max(0, ipo.target - ipo.current)
-      body = `<div class="mk-why" role="note">${fmt('ref_mk_ipo_need_fmt', { amount: m(left), pct: String(Math.round(ipo.pct)) })}</div>
-        <button class="ref-ipo-confirm-btn" type="button" data-ipo-action="confirm1" disabled>${i18n.t('ref_market_ipo_start_btn')}</button>`
-    } else {
-      const pv = s.ipoPreview()
-      // Başlangıç nakdi: motorun IPO önizlemesi (IPO'nun kendi formülüyle aynı).
-      const startCash = pv.startingCash
-      // Gelir çarpanı: yalnız KAZANILAN prestij (harcama çarpanı düşürmez).
-      const nowMult = s.prestigeIncomeMultiplier()
-      const gainPct = nowMult > 0 ? Math.round((pv.newMultiplier / nowMult - 1) * 100) : 0
-      const base = calcPrestigePoints(s.totalEarned, s.ipoCount)
-      const waitPts = base > 0 ? Math.floor(calcPrestigePoints(s.totalEarned * 2, s.ipoCount) * (pv.pointsToEarn / base)) : 0
-      // UI-FIX 8: tavsiye hem özet hem onay adımında görünür (hazır olmak tek başına satın almayı engellemez).
-      const adviceHtml = this.ipoAdviceHtml(s)
-      const summary = `${adviceHtml}
-        <div class="mk-ipo__list">
-          <div class="lose"><b>−</b><span>${fmt('ref_mk_ipo_lose_fmt', { firms: String(pv.businessesOwned), upgrades: String(pv.upgradesOwned), managers: String(pv.managersOwned) })}</span></div>
-          <div class="gain"><b>+</b><span>${fmt('v4_fp_ipo_gain_min_fmt', { pts: String(pv.pointsToEarn), mult: pv.newMultiplier.toFixed(2), cash: m(startCash) })}</span></div>
-          ${pv.firstIpoBonus > 0 ? `<div class="gain"><b>+</b><span>${fmt('v4_ipo_first_bonus_fmt', { amount: m(pv.firstIpoBonus) })}</span></div>` : ''}
-          <div class="info"><b>≈</b><span>${fmt('ref_mkx_ipo_mult_fmt', { from: nowMult.toFixed(2), to: pv.newMultiplier.toFixed(2), gain: String(gainPct) })}${gainPct < 10 ? ` ${fmt('ref_mkx_ipo_small_fmt', { gain: String(gainPct) })}` : ''}</span></div>
-          ${waitPts > pv.pointsToEarn ? `<div class="info"><b>⏳</b><span>${fmt('ref_mkx_ipo_wait_fmt', { pts: String(waitPts), now: String(pv.pointsToEarn) })}</span></div>` : ''}
-          <div class="keep"><b>=</b><span>${i18n.t('ref_mk_ipo_keep')}</span></div>
-        </div>`
-      body = this.ipoConfirming
-        ? `${summary}
-           <div class="mk-ipo__btns">
-             <button class="mk-ipo__cancel" type="button" data-ipo-action="cancel">${i18n.t('ref_mk_ipo_cancel')}</button>
-             <button class="ref-ipo-confirm-btn confirming" type="button" data-ipo-action="confirm2">⚠️ ${i18n.t('ref_mk_ipo_final_btn')}</button>
-           </div>`
-        : `${summary}
-           <button class="ref-ipo-confirm-btn" type="button" data-ipo-action="confirm1">${i18n.t('ref_market_ipo_start_btn')}</button>`
-    }
+    const a = s.ipoAdvice()
+    const pct = Math.round(a.pct)
+    const done = this.ipoJustDone && this.ipoJustDone.until > Date.now() ? this.ipoJustDone : null
+    const celebrate = done
+      ? `<div class="mk-ipo__done${reducedMotion() ? '' : ' is-pop'}" role="status">🎉 ${fmt('ipo2_celebrate_fmt', { n: String(done.round), pts: String(done.pts) })}</div>`
+      : ''
+    const status = a.ready
+      ? `<span class="mk-ipo__badge ready">✓ ${i18n.t('ipo2_status_ready')}</span>`
+      : `<span class="mk-ipo__badge">${pct}%</span>`
+    const need = a.ready
+      ? `<div class="mk-ipo__need ready">${i18n.t('ipo2_ready_line')}</div>`
+      : `<div class="mk-ipo__need">${fmt('ipo2_left_fmt', { amount: m(a.remaining) })}</div>`
+    const btn = a.ready
+      ? `<button class="ref-ipo-confirm-btn" type="button" data-ipo-action="open">${fmt('ipo2_btn_start_fmt', { n: String(a.round) })}</button>`
+      : `<button class="ref-ipo-confirm-btn" type="button" data-ipo-action="open" disabled>${i18n.t('ipo2_btn_locked')}</button>`
     return `
-      <div class="ref-ipo-card__row"><span>${i18n.t('ref_market_prestige_points_label')}</span><b>${s.prestigePoints}</b></div>
-      <div class="ref-ipo-card__row"><span>${i18n.t('ref_market_ipo_gain_label')}</span><b>${fmt('ref_market_ipo_pending_pts_fmt', { count: String(pending) })}</b></div>
-      <div class="ref-ipo-card__row"><span>${i18n.t('ref_market_ipo_next_threshold')}</span><b class="${ipo.ready ? 'ready' : ''}">${ipo.ready ? i18n.t('ref_market_ipo_ready_badge') : `${Math.round(ipo.pct)}%`}</b></div>
-      <div class="ref-perf-track"><div class="ref-perf-fill ${ipo.ready ? 'high' : 'medium'}" style="width:${Math.round(ipo.pct)}%"></div></div>
-      <div class="ref-ipo-card__meta">${fmt('ref_market_ipo_total_earnings_fmt', { current: fmtMoney(Math.round(ipo.current)), target: fmtMoney(Math.round(ipo.target)) })}</div>
-      ${body}`
+      ${celebrate}
+      <div class="mk-ipo__head"><h3 class="mk-ipo__title">${fmt('ipo2_card_title_fmt', { n: String(a.round) })}</h3>${status}</div>
+      <div class="ref-perf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="ref-perf-fill ${a.ready ? 'high' : 'medium'}" style="width:${pct}%"></div></div>
+      <div class="ref-ipo-card__meta">${fmt('ref_market_ipo_total_earnings_fmt', { current: fmtMoney(Math.round(a.value)), target: fmtMoney(Math.round(a.threshold)) })}</div>
+      ${need}
+      ${this.ipoRewardHtml(a)}
+      <div class="mk-ipo__keep">🛡️ ${i18n.t('ipo2_never_reset')}</div>
+      ${btn}
+      <div class="mk-ipo__rew-title mk-ipo__hist-title">${i18n.t('ipo2_history_title')}</div>
+      ${this.ipoHistoryHtml(s)}`
+  }
+
+  /** Onay paneli: "Hiçbir şey sıfırlanmaz" + tam ödül; tek onayla tur yapılır. */
+  private openIpoSheet(s: GameState): void {
+    this.closeIpoSheet()
+    const a = s.ipoAdvice()
+    if (!a.ready) return
+    const pv = s.ipoPreview()
+    const overlay = document.createElement('div')
+    overlay.className = 'ref-trade-overlay'
+    const sheet = document.createElement('div')
+    sheet.className = 'ref-trade-sheet mk-ipo-sheet'
+    sheet.setAttribute('role', 'dialog')
+    sheet.setAttribute('aria-modal', 'true')
+    sheet.innerHTML = `
+      <div class="ref-trade-handle"></div>
+      <h3 class="mk-ipo-sheet__title">${fmt('ipo2_sheet_title_fmt', { n: String(a.round) })}</h3>
+      <div class="mk-ipo-sheet__keep"><b>${i18n.t('ipo2_sheet_keep_title')}</b><span>${i18n.t('ipo2_sheet_keep_body')}</span></div>
+      <div class="mk-ipo__reward">
+        <div class="mk-ipo__rew-title">${i18n.t('ipo2_reward_title')}</div>
+        <div class="mk-ipo__rew-pts">${fmt('ipo2_reward_pts_fmt', { pts: String(pv.pointsToEarn) })}</div>
+        <div class="mk-ipo__rew-line">${fmt('ipo2_reward_mult_fmt', { from: a.multiplierNow.toFixed(2), to: a.multiplierAfter.toFixed(2), pct: String(a.gainPct) })}</div>
+        ${pv.firstIpoBonus > 0 ? `<div class="mk-ipo__rew-line">${fmt('ipo2_reward_ach_fmt', { amount: m(pv.firstIpoBonus) })}</div>` : ''}
+        <div class="mk-ipo__rew-title">${i18n.t('ipo2_unlocks_title')}</div>
+        ${this.unlockListHtml(pv.unlocks)}
+      </div>
+      <div class="mk-ipo__btns">
+        <button class="mk-ipo__cancel" type="button" data-ipo-sheet="cancel">${i18n.t('ref_mk_ipo_cancel')}</button>
+        <button class="ref-ipo-confirm-btn" type="button" data-ipo-sheet="confirm">${i18n.t('ipo2_sheet_confirm')}</button>
+      </div>`
+    overlay.appendChild(sheet)
+    overlay.addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement
+      if (t === overlay || t.closest('[data-ipo-sheet="cancel"]')) { this.closeIpoSheet(); return }
+      const ok = t.closest<HTMLButtonElement>('[data-ipo-sheet="confirm"]')
+      if (ok && !ok.disabled) {
+        if (this.ipoBusy) return
+        this.ipoBusy = true
+        ok.disabled = true
+        const round = s.ipoCount + 1
+        const pts = s.doPrestige()
+        this.closeIpoSheet()
+        if (pts > 0) {
+          this.ipoJustDone = { round, pts, until: Date.now() + 6000 }
+          refToast(fmt('ipo2_toast_done_fmt', { n: String(round), pts: String(pts) }), 'ok')
+        } else refToast(i18n.t('ref_market_toast_ipo_failed'), 'err')
+        window.setTimeout(() => { this.ipoBusy = false }, 500)
+        this.lastPresSig = ''
+        this.refresh(s)
+        if (this.ipoCard) { this.lastIpoSig = this.ipoSig(s); this.ipoCard.innerHTML = this.ipoHtml(s) }
+        if (this.presGrid) { this.lastPresSig = this.presSig(s); this.presGrid.innerHTML = this.presHtml(s) }
+      }
+    })
+    document.body.appendChild(overlay)
+    this.ipoSheet = overlay
+    this.ipoSheetDismiss = registerSheetDismiss(() => this.closeIpoSheet())
+    sheet.querySelector<HTMLButtonElement>('[data-ipo-sheet="cancel"]')?.focus()
+  }
+
+  private closeIpoSheet(): void {
+    this.ipoSheet?.remove()
+    this.ipoSheet = null
+    this.ipoSheetDismiss?.(); this.ipoSheetDismiss = null
   }
 
   /* ── Prestij mağazası + ağaç (motor: buyPrestigeShopItem / buyPrestigeTreeNode) ── */
@@ -914,7 +980,7 @@ export class RefMarketPage implements RefPage {
       </div>`
     return `
       <div class="mk-pres__bal"><span>⭐ ${fmt('ref_mkx_pp_balance_fmt', { n: String(pts) })}</span><b>${fmt('ref_mkx_pp_mult_fmt', { m: s.prestigeIncomeMultiplier().toFixed(2) })}</b></div>
-      ${pts <= 0 && s.ipoCount === 0 ? `<div class="mk-why" role="note">${i18n.t('ref_mkx_pp_none')}</div>` : ''}
+      <div class="mk-why" role="note">${pts <= 0 && s.ipoCount === 0 ? i18n.t('ref_mkx_pp_none') : i18n.t('ipo2_pp_explain')}</div>
       ${this.presNote ? `<div class="mk-pres__note" role="status">${this.presNote}</div>` : ''}
       ${group('shop', i18n.t('ref_mkx_pp_shop'), fmt('v4_mkt_pres_count_fmt', { n: shopOwned, m: PRESTIGE_SHOP_ITEMS.length }), sorted(shopRows))}
       ${group('tree', i18n.t('ref_mkx_pp_tree'), fmt('v4_mkt_pres_count_fmt', { n: treeOwned, m: PRESTIGE_TREE_NODES.length }), sorted(treeRows))}`
@@ -962,7 +1028,7 @@ export class RefMarketPage implements RefPage {
       const pSig2 = this.presSig(state)
       if (pSig2 !== this.lastPresSig && this.presGrid) { this.lastPresSig = pSig2; this.presGrid.innerHTML = this.presHtml(state) }
     }
-    if (this.ipoCountEl) { const t = `${state.ipoCount} IPO`; if (this.ipoCountEl.textContent !== t) this.ipoCountEl.textContent = t }
+    if (this.ipoCountEl) { const t = fmt('ipo2_rounds_done_fmt', { n: String(state.ipoCount) }); if (this.ipoCountEl.textContent !== t) this.ipoCountEl.textContent = t }
   }
 
   private clearBankConfirm(): void {
@@ -1051,20 +1117,11 @@ export class RefMarketPage implements RefPage {
       return
     }
 
-    // ── IPO: özet + açık onay (vazgeç / evet) ──
+    // ── IPO: kart → onay paneli (openIpoSheet) ──
     const ipoBtn = el.closest<HTMLButtonElement>('[data-ipo-action]')
     if (ipoBtn && !ipoBtn.disabled) {
-      const a = ipoBtn.dataset.ipoAction ?? ''
-      if (this.guardSame('ipo', a, 500)) return
-      if (a === 'confirm1') this.ipoConfirming = true
-      else if (a === 'cancel') this.ipoConfirming = false
-      else if (a === 'confirm2') {
-        this.ipoConfirming = false
-        const pts = s.doPrestige()
-        refToast(pts > 0 ? fmt('ref_market_toast_ipo_done_fmt', { pts: String(pts) }) : i18n.t('ref_market_toast_ipo_failed'), pts > 0 ? 'ok' : 'err')
-      }
-      if (this.ipoCard) { this.lastIpoSig = this.ipoSig(s); this.ipoCard.innerHTML = this.ipoHtml(s) }
-      if (a === 'confirm2') { this.lastPresSig = ''; this.refresh(s); if (this.presGrid) { this.lastPresSig = this.presSig(s); this.presGrid.innerHTML = this.presHtml(s) } }
+      if (this.guardSame('ipo', 'open', 500)) return
+      this.openIpoSheet(s)
       return
     }
 

@@ -7,8 +7,15 @@ import { FIRM_MAXED_INCOME_BONUS, maxUnitsFor, PRODUCERS, UPGRADES, producerCost
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
 import { requiredDomainText, fmt } from '../i18n'
 import { type MoneyTransaction, type MoneySource, MONEY_TX_LIMIT, moneySourceLabelKey } from './MoneyLedger'
-import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
-import { PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, prestigeMultiplier } from './Prestige'
+import { PRESTIGE_SHOP_ITEMS, PRESTIGE_REMOVED_IDS, PRESTIGE_RETIRED_SHOP_REFUNDS, PASSIVE_BONUS_SHOP_MULT } from './PrestigeShop'
+import { IPO_LADDER, PRESTIGE_THRESHOLD, calcPrestigePoints, canPrestige, ipoThreshold, ipoRoundPoints, prestigeMultiplier } from './Prestige'
+import { ipoRoundUnlocks, type IpoUnlock } from './IpoRounds'
+import { modernizeCost } from './TechObsolescence'
+
+/** IPO2 öncesi firma tur şartları (eski kayıt geçişi: o şartı sağlayanlar yeni şarttan muaf). */
+const OLD_IPO_FIRM_REQUIREMENTS: Readonly<Record<string, number>> = {
+  fuzyon: 1, mars: 1, sovereign_fund: 2, su_monopol: 2, dunya_duzeni: 2, multiverse: 3,
+}
 import { getActiveSynergies, globalSynergyBonus, producerSynergyBonus } from './Synergies'
 import {
   RESEARCH_NODES,
@@ -46,7 +53,6 @@ import {
 import {
   createBankState,
   tickBankInterest,
-  calcIpoStartingCash,
   maxLoan,
   netWorth,
   type BankState,
@@ -220,7 +226,6 @@ import {
   reputationFromScandal,
   reputationLoanBlocked,
   reputationPoliticsBlocked,
-  carryReputationAfterIpo,
 } from './Reputation'
 import { currentWorldStage, type WorldStageId } from './WorldStage'
 import {
@@ -514,7 +519,6 @@ import {
   type TorpilContactState,
   type TorpilId,
 } from './TorpilNetwork'
-import { obsolescenceMult, modernizeCost } from './TechObsolescence'
 import { pickDisaster, disasterDamage } from './NaturalDisasters'
 import { progressPathSnapshot, type ProgressPathSnapshot } from './ProgressPath'
 import {
@@ -557,33 +561,39 @@ export interface MigrationRefundItem {
   currency: 'money' | 'prestige'
 }
 
-/** ENG3-04: IPO tavsiyesinin gerekçe anahtarı (UI i18n anahtarı: v4_ipo_reason_<key>). */
-export type IpoReasonKey = 'not_ready' | 'growth_stalled' | 'small_gain' | 'growing'
+/** Tamamlanmış bir halka arz turunun kaydı (tarihçe listesi). */
+export interface IpoRecord {
+  round: number
+  points: number
+  /** Tur anındaki toplam kazanç değeri (merdiven ölçüsü). */
+  value: number
+  /** Oyun günü. */
+  day: number
+}
 
 /**
- * ENG3-04: IPO tavsiyesi. `recommended` yalnız şu iki koşul birlikte sağlandığında true:
- * gelir büyümesi durmuş (son 10 oyun gününde < %15) ve kalıcı artış en az ×1.10. Büyüyen koşuda
- * sıfırlama, kalıcı çarpan ne kadar büyük olursa olsun, kazandırmaz (sim). `nextBetterAt`: bir sonraki
- * puan eşiğinin toplam kazanç değeri (tavsiye verilmediğinde).
+ * Halka arz durumu (UI ve koç tek kaynak). Hiçbir şey sıfırlanmadığı için "tavsiye" yok: tur hazırsa
+ * yapmak her zaman kazandırır. `value`/`threshold`: toplam kazanç ölçüsü (asla düşmez).
  */
 export interface IpoAdvice {
   ready: boolean
+  /** Sıradaki tur numarası (tamamlanan + 1). */
+  round: number
+  value: number
+  threshold: number
+  /** 0–100. */
+  pct: number
+  remaining: number
+  /** Hazırsa tam ödül puanı (beceri/dostluk/miras çarpanları dahil), değilse bu turun temel puanı. */
   pointsToEarn: number
   multiplierNow: number
   multiplierAfter: number
   gainPct: number
-  growthPct: number | null
-  recommended: boolean
-  reasonKey: IpoReasonKey
-  nextBetterAt?: number
+  unlocks: IpoUnlock[]
 }
 
-/** IPO sonrası kalıcı gelir çarpanı (ipoCount başına). */
-export const IPO_PERMANENT_INCOME_FACTOR = 1.15
-const IPO_STALL_MIN_GAIN = 1.10
-const IPO_STALL_GROWTH = 1.15
-const IPO_GROWTH_WINDOW_DAYS = 10
-const IPO_HISTORY_DAYS = 12
+/** Geçmiş tur listesinde saklanan en çok kayıt. */
+const IPO_HISTORY_MAX = 60
 
 /** ENG3-01: gelir çarpanını etkileyen süreli bonus (activeTimedMultipliers). */
 export interface TimedMultiplier {
@@ -772,8 +782,12 @@ export interface SerializableState {
   vipPassActive?: boolean
   dynastyPassiveIncome?: number
   peakIncomePerDay?: number
-  /** ENG3-04: son gün gelir örnekleri (IPO tavsiyesi büyüme ölçüsü). */
-  ipoIncomeHistory?: number[]
+  /** IPO2: halka arz ölçüsü = totalEarned + ipoOffset (eski kayıt eşlemesi; yeni kayıtta 0). */
+  ipoOffset?: number
+  /** IPO2: tamamlanan turların kaydı. */
+  ipoHistory?: IpoRecord[]
+  /** IPO2: eski kayıt geçişi yapıldı (bir kez). */
+  ipo2Migrated?: boolean
   /** ENG3-06: onaylanmamış güncelleme iadesi (yalnız ackMigrationRefund ile temizlenir). */
   migrationRefund?: { items: MigrationRefundItem[]; total: number } | null
   prestigeShopPurchased?: string[]
@@ -842,7 +856,7 @@ export type GameEvent =
   /** @deprecated v4: dokunma kaldırıldı; artık yayınlanmaz. */
   | { type: 'click'; amount: number; critical: boolean; x: number; y: number; combo: number }
   | { type: 'purchase' }
-  | { type: 'prestige'; points: number; startingCash?: number }
+  | { type: 'prestige'; points: number; round: number; startingCash?: number }
   | { type: 'offline_earnings'; amount: number }
   | { type: 'daily_reward'; amount: number; streak: number }
   | { type: 'ad_boost'; until: number }
@@ -1214,8 +1228,10 @@ export class GameState {
   lastDisasterGameDay = 0
   dynastyPassiveIncome = 0
   peakIncomePerDay = 0
-  /** ENG3-04: her oyun günü başındaki günlük gelir (son IPO_HISTORY_DAYS gün). */
-  ipoIncomeHistory: number[] = []
+  /** IPO2: halka arz ölçüsüne eklenen denge (eski kayıtları merdivene yerleştirir; yeni oyunda 0). */
+  ipoOffset = 0
+  /** IPO2: tamamlanan turlar (en yeni sonda). */
+  ipoHistory: IpoRecord[] = []
   /** ENG3-06: onaylanmamış güncelleme iadesi (kayda yazılır). */
   migrationRefundPending: { items: MigrationRefundItem[]; total: number } | null = null
   /** ENG3-06: bu yüklemede verilen iade kalemleri (finalizeMigrationRefund ile birleşir). */
@@ -1456,8 +1472,6 @@ export class GameState {
           }
           const currentIpd = PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0)
           if (currentIpd > this.peakIncomePerDay) this.peakIncomePerDay = currentIpd
-          this.ipoIncomeHistory.push(currentIpd)
-          if (this.ipoIncomeHistory.length > IPO_HISTORY_DAYS) this.ipoIncomeHistory.splice(0, this.ipoIncomeHistory.length - IPO_HISTORY_DAYS)
           // Tek kaynak: günlük settlement kırılımı (UI ile birebir aynı).
           const settlement = this.dailySettlementBreakdown()
           // İş geliri her geçen gün için ödenir (çok günlü yakalama doğru).
@@ -2123,12 +2137,9 @@ export class GameState {
     return this.vipPassActive ? 1.25 : 1
   }
 
+  /** IPO2: eski "pazar doygunluğu" cezası (T15+ firma, 3 IPO yoksa gelir ×0.5^eksik) kaldırıldı: gizliydi ve ilerlemeyi cezalandırıyordu. */
   private marketSaturationPenalty(): number {
-    const hasTier15 = PRODUCERS.some(p => p.tier >= 15 && (this.producers[p.id] ?? 0) > 0)
-    if (!hasTier15) return 1
-    const owed = Math.max(0, 3 - this.ipoCount)
-    if (owed === 0) return 1
-    return Math.pow(0.5, owed)
+    return 1
   }
 
   /**
@@ -2182,7 +2193,7 @@ export class GameState {
     // PRES-01: çarpan toplam KAZANILAN puana bağlı (lifetimePrestige). Harcama (dükkan, ağaç, araştırma)
     // kalıcı geliri düşürmez; harcanabilir bakiye yalnızca satın alma için kullanılır.
     let mult = this.prestigeIncomeMultiplier() * (1 + prestigeMultBonus(this.prestigeTree))
-    mult *= Math.pow(IPO_PERMANENT_INCOME_FACTOR, this.ipoCount)
+    mult *= Math.pow(IPO_LADDER.perRoundIncome, this.ipoCount)
     for (const id of this.purchasedUpgrades) {
       const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
@@ -2239,7 +2250,7 @@ export class GameState {
     if (pathMax >= 12) mult *= 1.05
     mult *= 1 + dynastyGenerationBonus(this.dynasty.generation)
     mult *= 1 + pazarlamaGlobalBonus(this.departments['pazarlama'] ?? 0)
-    const softCap = Math.max(8, 8 + this.ipoCount * 4)
+    const softCap = 8 + this.ipoCount * IPO_LADDER.softCapPerRound
     if (mult > softCap) mult = softCap + (mult - softCap) * 0.25
     return mult
   }
@@ -2334,9 +2345,6 @@ export class GameState {
     }
     // (TUR14 P5: eski global isimli-menajer producerMult döngüsü kaldırıldı —
     //  etki artık yalnız atanmış firmaya, yukarıda uygulanıyor.)
-    if (!this.producerModernized[def.id]) {
-      factors.push({ id: 'obsolescence', mult: obsolescenceMult(def.tier, this.ipoCount) })
-    }
     const hobbyBonus = hobbyProducerBonus(this.hobby, def.id)
     if (hobbyBonus > 0) factors.push({ id: 'hobby', mult: 1 + hobbyBonus })
     const cityBonus = this.cities ? (cityProducerBonus(this.cities, def.category) ?? 0) : 0
@@ -2468,16 +2476,6 @@ export class GameState {
     const synActive = getActiveSynergies(this.producers).filter((s) => s.active).length
     if (synActive > 0) {
       chips.push({ emoji: '⚡', label: 'Sinerji', detail: `${synActive} aktif kombinasyon bonusu` })
-    }
-    if (this.ipoCount > 0) {
-      let obsolete = 0
-      for (const p of PRODUCERS) {
-        if ((this.producers[p.id] ?? 0) <= 0) continue
-        if (obsolescenceMult(p.tier, this.ipoCount) < 0.98 && !this.producerModernized[p.id]) obsolete++
-      }
-      if (obsolete > 0) {
-        chips.push({ emoji: '🔧', label: 'Teknoloji eskidi', detail: `${obsolete} işletme modernize bekliyor — İş sekmesi` })
-      }
     }
     return chips
   }
@@ -2907,7 +2905,7 @@ export class GameState {
     for (const e of this.lifeEvents) if ((lastLifeChoice.get(e.eventId) ?? -1) < e.seenAtGameDay) pendingLifeEvents.add(e.eventId)
     for (const eventId of pendingLifeEvents) add(`life:${eventId}`, 'life', 'life_event')
     for (const c of this.dynasty.children) if (this.childCrisisInfo(c.id).active) add(`child:${c.id}`, 'life', 'child_crisis', { sub: c.id })
-    if (this.ipoAdvice().recommended) add('ipo', 'market', 'ipo_ready')
+    if (this.ipoProgress().ready) add('ipo', 'market', 'ipo_ready')
 
     // Firmalar: yalnız geri dönüşü makul (≤ 30 gün) ve gerçekten yapılabilir hamleler
     if (this.firmsPurchaseUnlocked()) {
@@ -3023,6 +3021,11 @@ export class GameState {
     }
   }
 
+  /** Firma, tamamlanmamış bir halka arz turu şartı yüzünden kilitli mi? (Eski kayıtlarda muaf tutulanlar kilitli sayılmaz.) */
+  producerIpoLocked(def: ProducerDef): boolean {
+    return (def.ipoRequirement ?? 0) > this.ipoCount && !this.forcedUnlocks.has('ipo:' + def.id)
+  }
+
   unlockedProducers(): ProducerDef[] {
     return PRODUCERS.filter((p) => isProducerUnlocked(p, this.totalEarned, this.forcedUnlocks, this.ipoCount))
   }
@@ -3030,6 +3033,7 @@ export class GameState {
   earlyUnlockProducer(id: string): boolean {
     const def = PRODUCER_BY_ID.get(id)
     if (!def || isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) return false
+    if (this.producerIpoLocked(def)) return false
     const cost = earlyUnlockCost(def)
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'early_unlock', firm: id } })
@@ -3220,9 +3224,17 @@ export class GameState {
     return reward
   }
 
+  /**
+   * Halka arz ölçüsü: ömür boyu toplam kazanç (+ eski kayıt dengesi). Satın alma/satışla ve harcamayla
+   * DÜŞMEZ, oynanamaz (net servet harcamayla azalabilir, bu yüzden kullanılmaz).
+   */
+  ipoValue(): number {
+    return this.totalEarned + this.ipoOffset
+  }
+
   ipoProgress(): { current: number; target: number; pct: number; ready: boolean } {
     const target = ipoThreshold(this.ipoCount)
-    const current = this.totalEarned
+    const current = this.ipoValue()
     return {
       current,
       target,
@@ -3604,13 +3616,6 @@ export class GameState {
    * PRES-01 eski kayıt geçişi: kazanılan puan = harcanabilir + harcanmış. Kayıtta lifetimePrestige yoksa veya
    * tutarsızsa en büyük değer alınır, böylece hiçbir kayıtta toplam azalmaz.
    */
-  /** IPO sonrası başlangıç parası: önizleme ile gerçek IPO aynı formülü kullanır (PRES-01 / EMP-09 tutarlılığı). */
-  ipoStartingCashFor(pointsEarned: number, liquidationNet: number): number {
-    const base = calcIpoStartingCash(pointsEarned, this.lifetimePrestige, liquidationNet)
-    const hasStartCash2x = this.prestigeShopPurchased.includes('start_cash_2x')
-    return (hasStartCash2x ? base * 2 : base) + legacyWealthBonus(this.dynasty)
-  }
-
   /**
    * EMP-11 eski kayıt geçişi (bir kez; yeni kayıtlar upgradeTargetMigrated taşır): hedef firması şu an olmayan
    * `producer_mult` yükseltmeleri, geçersiz kalmış satın almalardır. Ödenen tutar iade edilir ve yükseltme tekrar
@@ -3633,12 +3638,17 @@ export class GameState {
   }
 
   prestigeEligible(): boolean {
-    return canPrestige(this.totalEarned, this.ipoCount)
+    return canPrestige(this.ipoValue(), this.ipoCount)
   }
 
+  /** Sıradaki turun ödül puanı (beceri / dostluk / mentor / varis / seyahat çarpanları dahil). Tur hazır değilse 0. */
   pendingPrestigePoints(): number {
+    return this.roundPoints(calcPrestigePoints(this.ipoValue(), this.ipoCount))
+  }
+
+  private roundPoints(base: number): number {
     return Math.floor(
-      calcPrestigePoints(this.totalEarned, this.ipoCount)
+      base
         * skillPrestigeMult(this.playerSkills)
         * friendshipPrestigeMult(this.friendships)
         * mentorPrestigeMult(this.mentorEnemy)
@@ -3647,169 +3657,119 @@ export class GameState {
     )
   }
 
+  /** Kalıcı gelir çarpanı: prestij çarpanı × tur çarpanı (harcanan puan düşürmez). */
+  private permanentIncomeFactor(lifetime: number, rounds: number): number {
+    return prestigeMultiplier(lifetime) * Math.pow(IPO_LADDER.perRoundIncome, rounds)
+  }
+
   /**
-   * ENG3-04 (salt okunur): IPO'nun kalıcı kazancı ile sıfırlama maliyetinin karşılaştırması.
-   * Tavsiye yalnız `recommended` true iken dikkat listesine girer (attentionItems 'ipo_ready').
+   * Halka arz durumu (salt okunur). Hiçbir şey sıfırlanmadığı için tavsiye/bekleme mantığı yoktur:
+   * `ready` ise turu yapmak her zaman kazandırır.
    */
   ipoAdvice(): IpoAdvice {
-    const ready = this.ipoProgress().ready
-    const pointsToEarn = ready ? this.pendingPrestigePoints() : 0
-    const permanent = (lifetime: number, ipos: number) => prestigeMultiplier(lifetime) * Math.pow(IPO_PERMANENT_INCOME_FACTOR, ipos)
-    const multiplierNow = permanent(this.lifetimePrestige, this.ipoCount)
-    const multiplierAfter = permanent(this.lifetimePrestige + pointsToEarn, this.ipoCount + 1)
-    const ratio = multiplierAfter / multiplierNow
-    const h = this.ipoIncomeHistory
-    const back = h.length > IPO_GROWTH_WINDOW_DAYS ? h[h.length - 1 - IPO_GROWTH_WINDOW_DAYS] : undefined
-    const growthRatio = back !== undefined && back > 0 ? h[h.length - 1]! / back : null
-    const stalled = growthRatio !== null && growthRatio < IPO_STALL_GROWTH
-    // Büyüyen bir koşu, kalıcı çarpan ne kadar büyük olursa olsun, sıfırlamaya değmez (sim: ×1.25'lik
-    // kazanç bile 10 dakikada bileşik büyümeyi geri alamadı). Tavsiye yalnız gelir durduğunda verilir.
-    const recommended = ready && stalled && ratio >= IPO_STALL_MIN_GAIN
-    const reasonKey: IpoReasonKey = !ready
-      ? 'not_ready'
-      : recommended
-        ? 'growth_stalled'
-        : ratio < IPO_STALL_MIN_GAIN ? 'small_gain' : 'growing'
-    const out: IpoAdvice = {
-      ready,
+    const p = this.ipoProgress()
+    const round = this.ipoCount + 1
+    const pointsToEarn = p.ready ? this.pendingPrestigePoints() : this.roundPoints(ipoRoundPoints(round))
+    const multiplierNow = this.permanentIncomeFactor(this.lifetimePrestige, this.ipoCount)
+    const multiplierAfter = this.permanentIncomeFactor(this.lifetimePrestige + pointsToEarn, this.ipoCount + 1)
+    return {
+      ready: p.ready,
+      round,
+      value: p.current,
+      threshold: p.target,
+      pct: p.pct,
+      remaining: Math.max(0, p.target - p.current),
       pointsToEarn,
       multiplierNow,
       multiplierAfter,
-      gainPct: Math.round((ratio - 1) * 1000) / 10,
-      growthPct: growthRatio === null ? null : Math.round((growthRatio - 1) * 1000) / 10,
-      recommended,
-      reasonKey,
+      gainPct: Math.round((multiplierAfter / multiplierNow - 1) * 1000) / 10,
+      unlocks: ipoRoundUnlocks(round),
     }
-    // Puan = 1 + floor(log2(kazanç / eşik)): bir sonraki puan kazanç eşiğin 2^puan katına ulaştığında gelir.
-    if (!recommended) out.nextBetterAt = ipoThreshold(this.ipoCount) * Math.pow(2, pointsToEarn)
-    return out
   }
 
   /**
-   * ENG3-06 (salt okunur): IPO'yu bir KOPYA üzerinde çalıştırır (kayıt → yeni motor → doPrestige). Döndürülen
-   * para ve başarı nakdi gerçek IPO ile aynıdır; bu durumu değiştirmez.
+   * Önizleme. `firstIpoBonus`: bu turun tetikleyeceği başarı nakdi için ALT SINIR (günlük gelire bağlı üst sınır tur
+   * sonrası biraz artabilir; gerçek ödül bundan az değildir). Arayüz "en az" diye yazar.
    */
-  private ipoDryRun(): { money: number; achievementCash: number } {
-    const copy = new GameState()
-    copy.loadFrom(JSON.parse(JSON.stringify(this.toJSON())) as SerializableState)
-    const before = copy.achievementPaidTotal
-    copy.doPrestige()
-    return { money: copy.money, achievementCash: copy.achievementPaidTotal - before }
-  }
-
   ipoPreview(): IpoPreviewData {
     const pointsToEarn = this.pendingPrestigePoints()
-    const portfolio = portfolioValue(this.stock)
-    const liquidationNet = portfolio + this.bank.deposit + this.bank.bonds - this.bank.loan
-    // newTotal: IPO sonrası toplam KAZANILAN puan (çarpanın okuduğu değer). Harcanmış puanlar düşülmez.
     const newTotal = this.lifetimePrestige + pointsToEarn
-    const dry = pointsToEarn > 0 ? this.ipoDryRun() : null
+    const firstIpoBonus = pointsToEarn <= 0
+      ? 0
+      : this.achievementPayoutIfEarned(0, { flags: { ipoCount: this.ipoCount + 1, lifetimePrestige: newTotal, prestigePoints: this.prestigePoints + pointsToEarn } })
     return {
-      firstIpoBonus: dry?.achievementCash ?? 0,
+      round: this.ipoCount + 1,
+      firstIpoBonus,
       pointsToEarn,
       newTotal,
       newMultiplier: prestigeMultiplier(newTotal),
-      portfolioValue: portfolio,
-      depositValue: this.bank.deposit,
-      bondValue: this.bank.bonds,
-      loanDebt: this.bank.loan,
-      liquidationNet,
-      startingCash: dry ? dry.money : this.ipoStartingCashFor(pointsToEarn, liquidationNet),
+      unlocks: ipoRoundUnlocks(this.ipoCount + 1),
       businessesOwned: Object.values(this.producers).reduce((s, n) => s + (n > 0 ? 1 : 0), 0),
       upgradesOwned: this.purchasedUpgrades.size,
       managersOwned: Object.values(this.managers).filter(Boolean).length,
       keepsPrestigeTree: true,
       keepsResearch: true,
+      // Eski (ölü) arayüz alanları: artık nakde çevirme / başlangıç sermayesi yok.
+      portfolioValue: 0, depositValue: 0, bondValue: 0, loanDebt: 0, liquidationNet: 0, startingCash: 0,
     }
   }
 
+  /**
+   * Halka arz turunu yapar. HİÇBİR ŞEY sıfırlanmaz: para, firmalar, adetler, yöneticiler, yükseltmeler,
+   * şehirler, hisse/banka aynen kalır. Ödül: prestij puanı + kalıcı tur çarpanı + tura bağlı içerik.
+   * Dönen değer: kazanılan puan (hazır değilse 0).
+   */
   doPrestige(): number {
     const points = this.pendingPrestigePoints()
     if (points <= 0) return 0
+    const value = this.ipoValue()
 
-    const stockCash = liquidatePortfolio(this.stock, 1)
-    const bankCash = this.bank.deposit + this.bank.bonds
-    const loanDebt = this.bank.loan
-    const liquidationNet = stockCash + bankCash - loanDebt
-    const finalStartingCash = this.ipoStartingCashFor(points, liquidationNet)
-
-    const dynastyBoostRate = this.prestigeShopPurchased.includes('dynasty_income_boost') ? 0.015 : 0.01
-    this.dynastyPassiveIncome += Math.floor(this.peakIncomePerDay * dynastyBoostRate)
-    this.peakIncomePerDay = 0
-
-    // Miras kalemleri bonusları
     const legacyRep = legacyReputationBonus(this.dynasty)
     const hasFamilyBiz = legacyHasFamilyBusiness(this.dynasty)
+    const legacyCash = legacyWealthBonus(this.dynasty)
 
     this.prestigePoints += points
     this.lifetimePrestige += points
     this.ipoCount++
+    this.ipoHistory.push({ round: this.ipoCount, points, value, day: gameDay(this.gameTimeMs) })
+    if (this.ipoHistory.length > IPO_HISTORY_MAX) this.ipoHistory.splice(0, this.ipoHistory.length - IPO_HISTORY_MAX)
     const ipoThemeId = themeForIpoCount(this.ipoCount)
     if (ipoThemeId) this.unlockTheme(ipoThemeId)
     this.announceIpoUnlocks(this.ipoCount)
-    this.money = finalStartingCash
-    // IPO başlangıç sermayesi gerçek kazanç DEĞİL (yeni nesil tohum sermayesi).
-    // totalEarned sıfırlanır; tohum yalnız hareket geçmişine kaydedilir.
-    if (finalStartingCash > 0) this.recordMoneyTx(finalStartingCash, 'credit', 'ipo_seed', false, { ipo: this.ipoCount })
-    this.totalEarned = 0
-    this.totalClicks = 0
-    this.sessionEarned = 0
-    this.firstBusinessPlayTimeMs = null
-    // ENG3-04: yeni koşunun gelir geçmişi sıfırdan başlar (eski koşunun düşüşü "durgunluk" sayılmasın).
-    this.ipoIncomeHistory = []
-    this.producers = {}
-    this.firmMaxedSeen = {}
-    for (const p of PRODUCERS) this.producers[p.id] = 0
-    if (this.prestigeShopPurchased.includes('start_stajyer_10')) {
-      this.producers['stajyer'] = 10
-    }
-    if (this.prestigeShopPurchased.includes('auto_tier4')) {
-      const firstTier4 = PRODUCERS.find((p) => p.tier === 4)
-      if (firstTier4) this.producers[firstTier4.id] = Math.max(this.producers[firstTier4.id] ?? 0, 1)
-    }
-    this.purchasedUpgrades.clear()
-    this.assetPaid = {}
-    this.luckyChestReady = false
-    this.comboMultiplier = 1
-    for (const p of PRODUCERS) this.managers[p.id] = false
-    for (const p of PRODUCERS) this.managerAutoBuy[p.id] = false
-    this.stock = createStockState()
-    this.bank = createBankState()
-    this.nightEarningsSession = 0
+
+    // Miras kalemleri her turda uygulanır (eskiden yalnız sıfırlama sonrası başlangıçta).
     const prevRep = this.reputation
-    this.reputation = carryReputationAfterIpo(this.reputation)
-    // Aile adı mirası: IPO sonrası itibar bonusu
     if (legacyRep > 0) this.reputation = Math.min(200, this.reputation + legacyRep)
-    // Aile işletmesi mirası: ilk işletmeyi başlangıçta ver
+    if (legacyCash > 0) this.creditMoney(legacyCash, { source: 'reward', countsAsEarned: false, metadata: { kind: 'ipo_legacy', ipo: this.ipoCount } })
     if (hasFamilyBiz) {
       const firstProducer = PRODUCERS.find((p) => p.tier === 1)
-      if (firstProducer) this.producers[firstProducer.id] = Math.max(this.producers[firstProducer.id] ?? 0, 1)
+      if (firstProducer && this.producerUnitsLeft(firstProducer.id) > 0) this.producers[firstProducer.id] = (this.producers[firstProducer.id] ?? 0) + 1
     }
     this.recordLegacyMonuments()
-    this.recordChronicle('ipo', '🚀', `IPO #${this.ipoCount} — run sıfırlandı, prestij +${points}`)
+    this.recordChronicle('ipo', '🚀', fmt('ipo2_chronicle_fmt', { n: String(this.ipoCount), pts: String(points) }))
     syncEmpireFromProducers(this.empire, this.producers)
 
     this.addSeasonXp(points * 50)
-    this.emit({ type: 'prestige', points, startingCash: finalStartingCash })
+    this.emit({ type: 'prestige', points, round: this.ipoCount })
     this.emit({ type: 'money_changed' })
     if (this.reputation !== prevRep) {
       this.emit({ type: 'reputation_changed', reputation: this.reputation, delta: this.reputation - prevRep })
     }
     this.checkAchievements()
     this.syncCampaignProgress()
+    // Hanedan pasif geliri: tur başına tepe günlük gelirin %1'i (tepe sıfırlanmaz; kalıcı ek gelir). Başarı ödemesi
+    // (günlük gelire bağlı üst sınır) hesaplandıktan SONRA eklenir; böylece önizlemedeki başarı nakdi birebir tutar.
+    const dynastyBoostRate = this.prestigeShopPurchased.includes('dynasty_income_boost') ? 0.015 : 0.01
+    this.dynastyPassiveIncome += Math.floor(this.peakIncomePerDay * dynastyBoostRate)
     return points
   }
 
   private announceIpoUnlocks(count: number): void {
-    const msgs: Record<number, string> = {
-      1: '📈 1. IPO tamamlandı! Borsada gelişmiş analizler açıldı — kurumsal yatırımcılar sizi takip ediyor.',
-      2: '✈️ 2. IPO! Dubai piyasaları sizi fark etti — lüks ve finans merkezi sizi bekliyor.',
-      3: '🇬🇧 3. IPO! Londra finans çevrelerinde adınız duyuldu — global imparatorluk kapısı açık.',
-      4: '🌐 4. IPO! Uluslararası arenaya açıldınız — holding birleşmeleri artık mümkün.',
-      5: '👑 5. IPO! Holdinginiz zirveye ulaştı — imparatorluk yönetimi tam güçte.',
-    }
-    const msg = msgs[count]
-    if (msg) this.addGazette(msg, 'player')
+    const unlocks = ipoRoundUnlocks(count)
+    const names = unlocks.map((u) => `${u.emoji} ${u.name}`).join(', ')
+    this.addGazette(names
+      ? fmt('ipo2_gz_round_unlocks_fmt', { n: String(count), names })
+      : fmt('ipo2_gz_round_fmt', { n: String(count) }), 'player')
   }
 
   resolveBankruptcy(reason: string): void {
@@ -7945,7 +7905,7 @@ export class GameState {
   }
 
   progressPath(): ProgressPathSnapshot {
-    return progressPathSnapshot(this.totalEarned, this.ipoCount)
+    return progressPathSnapshot(this.totalEarned, this.ipoCount, this.ipoValue())
   }
 
   baronDynastySummary(): ReturnType<typeof dynastyHistorySummary> {
@@ -8142,24 +8102,13 @@ export class GameState {
     }
   }
 
-  modernizeProducer(id: string): boolean {
-    const def = PRODUCER_BY_ID.get(id)
-    if (!def || (this.producers[id] ?? 0) <= 0) return false
-    if (this.producerModernized[id]) return false
-    const cost = modernizeCost(def, this.producers[id] ?? 0)
-    if (!this.canAfford(cost)) return false
-    this.debitMoney(cost, { source: 'expense', metadata: { kind: 'modernize', firm: id } })
-    this.producerModernized[id] = true
-    this.emit({ type: 'money_changed' })
-    return true
+  /** IPO2: teknoloji eskimesi ve modernizasyon kaldırıldı (sıfırlama olmayınca haksız bir vergiydi). Eski çağrılar etkisizdir. */
+  modernizeProducer(_id: string): boolean {
+    return false
   }
 
-  obsolescenceLabel(producerId: string): string | null {
-    const def = PRODUCER_BY_ID.get(producerId)
-    if (!def || this.ipoCount <= 0 || this.producerModernized[producerId]) return null
-    const mult = obsolescenceMult(def.tier, this.ipoCount)
-    if (mult >= 0.98) return null
-    return `Teknoloji eskidi — gelir ${Math.round(mult * 100)}%`
+  obsolescenceLabel(_producerId: string): string | null {
+    return null
   }
 
   private maybeNaturalDisaster(day: number): void {
@@ -8992,7 +8941,9 @@ export class GameState {
       lastDisasterGameDay: this.lastDisasterGameDay,
       dynastyPassiveIncome: this.dynastyPassiveIncome,
       peakIncomePerDay: this.peakIncomePerDay,
-      ipoIncomeHistory: [...this.ipoIncomeHistory],
+      ipoOffset: this.ipoOffset,
+      ipoHistory: this.ipoHistory.map((r) => ({ ...r })),
+      ipo2Migrated: true,
       prestigeShopPurchased: [...this.prestigeShopPurchased],
       dailyPlan: this.dailyPlan ?? null,
       pendingDecisions: this.pendingDecisions.length > 0 ? [...this.pendingDecisions] : undefined,
@@ -9036,6 +8987,40 @@ export class GameState {
     if (raw.weekly?.eventId === 'click_marathon') this.weekly.eventId = 'marathon_week'
     for (const m of this.missions as unknown as { type?: string; progress: number; target: number }[]) {
       if (m.type === 'clicks') m.progress = m.target
+    }
+  }
+
+  /**
+   * IPO2 eski kayıt geçişi (bir kez; yeni kayıtlar `ipo2Migrated` taşır). Kural:
+   * - Tamamlanmış tur sayısı (`ipoCount`), kazanılan puanlar ve satın alınanlar AYNEN kalır; hiçbiri düşmez.
+   * - Eski koşu `totalEarned`'ı her IPO'da sıfırlıyordu. Ölçü = totalEarned + ipoOffset; offset, oyuncuyu
+   *   tamamladığı son turun eşiğinden başlatır (kredi) ve en çok SIRADAKİ turun eşiğine kadar çıkarır:
+   *   yükte en fazla BİR tur hazır olur, fazla kazanç sayılmaz (bedava tur yağmuru yok).
+   * - Kaldırılan "her IPO'da başlangıç" dükkan kalemleri puan olarak iade edilir.
+   * - Kaldırılan modernizasyon: ödenenlerin güncel bedeli nakit iade edilir, bayraklar temizlenir.
+   */
+  private migrateIpo2(data: SerializableState): void {
+    if (data.ipo2Migrated) return
+    const k = this.ipoCount
+    const credit = k > 0 ? ipoThreshold(k - 1) : 0
+    const target = Math.min(credit + this.totalEarned, ipoThreshold(k))
+    this.ipoOffset = target - this.totalEarned
+    for (const [id, cost] of Object.entries(PRESTIGE_RETIRED_SHOP_REFUNDS)) {
+      if (!this.prestigeShopPurchased.includes(id)) continue
+      this.prestigeShopPurchased = this.prestigeShopPurchased.filter((x) => x !== id)
+      this.addMigrationRefund('ipo2_mig_reason_shop_retired', cost, 'prestige', `retired_shop:${id}`)
+    }
+    for (const [id, on] of Object.entries(this.producerModernized)) {
+      if (!on) continue
+      const def = PRODUCER_BY_ID.get(id)
+      const owned = this.producers[id] ?? 0
+      if (def && owned > 0) this.addMigrationRefund('ipo2_mig_reason_modernize', modernizeCost(def, owned), 'money', `retired_modernize:${id}`)
+    }
+    this.producerModernized = {}
+    // Firma kilitleri: tur şartları yeni merdivene taşındı (T14-15: 11, T17-19: 13, T20: 15). Eski kuralla (1/2/3) zaten
+    // açık olan firmalar kilitlenmesin diye halka arz şartından muaf işaretlenir.
+    for (const [id, oldReq] of Object.entries(OLD_IPO_FIRM_REQUIREMENTS)) {
+      if (this.ipoCount >= oldReq) this.forcedUnlocks.add('ipo:' + id)
     }
   }
 
@@ -9496,8 +9481,9 @@ export class GameState {
     this.lastDisasterGameDay = data.lastDisasterGameDay ?? 0
     this.dynastyPassiveIncome = data.dynastyPassiveIncome ?? 0
     this.peakIncomePerDay = data.peakIncomePerDay ?? 0
-    this.ipoIncomeHistory = Array.isArray(data.ipoIncomeHistory)
-      ? data.ipoIncomeHistory.filter((v) => Number.isFinite(v)).slice(-IPO_HISTORY_DAYS)
+    this.ipoOffset = Number.isFinite(data.ipoOffset) ? Number(data.ipoOffset) : 0
+    this.ipoHistory = Array.isArray(data.ipoHistory)
+      ? data.ipoHistory.filter((r) => r && Number.isFinite(r.round) && Number.isFinite(r.points)).map((r) => ({ round: r.round, points: r.points, value: Number(r.value) || 0, day: Number(r.day) || 0 })).slice(-IPO_HISTORY_MAX)
       : []
     this.prestigeShopPurchased = data.prestigeShopPurchased ?? []
     this.lastSaveTime = data.lastSaveTime
@@ -9517,6 +9503,7 @@ export class GameState {
     this.migrationRefundPending = data.migrationRefund ?? null
     this.migrationItemsLoad = []
     this.migrateV4RemovedContent(data)
+    this.migrateIpo2(data)
     this.migrateLifetimePrestige()
     if (data.upgradeTargetMigrated === undefined) this.migrateUnownedTargetUpgrades()
     this.finalizeMigrationRefund()

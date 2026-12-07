@@ -16,12 +16,12 @@ export interface ProgressPathSnapshot {
   ipoCount: number
 }
 
-export function progressPathSnapshot(totalEarned: number, ipoCount = 0): ProgressPathSnapshot {
+export function progressPathSnapshot(totalEarned: number, ipoCount = 0, ipoValue = totalEarned): ProgressPathSnapshot {
   const prog = rankProgress(totalEarned)
   const next = prog.next
   const remaining = next ? Math.max(0, next.minEarned - totalEarned) : 0
   const threshold = ipoThreshold(ipoCount)
-  const ipoPct = Math.min(100, (totalEarned / threshold) * 100)
+  const ipoPct = Math.min(100, (ipoValue / threshold) * 100)
   return {
     currentRank: prog.current.name,
     currentEmoji: prog.current.emoji,

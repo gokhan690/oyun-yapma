@@ -13,7 +13,6 @@ import { hasManager } from '../../game/Managers'
 import { bestPurchaseMove, isEmpireProducer } from '../../game/NextBestAction'
 import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 import { openManagersSheet } from './RefManagersSheet'
-import { modernizeCost } from '../../game/TechObsolescence'
 import type { FirmEconomyBreakdown, InvestmentLabel } from '../../game/CompanyEconomy'
 
 /* ── Mock data (gerçek veri/state yoksa saf önizleme) ──────────────────── */
@@ -739,7 +738,7 @@ export class RefFirmsPage implements RefPage {
     }
 
     if (bucket === 'locked') {
-      const ipoLocked = !!def.ipoRequirement && s.ipoCount < def.ipoRequirement
+      const ipoLocked = s.producerIpoLocked(def)
       v.mode = 'locked'
       v.inc = ipoLocked
         ? `🔒 ${fmt('firms_lock_ipo_fmt', { n: String(def.ipoRequirement) })}`
@@ -1161,9 +1160,6 @@ export class RefFirmsPage implements RefPage {
     const assignedManagerId = owned > 0 ? s.firmAssignedManager(def.id) : null
     const assignedManagerDef = assignedManagerId ? namedManagerDef(assignedManagerId) : undefined
     const genericManagerHired = hasManager(s.managers, def.id)
-    const isModernized = !!s.producerModernized[def.id]
-    const modCost = owned > 0 && !isModernized && s.ipoCount > 0 ? modernizeCost(def, owned) : 0
-    const canModernize = owned > 0 && !isModernized && s.ipoCount > 0 && s.money >= modCost && modCost > 0
 
     const lvPips = owned > 0
       ? `<div class="ref-prod-lvl-pips">${Array.from({ length: FIRM_MAX_LEVEL }, (_, i) =>
@@ -1194,19 +1190,14 @@ export class RefFirmsPage implements RefPage {
     const manBtn = owned > 0
       ? `<button class="ref-prod-action-btn manager" type="button" data-manager-panel="${def.id}">${manLabel}</button>`
       : ''
-    const modBtn = owned > 0 && s.ipoCount > 0 && !isModernized
-      ? `<button class="ref-prod-action-btn modernize${canModernize ? '' : ' disabled'}" type="button" data-modernize="${def.id}" ${canModernize ? '' : 'disabled'}>🔧 ${i18n.t('firms_modernize_button')} · ${fmtMoney(modCost)}</button>`
-      : owned > 0 && isModernized
-        ? `<span class="ref-prod-badge-ok">✓ ${i18n.t('firms_modern_owned')}</span>`
-        : ''
     const detailBtn = owned > 0
       ? `<button class="ref-prod-action-btn detail" type="button" data-open-detail="${def.id}">${i18n.t('firms_details_btn')}</button>`
       : ''
     const franchiseBtn = owned > 0 && s.canOpenFranchise(def.id)
       ? `<button class="ref-prod-action-btn franchise" type="button" data-open-franchise="${def.id}">${i18n.t('firmx_franchise_btn')}</button>`
       : ''
-    const actionRow = (manBtn || modBtn || franchiseBtn || detailBtn)
-      ? `<div class="ref-prod-action-row">${manBtn}${modBtn}${franchiseBtn}${detailBtn}</div>`
+    const actionRow = (manBtn || franchiseBtn || detailBtn)
+      ? `<div class="ref-prod-action-row">${manBtn}${franchiseBtn}${detailBtn}</div>`
       : ''
     return `
       <div class="ref-prod-desc">${producerDesc(def)}${incomeMult}</div>
@@ -1331,18 +1322,9 @@ export class RefFirmsPage implements RefPage {
       const mgr = t.closest<HTMLElement>('[data-manager-panel]')
       const fr = t.closest<HTMLElement>('[data-open-franchise]')
       const det = t.closest<HTMLElement>('[data-open-detail]')
-      const mod = t.closest<HTMLButtonElement>('[data-modernize]')
       if (mgr) { e.stopPropagation(); this.openDetail(def, 'manager') }
       else if (fr) { e.stopPropagation(); this.openDetail(def, 'franchise') }
       else if (det) { e.stopPropagation(); this.openDetail(def) }
-      else if (mod && !mod.disabled) {
-        e.stopPropagation()
-        if (!this.gate(`modern:${def.id}`)) return
-        const ok = this.state.modernizeProducer(def.id)
-        if (ok) refToast(`🔧 ${fmt('firms_toast_modernized_fmt', { name: producerName(def) })}`, 'ok')
-        else refToast(i18n.t('firms_toast_modernize_failed'), 'err')
-        this.refreshAll()
-      }
     }
   }
 
@@ -1447,7 +1429,7 @@ export class RefFirmsPage implements RefPage {
   }
   /** Erken açma yalnız para kilidi için geçerlidir; IPO şartı varsa para boşa giderdi. */
   private canEarlyUnlock(def: ProducerDef, s: GameState): boolean {
-    return !isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount) && (def.ipoRequirement ?? 0) <= s.ipoCount
+    return !isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount) && !s.producerIpoLocked(def)
   }
 
   private confirmEarlyUnlock(def: ProducerDef): void {

@@ -29,14 +29,6 @@
 
 /* Yön rozeti (renk tek başına taşımaz: ok işareti de var) */
 .ref-market-page .mk-chg,
-/* UI-FIX 8: IPO tavsiyesi (şimdi mantıklı / bekle) — renk yalnız tokenlarla. */
-.mk-ipo__advice { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); margin-bottom: var(--r-sp-2); }
-.mk-ipo__advice b { font-weight: 800; font-size: var(--r-fs-md); }
-.mk-ipo__advice span { font-weight: 600; font-size: var(--r-fs-md); line-height: 1.4; color: var(--r-text2); }
-.mk-ipo__advice--now { background: var(--r-success-bg); }
-.mk-ipo__advice--now b { color: var(--r-success-text); }
-.mk-ipo__advice--wait { background: var(--r-border-lt); }
-.mk-ipo__advice--wait b { color: var(--r-text); }
 .ref-trade-sheet .mk-chg {
   font-size: var(--r-fs-sm);
   font-weight: 800;
@@ -336,21 +328,6 @@
 .ref-market-page .mk-ipo .ref-perf-track { height: 10px; margin: var(--r-sp-1) 0 var(--r-sp-2); }
 .ref-market-page .mk-ipo .ref-perf-fill { transition: width var(--r-dur) var(--r-ease); }
 .ref-market-page .mk-ipo .ref-ipo-card__meta { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); }
-.ref-market-page .mk-ipo__list { display: flex; flex-direction: column; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
-.ref-market-page .mk-ipo__list > div { display: flex; gap: var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text); line-height: 1.35; }
-.ref-market-page .mk-ipo__list b {
-  flex: 0 0 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--r-fs-md);
-  color: var(--r-on-dark);
-}
-.ref-market-page .mk-ipo__list .lose b { background: var(--r-fill-danger); }
-.ref-market-page .mk-ipo__list .gain b { background: var(--r-fill-success); }
-.ref-market-page .mk-ipo__list .keep b { background: var(--r-fill-ink); }
 .ref-market-page .mk-ipo__btns { display: grid; grid-template-columns: 1fr 2fr; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
 .ref-market-page .mk-ipo__btns .ref-ipo-confirm-btn { margin-top: 0; }
 .ref-market-page .mk-ipo__cancel {
@@ -504,7 +481,6 @@
 .ref-market-page .mk-ins__state.bad { color: var(--r-danger-text); }
 .ref-market-page .mk-ins__card.unpaid { border-color: var(--r-danger-brd); }
 .ref-market-page .mk-ins__btn:disabled { background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed; }
-.ref-market-page .mk-ipo__list .info b { background: var(--r-fill-ink); }
 
 /* ── Prestij mağazası / ağaç ── */
 .ref-market-page .mk-pres { padding: 0 var(--r-page-x) var(--r-sp-4); display: flex; flex-direction: column; gap: var(--r-sp-2); }
@@ -612,3 +588,66 @@
 .ref-market-page .mk-com__strip { display: flex; gap: var(--r-sp-2); margin-bottom: var(--r-sp-1); opacity: 0.7; }
 .ref-trade-title .mk-inl { margin-inline-end: var(--r-sp-2); }
 .ref-market-page .mk-pres__name .art-fb.mk-inl { border-radius: 50%; }
+
+
+/* ── IPO2: hiçbir şeyi sıfırlamayan halka arz kartı ── */
+.ref-market-page .mk-ipo__head { display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-3); margin-bottom: var(--r-sp-2); }
+.ref-market-page .mk-ipo__title { margin: 0; font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); min-width: 0; overflow-wrap: anywhere; }
+.ref-market-page .mk-ipo__badge {
+  flex: 0 0 auto; min-height: 28px; padding: 0 var(--r-sp-3); display: inline-flex; align-items: center;
+  border-radius: 999px; font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text2); background: var(--r-border-lt);
+}
+.ref-market-page .mk-ipo__badge.ready { color: var(--r-success-text); background: var(--r-success-bg); }
+.ref-market-page .mk-ipo__need { font-size: var(--r-fs-md); font-weight: 700; color: var(--r-text2); margin-top: var(--r-sp-1); }
+.ref-market-page .mk-ipo__need.ready { color: var(--r-success-text); }
+.ref-market-page .mk-ipo__reward,
+.mk-ipo-sheet .mk-ipo__reward {
+  display: flex; flex-direction: column; gap: var(--r-sp-1); margin-top: var(--r-sp-3);
+  padding: var(--r-sp-3); border-radius: var(--r-md); background: var(--r-surface); border: 1px solid var(--r-border-lt);
+}
+.mk-ipo__rew-title { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-muted); text-transform: none; letter-spacing: 0; }
+.mk-ipo__rew-pts { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-success-text); }
+.mk-ipo__rew-line { font-size: var(--r-fs-md); font-weight: 700; color: var(--r-text); line-height: 1.4; }
+.mk-ipo__none { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-muted); line-height: 1.4; }
+.mk-ipo__unlocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--r-sp-1); }
+.mk-ipo__unlocks li { display: flex; align-items: center; gap: var(--r-sp-2); min-height: 28px; font-size: var(--r-fs-md); color: var(--r-text); }
+.mk-ipo__unlocks li b { font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.mk-ipo__unlocks li small { margin-inline-start: auto; font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); }
+.ref-market-page .mk-ipo__keep {
+  margin-top: var(--r-sp-3); padding: var(--r-sp-2) var(--r-sp-3); border-radius: var(--r-md);
+  background: var(--r-success-bg); color: var(--r-success-text); font-size: var(--r-fs-sm); font-weight: 800; line-height: 1.4;
+}
+.ref-market-page .mk-ipo__hist-title { margin-top: var(--r-sp-4); }
+.ref-market-page .mk-ipo__hist { list-style: none; margin: var(--r-sp-1) 0 0; padding: 0; display: flex; flex-direction: column; }
+.ref-market-page .mk-ipo__hist li {
+  display: flex; justify-content: space-between; gap: var(--r-sp-3); padding: var(--r-sp-2) 0;
+  border-bottom: 1px solid var(--r-border-lt); font-size: var(--r-fs-sm); color: var(--r-text2);
+}
+.ref-market-page .mk-ipo__hist li:last-child { border-bottom: 0; }
+.ref-market-page .mk-ipo__hist li b { font-weight: 800; color: var(--r-text); }
+.ref-market-page .mk-ipo__done {
+  margin-bottom: var(--r-sp-3); padding: var(--r-sp-2) var(--r-sp-3); border-radius: var(--r-md);
+  background: var(--r-success-bg); color: var(--r-success-text); font-size: var(--r-fs-md); font-weight: 800;
+}
+.ref-market-page .mk-ipo__done.is-pop { animation: mk-ipo-pop 0.36s var(--r-ease) both; }
+@keyframes mk-ipo-pop { 0% { transform: scale(0.9); opacity: 0; } 70% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); } }
+.mk-ipo-sheet { padding-top: var(--r-sp-2); }
+.mk-ipo-sheet__title { margin: var(--r-sp-2) 0; font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); }
+.mk-ipo-sheet__keep {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--r-sp-3); border-radius: var(--r-md);
+  background: var(--r-success-bg); color: var(--r-success-text); line-height: 1.4;
+}
+.mk-ipo-sheet__keep b { font-size: var(--r-fs-lg); font-weight: 800; }
+.mk-ipo-sheet__keep span { font-size: var(--r-fs-md); font-weight: 700; }
+.mk-ipo-sheet .mk-ipo__btns { display: grid; grid-template-columns: 1fr 2fr; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
+.mk-ipo-sheet .mk-ipo__cancel {
+  min-height: 48px; border-radius: var(--r-md); border: 1px solid var(--r-border); background: var(--r-surface);
+  color: var(--r-text); font-size: var(--r-fs-md); font-weight: 800;
+}
+.mk-ipo-sheet .ref-ipo-confirm-btn {
+  width: 100%; min-height: 48px; padding: 0 var(--r-sp-3); border-radius: var(--r-md); font-size: var(--r-fs-md); font-weight: 800;
+  line-height: 1.2; background: var(--r-fill); color: var(--r-on-dark); border: 0;
+}
+.mk-ipo-sheet .ref-ipo-confirm-btn:disabled { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .ref-market-page .mk-ipo__done.is-pop { animation: none; } }
+html.reduced-motion .ref-market-page .mk-ipo__done.is-pop { animation: none; }

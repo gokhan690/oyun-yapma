@@ -23,6 +23,16 @@ export const PRESTIGE_INERT_IDS: readonly string[] = []
  */
 export const PASSIVE_BONUS_SHOP_MULT = 1.01
 
+/**
+ * IPO2: halka arz artık hiçbir şeyi sıfırlamadığı için "her IPO/koşu başında" etkili üç dükkan kalemi anlamını
+ * yitirdi. Kaldırıldı; sahip olanlara harcadıkları puan iade edilir (yükleme geçişi, bir kez).
+ */
+export const PRESTIGE_RETIRED_SHOP_REFUNDS: Readonly<Record<string, number>> = {
+  start_stajyer_10: 5,
+  start_cash_2x: 6,
+  auto_tier4: 12,
+}
+
 export const PRESTIGE_REMOVED_IDS: Readonly<Record<string, { replacedBy?: string; refundPoints?: number }>> = {
   click_bonus_50: { replacedBy: 'passive_bonus_15' },
   click_10: { replacedBy: 'passive_10' },
@@ -30,10 +40,7 @@ export const PRESTIGE_REMOVED_IDS: Readonly<Record<string, { replacedBy?: string
 }
 
 export const PRESTIGE_SHOP_ITEMS: PrestigeShopItem[] = [
-  { id: 'start_stajyer_10', name: '10 Tezgah Başlangıcı', description: 'Her IPO başında 10 adet Limonata Tezgahı otomatik açılır.', emoji: '🍋', cost: 5 },
   { id: 'passive_bonus_15', name: 'Kalıcı Pasif Gelir', description: 'Pasif gelir kalıcı olarak +%1 artar.', emoji: '📈', cost: 8 },
-  { id: 'start_cash_2x', name: 'Miras Serveti', description: 'IPO başlangıç parası her seferinde ×2 olur.', emoji: '💰', cost: 6 },
-  { id: 'auto_tier4', name: 'Hızlı Başlangıç', description: 'Her koşuda ilk tier 4 işletme otomatik açık gelir.', emoji: '🚀', cost: 12 },
   { id: 'manager_discount', name: 'İnsan Kaynakları', description: 'Tüm yönetici ücretleri daima -%15 indirimli.', emoji: '🤝', cost: 10 },
   { id: 'dynasty_income_boost', name: 'Hanedan Güçlendirme', description: 'Hanedan pasif geliri %50 daha fazla birikir (%1 yerine %1.5).', emoji: '👑', cost: 15, repeatable: false },
 ]

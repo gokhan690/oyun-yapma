@@ -942,12 +942,6 @@ export interface Translations {
   finance_total_pl: string
   stock_board_title: string
   bank_no_interest_yet: string
-  ipo_gain_title: string
-  ipo_lose_title: string
-  ipo_lose_desc: string
-  ipo_keep_title: string
-  ipo_keep_desc: string
-
   // Underground sheet keys
   underground_shield_active: string
   underground_cost_label: string
@@ -1665,8 +1659,6 @@ export interface Translations {
   firmx_politics_rep_long: string
   firmx_franchise_btn: string
   firmx_gross_minus_salary: string
-  firmx_mod_btn: string
-  firmx_mod_effect: string
   firmx_autobuy_title: string
   firmx_autobuy_desc: string
   firmx_autobuy_needs_mgr: string
@@ -1715,7 +1707,6 @@ export interface Translations {
   firms_income_mult_fmt: string
   firms_manager_button: string
   firms_manager_owned: string
-  firms_modernize_button: string
   firms_modern_owned: string
 
   // RefFirmsPage — summary / notes
@@ -1741,8 +1732,6 @@ export interface Translations {
   firms_toast_levelup_failed: string
   firms_toast_manager_hired_fmt: string
   firms_toast_manager_failed: string
-  firms_toast_modernized_fmt: string
-  firms_toast_modernize_failed: string
   firms_toast_grown_fmt: string
   firms_stat_total_income: string
   firms_stat_unit_income: string
@@ -1824,9 +1813,6 @@ export interface Translations {
   ref_mkx_fix_btn_fmt: string
   ref_mkx_confirm_btn_fmt: string
   ref_mkx_confirm_hint: string
-  ref_mkx_ipo_mult_fmt: string
-  ref_mkx_ipo_small_fmt: string
-  ref_mkx_ipo_wait_fmt: string
   ref_mkx_ins_cost_fmt: string
   ref_mkx_ins_v_notyet: string
   ref_mkx_ins_v_pricey: string
@@ -1848,12 +1834,6 @@ export interface Translations {
   ref_mkx_pp_income_fmt: string
   ref_mkx_pp_hidden_fmt: string
   ref_mkx_pp_bridge: string
-  ref_pres_start_stajyer_10_name: string
-  ref_pres_start_stajyer_10_desc: string
-  ref_pres_start_cash_2x_name: string
-  ref_pres_start_cash_2x_desc: string
-  ref_pres_auto_tier4_name: string
-  ref_pres_auto_tier4_desc: string
   ref_pres_dynasty_income_boost_name: string
   ref_pres_dynasty_income_boost_desc: string
   ref_pres_passive_5_name: string
@@ -1930,12 +1910,7 @@ export interface Translations {
   ref_mk_ins_v_no_illegal: string
   ref_mk_ins_v_pricey: string
   ref_mk_ins_v_none: string
-  ref_mk_ipo_lose_fmt: string
-  ref_mk_ipo_gain_fmt: string
-  ref_mk_ipo_keep: string
-  ref_mk_ipo_need_fmt: string
   ref_mk_ipo_cancel: string
-  ref_mk_ipo_final_btn: string
   ref_market_tab_stocks: string
   ref_market_tab_bank: string
   ref_market_tab_insurance: string
@@ -2406,8 +2381,6 @@ export interface Translations {
   ref_detail_preview_note: string
   ref_detail_max_level_button: string
   ref_detail_develop_level_fmt: string
-  ref_detail_modernize_ipo_required: string
-  ref_detail_modernized_done: string
   ref_detail_manager_hired: string
   ref_detail_manager_hire_fmt: string
   ref_detail_income_summary: string
@@ -2418,7 +2391,6 @@ export interface Translations {
   ref_detail_income_mult_suffix: string
   ref_detail_live_note: string
   ref_detail_level_up_toast: string
-  ref_detail_modernize_ok_toast: string
   ref_detail_manager_ok_toast: string
   ref_detail_upg_quality: string
   ref_detail_upg_marketing: string
@@ -2459,12 +2431,6 @@ export interface Translations {
   ref_market_insurance_illegal: string
   ref_market_insurance_dynasty: string
   ref_market_prestige_points_label: string
-  ref_market_ipo_gain_label: string
-  ref_market_ipo_next_threshold: string
-  ref_market_ipo_ready_status: string
-  ref_market_ipo_earnings_suffix: string
-  ref_market_ipo_start_button: string
-  ref_market_ipo_confirm_label: string
   ref_market_stock_buy_success: string
   ref_market_insufficient_cash: string
   ref_market_stock_sell_success: string
@@ -2488,11 +2454,7 @@ export interface Translations {
   ref_market_ins_inactive_label: string
   ref_market_ins_toggle_on: string
   ref_market_ins_toggle_off: string
-  ref_market_ipo_pending_pts_fmt: string
-  ref_market_ipo_ready_badge: string
   ref_market_ipo_total_earnings_fmt: string
-  ref_market_ipo_start_btn: string
-  ref_market_ipo_confirm_btn: string
   ref_market_deposit_action_btn: string
   ref_market_withdraw_action_btn: string
   ref_market_loan_take_action_fmt: string
@@ -2506,7 +2468,6 @@ export interface Translations {
   ref_market_toast_no_repay_cash: string
   ref_market_toast_repaid_fmt: string
   ref_market_toast_action_failed: string
-  ref_market_toast_ipo_done_fmt: string
   ref_market_toast_ipo_failed: string
   ref_market_demo_banner: string
   ref_market_demo_sent_subtitle: string
@@ -4367,10 +4328,6 @@ export interface Translations {
   v4_emp_tier_gain_fmt: string
   v4_engine2_anchor: string
   v4_engine3_anchor: string
-  v4_ipo_reason_not_ready: string
-  v4_ipo_reason_growth_stalled: string
-  v4_ipo_reason_small_gain: string
-  v4_ipo_reason_growing: string
   v4_mig_reason_click_upgrade: string
   v4_mig_reason_no_target_upgrade: string
   v4_mig_reason_prestige_stock: string
@@ -4516,7 +4473,6 @@ export interface Translations {
   ref_detail_buy_toast_fmt: string
   ref_detail_buy_maxed_toast: string
   ref_detail_maxed_toast_fmt: string
-  ref_detail_modernize_ipo_reason: string
   ref_detail_manage_title: string
   v4_fpages_anchor: string
   v4_fp_chip_event: string
@@ -4537,7 +4493,6 @@ export interface Translations {
   v4_fp_loan_max_fmt: string
   v4_fp_loan_rule_short_fmt: string
   v4_fp_loan_nw_short_fmt: string
-  v4_fp_ipo_gain_min_fmt: string
   v4_fp_notif_todo: string
   v4_fp_notif_todo_none: string
   v4_fp_notif_log: string
@@ -4565,11 +4520,6 @@ export interface Translations {
   v4_mig_total_fmt: string
   v4_mig_ack: string
   v4_rw_pre_ach_fmt: string
-  v4_ipo_now_title: string
-  v4_ipo_wait_title: string
-  v4_ipo_gain_line_fmt: string
-  v4_ipo_next_fmt: string
-  v4_ipo_first_bonus_fmt: string
   v4_tm_title: string
   v4_tm_golden_event: string
   v4_tm_ad_boost: string
@@ -4863,4 +4813,40 @@ export interface Translations {
   v4_emp_rec_done_title: string
   v4_emp_rec_done_fx: string
   v4_emp_rec_done_btn: string
+  ipo2_anchor: string
+  ipo2_chronicle_fmt: string
+  ipo2_gz_round_fmt: string
+  ipo2_gz_round_unlocks_fmt: string
+  ipo2_nba_t: string
+  ipo2_nba_d: string
+  ipo2_mig_reason_shop_retired: string
+  ipo2_mig_reason_modernize: string
+  ipo2_rounds_done_fmt: string
+  ipo2_card_title_fmt: string
+  ipo2_status_ready: string
+  ipo2_ready_line: string
+  ipo2_left_fmt: string
+  ipo2_never_reset: string
+  ipo2_reward_title: string
+  ipo2_reward_pts_fmt: string
+  ipo2_reward_mult_fmt: string
+  ipo2_reward_ach_fmt: string
+  ipo2_unlocks_title: string
+  ipo2_unlocks_none: string
+  ipo2_kind_firm: string
+  ipo2_kind_manager: string
+  ipo2_kind_city: string
+  ipo2_kind_theme: string
+  ipo2_btn_start_fmt: string
+  ipo2_btn_locked: string
+  ipo2_sheet_title_fmt: string
+  ipo2_sheet_keep_title: string
+  ipo2_sheet_keep_body: string
+  ipo2_sheet_confirm: string
+  ipo2_toast_done_fmt: string
+  ipo2_celebrate_fmt: string
+  ipo2_history_title: string
+  ipo2_history_empty: string
+  ipo2_history_row_fmt: string
+  ipo2_pp_explain: string
 }
