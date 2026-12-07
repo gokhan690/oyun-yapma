@@ -94,7 +94,8 @@ export interface CharacterBackgroundDef {
   description: string
   bonusLabel: string
   passiveBonus?: number
-  clickBonus?: number
+  /** Kariyer aksiyonu gelirine uygulanan bonus (eski adı clickBonus; tıklama değil). */
+  activeIncomeBonus?: number
   illegalBonus?: number
   heatBonus?: number
   costDiscount?: number
@@ -235,7 +236,7 @@ export const CHARACTER_BACKGROUNDS: CharacterBackgroundDef[] = [
     emoji: '🤝',
     description: 'Doğal bir satış yeteneğin var. Kariyer aksiyonları daha çok kazandırır ama yasa dışı heat daha hızlı birikir.',
     bonusLabel: 'Kariyer aksiyonu geliri +%12, Heat +5',
-    clickBonus: 0.12,
+    activeIncomeBonus: 0.12,
     heatBonus: 5,
   },
   {

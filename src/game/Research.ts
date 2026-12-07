@@ -10,7 +10,7 @@ export interface ResearchNode {
   baseCost: number
   costScale: number
   currency: 'money' | 'prestige'
-  effect: 'click' | 'passive' | 'offline' | 'synergy' | 'efficiency' | 'heat_reduce' | 'football' | 'finance'
+  effect: 'passive' | 'offline' | 'synergy' | 'efficiency' | 'heat_reduce' | 'football' | 'finance'
   valuePerLevel: number
   branch: ResearchBranch
   /** Önkoşul: bu node ID'si max seviyeye ulaşmadan kilit */
@@ -36,12 +36,12 @@ export const RESEARCH_NODES: ResearchNode[] = [
   {
     id: 'marketing',
     name: 'Pazarlama',
-    description: 'Tıklama geliri +10% / seviye',
+    description: 'Pasif gelir +10% / seviye',
     maxLevel: 5,
     baseCost: 200,
     costScale: 2.5,
     currency: 'money',
-    effect: 'click',
+    effect: 'passive',
     valuePerLevel: 0.1,
     branch: 'operasyon',
   },
@@ -160,12 +160,12 @@ export const RESEARCH_NODES: ResearchNode[] = [
   {
     id: 'stock_analysis',
     name: 'Borsa Analizi',
-    description: 'Tıklama geliri +8% / seviye',
+    description: 'Pasif gelir +8% / seviye',
     maxLevel: 4,
     baseCost: 6000,
     costScale: 2.7,
     currency: 'money',
-    effect: 'click',
+    effect: 'passive',
     valuePerLevel: 0.08,
     branch: 'finans',
     prerequisite: 'credit_mgmt',
@@ -247,8 +247,7 @@ export const RESEARCH_NODES: ResearchNode[] = [
   },
 ]
 
-const PASSIVE_NODE_IDS = ['automation', 'logistics', 'automation2', 'dark_production'] as const
-const CLICK_NODE_IDS = ['marketing', 'stock_analysis'] as const
+const PASSIVE_NODE_IDS = ['automation', 'logistics', 'automation2', 'dark_production', 'marketing', 'stock_analysis'] as const
 const EFFICIENCY_NODE_IDS = ['efficiency', 'energy_eff', 'tax_shield'] as const
 const SYNERGY_NODE_IDS = ['lobby', 'politics_lobby_r'] as const
 const FOOTBALL_NODE_IDS = ['football_fan', 'stadium_ops'] as const
@@ -275,9 +274,6 @@ function aggregateBonus(levels: Record<string, number>, ids: readonly string[]):
   return bonus
 }
 
-export function researchClickBonus(levels: Record<string, number>): number {
-  return 1 + aggregateBonus(levels, CLICK_NODE_IDS)
-}
 
 export function researchPassiveBonus(levels: Record<string, number>): number {
   return 1 + aggregateBonus(levels, PASSIVE_NODE_IDS)

@@ -16,7 +16,6 @@ export interface CalendarEventDef {
   emoji: string
   headline: string
   passiveMult?: number
-  clickMult?: number
   politicsMult?: number
   retailMult?: number
   tourismMult?: number
@@ -44,7 +43,6 @@ export function activeCalendarEvents(now = new Date()): CalendarEventDef[] {
       emoji: '🎆',
       headline: 'Yılbaşı — tüm gelirler bugün 1.25 kat!',
       passiveMult: 1.25,
-      clickMult: 1.25,
       freeChest: true,
     })
   }
@@ -101,7 +99,6 @@ export function activeCalendarEvents(now = new Date()): CalendarEventDef[] {
       emoji: '🎉',
       headline: 'Bayram! Tüm işletmeler x2 kazanıyor + ücretsiz sandık!',
       passiveMult: 2,
-      clickMult: 2,
       freeChest: true,
     })
   }
@@ -150,13 +147,6 @@ export function calendarPassiveMult(now = new Date()): number {
   return m
 }
 
-export function calendarClickMult(now = new Date()): number {
-  let m = 1
-  for (const e of activeCalendarEvents(now)) {
-    if (e.clickMult) m *= e.clickMult
-  }
-  return m
-}
 
 export function calendarTourismMult(now = new Date()): number {
   let m = 1

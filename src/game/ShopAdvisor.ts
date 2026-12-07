@@ -41,7 +41,6 @@ export function upgradeIpdGain(state: GameState, u: UpgradeDef): number {
     const cur = state.incomePerDay()
     return cur * (u.value - 1)
   }
-  if (u.effect === 'click_mult') return 0
   if (u.effect === 'producer_mult' && u.producerId) {
     const p = PRODUCERS.find((x) => x.id === u.producerId)
     if (!p) return 0
@@ -91,12 +90,12 @@ export function getBestRecommendation(state: GameState): ShopRecommendation | nu
       kind: 'upgrade',
       id: u.id,
       label: u.name,
-      emoji: u.effect === 'click_mult' ? '👆' : u.effect === 'global_mult' ? '🌍' : '🏢',
+      emoji: u.effect === 'global_mult' ? '🌍' : '🏢',
       cost,
       roiDays: roi,
       ipdGain,
       affordable: state.canAfford(cost),
-      reason: u.effect === 'click_mult' ? 'Tıklama gücü' : 'Gelir artışı',
+      reason: 'Gelir artışı',
     })
   }
 

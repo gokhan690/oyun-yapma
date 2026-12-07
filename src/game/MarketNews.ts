@@ -1,4 +1,4 @@
-export type MarketNewsEffect = 'global_up' | 'global_down' | 'click_up' | 'producer_up' | 'synergy_up'
+export type MarketNewsEffect = 'global_up' | 'global_down' | 'producer_up' | 'synergy_up'
 
 export interface MarketNewsDef {
   id: string
@@ -17,7 +17,7 @@ export interface ActiveMarketNews {
 export const MARKET_NEWS: MarketNewsDef[] = [
   { id: 'bull', headline: '📈 Boğa piyasası — yatırımcılar iyimser', effect: 'global_up', value: 0.25, durationGameDays: 2 },
   { id: 'bear', headline: '📉 Ayı piyasası — satış baskısı', effect: 'global_down', value: 0.12, durationGameDays: 1 },
-  { id: 'viral', headline: '🔥 Viral kampanya — tıklama patladı', effect: 'click_up', value: 0.35, durationGameDays: 1 },
+  { id: 'viral', headline: '🔥 Viral kampanya — tüm gelirler yükseldi', effect: 'global_up', value: 0.1, durationGameDays: 1 },
   { id: 'logistics', headline: '🚚 Lojistik grevi sona erdi — fabrikalar hızlandı', effect: 'producer_up', value: 0.4, producerId: 'fabrika', durationGameDays: 2 },
   { id: 'ecom', headline: '🛒 E-ticaret rekoru kırdı', effect: 'producer_up', value: 0.35, producerId: 'robot', durationGameDays: 2 },
   { id: 'summit', headline: '🤝 CEO zirvesi — sinerjiler güçlendi', effect: 'synergy_up', value: 0.5, durationGameDays: 3 },

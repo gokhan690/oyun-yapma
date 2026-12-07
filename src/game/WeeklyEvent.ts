@@ -2,7 +2,7 @@ import { calendarWeekKey } from './dateUtils'
 
 export type WeeklyModifierType =
   | 'logistics_boost'
-  | 'click_marathon'
+  | 'marathon_week'
   | 'ecommerce_week'
   | 'research_sale'
   | 'synergy_week'
@@ -13,12 +13,13 @@ export interface WeeklyEventDef {
   description: string
   producerId?: string
   bonus?: number
+  /** @deprecated v4: combo kaldırıldı; ölü UI derlensin diye tip kalır. */
   comboCapMult?: number
 }
 
 export const WEEKLY_EVENTS: WeeklyEventDef[] = [
   { id: 'logistics_boost', name: 'Lojistik Haftası', description: 'Lojistik geliri +50%', producerId: 'fabrika', bonus: 0.5 },
-  { id: 'click_marathon', name: 'Tıklama Maratonu', description: 'Combo cap x2', comboCapMult: 2 },
+  { id: 'marathon_week', name: 'Yatırım Maratonu', description: 'Tüm işletme geliri +%20', bonus: 0.2 },
   { id: 'ecommerce_week', name: 'E-ticaret Haftası', description: 'E-ticaret geliri +50%', producerId: 'robot', bonus: 0.5 },
   { id: 'research_sale', name: 'Ar-Ge Festivali', description: 'Ar-Ge maliyeti -30%', bonus: 0.3 },
   { id: 'synergy_week', name: 'Sinerji Zirvesi', description: 'Tüm sinerjiler x2', bonus: 1 },

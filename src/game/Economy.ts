@@ -21,6 +21,8 @@ export interface ProducerDef {
   riskFinePct?: number
   /** Minimum IPO count required to unlock this producer */
   ipoRequirement?: number
+  /** Firma başına azami birim (v4). Verilmezse tier'a göre varsayılan (defaultProducerMaxUnits). */
+  maxUnits?: number
 }
 
 export interface UpgradeDef {
@@ -28,6 +30,7 @@ export interface UpgradeDef {
   name: string
   description: string
   cost: number
+  /** 'click_mult' kaldırıldı (dokunma geliri yok). Tip yalnız eski ölü UI kodunun derlenmesi için kalır; hiçbir tanım bunu kullanmaz. */
   effect: 'click_mult' | 'global_mult' | 'producer_mult'
   value: number
   producerId?: string
@@ -202,8 +205,6 @@ export const PRODUCERS: ProducerDef[] = [
 ]
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'click_x2', name: 'Pazarlama Kampanyası', description: 'Tıklama geliri x2', cost: 900, effect: 'click_mult', value: 2 },
-  { id: 'click_x5', name: 'Viral Reklam', description: 'Tıklama geliri x5', cost: 11_000, effect: 'click_mult', value: 5 },
   { id: 'global_x2', name: 'Kurumsal Büyüme', description: 'Tüm gelir x2', cost: 9_000, effect: 'global_mult', value: 2 },
   { id: 'stajyer_x2', name: 'Franchise Sistemi', description: 'Limonata geliri x2', cost: 450, effect: 'producer_mult', value: 2, producerId: 'stajyer' },
   { id: 'robot_x2', name: 'SEO Optimizasyonu', description: 'E-ticaret geliri x2', cost: 3_750, effect: 'producer_mult', value: 2, producerId: 'robot' },
@@ -220,7 +221,6 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'kafe_x2', name: 'Franchise Kahve', description: 'Kahve zinciri geliri x2', cost: 11_000, effect: 'producer_mult', value: 2, producerId: 'kafe' },
   { id: 'mobil_app_x2', name: 'Premium Abonelik', description: 'Mobil uygulama geliri x2', cost: 90_000, effect: 'producer_mult', value: 2, producerId: 'mobil_app' },
   { id: 'enerji_x2', name: 'Panel Verimliliği', description: 'Güneş santrali geliri x2', cost: 900_000, effect: 'producer_mult', value: 2, producerId: 'enerji' },
-  { id: 'click_x10', name: 'Influencer Kampanyası', description: 'Tıklama geliri x10', cost: 175_000, effect: 'click_mult', value: 10 },
   { id: 'offshore_laundry', name: 'Offshore Aklama', description: 'Illegal gelir −10%, heat −20%', cost: 4_250_000, effect: 'producer_mult', value: 0.9, producerId: 'offshore' },
   { id: 'otel_x2', name: 'Otel Franchise', description: 'Otel zinciri geliri x2', cost: 17_500, effect: 'producer_mult', value: 2, producerId: 'otel' },
   { id: 'medya_x2', name: 'Medya İmparatorluğu', description: 'Medya holding geliri x2', cost: 110_000, effect: 'producer_mult', value: 2, producerId: 'medya' },
@@ -234,7 +234,6 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'kargo_x2', name: 'Ekspres Teslimat', description: 'Kargo geliri x2', cost: 14_000, effect: 'producer_mult', value: 2, producerId: 'kargo' },
   { id: 'reklam_ajansi_x2', name: 'Medya Planlama', description: 'Reklam ajansı geliri x2', cost: 16_000, effect: 'producer_mult', value: 2, producerId: 'reklam_ajansi' },
   { id: 'cikolata_x2', name: 'Export Hattı', description: 'Çikolata fabrikası geliri x2', cost: 19_000, effect: 'producer_mult', value: 2, producerId: 'cikolata' },
-  { id: 'click_x3', name: 'Sosyal Medya', description: 'Tıklama geliri x3', cost: 11_000, effect: 'click_mult', value: 3, requiresTotalEarned: 2_000 },
   { id: 'early_global_15', name: 'Erken Büyüme', description: 'Tüm gelir x1.5', cost: 42_500, effect: 'global_mult', value: 1.5, requiresTotalEarned: 15_000 },
   // — Tier 4–6 kategori —
   { id: 'insaat_x2', name: 'Mega Proje', description: 'İnşaat geliri x2', cost: 60_000, effect: 'producer_mult', value: 2, producerId: 'insaat', requiresTotalEarned: 80_000 },
@@ -270,7 +269,6 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'data_center_x2', name: 'Cloud Scale', description: 'Veri merkezi geliri x2', cost: 95_000, effect: 'producer_mult', value: 2, producerId: 'data_center', requiresTotalEarned: 100_000 },
   { id: 'private_equity_x2', name: 'Buyout Modu', description: 'PE fonu geliri x2', cost: 2_250_000, effect: 'producer_mult', value: 2, producerId: 'private_equity', requiresTotalEarned: 18_000_000 },
   { id: 'family_office_x2', name: 'Dynasty Trust', description: 'Family office geliri x2', cost: 21_000_000, effect: 'producer_mult', value: 2, producerId: 'family_office', requiresTotalEarned: 150_000_000 },
-  { id: 'click_ultimate', name: 'Elon Modu', description: 'Tıklama geliri x25', cost: 42_500_000, effect: 'click_mult', value: 25, requiresTotalEarned: 50_000_000, requiresUpgrade: 'click_x10' },
   // —— YENİ işletme upgradeleri ——
   { id: 'guzellik_x2', name: 'Premium Bakım', description: 'Güzellik merkezi geliri x2', cost: 19_000, effect: 'producer_mult', value: 2, producerId: 'guzellik', requiresProducer: 'guzellik' },
   { id: 'spor_okulu_x2', name: 'Şampiyonluk Ligi', description: 'Spor okulu geliri x2', cost: 22_500, effect: 'producer_mult', value: 2, producerId: 'spor_okulu', requiresProducer: 'spor_okulu' },
@@ -345,6 +343,29 @@ export function scaledBaseIncome(baseIncome: number, def?: ProducerDef): number 
     : ECONOMY_INCOME_SCALE * ECONOMY_BASE_INCOME_MULT * ECONOMY_INCOME_RATIO
   return Math.max(1, Math.floor(baseIncome * mult))
 }
+
+/**
+ * v4: tier'a göre firma başına azami birim. Erken firmalar ilk oturumda makul sürede dolar,
+ * geç firmalar çok uzun sürer. Franchise açılışı 10 birim ister (en düşük cap 24 > 10).
+ * Ölçüm: tümü-satın-al oyuncu simülasyonu (60 dk, IPO yok): ilk tier'lar ~30. dakikada dolar,
+ * son satın alım 60. dakikada da sürer — duvar (hiç alınacak şey kalmaması) yok.
+ */
+export function defaultProducerMaxUnits(tier: number): number {
+  if (tier <= 1) return 50
+  if (tier === 2) return 40
+  if (tier === 3) return 30
+  if (tier === 4) return 25
+  if (tier <= 7) return 32
+  return 30
+}
+
+/** Firma azami birim sayısı (ProducerDef.maxUnits öncelikli). */
+export function maxUnitsFor(def: ProducerDef): number {
+  return def.maxUnits ?? defaultProducerMaxUnits(def.tier)
+}
+
+/** Maksimuma ulaşan firmanın kalıcı gelir bonusu (firma başına, tüm birimlere). */
+export const FIRM_MAXED_INCOME_BONUS = 0.1
 
 export function producerCostExtraMult(def: ProducerDef): number {
   if (def.tier >= 18) return 5
@@ -444,7 +465,19 @@ export function formatIncomeRate(value: number): string {
 /** Açıklamalı gelir satırı (finans paneli) */
 export function formatIncomeRateHint(value: number): string {
   if (value <= 0) return 'Pasif gelir yok'
-  return `${formatIncomeRate(value)} pasif · 12 sn = 1 oyun günü (tıklama ayrı)`
+  return `${formatIncomeRate(value)} pasif · 12 sn = 1 oyun günü`
+}
+
+/**
+ * Kaldırılan tıklama yükseltmeleri (v4). Bu kimlikler artık satılmaz; daha önce satın alınmışsa
+ * GameState.load sırasında ödenen tutar iade edilir (assetPaid yoksa bu tablodaki taban fiyat).
+ */
+export const REMOVED_CLICK_UPGRADE_REFUNDS: Readonly<Record<string, number>> = {
+  click_x2: 900,
+  click_x5: 11_000,
+  click_x3: 11_000,
+  click_x10: 175_000,
+  click_ultimate: 42_500_000,
 }
 
 export function producerName(p: ProducerDef): string {
