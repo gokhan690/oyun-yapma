@@ -1,4 +1,4 @@
-import { fmtMoney, backRow } from './refShared'
+import { fmtMoney, backRow, ownedFirmCounts } from './refShared'
 import type { RefPage } from './RefApp'
 import type { RefViewModel } from './refAppDataAdapter'
 import { playerVMFromState } from './refAppDataAdapter'
@@ -184,8 +184,9 @@ export class RefProfilePage implements RefPage {
     const income    = state ? dailyNetIncomeOf(state) : vm?.dashboard.dailyIncome ?? 0
     const netWorth  = state ? netWorthOf(state) : vm?.dashboard.netWorth ?? 0
     const rep       = state ? Math.round(state.reputation) : vm?.dashboard.reputation ?? 0
-    const firmCount = state ? Object.values(state.producers).filter(c => c > 0).length : vm?.dashboard.firmCount ?? 0
-    const units     = state ? Object.values(state.producers).reduce((a, n) => a + (n ?? 0), 0) : firmCount
+    const counts    = state ? ownedFirmCounts(state) : null
+    const firmCount = counts ? counts.firms : vm?.dashboard.firmCount ?? 0
+    const units     = counts ? counts.units : firmCount
     const cityCount = state ? state.cities.unlocked.length : vm?.dashboard.cityCount ?? 1
     const repLbl    = state ? reputationLabel(state.reputation) : (vm?.dashboard.reputationLabel ?? '')
     const incomeItem: KpiItem = income > 0

@@ -295,7 +295,7 @@ export class RefRewardQueue {
         const total = Math.floor(base * AD_BONUS_MULTIPLIER)
         const settlementAt = s.comebackSettlementAt ?? 0
         return {
-          id, emoji: '🎁', title: i18n.t('ref_reward_comeback_title'),
+          id, emoji: '🎁', title: fmt('hfix_comeback_title_fmt', { name: s.playerName.trim() || 'Baron' }),
           amount: base,
           desc: i18n.t('ref_reward_comeback_desc'),
           primaryLabel: F('ref_offline_claim', { amount: fmtMoney(base) }),

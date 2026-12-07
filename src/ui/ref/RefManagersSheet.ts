@@ -43,6 +43,8 @@ const firmName = (id: string): string => { const d = defOfFirm(id); return d ? p
 const mname = (m: NamedManagerDef): string => escapeHtml(managerDisplayName(m))
 const money = (n: number): string => fmtMoneyTrim(n)
 const perDay = (n: number): string => `${money(n)}/${i18n.t('time_day')}`
+/** Bir menajer işe alım bedelini bu günden uzun sürede geri ödüyorsa kartta uyarı çıkar (oyuncuya "pahalı" demek için). */
+const MGR_PAYBACK_WARN_DAYS = 60
 const TIER_KEY: Record<string, string> = { junior: 'mgr2_tier_junior', mid: 'mgr2_tier_mid', senior: 'mgr2_tier_senior', elite: 'mgr2_tier_elite' }
 
 let current: { close: () => void } | null = null
@@ -92,11 +94,58 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
     </div>`
 
   const avatar = (m: NamedManagerDef): string => `<span class="mgr2-avatar" data-mgr-art="${m.id}" aria-hidden="true">${artImg({ group: 'yoneticiler', id: m.id, kind: 'portrait', size: 48, round: true, fallback: m.emoji })}</span>`
-  const idCell = (m: NamedManagerDef): string => `
+  /** Menajer kimliği. `specOverride`: belirli bir firma bağlamında GERÇEK etki metni (etiket yerine); yoksa uzmanlık + "yalnız tek firma" notu. */
+  const idCell = (m: NamedManagerDef, specOverride?: string): string => `
     <div class="mgr2-card__id">
       <div class="mgr2-card__name">${mname(m)}${m.tier ? ` <span class="mgr2-tier" data-tier="${m.tier}">${i18n.t(TIER_KEY[m.tier] as Parameters<typeof i18n.t>[0])}</span>` : ''}</div>
-      <div class="mgr2-card__spec">${escapeHtml(managerSpecialty(m))}</div>
+      ${specOverride !== undefined
+        ? `<div class="mgr2-card__spec">${specOverride}</div>`
+        : `<div class="mgr2-card__spec">${escapeHtml(managerSpecialty(m))}</div><div class="mgr2-card__spec mgr2-card__spec--note">${i18n.t('hfix_mgr_one_firm')}</div>`}
     </div>`
+
+  /** Bir firmada bu menajerin GERÇEK etkisi (motor önizlemesinden): gelir yüzdesi + brüt + maaş. */
+  const hereLine = (st: Hire): string => {
+    const pct = st.incomeBefore > 0 ? Math.round((st.incomeAfter / st.incomeBefore - 1) * 100) : 0
+    return fmt('hfix_mgr_here_fmt', {
+      pct: `${pct > 0 ? '+' : ''}${pct}%`, gross: formatSignedMoneyPerDay(st.grossDailyDelta), salary: perDay(st.salaryPerDay),
+    })
+  }
+
+  /** Geri dönüş satırı: bedel / net günlük kazanç. 60 günden uzun veya hiç ödemiyorsa uyarı. */
+  const paybackHtml = (cost: number, net: number): string => {
+    if (cost <= 0) return ''
+    if (net <= 0) return `<div class="mgr2-warn" role="note">${i18n.t('hfix_mgr_no_payback')}</div>`
+    const days = Math.ceil(cost / net)
+    return days > MGR_PAYBACK_WARN_DAYS
+      ? `<div class="mgr2-warn" role="note">${fmt('hfix_mgr_payback_warn_fmt', { days: days > 999 ? '999+' : String(days), limit: String(MGR_PAYBACK_WARN_DAYS) })}</div>`
+      : `<div class="mgr2-card__meta mgr2-payback">${fmt('hfix_mgr_payback_fmt', { days: String(days) })}</div>`
+  }
+
+  /** Henüz atanmamış menajer için en iyi firma (sahip olunan, uygun, menajersiz firmalar içinden net kazanca göre). Kısa süreli önbellek. */
+  const bestCache = new Map<string, { at: number; v: { firmId: string; st: Hire } | null }>()
+  const bestFirmFor = (mid: string): { firmId: string; st: Hire } | null => {
+    const hit = bestCache.get(mid)
+    if (hit && Date.now() - hit.at < 2500) return hit.v
+    const m = namedManagerDef(mid)
+    let best: { firmId: string; st: Hire } | null = null
+    if (m) {
+      for (const p of PRODUCERS) {
+        if ((s.producers[p.id] ?? 0) <= 0 || managerApplicability(m, p.id, !!p.illegal) === null) continue
+        if (s.firmAssignedManager(p.id)) continue
+        const st = s.managerHireStatus(p.id, mid)
+        if (!st.eligible) continue
+        if (!best || st.netDailyDelta > best.st.netDailyDelta) best = { firmId: p.id, st }
+      }
+    }
+    bestCache.set(mid, { at: Date.now(), v: best })
+    return best
+  }
+  const bestHtml = (mid: string, hireCost: number): string => {
+    const b = bestFirmFor(mid)
+    if (!b) return `<div class="mgr2-card__meta">${i18n.t('hfix_mgr_no_firm')}</div>`
+    return `<div class="mgr2-card__meta mgr2-best">${fmt('hfix_mgr_best_fmt', { firm: escapeHtml(firmName(b.firmId)), net: formatSignedMoneyPerDay(b.st.netDailyDelta) })}</div>`
+      + paybackHtml(hireCost > 0 ? hireCost : b.st.reassignFee, b.st.netDailyDelta)
+  }
 
   const reqLine = (r: { kind: string; need: number; have: number }): string => {
     const key = `mgr2_req_${r.kind}_fmt` as Parameters<typeof i18n.t>[0]
@@ -140,14 +189,19 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
     let danger = ''
     if (r.status === 'working' && r.firmId) {
       status = `<button class="mgr2-firmlink" type="button" data-open-firm="${r.firmId}">${fmt('mgr2_works_at_fmt', { firm: escapeHtml(firmName(r.firmId)) })} <span aria-hidden="true">›</span></button>`
-      meta = `<div class="mgr2-card__meta" data-k="sal-${m.id}" data-n="${r.salaryNow}">${fmt('mgr2_salary_fmt', { amount: money(r.salaryNow) })}</div>`
+      const sum = s.assignedManagerSummary(r.firmId)
+      meta = `<div class="mgr2-card__meta" data-k="sal-${m.id}" data-n="${r.salaryNow}">${sum
+        ? `${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(sum.grossDailyDelta)} · ${fmt('mgr2_salary_fmt', { amount: money(r.salaryNow) })} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(sum.netDailyDelta)}`
+        : fmt('mgr2_salary_fmt', { amount: money(r.salaryNow) })}</div>`
       actions = `<button class="mgr2-btn" type="button" data-act="move" data-mid="${m.id}">${i18n.t('mgr2_act_move')}</button>
                  <button class="mgr2-btn" type="button" data-act="takeback" data-mid="${m.id}">${i18n.t('mgr2_act_takeback')}</button>`
     } else if (r.status === 'idle') {
       status = `<div class="mgr2-card__state idle">${i18n.t('mgr2_status_idle')}</div>`
+      meta = bestHtml(m.id, 0)
       actions = `<button class="mgr2-btn primary" type="button" data-act="assign" data-mid="${m.id}">${i18n.t('mgr2_act_assign')}</button>`
     } else if (r.status === 'available') {
       status = `<div class="mgr2-card__state new">${i18n.t('mgr2_status_new')} · ${fmt('mgr2_hire_cost_fmt', { cost: money(r.hireCost) })}</div>`
+      meta = bestHtml(m.id, r.hireCost)
       actions = `<button class="mgr2-btn primary" type="button" data-act="assign" data-mid="${m.id}">${i18n.t('mgr2_act_hire')}</button>`
     } else {
       status = `<div class="mgr2-card__state locked">🔒 ${i18n.t('mgr2_status_locked')}</div>
@@ -176,8 +230,10 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
       if ((s.producers[p.id] ?? 0) <= 0 || p.id === now) continue
       if (managerApplicability(m, p.id, !!p.illegal) === null) continue
       const pv = s.previewManagerChange(mid, p.id)
-      const gross = pv.to ? pv.to.after - pv.to.before : 0
-      const sal = pv.salaryAfter - pv.salaryBefore
+      // Satır, onay ekranıyla AYNI motor önizlemesinden: net = toplam gelir farkı − maaş farkı (eski firmanın kaybı dahil).
+      const gross = pv.totalIncomeAfter - pv.totalIncomeBefore
+      const salaryDelta = pv.salaryAfter - pv.salaryBefore
+      const net = pv.netAfter - pv.netBefore
       const holder = s.firmAssignedManager(p.id)
       const holderDef = holder ? namedManagerDef(holder) : undefined
       const reasonKey = pv.reason === 'firm_has_manager' ? 'mgr2_reason_firm_has' : pv.reason === 'firm_level_required' ? 'ref_mgr_reason_firm_level'
@@ -186,12 +242,13 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
         ? `<span class="mgr2-firm__now">${fmt('mgr2_firm_has_fmt', { name: mname(holderDef) })}</span>`
         : `<span class="mgr2-firm__free">${i18n.t('mgr2_firm_free')}</span>`
       const ok = pv.reason === 'ok' || pv.reason === 'insufficient'
+      const oneOff = pv.fee + pv.hireCost
       const fxt = pv.ok || pv.reason === 'insufficient'
-        ? `<div class="mgr2-firm__fx">${formatSignedMoneyPerDay(gross)} · ${i18n.t('ref_mgr_daily_salary')}: −${perDay(sal)} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(gross - sal)}</div>`
+        ? `<div class="mgr2-firm__fx">${fmt('hfix_mgr_row_net_fmt', { net: formatSignedMoneyPerDay(net), gross: formatSignedMoneyPerDay(gross), salary: formatSignedMoneyPerDay(-salaryDelta) })}${oneOff > 0 ? ` · ${fmt('hfix_mgr_fee_fmt', { fee: money(oneOff) })}` : ''}</div>${paybackHtml(oneOff, net)}`
         : `<div class="mgr2-firm__why">${i18n.t(reasonKey as Parameters<typeof i18n.t>[0])}</div>`
       rows.push({
         id: p.id,
-        sort: ok ? -gross : 1e18 + p.tier,
+        sort: ok ? -net : 1e18 + p.tier,
         html: `<button class="mgr2-firm" type="button" data-pick-firm="${p.id}" ${pv.ok ? '' : 'disabled'}>
           <span class="mgr2-firm__emoji" aria-hidden="true">${artImg({ group: 'firmalar', id: p.id, kind: 'icon', size: 40, fallback: p.emoji })}</span>
           <span class="mgr2-firm__main"><span class="mgr2-firm__name">${escapeHtml(producerName(p))}</span>${state}${fxt}</span>
@@ -199,6 +256,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
       })
     }
     rows.sort((a, b) => a.sort - b.sort)
+    if (rows.length && rows[0]!.sort < 0) rows[0]!.html = rows[0]!.html.replace('<span class="mgr2-firm__name">', `<span class="mgr2-firm__best">${i18n.t('hfix_mgr_best_badge')}</span><span class="mgr2-firm__name">`)
     const sub = hired
       ? (now ? `<div class="mgr2-note">${fmt('mgr2_works_at_fmt', { firm: escapeHtml(firmName(now)) })}</div>` : '')
       : `<div class="mgr2-note">${fmt('mgr2_hire_cost_fmt', { cost: money(s.namedManagerHireCost(mid)) })}</div>`
@@ -218,7 +276,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
       const sum = s.assignedManagerSummary(firmId)
       curHtml = `<section class="mgr2-sec" data-sec="current"><div class="mgr2-sec__title" role="heading" aria-level="3">${i18n.t('mgr2_detail_managed_by')}</div>
         <div class="mgr2-card" data-mid="${curDef.id}" data-status="working">
-          <div class="mgr2-card__head">${avatar(curDef)}${idCell(curDef)}</div>
+          <div class="mgr2-card__head">${avatar(curDef)}${idCell(curDef, sum ? hereLine(s.managerHireStatus(firmId, curDef.id)) : undefined)}</div>
           ${sum ? `<div class="mgr2-card__meta" data-k="sal-${curDef.id}" data-n="${sum.salaryPerDay}">${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(sum.grossDailyDelta)} · ${fmt('mgr2_salary_fmt', { amount: money(sum.salaryPerDay) })}</div>` : ''}
           <div class="mgr2-card__actions"><button class="mgr2-btn" type="button" data-act="takeback" data-mid="${curDef.id}">${i18n.t('mgr2_act_takeback')}</button></div>
         </div></section>`
@@ -232,7 +290,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
         ? `<div class="mgr2-card__state other">${fmt('mgr2_now_at_fmt', { firm: escapeHtml(firmName(st.assignedFirmId)) })}</div>`
         : st.alreadyHired ? `<div class="mgr2-card__state idle">${i18n.t('mgr2_status_idle')}</div>`
           : `<div class="mgr2-card__state new">${i18n.t('mgr2_status_new')} · ${fmt('mgr2_hire_cost_fmt', { cost: money(st.hireCost) })}</div>`
-      const bonus = `<div class="mgr2-card__meta">${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(st.grossDailyDelta)} · ${i18n.t('ref_mgr_daily_salary')}: −${perDay(st.salaryPerDay)} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(st.netDailyDelta)}</div>`
+      const bonus = `<div class="mgr2-card__meta">${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(st.grossDailyDelta)} · ${i18n.t('ref_mgr_daily_salary')}: ${perDay(st.salaryPerDay)} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(st.netDailyDelta)}</div>${paybackHtml(st.hireCost + st.reassignFee, st.netDailyDelta)}`
       let lbl: string
       let enabled: boolean
       let why = ''
@@ -248,7 +306,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
         if (!enabled) why = reasonText(st.reason)
       }
       return `<div class="mgr2-card" data-mid="${m.id}" data-status="${st.assignedFirmId ? 'working' : st.alreadyHired ? 'idle' : 'available'}">
-        <div class="mgr2-card__head">${avatar(m)}${idCell(m)}</div>
+        <div class="mgr2-card__head">${avatar(m)}${idCell(m, hereLine(st))}</div>
         ${where}${bonus}
         ${why ? `<div class="mgr2-firm__why">${why}</div>` : ''}
         <div class="mgr2-card__actions"><button class="mgr2-btn primary" type="button" data-pick-mgr="${m.id}" ${enabled ? '' : 'disabled'}>${lbl}</button></div>

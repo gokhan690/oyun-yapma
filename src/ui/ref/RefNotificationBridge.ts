@@ -1049,7 +1049,7 @@ export class RefNotificationBridge {
       const ok = this.state.executeUndo()
       if (ok) {
         this.onResolved()
-        refToast(fmt('ref_undo_confirm_label', { cost: fmtMoney(total) }), 'ok')
+        refToast(fmt('hfix_undo_done_fmt', { cost: fmtMoney(total) }), 'ok')
         this.clearUndoBanner()
       } else {
         refToast(i18n.t('ref_action_failed'), 'err')

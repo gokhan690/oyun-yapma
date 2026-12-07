@@ -9,7 +9,7 @@ import { diseaseDef, diseaseName } from '../../game/Diseases'
 import { PLAYER_RANKS, rankProgress, rankName } from '../../game/PlayerRank'
 import { dailyCareerWage } from '../../game/Career'
 import { i18n, fmt as i18nFmt } from '../../i18n'
-import { fmtMoneyTrim, netWorthOf, dailyNetIncomeOf } from './refShared'
+import { fmtMoneyTrim, netWorthOf, dailyNetIncomeOf, ownedFirmCounts } from './refShared'
 
 /*
  * RefAppDataAdapter — SALT OKUNUR. GÜVENLİK DENETİMİ:
@@ -263,56 +263,19 @@ function producerToFirm(state: GameState, p: ProducerDef, ownedCities: CityId[])
 
 const MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000]
 
-/** Net değer trendi (10 nokta) — GERÇEK netWorth'ten türetilir.
- *  GameState geçmiş tutmadığından bu TAHMİNİ bir eğridir: bugünden geriye
- *  kademeli (~%4-7) azaltarak yükselen bir seri üretir. Deterministik;
- *  her oyuncu için kendi servetine göre farklı şekil çıkar. UI 'tahmini' etiketler. */
-function deriveNetWorthTrend(netWorth: number): number[] {
-  if (netWorth <= 0) return [2, 3, 3, 4, 5, 5, 6, 7, 8, 10]
-  const pts: number[] = []
-  let v = netWorth
-  for (let i = 0; i < 10; i++) {
-    pts.unshift(Math.max(1, Math.round(v)))
-    const decay = 1 + 0.04 + (hash(String(i + 1)) % 30) / 1000   // ~%4-7 geriye azalış
-    v = v / decay
-  }
-  return pts
-}
-
-const RANKS = [
-  { min: 0 },
-  { min: 2_500 },
-  { min: 10_000 },
-  { min: 50_000 },
-  { min: 250_000 },
-  { min: 1_000_000 },
-  { min: 5_000_000 },
-  { min: 25_000_000 },
-  { min: 100_000_000 },
-  { min: 500_000_000 },
-  { min: 2_500_000_000 },
-  { min: 25_000_000_000 },
-  { min: 250_000_000_000 },
-]
-
-function rankTitle(idx: number): string {
-  return i18n.tRaw(`ref_wealth_rank_${idx}`) ?? `rank_${idx}`
-}
-
-function rankFor(netWorth: number): { idx: number; title: string; next: string; nextMin: number } {
-  let idx = 0
-  for (let i = 0; i < RANKS.length; i++) if (netWorth >= RANKS[i].min) idx = i
-  const nextIdx = Math.min(idx + 1, RANKS.length - 1)
-  return { idx, title: rankTitle(idx), next: rankTitle(nextIdx), nextMin: RANKS[nextIdx].min }
+/**
+ * Oyuncunun unvanı — TEK KAYNAK: PlayerRank (toplam kazanca göre, hiç düşmez). Terfi bildirimi, Kariyer sayfası ve
+ * üst başlık aynı adı kullanır. (Eski: net servetten türeyen ayrı bir merdiven → başlık "Esnaf", bildirim "İşletmeci".)
+ */
+function playerTitle(state: GameState): string {
+  return rankName(rankProgress(state.totalEarned).current)
 }
 
 /** Hafif: yalnızca header player alanını hesaplar (firma/kariyer build'i yok). */
 export function playerVMFromState(state: GameState): RefPlayerVM {
-  const netWorth = netWorthOf(state)
-  const rank = rankFor(netWorth)
   return {
     name: state.playerName || 'Baron',
-    title: rank.title,
+    title: playerTitle(state),
     age: state.playerAge(),
     city: cityLabel(state.cities.activeCity),
     avatarGender: state.playerGender === 'female' ? 'female' : 'male',
@@ -324,7 +287,6 @@ export function buildRefViewModel(state: GameState): RefViewModel {
   const netWorth = netWorthOf(state)
   const dailyIncome = Math.round(dailyNetIncomeOf(state))
   const ownedCities = state.cities.unlocked
-  const rank = rankFor(netWorth)
   const age = state.playerAge()
 
   // Sahip olunan firmalar (count > 0)
@@ -404,10 +366,10 @@ export function buildRefViewModel(state: GameState): RefViewModel {
     dailyExpense,
     reputation: Math.round(state.reputation),
     reputationLabel: reputationLabel(state.reputation),
-    firmCount: state.ownedBusinessTiers(),
+    firmCount: ownedFirmCounts(state).firms,
     cityCount: ownedCities.length,
     incomeSources: incomeSources.length ? incomeSources : dailyIncome > 0 ? [{ label: i18n.t('ref_income_career'), value: 100, color: '#2563EB' }] : [{ label: i18n.t('ref_income_none'), value: 100, color: '#94B4C2' }],
-    netWorthTrend: deriveNetWorthTrend(netWorth),   // gerçek netWorth'ten türetilmiş tahmini eğri
+    netWorthTrend: (state.netWorthHistory ?? []).slice(-10),   // GERÇEK kayıtlı örnekler (yoksa boş; uydurma eğri yok)
     goals,
   }
 
@@ -453,7 +415,7 @@ export function buildRefViewModel(state: GameState): RefViewModel {
 
   const player: RefPlayerVM = {
     name: state.playerName || 'Baron',
-    title: rank.title,
+    title: playerTitle(state),
     age,
     city: cityLabel(state.cities.activeCity),
     avatarGender: state.playerGender === 'female' ? 'female' : 'male',

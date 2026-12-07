@@ -1,4 +1,4 @@
-import { sectionTitle, fmtMoney, demoBanner, refToast, dailyNetIncomeOf } from './refShared'
+import { sectionTitle, fmtMoney, demoBanner, refToast, dailyNetIncomeOf, fmtMoneyTrim } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefPage } from './RefApp'
@@ -1202,13 +1202,20 @@ export class RefEmpirePage implements RefPage {
       return card
     }
     // Hiç firma yok: yeni oyuncu — gelir kaynağına / ilk firmaya yönlendir
+    const lock = s.firmsPurchaseLockStatus()
     const hasJob = s.career.jobId != null || s.career.isEntrepreneur
+    // Gerçek durum: iş yok → kariyere; iş var ama firma kilidi kapalı → kariyer hamlelerine; kilit açık → firmalara.
+    const target = !hasJob || lock.locked ? 'career' : 'firms'
+    const titleKey = !hasJob ? 'ref_empire_goal_job_title' : lock.locked ? 'hfix_empire_goal_career_title' : 'ref_empire_goal_firms_title'
+    const fxText = !hasJob ? i18n.t('ref_empire_no_income_goal')
+      : lock.locked ? fmt('hfix_empire_goal_career_fx', { need: String(lock.actionsNeeded), income: fmtMoneyTrim(lock.incomeNeeded) })
+      : i18n.t('hfix_empire_goal_open_fx')
     card.classList.add('start')
     card.innerHTML = `
       <div class="ref-emp-rec__tag">🎯 ${i18n.t('ref_empire_next_goal_title')}</div>
-      <div class="ref-emp-rec__name">${i18n.t(hasJob ? 'ref_empire_goal_firms_title' : 'ref_empire_goal_job_title')}</div>
-      <div class="ref-emp-rec__fx">${i18n.t('ref_empire_no_income_goal')}</div>
-      <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="${hasJob ? 'firms' : 'career'}">${i18n.t(hasJob ? 'ref_empire_go_firms' : 'ref_empire_go_career')}</button>`
+      <div class="ref-emp-rec__name">${i18n.t(titleKey)}</div>
+      <div class="ref-emp-rec__fx">${fxText}</div>
+      <button type="button" class="ref-emp-buy ref-emp-buy--lg" data-nav="${target}">${i18n.t(target === 'firms' ? 'ref_empire_go_firms' : 'ref_empire_go_career')}</button>`
     return card
   }
 

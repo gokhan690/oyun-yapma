@@ -644,7 +644,7 @@ export class RefFirmDetailPage {
             <span class="ref-mgr-current__emoji" data-mgr-art="${assignedDef.id}">${artImg({ group: 'yoneticiler', id: assignedDef.id, kind: 'portrait', size: 48, round: true, fallback: assignedDef.emoji })}</span>
             <div>
               <div class="ref-mgr-current__name">${managerDisplayName(assignedDef)}</div>
-              <div class="ref-mgr-current__bonus">${summary.grossDailyDelta > 0 ? `${i18n.t('ref_mgr_income_bonus')}: +%${summary.bonusPct} · ` : ''}${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(summary.grossDailyDelta)}</div>
+              <div class="ref-mgr-current__bonus">${summary.grossDailyDelta > 0 ? `${i18n.t('ref_mgr_income_bonus')}: +${fmt('hfix_pct_fmt', { n: String(summary.bonusPct) })} · ` : ''}${i18n.t('ref_mgr_gross_daily')}: ${formatSignedMoneyPerDay(summary.grossDailyDelta)}</div>
               <div class="ref-mgr-current__bonus ref-mgr-current__salary">${i18n.t('ref_mgr_daily_salary')}: −${fmtMoneyTrim(summary.salaryPerDay)}/${i18n.t('time_day')} · ${i18n.t('ref_mgr_net_daily')}: ${formatSignedMoneyPerDay(summary.netDailyDelta)}</div>
             </div>
           </div>

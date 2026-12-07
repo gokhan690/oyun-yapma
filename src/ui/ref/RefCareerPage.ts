@@ -626,9 +626,22 @@ export class RefCareerPage implements RefPage {
       </div>`
   }
 
+  /** Maaş biterse günlük gelir: şimdi → sonra (yalnız kariyer maaşı gider; firmalar ve profil bonusu kalır). */
+  private wageLossLine(s: GameState): { html: string; worse: boolean } | null {
+    const b = s.dailySettlementBreakdown()
+    const wage = Math.round(b.careerWage)
+    if (wage <= 0) return null
+    const now = Math.round(b.total)
+    return {
+      html: fmt('hfix_wage_loss_fmt', { now: fmtMoney(now), after: fmtMoney(now - wage), wage: fmtMoney(wage) }),
+      worse: wage > 0,
+    }
+  }
+
   /** Satır içi onay kartı: sonuç açıkça yazılır, iki ayrı düğme (onay bir kenarda, vazgeç diğerinde). */
   private confirmHtml(kind: 'leave' | 'entre'): string {
-    const text = i18n.t(kind === 'leave' ? 'ref_career_leave_confirm_text' : 'ref_career_entre_confirm_text')
+    const loss = this.state ? this.wageLossLine(this.state) : null
+    const text = i18n.t(kind === 'leave' ? 'ref_career_leave_confirm_text' : 'ref_career_entre_confirm_text') + (loss ? ` <b>${loss.html}</b>` : '')
     const yes = i18n.t(kind === 'leave' ? 'ref_career_confirm_yes_leave' : 'ref_career_entre_confirm_yes')
     return `
       <div class="ref-cj-confirm" role="alertdialog">
@@ -670,7 +683,9 @@ export class RefCareerPage implements RefPage {
     if (missing > 0) {
       return `<div class="ref-entre-note" data-career-entre-missing>${fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(missing) })}</div>`
     }
-    return `<button class="ref-entre-cta ref-cj-cta2" type="button" data-career-become-entrepreneur>${i18n.t('ref_career_entre_btn')}</button>`
+    const loss = this.wageLossLine(s)
+    const warn = loss ? `<div class="ref-entre-note${loss.worse ? ' is-warn' : ''}" data-career-entre-compare>${loss.worse ? '⚠ ' : ''}${loss.html}</div>` : ''
+    return `${warn}<button class="ref-entre-cta ref-cj-cta2" type="button" data-career-become-entrepreneur>${i18n.t('ref_career_entre_btn')}</button>`
   }
 
   /** Önerilen başlangıç işi: açık işler içinde stres başına en yüksek günlük maaş. */
@@ -687,12 +702,23 @@ export class RefCareerPage implements RefPage {
     return best
   }
 
+  /**
+   * İşsiz yönlendirme cümlesi — GERÇEK duruma göre: firma kilidi hâlâ kapalıysa "iş seç → hamle → ilk firma";
+   * kilit açıksa (veya zaten firması varsa) "firmalar açık; iş seçersen maaşın gelirine eklenir".
+   */
+  private unemployedGuidance(): string {
+    const s = this.state
+    const lock = s?.firmsPurchaseLockStatus()
+    if (!s || !lock || lock.locked) return i18n.t('ref_career_unemployed_guidance')
+    return i18n.t(s.anyProducerOwned() ? 'hfix_career_guidance_owner' : 'hfix_career_guidance_open')
+  }
+
   /** İşsiz oyuncu: kısa yönlendirme + karşılaştırılabilir iş satırları. */
   private buildPickerHtml(): string {
     const rec = this.recommendedJobId()
     const ordered = [...CAREER_JOBS].sort((a, b) => (a.id === rec ? -1 : b.id === rec ? 1 : 0))
     return `
-      <div class="ref-career-guidance">🧭 ${i18n.t('ref_career_unemployed_guidance')}</div>
+      <div class="ref-career-guidance">🧭 ${this.unemployedGuidance()}</div>
       <div class="ref-career-section-title ref-cj-pick-title">${i18n.t('ref_career_pick_job_section')}</div>
       <div class="ref-cj-jobs" data-att="career_job">${ordered.map((j) => this.careerJobCardHtml(j.id, rec)).join('')}</div>`
   }
@@ -980,7 +1006,7 @@ export class RefCareerPage implements RefPage {
       const isActive = ws.reason === 'active'
       const stressNow = Math.round(s.career.stress)
       // Anında etki: motorun wellbeingStatus().relief'i (Yaşam sayfasıyla aynı kural: min(stres, etki)).
-      const effective = ws.relief
+      const effective = Math.round(ws.relief)
       const stressAfter = Math.max(0, stressNow - effective)
       // Günlük etki: motorun dailyStressDelta'sından (aktif/pasif farkı) — metinden değil.
       const lsBase = { ...s.lifestyle, therapyActiveUntilDay: 0, vacationActiveUntilDay: 0 }

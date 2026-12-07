@@ -1,5 +1,6 @@
 import './pages/dashboard.css'
-import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss } from './refShared'
+import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss, ownedFirmCounts } from './refShared'
+import { portfolioValue } from '../../game/StockMarket'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import type { RefDashboardVM } from './refAppDataAdapter'
@@ -8,13 +9,12 @@ import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
 import { PRODUCERS, producerName } from '../../game/Economy'
-import { computeNextActions, isEmpireProducer, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
 import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
 import { buildRewardRows, collectAllTotal, claimAllToast, type ClaimAllResult, type RewardRow } from './extras/opportunities'
 import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { DISEASES, diseaseName } from '../../game/Diseases'
-import { buildRefViewModel } from './refAppDataAdapter'
 import { artImg } from './refArt'
 import { STREAK_MILESTONES, streakMilestoneBonus } from '../../game/DailyGoal'
 import {
@@ -238,9 +238,33 @@ const FEED_SOURCE_ICON: Record<MoneySource, string> = {
   ipo_seed: '🚀', expense: '🧾', achievement_reward: '🏆', life_event: '🎲', fame_income: '🌟', asset_sell: '🏷️', misc: '💱',
 }
 
+/** Gider hareketinin metadata.kind değeri → okunur kaynak adı anahtarı (bilinmeyen → null: genel "Gider"). */
+function expenseKindKey(kind: string): string | null {
+  const exact: Record<string, string> = {
+    insurance: 'insurance', resolve_enemy: 'enemy', manager_reassign: 'mgr', lifestyle_monthly: 'living', hobby: 'hobby',
+    residence: 'home', vehicle: 'vehicle', pet: 'pet', wellbeing: 'well', treatment: 'treat', research: 'research',
+    firm_level: 'upgrade', firm_upgrade: 'upgrade', upgrade: 'upgrade', tier_efficiency: 'upgrade', department: 'dept',
+    city_unlock: 'city', franchise: 'city', early_unlock: 'unlock', raid_fine: 'fine', crisis_fine: 'fine', disaster: 'disaster',
+    marriage: 'family', marriage_crisis: 'family', spouse_gift: 'family', sibling_visit: 'family', friend_gift: 'family',
+    death_penalty: 'death', undo: 'undo', undo_sale: 'undo', advisor_fee: 'advisor', commodity_buy: 'commodity',
+    investment_offer: 'invest', heat_shield: 'heat', fame_action: 'fame', constitution: 'dynasty', family_trust: 'dynasty', will: 'dynasty',
+  }
+  let g = exact[kind]
+  if (!g) {
+    if (kind.includes('lobby')) g = 'lobby'
+    else if (kind.startsWith('rival_')) g = 'rival'
+    else if (kind.startsWith('underground_')) g = 'underground'
+    else if (kind.startsWith('child_')) g = 'child'
+    else if (kind.startsWith('torpil_')) g = 'torpil'
+    else if (kind.startsWith('football_')) g = 'football'
+    else if (kind.startsWith('empire_')) g = 'empire'
+  }
+  return g ? `hfix_k_${g}` : null
+}
+
 /** Tek bir para hareketini görsel feed satırına çevirir. */
 function feedRowFromTx(tx: MoneyTransaction) {
-  const sign = tx.direction === 'credit' ? '+' : '-'
+  const sign = tx.direction === 'credit' ? '+' : '−'
   const amount = `${sign}${fmtMoney(Math.abs(tx.amount))}`
   let label = i18n.t(moneySourceLabelKey(tx.source) as Key)
   // Okunabilir bir ayrıntı varsa ekle (yalnızca gerçek metadata'dan; uydurma yok).
@@ -255,6 +279,11 @@ function feedRowFromTx(tx: MoneyTransaction) {
       const def = TASK_DEFS.find((d) => d.id === md.id)
       if (def) detail = taskLabel(def)
     }
+  }
+  // Genel "Gider" yerine GERÇEK kaynak (ledger metadata.kind): sigorta, lobi, menajer görevlendirme…
+  if (tx.source === 'expense' && md && typeof md.kind === 'string') {
+    const k = expenseKindKey(md.kind)
+    if (k) label = i18n.t(k as Key)
   }
   if (detail) label = `${label} · ${detail}`
   const emoji = FEED_SOURCE_ICON[tx.source] ?? (tx.direction === 'credit' ? '💰' : '💸')
@@ -692,6 +721,8 @@ export class RefDashboardPage implements RefPage {
       const s = this.state
       p.pay = fmtMoney(remainingCareerActions(s).reduce((sum, id) => sum + careerPayWithBg(s, id), 0))
     }
+    // Firma kilidinin GERÇEK kuralı (hamle VEYA kariyer geliri): koç metni ikisini de söyler.
+    if (this.state) p.incomeNeed = fmtMoneyTrim(this.state.firmsPurchaseLockStatus().incomeNeeded)
     // Stres önizlemesi: eşik aşılıyorsa gelir cezası uyarısı
     if ('penaltyPct' in p) p.warn = Number(p.penaltyPct) > 0 ? ` ⚠ ${fmt('ref_career_penalty_now_fmt', { pct: String(p.penaltyPct) })}` : ''
     return p
@@ -745,10 +776,18 @@ export class RefDashboardPage implements RefPage {
     else { htmlCache.delete(this.todayIcoEl); setText(this.todayIcoEl, top?.emoji ?? '🧭') }
     if (top) {
       const p = this.actionParams(top)
+      // "Hepsini al": başlıktaki sayı = tek dokunuşla ALINACAK öğe sayısı (kartın altındaki toplamla aynı). Toplu alınamayanlar ayrıca söylenir.
+      let extra = ''
+      if (top.id === 'claim_all' && 'n' in p) {
+        const snap = this.choreRewards(s)
+        const engineN = Number(p.n)
+        if (snap.count > 0) p.n = snap.count
+        if (engineN > snap.count) extra = ' ' + fmt('hfix_claim_manual_fmt', { n: engineN - snap.count })
+      }
       setText(this.todayTitleEl, fmt(top.titleKey, p))
       // Kariyer hamleleri: maaş + prim + XP (prim engine'de rastgele; Kariyer sayfasıyla aynı dil).
-      const descKey: Key = top.id === 'career_actions' ? 'v4_home_chores_desc_fmt' : top.descKey
-      setText(this.todayDescEl, fmt(descKey, p) + this.rewardNote(top))
+      const descKey: Key = top.id === 'career_actions' ? 'v4_home_chores_desc_fmt' : top.id === 'career_unlock' ? 'hfix_nba_unlock_d' : top.descKey
+      setText(this.todayDescEl, fmt(descKey, p) + this.rewardNote(top) + extra)
     } else {
       setText(this.todayTitleEl, '')
       setText(this.todayDescEl, '')
@@ -756,7 +795,9 @@ export class RefDashboardPage implements RefPage {
 
     // Tek birincil eylem: hazırsa büyük düğme; değilse eksik olan şey, o da yoksa sıradaki hedef.
     let slot: string
-    if (top?.ready) slot = `<button type="button" class="ref-btn ref-dash-coach__cta ref-dash-today__cta" data-nba="0">${escapeHtml(i18n.t(top.ctaKey))}</button>`
+    // Toplu alınacak hiçbir şey yoksa (hepsi tek tek alınır) düğme "Ödül merkezini aç" der; "Hepsini al" yalan olmaz.
+    const ctaKey = top?.id === 'claim_all' && this.choreRewards(s).count === 0 ? 'hfix_claim_open_cta' : top?.ctaKey
+    if (top?.ready) slot = `<button type="button" class="ref-btn ref-dash-coach__cta ref-dash-today__cta" data-nba="0">${escapeHtml(i18n.t((ctaKey ?? top.ctaKey) as Key))}</button>`
     else if (top?.missing) slot = this.missingBlock(top.missing)
     else slot = this.nextGoalBlock()
     setHtml(this.slotEl, slot)
@@ -883,9 +924,9 @@ export class RefDashboardPage implements RefPage {
     const wealth = netWorthOf(s)
     this.nwTick.set(wealth)
     this.incTick.set(dailyNetIncomeOf(s))
-    const firmTypes = PRODUCERS.filter((p) => !isEmpireProducer(p) && (s.producers[p.id] ?? 0) > 0)
-    const units = firmTypes.reduce((a, p) => a + (s.producers[p.id] ?? 0), 0)
-    setText(this.firmsEl, fmt('v4_home_firms_fmt', { firms: firmTypes.length, units }))
+    // Firma / birim: Firmalar sekmesi ve Profil ile AYNI tanım (tüm sahip olunan firmalar).
+    const { firms, units } = ownedFirmCounts(s)
+    setText(this.firmsEl, fmt('v4_home_firms_fmt', { firms, units }))
     setText(this.repEl, `⭐ ${Math.round(s.reputation)}`)
 
     this.lastGoals = orderGoals(buildGoals(s, wealth))
@@ -893,7 +934,7 @@ export class RefDashboardPage implements RefPage {
     this.goalEl.hidden = !g
     if (g) {
       setText(this.goalNameEl, `${g.ico} ${g.name}`)
-      setText(this.goalPctEl, `%${g.pct}`)
+      setText(this.goalPctEl, fmt('hfix_pct_fmt', { n: g.pct }))
       this.goalBarEl.style.width = `${g.pct}%`
       setText(this.goalMetaEl, g.metaA)
     }
@@ -1091,10 +1132,34 @@ export class RefDashboardPage implements RefPage {
   private netWorthBody(s: GameState): HTMLElement {
     const wrap = document.createElement('div')
     const rep = Math.round(s.reputation)
-    let trend: number[] = []
-    try { trend = buildRefViewModel(s).dashboard.netWorthTrend } catch { trend = [] }
     const nw = netWorthOf(s)
     const cash = Math.round(s.money)
+    // empireNetWorth() = nakit + mevduat + tahvil + hisse + emtia − borç + firma/yükseltme değeri. Her bileşen ayrı satır;
+    // yuvarlama artığı firma satırına yazılır → satırların toplamı üstteki toplama TAM eşittir.
+    const deposit = Math.round(s.bank?.deposit ?? 0)
+    const bonds = Math.round(s.bank?.bonds ?? 0)
+    const loan = Math.round(s.bank?.loan ?? 0)
+    const stocks = Math.round(portfolioValue(s.stock))
+    const liquid = s.liquidNetWorth()
+    const commodities = Math.round(liquid - (s.money + portfolioValue(s.stock) + (s.bank?.deposit ?? 0) + (s.bank?.bonds ?? 0) - (s.bank?.loan ?? 0)))
+    const firmsValue = nw - cash - deposit - bonds - stocks - commodities + loan
+    const comp: { k: string; v: number }[] = [
+      { k: 'v4_home_nw_cash', v: cash },
+      { k: 'hfix_nw_deposit', v: deposit },
+      { k: 'hfix_nw_bonds', v: bonds },
+      { k: 'hfix_nw_stocks', v: stocks },
+      { k: 'hfix_nw_commodities', v: commodities },
+      { k: 'hfix_nw_firms', v: firmsValue },
+      { k: 'hfix_nw_loan', v: -loan },
+    ].filter((c) => c.v !== 0 || c.k === 'v4_home_nw_cash' || c.k === 'hfix_nw_firms')
+    const compHtml = comp.map((c) => `<div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t(c.k as Key))}</span><b class="${c.v < 0 ? 'is-neg' : ''}">${c.v < 0 ? '−' : ''}${fmtMoney(Math.abs(c.v))}</b></div>`).join('')
+    // Gerçek geçmiş: motorun kaydettiği net servet örnekleri (uydurma eğri yok). Yeterli kayıt yoksa grafik yerine açıklama.
+    const hist = (s.netWorthHistory ?? []).slice(-10)
+    const trend = hist.length >= 2 ? [...hist.slice(0, -1), nw] : []
+    const chartHtml = trend.length >= 2
+      ? `<div class="ref-dash-sheet__total-lbl">${escapeHtml(fmt('hfix_nw_chart_fmt', { n: trend.length }))}</div>
+         <div class="ref-dash-sheet__chart">${areaChartSvg(trend, token('--r-teal', '#13B8A6'), 320, 70)}</div>`
+      : `<p class="ref-dash-sheet__note">${escapeHtml(i18n.t('hfix_nw_chart_none'))}</p>`
     // Risk paneli yalnız anlamlıysa (yasa dışı iş ya da borç): aksi halde bilgi taşımaz.
     const illegal = PRODUCERS.some((p) => p.illegal && (s.producers[p.id] ?? 0) > 0)
     const indebted = (s.bank?.loan ?? 0) > 0
@@ -1132,13 +1197,9 @@ export class RefDashboardPage implements RefPage {
         <span class="ref-dash-sheet__total-val">${fmtMoney(nw)}</span>
       </div>
       <p class="ref-dash-sheet__note">${escapeHtml(i18n.t('ref_dash_wealth_sub'))}</p>
-      <div class="ref-dash-sheet__rows">
-        <div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t('v4_home_nw_cash'))}</span><b>${fmtMoney(cash)}</b></div>
-        <div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t('v4_home_nw_rep'))}</span><b>${rep} · ${escapeHtml(reputationLabel(rep))}</b></div>
-      </div>
-      ${trend.length > 1 ? `
-        <div class="ref-dash-sheet__total-lbl">${escapeHtml(i18n.t('ref_dash_income_trend'))}</div>
-        <div class="ref-dash-sheet__chart">${areaChartSvg(trend, token('--r-teal', '#13B8A6'), 320, 70)}</div>` : ''}
+      <div class="ref-dash-sheet__rows">${compHtml}</div>
+      <p class="ref-dash-sheet__note">${escapeHtml(i18n.t('v4_home_nw_rep'))}: ${rep} · ${escapeHtml(reputationLabel(rep))} (${escapeHtml(i18n.t('hfix_nw_rep_note'))})</p>
+      ${chartHtml}
       ${riskHtml}`
     return wrap
   }
@@ -1193,7 +1254,7 @@ export class RefDashboardPage implements RefPage {
           <div class="ref-dash-sheet__goal">
             <div class="ref-dash-sheet__goal-top">
               <span class="ref-dash-sheet__goal-name">${escapeHtml(`${g.ico} ${g.name}`)}</span>
-              <span class="ref-dash-sheet__goal-pct">%${g.pct}</span>
+              <span class="ref-dash-sheet__goal-pct">${fmt('hfix_pct_fmt', { n: g.pct })}</span>
             </div>
             <span class="ref-dash-sheet__goal-bar"><span style="width:${g.pct}%"></span></span>
             <span class="ref-dash-sheet__goal-meta">${escapeHtml(g.metaA)}</span>
