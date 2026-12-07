@@ -9100,6 +9100,15 @@ export class GameState {
     const inc = this.noBranchIncomes([...pids, ...this.branchesByProducer().keys()])
     // Aşama 1: ucuz tahmin (sınır/kademe etkisi yok) ile adayları sırala; Aşama 2: en iyi birkaçı tam hesapla.
     const cand: { pid: string; cityId: CityId; est: number }[] = []
+    // Firma başına mevcut Σpay (yumuşak sınır doygunluğu): doymuş firmaların ucuz ama değersiz hamleleri sıralamayı doldurmasın.
+    const curS = new Map<string, number>()
+    for (const [pid, list] of this.branchesByProducer()) {
+      const d = PRODUCER_BY_ID.get(pid)
+      if (!d) continue
+      let sS = 0
+      for (const b of list) sS += branchShareOf(this.cityMetaOf(b.cityId), d, b.level, this.cityBonusOf(b.cityId))
+      curS.set(pid, sS)
+    }
     for (const cityId of open) {
       const meta = this.cityMetaOf(cityId)
       const bonus = this.cityBonusOf(cityId)
@@ -9112,7 +9121,9 @@ export class GameState {
         if (f <= 0) continue
         const cost = level === 0 ? branchOpenCost(def, meta, f) : branchUpgradeCost(def, meta, f, level)!
         if (affordableOnly && !this.canAfford(cost)) continue
-        const gain = f * (branchShareOf(meta, def, level + 1, bonus) - (level > 0 ? branchShareOf(meta, def, level, bonus) : 0))
+        const dS = branchShareOf(meta, def, level + 1, bonus) - (level > 0 ? branchShareOf(meta, def, level, bonus) : 0)
+        const S0 = curS.get(pid) ?? 0
+        const gain = f * (branchExtra(S0 + dS) - branchExtra(S0))
         if (gain <= 0) continue
         cand.push({ pid, cityId, est: cost / gain })
       }
