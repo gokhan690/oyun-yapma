@@ -2,7 +2,7 @@
    Tasarım token sözleşmesi: ref-ui.css :root (--r-*). Sabit renk YOK (yalnız token / color-mix(token)).
    v2: kompakt çerçeve — header(~56px) + zaman çubuğu(~52px) + alt nav(~58px); nakit kalıcı olarak header'da. */
 
-.ref-hdr-btn__count[hidden], .ref-nav-btn__badge[hidden], .ref-header__meta[hidden] { display: none; }
+.ref-hdr-btn__count[hidden], .ref-hdr-btn__news[hidden], .ref-nav-btn__badge[hidden], .ref-header__meta[hidden] { display: none; }
 
 /* ───────── Header (koyu üst bant: beyaz yazı burada serbest) ───────── */
 .ref-header {
@@ -21,8 +21,10 @@
   box-shadow: 0 0 0 2px var(--r-gold-brd), var(--r-elev-1);
 }
 .ref-header__info { flex: 1 1 auto; min-width: 0; }
+/* HC-09: isim kesilmez; dar başlıkta en çok 2 satıra sarılır (eskiden "Deneme O…" olarak kırpılıyordu). */
 .ref-header__name {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  white-space: normal; text-overflow: clip; overflow-wrap: anywhere; word-break: break-word;
   font-size: var(--r-fs-md); font-weight: 800; line-height: 1.2; color: var(--r-on-dark);
   text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 60%, transparent);
 }
@@ -82,9 +84,14 @@
 }
 .ref-hdr-btn:active { background: color-mix(in srgb, var(--r-on-dark) 34%, transparent); filter: var(--r-pressed); }
 .ref-hdr-btn:focus-visible, .ref-hdr-close:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
-.ref-hdr-btn__dot {
-  top: 3px; right: 3px; width: 11px; height: 11px;
-  background: var(--r-danger); border: 2px solid var(--r-on-dark);
+/* Okunmamış haber sayısı (🔔): nötr mavi; kırmızı yalnız karar (DECIDE) için kullanılır. */
+.ref-hdr-btn__news {
+  position: absolute; top: -3px; right: -3px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--r-fs-xs); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--r-on-dark); background: var(--r-fill-blue);
+  border: 2px solid var(--r-on-dark); border-radius: var(--r-pill);
   box-shadow: var(--r-elev-1);
 }
 .ref-hdr-btn__count {
@@ -158,14 +165,10 @@
 .ref-timebar--stopped .ref-timebar__status {
   color: var(--r-danger-text); background: var(--r-danger-bg); border-color: var(--r-danger-brd);
 }
-.ref-timebar__dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--r-success); animation: refPulse 1.6s ease-out infinite; }
+/* v4 (DOT-11): durum noktası sabit; sonsuz nabız yok. Durum rengi + metin zaten bilgiyi taşır. */
+.ref-timebar__dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--r-success); }
 .ref-timebar__status.paused .ref-timebar__dot,
-.ref-timebar--stopped .ref-timebar__dot { background: var(--r-danger); animation: none; }
-@keyframes refPulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--r-success) 55%, transparent); }
-  70%  { box-shadow: 0 0 0 5px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
+.ref-timebar--stopped .ref-timebar__dot { background: var(--r-danger); }
 .ref-timebar__progress-row { gap: var(--r-sp-2); margin: 3px 0 0; }
 .ref-timebar__progress-track {
   height: 5px; border-radius: var(--r-pill);
@@ -178,15 +181,21 @@
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted);
   min-width: 64px; line-height: 1.2;
 }
+/* HC-10: Duraklat nötr (yüzey + çerçeve); kırmızı YALNIZ durdurma/tehlike için. Başlat/devam yeşil. */
 .ref-timebar__btn {
   width: 44px; height: 44px; font-size: var(--r-fs-lg);
-  color: var(--r-on-dark);
-  background: var(--r-fill-danger);
-  border: 1px solid var(--r-danger-brd);
-  box-shadow: var(--r-elev-2), var(--r-card-inset);
+  color: var(--r-text);
+  background: var(--r-surface);
+  border: 1px solid var(--r-border);
+  box-shadow: var(--r-elev-1), var(--r-card-inset);
   transition: filter var(--r-dur) var(--r-ease), transform var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease);
 }
-.ref-timebar__btn.resume { background: var(--r-fill-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
+.ref-timebar__btn.resume,
+.ref-timebar__btn.restart { color: var(--r-on-dark); background: var(--r-fill-success); border-color: var(--r-success-brd); box-shadow: var(--r-elev-2), var(--r-card-inset); }
+/* Koyu temalar themes.css'te düğmeyi kırmızıya boyar (daha özgül seçici); duraklat yine nötr kalsın. */
+.ref-shell .ref-timebar__btn:not(.resume):not(.restart) { color: var(--r-text); background: var(--r-surface); border-color: var(--r-border); }
+.ref-shell .ref-timebar__btn.resume,
+.ref-shell .ref-timebar__btn.restart { background: var(--r-fill-success); }
 .ref-timebar__btn:active { filter: var(--r-pressed); transform: none; }
 .ref-timebar__btn:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
 .ref-timebar__btn:disabled {
@@ -280,10 +289,14 @@
 }
 .ref-nav-btn__ico { position: relative; font-size: var(--r-fs-xl); line-height: 1.1; filter: none; opacity: 0.85; }
 .ref-nav-btn.active .ref-nav-btn__ico { opacity: 1; }
+/* v4: sayı rozeti (1–9, "9+"); renk sınıfı attention.css'te (.is-decide / .is-claim / .is-today). */
 .ref-nav-btn__badge {
-  position: absolute; top: -2px; right: -7px;
-  width: 11px; height: 11px; border-radius: 50%;
-  background: var(--r-danger); border: 2px solid var(--r-surface);
+  position: absolute; top: -6px; right: -10px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--r-fs-xs); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--r-on-dark); background: var(--r-fill-ink);
+  border: 2px solid var(--r-surface); border-radius: var(--r-pill);
   box-shadow: var(--r-elev-1);
 }
 .ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-fill); }

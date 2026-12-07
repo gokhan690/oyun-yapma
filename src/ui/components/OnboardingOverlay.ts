@@ -456,6 +456,10 @@ export class OnboardingOverlay {
     if (b.costDiscount) c.push(fmt('ob_chip_cost_fmt', { n: this.pct(b.costDiscount) }))
     if (b.researchBonus) c.push(fmt('ob_chip_research_pct_fmt', { n: this.pct(b.researchBonus) }))
     if (b.unlockFinanceEarly) c.push(i18n.t('ob_chip_finance_early'))
+    // Motorun gerçekten uyguladığı kariyer geliri / yasa dışı gelir / heat (Satışçı, Karanlık Çevre).
+    if (b.activeIncomeBonus) c.push(fmt('ob_chip_career_income_fmt', { n: this.pct(b.activeIncomeBonus) }))
+    if (b.illegalBonus) c.push(fmt('ob_chip_illegal_fmt', { n: this.pct(b.illegalBonus) }))
+    if (b.heatBonus) c.push(fmt('ob_chip_heat_pts_fmt', { n: String(b.heatBonus) }))
     return c
   }
 
@@ -544,12 +548,18 @@ export class OnboardingOverlay {
     const firmDiscount = Math.round((bg?.costDiscount ?? 0) * 100)
     const rows = [
       fmt('ob_summary_money_fmt', { n: String(money) }),
-      fmt('ob_summary_career_fmt', { n: String(job.incomeDailyBonus) }),
-      fmt('ob_summary_job_fmt', { job: careerJobName(careerJobDef(ONBOARDING_JOB_TO_CAREER[p.jobId])!) }),
+      fmt('ob_summary_profile_fmt', { n: String(job.incomeDailyBonus) }),
+      // Başlangıç işi (kariyer) seçilen mesleğin adından farklıysa, hangi seçimden geldiğini yazar (HC-05).
+      fmt('ob_summary_job_from_fmt', {
+        job: careerJobName(careerJobDef(ONBOARDING_JOB_TO_CAREER[p.jobId])!),
+        from: profileJobLabel(p.jobId),
+      }),
       fmt('ob_summary_health_fmt', { n: String(life.startHealth) }),
       fmt('ob_summary_stress_fmt', { n: String(life.startStress) }),
       fmt('ob_summary_rep_fmt', { n: String(rep) }),
     ]
+    if (bg?.activeIncomeBonus) rows.push(fmt('ob_chip_career_income_fmt', { n: this.pct(bg.activeIncomeBonus) }))
+    if (bg?.heatBonus) rows.push(fmt('ob_chip_heat_pts_fmt', { n: String(bg.heatBonus) }))
     const fx = engineProfileEffects(p)
     const research = (bg?.researchBonus ?? 0) + (fx?.research ?? 0)
     if (research > 0) rows.push(fmt('ob_summary_research_fmt', { n: `%${this.pct(research)}` }))

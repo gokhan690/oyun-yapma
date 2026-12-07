@@ -3,7 +3,7 @@ import { type FirmData, type FirmStatus, firmHeroSrc } from './RefCard'
 import { areaChartSvg, gaugeSvg, donutSvg, refToast, registerSheetDismiss, formatSignedMoneyPerDay, fmtMoney, fmtMoneyTrim } from './refShared'
 import { i18n } from '../../i18n'
 import type { GameState } from '../../game/GameState'
-import { PRODUCERS, producerName, type ProducerDef } from '../../game/Economy'
+import { FIRM_MAXED_INCOME_BONUS, PRODUCERS, producerName, type ProducerDef } from '../../game/Economy'
 import { fmt } from '../../i18n'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult } from '../../game/FirmLevels'
 import { hasManager } from '../../game/Managers'
@@ -14,6 +14,33 @@ import {
   NAMED_MANAGERS, namedManagerDef, namedManagerFirmBonus,
   managerDisplayName, managerSpecialty, type NamedManagerId,
 } from '../../game/NamedManagers'
+
+type TickKind = 'int' | 'money'
+type FirmBreakdownLite = ReturnType<GameState['companyEconomySnapshot']>['firmBreakdowns'][number]
+
+/** Onay ve satış önizlemesinde TAM tutar (düğmedeki kısaltılmış fiyatla aynı sayı, yuvarlama yok). */
+function fmtExact(n: number): string {
+  return `₺${Math.round(n).toLocaleString('tr-TR')}`
+}
+
+/** Düğme fiyatı: 3 anlamlı basamak (₺11.8M, ₺12M değil). Tam tutar onay ekranında gösterilir. */
+function fmtPrice(n: number): string {
+  const a = Math.abs(n)
+  if (a < 10_000) return fmtExact(n)
+  const units: [number, string][] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]
+  for (const [v, u] of units) {
+    if (a >= v) {
+      const x = a / v
+      return `₺${x >= 100 ? Math.round(x).toString() : x.toFixed(x >= 10 ? 1 : 2)}${u}`
+    }
+  }
+  return fmtMoney(n)
+}
+
+/** Sayı animasyonunun her karesi ve ilk değer için tek biçim (sunucu çıktısıyla aynı). */
+function tickText(v: number, kind: TickKind): string {
+  return kind === 'money' ? fmtMoney(Math.round(v)) : String(Math.round(v))
+}
 
 /** Detay sayfasını gerçek GameState'e bağlayan opsiyonel bağlam. */
 export interface FirmDetailLiveCtx {
@@ -156,6 +183,8 @@ function modernizedIncome(s: GameState, def: ProducerDef): number {
 }
 
 export class RefFirmDetailPage {
+  /** Çoklu alım nakdin bu payını harcıyorsa toplamı göstererek onay ister (liste sayfasıyla aynı kural). */
+  static readonly CONFIRM_CASH_SHARE = 0.25
   readonly el: HTMLElement
   private firm: FirmData | null = null
   /** Gerçek veriye bağlıysa (canlı oyun) — aksiyon butonları işlevsel olur. */
@@ -165,7 +194,15 @@ export class RefFirmDetailPage {
   onBack?: () => void
 
   private liveEl: HTMLElement | null = null
-  private liveSig = ''
+  /** Canlı bölümler: her biri kendi imzasıyla yalnız değişince yeniden kurulur. */
+  private secs = new Map<string, { el: HTMLElement; sig: string }>()
+  private prevNums = new Map<string, number>()
+  /** Tek seferlik animasyon işaretleri (bir sonraki boyamada uygulanır, sonra silinir). */
+  private pendingPop = new Set<string>()
+  private popUpgrade: string | null = null
+  private celebrate = false
+  /** Firma kalmadıysa listeye dönüş yalnız bir kez istenir (history.back iki kez gitmesin). */
+  private leaving = false
   private unsub: (() => void) | null = null
   private refreshTimer: number | null = null
   private touching = false
@@ -184,6 +221,7 @@ export class RefFirmDetailPage {
     this.detach()
     this.firm = firm
     this.live = live
+    this.leaving = false
     this.render()
     this.el.hidden = false
     this.el.scrollTop = 0
@@ -217,7 +255,15 @@ export class RefFirmDetailPage {
     document.addEventListener('pointerdown', this.onPointerDown, true)
     document.addEventListener('pointerup', this.onPointerUp, true)
     document.addEventListener('pointercancel', this.onPointerUp, true)
-    this.unsub = state.subscribe(() => this.scheduleRefresh(500))
+    this.unsub = state.subscribe((ev) => {
+      if (ev.type === 'firm_maxed' && this.live && ev.producerId === this.live.producerId) {
+        const d = this.liveDef()
+        this.celebrate = true
+        this.pendingPop.add('own')
+        if (d) refToast(fmt('ref_detail_maxed_toast_fmt', { name: producerName(d), pct: String(Math.round(ev.bonus * 100)) }), 'ok')
+      }
+      this.scheduleRefresh(500)
+    })
   }
 
   private detach(): void {
@@ -235,55 +281,118 @@ export class RefFirmDetailPage {
   }
 
   /** Yalnız görünen değer değiştiyse yeniden kurar; parmak basılıyken ertelenir. */
-  private softRefresh(): void {
-    if (this.el.hidden || !this.live || !this.liveEl) return
-    if (this.touching || performance.now() - this.lastTouchEnd < 350) { this.scheduleRefresh(250); return }
+  private softRefresh(): void { this.paint(false) }
+
+  /** Son birim satıldıysa detaydan çık (bir kez). */
+  private backIfEmpty(s: GameState, def: ProducerDef): boolean {
+    if ((s.producers[def.id] ?? 0) > 0) return false
+    if (!this.leaving) { this.leaving = true; this.onBack?.() }
+    return true
+  }
+
+  /** Canlı aksiyon sonrası: anında boyar (hero değişmez; yalnız bölümler). */
+  private refreshLive(): void { this.paint(true) }
+
+  /**
+   * Canlı gövdeyi bölüm bölüm boyar. Her bölüm kendi imzasıyla yalnız değişince yeniden kurulur;
+   * böylece dokunulan düğme ve diğer bölümler yerinde kalır, sayılar ve barlar animasyonla gelir.
+   */
+  private paint(force = false): void {
+    if (!this.live || !this.liveEl) return
+    if (!force && (this.touching || performance.now() - this.lastTouchEnd < 350)) { this.scheduleRefresh(250); return }
     const s = this.live.state
     const def = this.liveDef()
     if (!def) return
-    if ((s.producers[def.id] ?? 0) <= 0) { this.onBack?.(); return }
-    const html = this.liveBodyHtml()
-    const sig = html.replace(/(data-missing-cost="[^"]*"[^>]*>)[^<]*/g, '$1')
-    if (sig !== this.liveSig) {
-      this.liveSig = sig
-      const h = this.liveEl.offsetHeight
-      const top = this.el.scrollTop
-      this.liveEl.style.minHeight = `${h}px`
-      this.liveEl.innerHTML = html
-      this.el.scrollTop = top
-      this.liveEl.style.minHeight = ''
-    } else {
-      // Yalnız "eksik ₺X" metinleri değişir → düğümleri yerinde güncelle.
-      this.liveEl.querySelectorAll<HTMLElement>('[data-missing-cost]').forEach((n) => {
-        const txt = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, Number(n.dataset.missingCost) - s.money)) })
-        if (n.textContent !== txt) n.textContent = txt
-      })
+    if (this.backIfEmpty(s, def)) return
+    const top = this.el.scrollTop
+    for (const sec of this.liveSections(s, def)) {
+      let rec = this.secs.get(sec.key)
+      if (!rec) {
+        const el = document.createElement('div')
+        el.className = `ref-detail-sec ref-detail-sec--${sec.key}`
+        this.liveEl.appendChild(el)
+        rec = { el, sig: '' }
+        this.secs.set(sec.key, rec)
+      }
+      rec.el.hidden = sec.html === ''
+      const sig = sec.html.replace(/(data-missing-cost="[^"]*"[^>]*>)[^<]*/g, '$1')
+      if (sig !== rec.sig) {
+        rec.sig = sig
+        const prevBar = rec.el.querySelector<HTMLElement>('[data-bar]')?.style.width
+        rec.el.innerHTML = sec.html
+        this.animateIn(rec.el, prevBar)
+      } else {
+        // Yalnız "eksik ₺X" metinleri değişir → düğümleri yerinde güncelle.
+        rec.el.querySelectorAll<HTMLElement>('[data-missing-cost]').forEach((n) => {
+          const txt = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, Number(n.dataset.missingCost) - s.money)) })
+          if (n.textContent !== txt) n.textContent = txt
+        })
+      }
     }
+    this.pendingPop.clear()
+    this.popUpgrade = null
+    this.celebrate = false
+    this.el.scrollTop = top
     this.mgrRerender?.()
   }
 
-  /** Canlı aksiyon sonrası: baştan kur (hero dahil). */
-  private refreshLive(): void {
-    if (this.live?.rebuild) this.firm = this.live.rebuild()
-    const top = this.el.scrollTop
-    this.render()
-    this.el.scrollTop = top
+  private motionOk(): boolean {
+    if (document.documentElement.classList.contains('reduced-motion')) return false
+    return !(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
-  hide(): void {
-    this.el.hidden = true
-    this.detach()
-    this.closeManagerPanel()
-    this.closeSalePanel()
+  /** Yeni çizilen bölüm: bar dolumu önceki genişlikten, sayılar eski değerden animasyonla gelir (≤320ms). */
+  private animateIn(root: HTMLElement, prevBar?: string): void {
+    const motion = this.motionOk()
+    const bar = root.querySelector<HTMLElement>('[data-bar]')
+    if (bar && prevBar && motion && prevBar !== bar.style.width) {
+      const to = bar.style.width
+      bar.style.transition = 'none'
+      bar.style.width = prevBar
+      void bar.offsetWidth
+      bar.style.transition = ''
+      bar.style.width = to
+    }
+    root.querySelectorAll<HTMLElement>('[data-tick]').forEach((n) => {
+      const key = n.dataset.tick!
+      const to = Number(n.dataset.val)
+      const from = this.prevNums.get(key)
+      this.prevNums.set(key, to)
+      const kind: TickKind = n.dataset.kind === 'money' ? 'money' : 'int'
+      if (from === undefined || from === to || !motion) { n.textContent = tickText(to, kind); return }
+      this.tickNumber(n, from, to, kind)
+    })
   }
 
-  mount(target: HTMLElement): void { target.appendChild(this.el) }
+  private tickNumber(n: HTMLElement, from: number, to: number, kind: TickKind): void {
+    const t0 = performance.now()
+    const DUR = 300
+    const frame = (now: number) => {
+      if (!n.isConnected) return
+      const k = Math.min(1, (now - t0) / DUR)
+      const e = 1 - (1 - k) * (1 - k) * (1 - k)
+      n.textContent = tickText(from + (to - from) * e, kind)
+      if (k < 1) requestAnimationFrame(frame)
+      else n.textContent = tickText(to, kind)
+    }
+    n.textContent = tickText(from, kind)
+    requestAnimationFrame(frame)
+  }
 
-  private render(): void {
-    const f = this.firm
-    if (!f) return
-    if (this.live) { this.renderLive(f); return }
-    this.renderPreview(f)
+  /** Canlı bölümler (sırası sabit; boş bölüm gizlenir). */
+  private liveSections(s: GameState, def: ProducerDef): { key: string; html: string }[] {
+    const bd = s.companyEconomySnapshot().firmBreakdowns.find((b) => b.producerId === def.id)
+    return [
+      { key: 'own', html: this.ownHtml(s, def) },
+      { key: 'income', html: this.incomeHtml(s, def, bd) },
+      { key: 'buy', html: this.buyHtml(s, def) },
+      { key: 'manage', html: this.liveManageHtml(s, def) },
+      { key: 'breakdown', html: this.breakdownHtml(s, def, bd) },
+      { key: 'upgrades', html: this.liveUpgradeHtml(s, def) },
+      { key: 'autobuy', html: this.liveAutoBuyHtml(s, def) },
+      { key: 'franchise', html: this.liveFranchiseHtml(s, def) },
+      { key: 'sell', html: this.liveSellHtml(s, def) },
+    ]
   }
 
   /** CANLI: yalnız motor sayıları. */
@@ -302,40 +411,162 @@ export class RefFirmDetailPage {
         <div class="ref-detail-live"></div>
       </div>`
     this.liveEl = this.el.querySelector<HTMLElement>('.ref-detail-live')
-    const html = this.liveBodyHtml()
-    this.liveSig = html.replace(/(data-missing-cost="[^"]*"[^>]*>)[^<]*/g, '$1')
-    if (this.liveEl) this.liveEl.innerHTML = html
+    this.secs.clear()
+    this.prevNums.clear()
+    this.paint(true)
   }
 
-  private liveBodyHtml(): string {
-    const def = this.liveDef()
-    const s = this.live?.state
-    if (!def || !s) return ''
-    return this.liveHeaderHtml(s, def) + this.liveManageHtml(s, def) + this.liveUpgradeHtml(s, def)
-      + this.liveAutoBuyHtml(s, def) + this.liveFranchiseHtml(s, def) + this.liveSellHtml(s, def)
-  }
-
-  /** Seviye + net günlük: motorun şirket ekonomisi anlık görüntüsünden. */
-  private liveHeaderHtml(s: GameState, def: ProducerDef): string {
+  /** Sahiplik kartı: owned / max, bar, seviye, maksimum durumu ve bir sonraki hedef (motor sabitleri). */
+  private ownHtml(s: GameState, def: ProducerDef): string {
     const owned = s.producers[def.id] ?? 0
+    const max = s.producerMaxUnits(def.id)
+    const maxed = s.isProducerMaxed(def.id)
     const lv = s.producerLevel(def.id)
-    const bd = s.companyEconomySnapshot().firmBreakdowns.find((b) => b.producerId === def.id)
+    const pct = max > 0 ? Math.min(100, (owned / max) * 100) : 0
+    const bonusPct = Math.round(FIRM_MAXED_INCOME_BONUS * 100)
+    const milestone = maxed
+      ? fmt('ref_detail_own_maxed_fmt', { pct: String(bonusPct) })
+      : owned < FRANCHISE_UNLOCK_COUNT
+        ? fmt('ref_detail_own_next_franchise_fmt', { n: String(FRANCHISE_UNLOCK_COUNT) })
+        : fmt('ref_detail_own_next_max_fmt', { max: String(max), pct: String(bonusPct) })
+    const cls = ['ref-detail-own', maxed ? 'is-maxed' : '', this.pendingPop.has('own') ? 'fd-pop' : '', this.celebrate ? 'fd-celebrate' : ''].filter(Boolean).join(' ')
+    return `
+      <div class="${cls}">
+        <div class="ref-detail-own__head">
+          <span class="ref-detail-own__lbl">${i18n.t('ref_detail_own_title')}</span>
+          <span class="ref-detail-lvl">${i18n.t('ref_detail_level_prefix')} ${lv}/${FIRM_MAX_LEVEL}</span>
+          ${maxed ? `<span class="ref-detail-own__max">${i18n.t('ref_detail_own_max_pill')}</span>` : ''}
+        </div>
+        <div class="ref-detail-own__count">
+          <b class="ref-detail-own__num" data-tick="own" data-val="${owned}" data-kind="int">${owned}</b>
+          <span class="ref-detail-own__of">${fmt('ref_detail_own_of_fmt', { max: String(max) })}</span>
+        </div>
+        <div class="ref-detail-own__bar" role="progressbar" aria-label="${i18n.t('ref_detail_own_title')}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${owned}">
+          <div class="ref-detail-own__fill" data-bar="own" style="width:${pct.toFixed(2)}%"></div>
+        </div>
+        <div class="ref-detail-own__foot">${milestone}</div>
+      </div>`
+  }
+
+  /** Net günlük gelir (motorun firma dökümü). Brüt–maaş farkı yalnız maaş varsa yazılır. */
+  private incomeHtml(s: GameState, def: ProducerDef, bd: FirmBreakdownLite | undefined): string {
     const gross = Math.round(bd?.grossIncome ?? s.producerIncome(def))
     const salary = Math.round(bd?.managerSalary ?? 0)
     const net = Math.round(bd?.netProfit ?? (gross - salary))
     const netCls = net < 0 ? ' neg' : ''
     return `
-      <div class="ref-detail-id">
-        <span class="ref-detail-lvl">${i18n.t('ref_detail_level_prefix')} ${lv}/${FIRM_MAX_LEVEL}</span>
-        <span class="ref-detail-owned">×${owned}</span>
-      </div>
       <div class="ref-detail-net${netCls}">
         <span class="ref-detail-net__lbl">${i18n.t('ref_detail_net_daily')}</span>
-        <span class="ref-detail-net__val">${fmtMoney(net)}</span>
-        <span class="ref-detail-net__sub">${salary > 0
-          ? fmt('firmx_gross_minus_salary', { gross: fmtMoney(gross), salary: fmtMoney(salary) })
-          : `${i18n.t('ref_detail_daily_income')}: ${fmtMoney(gross)}`}</span>
+        <span class="ref-detail-net__val" data-tick="net" data-val="${net}" data-kind="money">${fmtMoney(net)}</span>
+        ${salary > 0 ? `<span class="ref-detail-net__sub">${fmt('firmx_gross_minus_salary', { gross: fmtMoney(gross), salary: fmtMoney(salary) })}</span>` : ''}
       </div>`
+  }
+
+  /** Birim alımı: 1× / 10× / Maks. Adet motorun kalan kapasitesiyle sınırlı; Maks = countMaxAffordable. */
+  private buyHtml(s: GameState, def: ProducerDef): string {
+    const owned = s.producers[def.id] ?? 0
+    const left = s.producerUnitsLeft(def.id)
+    if (left <= 0) {
+      return `
+        <div class="ref-detail-section-title">${i18n.t('ref_detail_buy_title')}</div>
+        <div class="ref-detail-maxcard">
+          <span class="ref-detail-maxcard__pill">${i18n.t('ref_detail_buy_max_title')}</span>
+          <span class="ref-detail-maxcard__txt">${fmt('ref_detail_buy_max_fmt', { max: String(s.producerMaxUnits(def.id)) })}</span>
+        </div>`
+    }
+    const c1 = s.producerCostFor(def, owned, 1)
+    const afford1 = s.money >= c1
+    const showTen = left >= 10
+    const c10 = showTen ? s.producerCostFor(def, owned, 10) : 0
+    const nMax = s.countMaxAffordable(def.id)
+    const showMax = nMax >= 2 && !(showTen && nMax === 10)
+    const cMax = showMax ? s.producerCostFor(def, owned, nMax) : 0
+    const btn = (qty: number, cost: number, key: string, label: string): string => `
+      <button class="ref-detail-buy" type="button" data-buy="${key}" data-qty="${qty}" ${cost <= s.money ? '' : 'disabled'}>
+        <span class="ref-detail-buy__q">${label}</span>
+        <span class="ref-detail-buy__p">${fmtPrice(cost)}</span>
+      </button>`
+    const buttons = btn(1, c1, '1', fmt('ref_detail_buy_qty_fmt', { qty: '1' }))
+      + (showTen ? btn(10, c10, '10', fmt('ref_detail_buy_qty_fmt', { qty: '10' })) : '')
+      + (showMax ? btn(nMax, cMax, 'max', fmt('ref_detail_buy_max_qty_fmt', { qty: String(nMax) })) : '')
+    const foot = afford1
+      ? `<div class="ref-detail-buy__gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(Math.round(s.producerIncomeBuyDelta(def, 1))) })}</div>`
+      : `<div class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${c1}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, c1 - s.money)) })}</span></div>`
+    return `
+      <div class="ref-detail-section-title ref-detail-section-title--row"><span>${i18n.t('ref_detail_buy_title')}</span><span>${fmt('ref_detail_own_left_fmt', { left: String(left) })}</span></div>
+      <div class="ref-detail-buyrow" data-count="${showTen ? 3 : 2}">${buttons}</div>
+      ${foot}`
+  }
+
+  /** Gelir özeti: birim gelir ve seviye çarpanı (sahiplik ve net gelir kartlarında olmayan ayrıntılar). */
+  private breakdownHtml(s: GameState, def: ProducerDef, bd: FirmBreakdownLite | undefined): string {
+    const owned = s.producers[def.id] ?? 0
+    if (owned <= 0) return ''
+    const lv = s.producerLevel(def.id)
+    const lvMult = firmLevelIncomeMult(lv)
+    const gross = Math.round(bd?.grossIncome ?? s.producerIncome(def))
+    const salary = Math.round(bd?.managerSalary ?? 0)
+    const unitIncome = Math.round(s.producerUnitIncome(def))
+    return `
+      <div class="ref-detail-income-breakdown">
+        <div class="ref-detail-ib-title">${i18n.t('ref_detail_income_summary')}</div>
+        ${salary > 0 ? `<div class="ref-detail-ib-row ref-detail-ib-row--total"><span>${i18n.t('firms_stat_total_income')}</span><b>${fmtMoney(gross)}</b></div>` : ''}
+        <div class="ref-detail-ib-row"><span>${i18n.t('firms_stat_unit_income')}</span><b>${fmtMoney(unitIncome)}</b></div>
+        <div class="ref-detail-ib-row"><span>${fmt('ref_detail_level_mult_fmt', { lv })}</span><b>×${lvMult.toFixed(2)}</b></div>
+      </div>`
+  }
+
+  /** Birim alımı: onay (≥%25 nakit), engine debit, tek yerden. */
+  private buyUnits(s: GameState, def: ProducerDef, qty: number): void {
+    if (!this.gate('buy')) return
+    const owned = s.producers[def.id] ?? 0
+    const n = Math.min(Math.floor(qty), s.producerUnitsLeft(def.id))
+    if (n <= 0) { refToast(i18n.t('ref_detail_buy_maxed_toast'), 'err'); return }
+    const cost = s.producerCostFor(def, owned, n)
+    if (!s.canAfford(cost)) { refToast(i18n.t('firms_insufficient'), 'err'); return }
+    if (n > 1 && s.money > 0 && cost >= s.money * RefFirmDetailPage.CONFIRM_CASH_SHARE) {
+      const gain = Math.round(s.producerIncomeBuyDelta(def, n))
+      this.gates.delete('buy')
+      openConfirmSheet({
+        title: fmt('firmx_buy_confirm_title', { qty: String(n), name: producerName(def) }),
+        rows: [
+          { label: i18n.t('firmx_buy_total'), value: fmtExact(cost), strong: true },
+          { label: i18n.t('firmx_buy_cash_share'), value: `%${Math.round((cost / s.money) * 100)}` },
+          { label: i18n.t('firmx_buy_gain'), value: `+${fmtMoney(gain)}/${i18n.t('time_day')}` },
+          { label: i18n.t('firmx_cash_after'), value: fmtExact(Math.max(0, s.money - cost)) },
+        ],
+        confirmLabel: `${n}× · ${fmtExact(cost)}`,
+        onConfirm: () => { if (this.gate('buy-confirm', 700)) this.commitBuy(s, def, n) },
+      })
+      return
+    }
+    this.commitBuy(s, def, n)
+  }
+
+  private commitBuy(s: GameState, def: ProducerDef, n: number): void {
+    const ok = s.buyProducer(def.id, n)
+    if (!ok) { refToast(i18n.t('firms_toast_buy_failed'), 'err'); this.paint(true); return }
+    this.pendingPop.add('own')
+    this.pendingPop.add('buy')
+    refToast(fmt('ref_detail_buy_toast_fmt', { qty: String(n), name: producerName(def) }), 'ok')
+    this.paint(true)
+    this.live?.onPersist?.()
+  }
+
+  hide(): void {
+    this.el.hidden = true
+    this.detach()
+    this.closeManagerPanel()
+    this.closeSalePanel()
+  }
+
+  mount(target: HTMLElement): void { target.appendChild(this.el) }
+
+  private render(): void {
+    const f = this.firm
+    if (!f) return
+    if (this.live) { this.renderLive(f); return }
+    this.renderPreview(f)
   }
 
   private upgradeStatusText(st: ReturnType<GameState['firmUpgradeStatus']>): string {
@@ -366,7 +597,7 @@ export class RefFirmDetailPage {
             ? i18n.t('ref_detail_upgrade_payback_never')
             : `${st.paybackDays} ${i18n.t('time_days')}`
           return `
-            <div class="ref-detail-upg live ${st.purchased ? 'owned' : ''}" data-upgrade-id="${u.id}">
+            <div class="ref-detail-upg live ${st.purchased ? 'owned' : ''}${this.popUpgrade === u.id ? ' fd-pop' : ''}" data-upgrade-id="${u.id}">
               <div class="ref-detail-upg__head">
                 <span class="ref-detail-upg__emoji">${u.emoji}</span>
                 <div>
@@ -390,7 +621,7 @@ export class RefFirmDetailPage {
       </div>`
   }
 
-  /** Yönetim: seviye + modernize + yönetici + gelir özeti. */
+  /** Yönetim: seviye + modernize + yönetici. (Gelir özeti ayrı bölümde: breakdownHtml.) */
   private liveManageHtml(s: GameState, def: ProducerDef): string {
     const lvStatus = s.firmLevelUpStatus(def)
     const lv = lvStatus.level
@@ -402,6 +633,7 @@ export class RefFirmDetailPage {
     const assignedDef = assignedId ? namedManagerDef(assignedId) : undefined
     const genericManager = hasManager(s.managers, def.id)
 
+    const pop = this.pendingPop.has('manage') ? ' fd-pop' : ''
     const pips = Array.from({ length: FIRM_MAX_LEVEL }, (_, i) =>
       `<span class="ref-prod-lvl-pip${i < lv ? ' on' : ''}"></span>`).join('')
 
@@ -414,11 +646,13 @@ export class RefFirmDetailPage {
           <span class="ref-detail-develop-preview">${fmt('firms_levelup_arrow_fmt', { from: String(lv), to: String(lvStatus.nextLevel) })} · ${fmtMoney(lvStatus.currentIncome)}→${fmtMoney(lvStatus.nextIncome)} · ${fmt('firms_levelup_income_pct_fmt', { pct: String(lvStatus.incomePct) })}</span>
         </button>${lvDisabledReason}</div>`
 
-    // Modernize: bedel + etki + yetersiz bakiye nedeni (liste satırıyla aynı kaynak: modernizeCost)
+    // Modernize: bedel + etki + yetersiz bakiye nedeni (liste satırıyla aynı kaynak: modernizeCost).
+    // Kilitliyse neden düğmenin ALTINDA yazılır (düğme içinde değil).
     const isModern = !!s.producerModernized[def.id]
     let modBlock: string
     if (s.ipoCount <= 0) {
-      modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" disabled>${i18n.t('ref_detail_modernize_ipo_required')}</button></div>`
+      modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" disabled>${i18n.t('ref_detail_modernize_button')}</button>
+          <span class="ref-detail-develop-hint">${i18n.t('ref_detail_modernize_ipo_reason')}</span></div>`
     } else if (isModern) {
       modBlock = `<div class="ref-detail-develop-wrap"><button class="ref-btn modernize" type="button" disabled>${i18n.t('ref_detail_modernized_done')}</button></div>`
     } else {
@@ -465,27 +699,14 @@ export class RefFirmDetailPage {
       manBlock = `<button class="ref-btn manager" type="button" data-act="manager-panel">${i18n.t('ref_mgr_assign_button')}</button>`
     }
 
-    const lvMult = firmLevelIncomeMult(lv)
-    const actualIncome = Math.round(s.producerIncome(def))
-    const unitIncome = Math.round(s.producerUnitIncome(def))
-    const incomeBreakdown = owned > 0 ? `
-      <div class="ref-detail-income-breakdown">
-        <div class="ref-detail-ib-title">${i18n.t('ref_detail_income_summary')}</div>
-        <div class="ref-detail-ib-row ref-detail-ib-row--total"><span>${i18n.t('firms_stat_total_income')}</span><b>${fmtMoney(actualIncome)}</b></div>
-        <div class="ref-detail-ib-row"><span>${i18n.t('firms_stat_unit_income')}</span><b>${fmtMoney(unitIncome)}</b></div>
-        <div class="ref-detail-ib-row"><span>${i18n.t('firms_stat_count')}</span><b>${owned}</b></div>
-        <div class="ref-detail-ib-row"><span>${fmt('ref_detail_level_mult_fmt', { lv })}</span><b>×${lvMult.toFixed(2)}</b></div>
-      </div>` : ''
-
     return `
-      <div class="ref-detail-section-title">${fmt('ref_detail_management_fmt', { lv, max: FIRM_MAX_LEVEL })} ${lv > 1 ? `<span class="ref-detail-mult">×${lvMult.toFixed(2)} ${i18n.t('ref_detail_income_mult_suffix')}</span>` : ''}</div>
-      <div class="ref-detail-lvl-pips">${pips}</div>
+      <div class="ref-detail-section-title">${i18n.t('ref_detail_manage_title')}</div>
+      <div class="ref-detail-lvl-pips${pop}">${pips}</div>
       <div class="ref-detail-actions live two">
         ${lvBtn}
         ${modBlock}
       </div>
-      <div class="ref-mgr-block">${manBlock}</div>
-      ${incomeBreakdown}`
+      <div class="ref-mgr-block">${manBlock}</div>`
   }
 
   /** Otomatik alım (yönetici atanmış firma). Motor reddediyorsa düğme kapalı ve neden yazılı. */
@@ -560,6 +781,14 @@ export class RefFirmDetailPage {
     return i18n.t('ref_detail_upgrade_failed')
   }
 
+  /** Modernize başarısızlığının gerçek nedeni. */
+  private modernizeFailReason(s: GameState, def: ProducerDef): string {
+    if (s.ipoCount <= 0) return i18n.t('ref_detail_modernize_ipo_reason')
+    if (s.producerModernized[def.id]) return i18n.t('ref_detail_modernized_done')
+    if (s.money < modernizeCost(def, s.producers[def.id] ?? 0)) return i18n.t('firms_insufficient')
+    return i18n.t('firms_toast_modernize_failed')
+  }
+
   private onClick(e: MouseEvent): void {
     const t = e.target as HTMLElement
     if (t.closest('.ref-detail-back')) { this.onBack?.(); return }
@@ -575,13 +804,21 @@ export class RefFirmDetailPage {
     if (act === 'level') {
       if (!this.gate('level')) return
       const ok = s.levelUpFirm(def.id)
-      if (ok) { refToast(fmt('ref_detail_level_up_toast', { name: producerName(def), lv: s.producerLevel(def.id) }), 'ok'); this.refreshLive(); ctx.onPersist?.() }
-      else refToast(this.levelUpFailReason(s, def), 'err')
+      if (ok) {
+        this.pendingPop.add('manage')
+        refToast(fmt('ref_detail_level_up_toast', { name: producerName(def), lv: s.producerLevel(def.id) }), 'ok')
+        this.paint(true)
+        ctx.onPersist?.()
+      } else refToast(this.levelUpFailReason(s, def), 'err')
     } else if (act === 'modern') {
       if (!this.gate('modern')) return
       const ok = s.modernizeProducer(def.id)
-      if (ok) { refToast(fmt('ref_detail_modernize_ok_toast', { name: producerName(def) }), 'ok'); this.refreshLive(); ctx.onPersist?.() }
-      else refToast(i18n.t('firms_toast_modernize_failed'), 'err')
+      if (ok) {
+        this.pendingPop.add('manage')
+        refToast(fmt('ref_detail_modernize_ok_toast', { name: producerName(def) }), 'ok')
+        this.paint(true)
+        ctx.onPersist?.()
+      } else refToast(this.modernizeFailReason(s, def), 'err')
     } else if (act === 'manager-panel') {
       this.openManagerPanel(s, def)
     } else if (act === 'sell') {
@@ -593,7 +830,10 @@ export class RefFirmDetailPage {
       const after = !!s.managerAutoBuy[def.id]
       if (after === before) { refToast(i18n.t('firmx_autobuy_failed'), 'err'); return }
       refToast(i18n.t(after ? 'firmx_autobuy_toast_on' : 'firmx_autobuy_toast_off'), 'ok')
-      this.softRefresh(); ctx.onPersist?.()
+      this.paint(true)
+      ctx.onPersist?.()
+    } else if (btn.dataset.buy) {
+      this.buyUnits(s, def, Number(btn.dataset.qty))
     } else if (btn.dataset.franchiseOpen) {
       this.confirmFranchise(s, def, btn.dataset.franchiseOpen as FranchiseCity)
     } else if (btn.dataset.upgradeBuy) {
@@ -603,7 +843,8 @@ export class RefFirmDetailPage {
       if (!status.canBuy) { refToast(this.upgradeToastText(status), 'err'); return }
       const ok = s.buyFirmUpgrade(def.id, upgradeId)
       if (ok) {
-        this.refreshLive()
+        this.popUpgrade = upgradeId
+        this.paint(true)
         ctx.onPersist?.()
         refToast(i18n.t('ref_detail_upgrade_bought_toast'), 'ok')
       } else {
@@ -618,8 +859,8 @@ export class RefFirmDetailPage {
     openConfirmSheet({
       title: fmt('firmx_franchise_confirm_title', { city: cityDef.label, name: producerName(def) }),
       rows: [
-        { label: i18n.t('firmx_franchise_cost'), value: fmtMoney(FRANCHISE_COST), strong: true },
-        { label: i18n.t('firmx_cash_after'), value: fmtMoney(Math.max(0, s.money - FRANCHISE_COST)) },
+        { label: i18n.t('firmx_franchise_cost'), value: fmtExact(FRANCHISE_COST), strong: true },
+        { label: i18n.t('firmx_cash_after'), value: fmtExact(Math.max(0, s.money - FRANCHISE_COST)) },
       ],
       note: i18n.t('firmx_franchise_effect'),
       confirmLabel: fmt('firmx_franchise_open', { cost: fmtMoney(FRANCHISE_COST) }),
@@ -630,7 +871,7 @@ export class RefFirmDetailPage {
         if (ok) {
           const delta = Math.round(s.incomePerDay()) - before
           refToast(fmt('firmx_franchise_done_toast', { city: cityDef.label, delta: formatSignedMoneyPerDay(delta).replace(/<[^>]+>/g, '') }), 'ok')
-          this.softRefresh(); this.live?.onPersist?.()
+          this.paint(true); this.live?.onPersist?.()
         } else refToast(i18n.t('firmx_franchise_failed'), 'err')
       },
     })
@@ -858,7 +1099,6 @@ export class RefFirmDetailPage {
   private closeSalePanel(): void {
     if (this.saleOverlay) { this.saleOverlay.remove(); this.saleOverlay = null }
     this.saleDismiss?.(); this.saleDismiss = null
-    this.saleBusy = false
   }
 
   private resolveSaleQty(s: GameState, def: ProducerDef, key: string): number {
@@ -871,6 +1111,7 @@ export class RefFirmDetailPage {
 
   private openSalePanel(s: GameState, def: ProducerDef): void {
     this.closeSalePanel()
+    this.saleBusy = false
     let qty = Math.min(1, s.producers[def.id] ?? 0)
     let confirmingLast = false
 
@@ -902,8 +1143,7 @@ export class RefFirmDetailPage {
           refToast(fmt('ref_detail_sell_ok_toast', { name: producerName(def), count: String(qty) }), 'ok')
           this.live?.onPersist?.()
           // Firma tamamen kapandıysa stale detay ekranı bırakma — listeye dön.
-          if ((s.producers[def.id] ?? 0) <= 0) this.onBack?.()
-          else this.refreshLive()
+          if (!this.backIfEmpty(s, def)) this.refreshLive()
         } else refToast(i18n.t('ref_detail_sell_failed'), 'err')
       }
     })
@@ -935,7 +1175,7 @@ export class RefFirmDetailPage {
       <div class="ref-trade-qtyrow three">${qtyBtns}</div>
       <div class="ref-trade-preview">
         ${this.saleRow(i18n.t('ref_detail_sell_qty'), String(pv.count))}
-        ${this.saleRow(i18n.t('ref_detail_sell_proceeds'), fmtMoney(pv.refund), 'strong')}
+        ${this.saleRow(i18n.t('ref_detail_sell_proceeds'), fmtExact(pv.refund), 'strong')}
         ${this.saleRow(i18n.t('ref_detail_sell_income_drop'), `−${fmtMoney(pv.incomeDrop)}/${i18n.t('time_day')}`)}
         ${this.saleRow(i18n.t('ref_detail_sell_remaining'), String(pv.remaining))}
       </div>

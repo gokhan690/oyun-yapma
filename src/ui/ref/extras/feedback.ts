@@ -93,6 +93,9 @@ export function install(ctx: ExtrasCtx): void {
   // ── Titreşim ──
   const vibrate = (pattern: number | readonly number[], gap = 70): void => {
     if (!state.hapticsEnabled || typeof navigator.vibrate !== 'function') return
+    // V4 LS-27: kullanıcı henüz etkileşmediyse (ilk yükleme, arka plan ödülü) tarayıcı titreşimi engeller ve konsola yazar; hiç çağırma.
+    const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+    if (activation && !activation.hasBeenActive) return
     const t = now()
     if (t - lastHaptic < gap) return
     if (!underCap(hapticTimes, MAX_HAPTICS_PER_SEC, t)) return
@@ -349,6 +352,9 @@ export function install(ctx: ExtrasCtx): void {
       return
     }
     cue('playTap', 45)
+    // V4 LS-10: anahtar (ayar switch'i) düğmesine dokunuş titreşmez: titreşim bayrağı henüz değişmemiştir,
+    // kapatırken bir kez daha titreşmesi yanlış. Ayar sayfası kendi önizlemesini verir.
+    if (el.getAttribute('role') === 'switch') return
     vibrate(HAPTIC.tap, 40)
   }
   document.addEventListener('pointerdown', onDown, true)

@@ -31,7 +31,8 @@ export interface UpgradeDef {
   description: string
   cost: number
   /** 'click_mult' kaldırıldı (dokunma geliri yok). Tip yalnız eski ölü UI kodunun derlenmesi için kalır; hiçbir tanım bunu kullanmaz. */
-  effect: 'click_mult' | 'global_mult' | 'producer_mult'
+  /** 'raid_mult': illegal baskın riskini çarpar (gelire dokunmaz). */
+  effect: 'click_mult' | 'global_mult' | 'producer_mult' | 'raid_mult'
   value: number
   producerId?: string
   requiresTotalEarned?: number
@@ -263,7 +264,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'piramit_x2', name: 'Ponzi Optimizasyonu', description: 'Piramit geliri x2', cost: 240_000, effect: 'producer_mult', value: 2, producerId: 'piramit', requiresProducer: 'piramit' },
   { id: 'kacak_imalat_x2', name: 'Gizli Hat', description: 'Kaçak imalat geliri x2', cost: 75_000, effect: 'producer_mult', value: 2, producerId: 'kacak_imalat', requiresProducer: 'kacak_imalat' },
   { id: 'silah_x2', name: 'Karaborsa Ağı', description: 'Silah ticareti geliri x2', cost: 1_400_000, effect: 'producer_mult', value: 2, producerId: 'silah_ticareti', requiresProducer: 'silah_ticareti' },
-  { id: 'illegal_risk_down', name: 'Avukat Ağı', description: 'Illegal baskın riski −15%', cost: 600_000, effect: 'producer_mult', value: 0.85, producerId: 'offshore', requiresTotalEarned: 500_000 },
+  { id: 'illegal_risk_down', name: 'Avukat Ağı', description: 'Illegal baskın riski −15%', cost: 600_000, effect: 'raid_mult', value: 0.85, requiresTotalEarned: 500_000 },
   { id: 'nano_x2', name: 'Nano Patent', description: 'Nano lab geliri x2', cost: 17_500_000, effect: 'producer_mult', value: 2, producerId: 'nano', requiresTotalEarned: 400_000_000 },
   { id: 'nukleer_x2', name: 'Reaktör Upgrade', description: 'Nükleer santral geliri x2', cost: 4_450_000, effect: 'producer_mult', value: 2, producerId: 'nukleer', requiresTotalEarned: 25_000_000 },
   { id: 'data_center_x2', name: 'Cloud Scale', description: 'Veri merkezi geliri x2', cost: 95_000, effect: 'producer_mult', value: 2, producerId: 'data_center', requiresTotalEarned: 100_000 },

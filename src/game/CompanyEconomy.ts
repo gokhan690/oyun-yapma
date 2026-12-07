@@ -33,6 +33,7 @@ export type IncomeFactorId =
   | 'firm_upgrades'
   | 'departments'
   | 'firm_maxed'
+  | 'tier_efficiency'
 
 export interface IncomeFactor {
   id: IncomeFactorId

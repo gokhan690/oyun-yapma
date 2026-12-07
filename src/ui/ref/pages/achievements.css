@@ -224,7 +224,7 @@
 .ref-ach-page .ref-rw-head__ttl { display: inline-flex; align-items: center; gap: var(--r-sp-2); font-size: var(--r-fs-lg); font-weight: 900; color: var(--r-text); }
 .ref-ach-page .ref-rw-badge {
   min-width: 24px; height: 24px; padding: 0 var(--r-sp-2); display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--r-pill); font-size: var(--r-fs-sm); font-weight: 900; background: var(--r-fill-danger); color: var(--r-on-dark);
+  border-radius: var(--r-pill); font-size: var(--r-fs-sm); font-weight: 900; background: var(--r-gold); color: var(--r-on-light-fill);
 }
 .ref-ach-page .ref-rw-sec {
   margin: var(--r-sp-3) 0 var(--r-sp-1); font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase;
@@ -298,3 +298,19 @@
 /* Ödül açılışı ekranın ortasında: alttaki bildirim bandı düğmeleri örtmez. */
 .ref-ach-page .ref-ach-detail-scrim--center { align-items: center; padding: var(--r-sp-4); }
 .ref-ach-page .ref-ach-detail-scrim--center .ref-ach-detail { width: 100%; max-height: 80vh; overflow-y: auto; border-radius: var(--r-xl); }
+
+/* v4: talep geri bildirimi — tek seferlik kısa "+₺" balonu (döngü yok). Azaltılmış harekette yalnız görünür metin. */
+.ref-ach-page .ref-rw-hub { position: relative; }
+.ref-ach-page .ref-rw-pop {
+  position: absolute; top: var(--r-sp-2); right: var(--r-card-pad); z-index: 2; pointer-events: none;
+  padding: var(--r-sp-1) var(--r-sp-3); border-radius: var(--r-pill); font-size: var(--r-fs-md); font-weight: 900;
+  font-variant-numeric: tabular-nums; background: var(--r-gold); border: 1px solid var(--r-gold-dk); color: var(--r-on-light-fill);
+  box-shadow: var(--r-elev-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ref-ach-page .ref-rw-pop { animation: ref-rw-pop 300ms var(--r-ease) both; }
+  @keyframes ref-rw-pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+}

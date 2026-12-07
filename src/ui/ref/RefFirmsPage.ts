@@ -4,7 +4,7 @@ import { fmtMoney, fmtMoneyTrim, refToast } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
-import { PRODUCERS, isProducerUnlocked, producerName, producerDesc, earlyUnlockCost, type ProducerDef } from '../../game/Economy'
+import { PRODUCERS, isProducerUnlocked, producerName, producerDesc, earlyUnlockCost, FIRM_MAXED_INCOME_BONUS, type ProducerDef } from '../../game/Economy'
 import { reputationPoliticsBlocked } from '../../game/Reputation'
 import { openConfirmSheet } from './RefFirmDetailPage'
 import { FIRM_MAX_LEVEL, firmLevelIncomeMult, isFirmMaxLevel } from '../../game/FirmLevels'
@@ -41,15 +41,100 @@ const SORT_LABEL_KEY: Record<SortMode, string> = {
   payback_asc: 'firms_sort_payback_asc',
   affordable_first: 'firms_sort_affordable_first',
 }
-/** Bir satırın çizimi için refresh başına bir kez hesaplanan ortak bağlam. */
-interface BestPick { kind: 'buy' | 'level'; def: ProducerDef; cost: number; gain: number; payback: number; affordable: boolean; eta: number; level: number }
-interface RowCtx { perDay: number; purchaseLocked: boolean; best: BestPick | null }
 const PRODUCERS_INDEX = new Map(PRODUCERS.map((p, i) => [p.id, i]))
 const PRODUCERS_BY_ID = new Map(PRODUCERS.map(p => [p.id, p]))
 /** Deterministik tie-break: 1) tier artan, 2) orijinal PRODUCERS dizisindeki index. */
 function tieBreak(a: ProducerDef, b: ProducerDef): number {
   return (a.tier - b.tier) || ((PRODUCERS_INDEX.get(a.id) ?? 0) - (PRODUCERS_INDEX.get(b.id) ?? 0))
 }
+
+/* ── Bölümler: Sahip olduklarım / Alınabilir / Kilitli ───────────────────── */
+type Bucket = 'owned' | 'available' | 'locked'
+const BUCKETS: Bucket[] = ['owned', 'available', 'locked']
+type Scope = 'normal' | 'empire'
+
+/** Bir satırın refresh başına hesaplanan görünümü (saf veri; DOM'a yalnız farkı yazılır). */
+interface RowView {
+  bucket: Bucket
+  mode: string                  // data-mode: owned | maxed | buy | cash | locked | career | politics
+  chip: string
+  chipKind: string
+  lv: string
+  lvMax: boolean
+  inc: string
+  incTone: string
+  meter: string                 // '' = gizli
+  meterPct: number | null       // null = çubuk yok
+  meterTone: string
+  buyKind: 'none' | 'buy' | 'nocash' | 'early' | 'early-nocash'
+  buyTop: string
+  buyPrice: string
+  maxTxt: string                // primary yerine düz metin (MAKS, kariyer kilidi, en iyi hamle…)
+  secKind: 'expand' | 'level' | 'levelOff'
+  secTxt: string
+  att: string
+  best: boolean
+  cash: boolean
+}
+
+interface RowParts {
+  card: HTMLElement
+  head: HTMLElement
+  emoji: HTMLElement
+  name: HTMLElement
+  best: HTMLElement
+  chip: HTMLElement
+  lv: HTMLElement
+  inc: HTMLElement
+  meter: HTMLElement
+  bar: HTMLElement
+  fill: HTMLElement
+  meterTxt: HTMLElement
+  actions: HTMLElement
+  buy: HTMLButtonElement
+  buyTop: HTMLElement
+  buyPrice: HTMLElement
+  maxTxt: HTMLElement
+  sec: HTMLButtonElement
+  details: HTMLElement
+}
+
+interface Row {
+  def: ProducerDef
+  p: RowParts
+  bucket: Bucket | null
+  owned: number | undefined
+  sig: string
+  open: boolean
+  detailsHtml: string
+}
+
+interface Section {
+  bucket: Bucket
+  el: HTMLElement
+  count: HTMLElement
+  sub: HTMLElement
+  list: HTMLElement
+  empty: HTMLElement
+  emptyText: HTMLElement
+  clear: HTMLButtonElement
+  chev: HTMLElement | null
+  open: boolean
+}
+
+interface Group {
+  scope: Scope
+  root: HTMLElement
+  msg: HTMLElement
+  sections: Record<Bucket, Section>
+  defs: ProducerDef[]
+  rows: Map<string, Row>
+  primed: boolean
+}
+
+/** Tek bir refresh boyunca paylaşılan bağlam. */
+interface Ctx { perDay: number; purchaseLocked: boolean; best: BestPick | null }
+interface BestPick { kind: 'buy' | 'level'; def: ProducerDef; cost: number; gain: number; payback: number; affordable: boolean; eta: number; level: number }
 
 /* ── Önizleme kategori filtreleri (mock mod) ───────────────────────────── */
 type CategoryKey = 'tumu' | 'gida' | 'hizmet' | 'teknoloji' | 'finans' | 'turizm' | 'medya' | 'illegal'
@@ -84,6 +169,50 @@ const EMPIRE_PRODUCER_FILTER: Record<EmpireTab, (p: ProducerDef) => boolean> = {
 }
 
 type MainTab = 'normal' | 'empire'
+/** Özet başlığındaki değer alanları (units: sahip olunan türlerin altındaki birim sayısı). */
+type SummaryKey = 'types' | 'units' | 'income' | 'maxed'
+
+/* ── DOM yardımcıları: yalnız değişen değer yazılır ─────────────────────── */
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text
+}
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden
+}
+function setAttr(el: HTMLElement, name: string, value: string): void {
+  if (value === '') { if (el.hasAttribute(name)) el.removeAttribute(name) }
+  else if (el.getAttribute(name) !== value) el.setAttribute(name, value)
+}
+/** Kısa, tek seferlik hareketler (≤400ms, sonsuz yok). Web Animations: zorlanmış düzen (reflow) yok. */
+type MotionKind = 'pop' | 'rise' | 'tick' | 'celebrate' | 'unlock'
+const MOTION: Record<MotionKind, Keyframe[]> = {
+  pop: [{ transform: 'scale(0.98)' }, { transform: 'scale(1.015)', offset: 0.55 }, { transform: 'scale(1)' }],
+  rise: [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+  tick: [{ opacity: 0.35, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }],
+  celebrate: [
+    { boxShadow: '0 0 0 0 color-mix(in srgb, var(--r-gold-brd) 80%, transparent)' },
+    { boxShadow: '0 0 0 12px color-mix(in srgb, var(--r-gold-brd) 0%, transparent)' },
+  ],
+  unlock: [
+    { boxShadow: '0 0 0 3px color-mix(in srgb, var(--r-accent) 55%, transparent)' },
+    { boxShadow: '0 0 0 0 color-mix(in srgb, var(--r-accent) 0%, transparent)' },
+  ],
+}
+const MOTION_MS: Record<MotionKind, number> = { pop: 260, rise: 260, tick: 240, celebrate: 400, unlock: 400 }
+function playOnce(el: HTMLElement, kind: MotionKind): void {
+  // Azaltılmış hareket: uygulamanın kendi sınıfı ya da cihaz tercihi → hiçbir animasyon yok.
+  if (document.documentElement.classList.contains('reduced-motion')) return
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (typeof el.animate !== 'function') return
+  el.animate(MOTION[kind], { duration: MOTION_MS[kind], easing: 'ease-out' })
+}
+/** Bir elemanı oluşturur (class + isteğe bağlı HTML). */
+function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag)
+  if (cls) el.className = cls
+  if (html) el.innerHTML = html
+  return el
+}
 
 export class RefFirmsPage implements RefPage {
   readonly el: HTMLElement
@@ -97,32 +226,42 @@ export class RefFirmsPage implements RefPage {
   private catBtns = new Map<CategoryKey, HTMLButtonElement>()
 
   private activeEmpireTab: EmpireTab = 'futbol'
+  private empireTabBtns: HTMLButtonElement[] = []
   private empireContent?: HTMLElement
+  private mainTab: MainTab = 'normal'
 
-  // Canlı producer kartları
-  private producerCardsContainer!: HTMLElement
-  private producerCards = new Map<string, HTMLElement>()
-  private cardSignatures = new Map<string, string>()
+  // Canlı firma listesi
+  private normalGroup?: Group
+  private empireGroup?: Group
+  private summaryVals: Record<SummaryKey, HTMLElement> & { incomeSub: HTMLElement } | null = null
+  private lastSummary: Record<string, string> = {}
   private lockBannerEl?: HTMLElement
   private lockSig = ''
   private bestEl?: HTMLElement
   private bestSig = ''
   private filterToggleEl?: HTMLButtonElement
   private filterPanelEl?: HTMLElement
-  /** Açık satırlar — refresh/yeniden kurulumlarda korunur. */
+  /** Açık satırlar — yeniden çizimlerde ve bölüm değişimlerinde korunur. */
   private expanded = new Set<string>()
   private lastInteract = 0
+  private forceReorder = false
+  private incomeById = new Map<string, number>()
+  private costNextById = new Map<string, number>()
+  private ctx: Ctx = { perDay: 0, purchaseLocked: true, best: null }
+  private economyMap = new Map<string, FirmEconomyBreakdown>()
+  private maxedQueue = new Set<string>()
+  /** Bir alım işlemi sürerken (act) gelen 'maksimum' bildirimleri: tek bildirim olarak gösterilir. */
+  private actDepth = 0
+  private maxedMsgs: string[] = []
+  private evState?: GameState
+  private evUnsub?: () => void
 
-  // Tur 2: Buy mode + tier filter
+  // Ana kontroller (paylaşılan)
   private buyMode: 1 | 10 | 100 | 'max' = 1
   private tierFilter: 'tumu' | 'small' | 'medium' | 'large' = 'tumu'
-  private buyModeRow?: HTMLElement
   private tierFilterRow?: HTMLElement
-
-  // Tur 3 (B3): sıralama + gerçek ekonomi snapshot'ı (kart başına değil, refresh başına 1 kez)
   private sortMode: SortMode = 'smart'
   private sortRow?: HTMLElement
-  private economyMap = new Map<string, FirmEconomyBreakdown>()
 
   private firms?: FirmData[]
   private state?: GameState
@@ -139,36 +278,54 @@ export class RefFirmsPage implements RefPage {
   }
 
   private buildPage(): void {
-    // KPI strip — state varsa gerçek, yoksa mock'tan türetilir
-    if (!this.state) this.el.appendChild(this.buildKpi())
-
-    // Ana sekmeler
-    this.el.appendChild(this.buildMainTabs())
-
-    // A) Normal İşletmeler
-    const normal = document.createElement('div')
-    normal.className = 'ref-firms-tab-content'
-    normal.dataset.tab = 'normal'
-    if (this.state) {
-      normal.appendChild(this.buildLiveProducerSection())
-    } else {
+    if (!this.state) {
+      this.el.appendChild(this.buildKpi())
+      this.el.appendChild(this.buildMainTabs())
+      const normal = mk('div', 'ref-firms-tab-content')
+      normal.dataset.tab = 'normal'
       normal.appendChild(this.buildMockSection())
+      this.el.appendChild(normal)
+      const empire = mk('div', 'ref-firms-tab-content')
+      empire.dataset.tab = 'empire'
+      empire.style.display = 'none'
+      empire.appendChild(this.buildEmpireSection())
+      this.el.appendChild(empire)
+      this.el.addEventListener('click', (e) => this.onClick(e))
+      return
     }
+
+    this.el.appendChild(this.buildSummary())
+    this.el.appendChild(this.buildMainTabs())
+    const controls = this.buildControls()
+    this.el.appendChild(controls)
+    this.lockBannerEl = mk('div', 'ref-firms-lock-banner')
+    this.el.appendChild(this.lockBannerEl)
+    this.bestEl = mk('div', 'ref-best-buy')
+    this.bestEl.hidden = true
+    this.el.appendChild(this.bestEl)
+
+    const normal = mk('div', 'ref-firms-tab-content ref-live-biz')
+    normal.dataset.tab = 'normal'
+    this.normalGroup = this.buildGroup('normal')
+    this.normalGroup.defs = this.groupDefs('normal')
+    normal.appendChild(this.normalGroup.root)
     this.el.appendChild(normal)
 
-    // B) İmparatorluk Yatırımları
-    const empire = document.createElement('div')
-    empire.className = 'ref-firms-tab-content'
+    const empire = mk('div', 'ref-firms-tab-content')
     empire.dataset.tab = 'empire'
     empire.style.display = 'none'
     empire.appendChild(this.buildEmpireSection())
     this.el.appendChild(empire)
 
+    this.el.addEventListener('click', (e) => this.onClick(e))
+    const touch = () => { this.lastInteract = performance.now() }
+    for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'] as const) {
+      this.el.addEventListener(ev, touch, { passive: true })
+    }
   }
 
-  // ── KPI ─────────────────────────────────────────────────────────────
+  // ── KPI (yalnız mock) ───────────────────────────────────────────────
   private buildKpi(): HTMLElement {
-    // Mock
     const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
     const totalIncome = data.reduce((a, f) => a + f.income, 0)
     const avgPerf = data.length ? Math.round(data.reduce((a, f) => a + f.performance, 0) / data.length) : 0
@@ -180,19 +337,67 @@ export class RefFirmsPage implements RefPage {
     ]).el
   }
 
+  // ── Özet başlığı: sahip olunan firma, birim, günlük gelir, maksimum ───────
+  private buildSummary(): HTMLElement {
+    const wrap = mk('section', 'ref-firms-sum')
+    wrap.setAttribute('aria-label', i18n.t('firms_owned_title'))
+    const tile = (lbl: string, key: string) => {
+      const t = mk('div', `ref-firms-sum__tile ref-firms-sum__tile--${key}`)
+      t.appendChild(mk('span', 'ref-firms-sum__lbl', lbl))
+      const val = mk('b', 'ref-firms-sum__val')
+      t.appendChild(val)
+      const sub = mk('small', 'ref-firms-sum__sub')
+      t.appendChild(sub)
+      wrap.appendChild(t)
+      return { val, sub }
+    }
+    const types = tile(i18n.t('firms_sum_owned'), 'types')
+    const income = tile(i18n.t('firms_sum_income'), 'income')
+    const maxed = tile(i18n.t('firms_sum_max'), 'maxed')
+    this.summaryVals = { types: types.val, units: types.sub, income: income.val, incomeSub: income.sub, maxed: maxed.val }
+    return wrap
+  }
+
+  private paintSummary(s: GameState): void {
+    if (!this.summaryVals) return
+    let types = 0, units = 0, income = 0, maxed = 0
+    for (const def of PRODUCERS) {
+      const n = s.producers[def.id] ?? 0
+      if (n > 0) {
+        types++
+        units += n
+        income += this.incomeById.get(def.id) ?? 0
+      }
+      if (s.isProducerMaxed(def.id)) maxed++
+    }
+    const want: Record<SummaryKey | 'incomeSub', string> = {
+      types: String(types),
+      units: fmt('firms_units_fmt', { n: String(units) }),
+      income: fmtMoney(Math.round(income)),
+      incomeSub: `/${i18n.t('time_day')}`,
+      maxed: `${maxed} / ${PRODUCERS.length}`,
+    }
+    const v = this.summaryVals
+    for (const k of Object.keys(want) as (keyof typeof want)[]) {
+      const el = v[k]
+      const text = want[k]
+      if (this.lastSummary[k] !== undefined && this.lastSummary[k] !== text) playOnce(el, 'tick')
+      this.lastSummary[k] = text
+      setText(el, text)
+    }
+  }
+
   // ── Ana sekmeler ─────────────────────────────────────────────────────
   private buildMainTabs(): HTMLElement {
-    const wrap = document.createElement('div')
-    wrap.className = 'ref-main-tabs'
+    const wrap = mk('div', 'ref-main-tabs')
     const tabs: { id: MainTab; label: string; icon: string }[] = [
       { id: 'normal', label: i18n.t('ref_firms_tab_normal'), icon: '🏪' },
       { id: 'empire', label: i18n.t('ref_firms_tab_empire'), icon: '👑' },
     ]
     for (const tab of tabs) {
-      const btn = document.createElement('button')
-      btn.className = 'ref-main-tab' + (tab.id === 'normal' ? ' active' : '')
+      const btn = mk('button', 'ref-main-tab' + (tab.id === 'normal' ? ' active' : ''), `<span>${tab.icon}</span><span>${tab.label}</span>`)
       btn.dataset.tab = tab.id
-      btn.innerHTML = `<span>${tab.icon}</span><span>${tab.label}</span>`
+      btn.type = 'button'
       btn.addEventListener('click', () => this.switchMainTab(tab.id))
       wrap.appendChild(btn)
     }
@@ -218,49 +423,51 @@ export class RefFirmsPage implements RefPage {
     this.el.closest('.ref-body')?.scrollTo({ top: 0 })
   }
 
-  /** Koçun işaret ettiği firma satırına kaydır (süzgeç gizliyorsa kaldır) ve kısa süre vurgula. */
+  /** Koçun işaret ettiği firma satırına kaydır (süzgeç/kilit gizliyorsa aç) ve kısa süre vurgula. */
   private focusRow(id: string): void {
     const def = PRODUCERS_BY_ID.get(id)
-    if (def && !this.tierVisible(def)) {
+    if (!def || !this.normalGroup) return
+    if (!this.tierVisible(def)) {
       this.tierFilter = 'tumu'
       this.tierFilterRow?.querySelectorAll('.ref-tier-btn').forEach(b => b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === 'tumu'))
-      this.applyTierFilter()
       this.updateFilterSummary()
     }
+    const sec = this.normalGroup.sections.locked
+    if (this.bucketOf(def, this.state!) === 'locked' && !sec.open) {
+      sec.open = true
+      this.setLockedOpen(sec)
+    }
+    this.forceReorder = true
+    this.refreshAll()
     const go = () => {
-      const card = this.producerCards.get(id)
-      if (!card || !card.isConnected) return
-      card.scrollIntoView({ block: 'center' })
-      card.classList.add('ref-prod-card--focus')
-      window.setTimeout(() => card.classList.remove('ref-prod-card--focus'), 1800)
+      const row = this.normalGroup?.rows.get(id)
+      if (!row || !row.p.card.isConnected) return
+      row.p.card.scrollIntoView({ block: 'center' })
+      row.p.card.classList.add('ref-prod-card--focus')
+      window.setTimeout(() => row.p.card.classList.remove('ref-prod-card--focus'), 1800)
     }
     requestAnimationFrame(() => requestAnimationFrame(go))
   }
 
   private switchMainTab(id: MainTab): void {
+    this.mainTab = id
     this.el.querySelectorAll<HTMLButtonElement>('.ref-main-tab').forEach(b => {
       b.classList.toggle('active', b.dataset.tab === id)
     })
     this.el.querySelectorAll<HTMLElement>('.ref-firms-tab-content').forEach(sec => {
       sec.style.display = (sec.dataset.tab === id) ? '' : 'none'
     })
+    if (this.state) this.refreshAll()
   }
 
-  // ── Canlı Normal İşletmeler (state varken — TÜM normal producer'lar) ──
-  private buildLiveProducerSection(): HTMLElement {
-    const wrap = document.createElement('div')
-    wrap.className = 'ref-live-biz'
+  // ── Kontroller: adet seçici + filtre/sıralama (iki sekmede ortak, tek kopya) ──
+  private buildControls(): HTMLElement {
+    const controls = mk('div', 'ref-firms-controls')
+    const bar = mk('div', 'ref-firms-ctrl-bar')
 
-    // Tek satır: adet seçici + "filtre ve sıralama" düğmesi (aktif seçimi gösterir)
-    const controls = document.createElement('div')
-    controls.className = 'ref-firms-controls'
-    const bar = document.createElement('div')
-    bar.className = 'ref-firms-ctrl-bar'
+    bar.appendChild(this.makeBuyModeRow())
 
-    this.buyModeRow = this.makeBuyModeRow()
-    bar.appendChild(this.buyModeRow)
-
-    this.filterToggleEl = document.createElement('button')
+    this.filterToggleEl = mk('button')
     this.filterToggleEl.type = 'button'
     this.filterToggleEl.className = 'ref-filter-toggle'
     this.filterToggleEl.setAttribute('aria-expanded', 'false')
@@ -268,109 +475,33 @@ export class RefFirmsPage implements RefPage {
     bar.appendChild(this.filterToggleEl)
     controls.appendChild(bar)
 
-    // Katlanabilir panel: kademe + sıralama
-    this.filterPanelEl = document.createElement('div')
-    this.filterPanelEl.className = 'ref-filter-panel'
+    this.filterPanelEl = mk('div', 'ref-filter-panel')
     this.filterPanelEl.hidden = true
 
-    this.tierFilterRow = document.createElement('div')
-    this.tierFilterRow.className = 'ref-tier-filter-row'
+    this.tierFilterRow = mk('div', 'ref-tier-filter-row')
     this.tierFilterRow.innerHTML = `
       <span class="ref-tier-lbl">${i18n.t('firms_stat_tier')}</span>
-      <button class="ref-tier-btn active" data-tier-filter="tumu" type="button">${i18n.t('firms_tier_all')}</button>
+      <button class="ref-tier-btn" data-tier-filter="tumu" type="button">${i18n.t('firms_tier_all')}</button>
       <button class="ref-tier-btn" data-tier-filter="small" type="button">T1–3</button>
       <button class="ref-tier-btn" data-tier-filter="medium" type="button">T4–6</button>
       <button class="ref-tier-btn" data-tier-filter="large" type="button">T7+</button>`
+    this.tierFilterRow.querySelectorAll('.ref-tier-btn').forEach(b => {
+      b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === this.tierFilter)
+    })
     this.filterPanelEl.appendChild(this.tierFilterRow)
 
-    this.sortRow = document.createElement('div')
-    this.sortRow.className = 'ref-sort-row'
+    this.sortRow = mk('div', 'ref-sort-row')
     this.sortRow.innerHTML = `
       <span class="ref-sort-lbl">${i18n.t('firms_sort_label')}</span>
       <div class="ref-sort-scroll">${this.buildSortRowHtml()}</div>`
     this.filterPanelEl.appendChild(this.sortRow)
     controls.appendChild(this.filterPanelEl)
-    wrap.appendChild(controls)
     this.updateFilterSummary()
-
-    // Erken oyun firma-alımı kilidi ilerleme bandı (kilitliyken görünür)
-    this.lockBannerEl = document.createElement('div')
-    this.lockBannerEl.className = 'ref-firms-lock-banner'
-    wrap.appendChild(this.lockBannerEl)
-    this.updateLockBanner()
-
-    // Sabitlenmiş "en iyi hamle" kartı
-    this.bestEl = document.createElement('div')
-    this.bestEl.className = 'ref-best-buy'
-    this.bestEl.hidden = true
-    wrap.appendChild(this.bestEl)
-
-    this.producerCardsContainer = document.createElement('div')
-    this.producerCardsContainer.className = 'ref-prod-list'
-    wrap.appendChild(this.producerCardsContainer)
-
-    // Click delegation: buy-mode + tier filter + sort + filtre paneli + kariyere git + en iyi hamle
-    wrap.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement
-      const career = target.closest<HTMLElement>('[data-go-career]')
-      if (career) {
-        e.stopPropagation()
-        career.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'career' } }))
-        return
-      }
-      const bestBtn = target.closest<HTMLButtonElement>('[data-best-act]')
-      if (bestBtn && !bestBtn.disabled) {
-        this.runBestAction(bestBtn.dataset.bestAct as 'buy' | 'level', bestBtn.dataset.bestId!)
-        return
-      }
-      if (target.closest('[data-filter-toggle]')) {
-        const open = this.filterPanelEl!.hidden === true
-        this.filterPanelEl!.hidden = !open
-        this.filterToggleEl?.setAttribute('aria-expanded', String(open))
-        this.filterToggleEl?.classList.toggle('open', open)
-        return
-      }
-      const buyBtn = target.closest<HTMLButtonElement>('[data-buy-mode]')
-      if (buyBtn) {
-        this.setBuyMode(buyBtn.dataset.buyMode!)
-        return
-      }
-      const tierBtn = target.closest<HTMLButtonElement>('[data-tier-filter]')
-      if (tierBtn) {
-        this.tierFilter = tierBtn.dataset.tierFilter as typeof this.tierFilter
-        this.tierFilterRow?.querySelectorAll('.ref-tier-btn').forEach(b => {
-          b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === this.tierFilter)
-        })
-        this.applyTierFilter()
-        this.updateFilterSummary()
-        return
-      }
-      const sortBtn = target.closest<HTMLButtonElement>('[data-sort]')
-      if (sortBtn) {
-        const mode = sortBtn.dataset.sort as SortMode
-        this.sortMode = mode
-        try { localStorage.setItem(FIRM_SORT_STORAGE_KEY, mode) } catch { /* özel pencere */ }
-        this.sortRow?.querySelectorAll('.ref-sort-btn').forEach(b => {
-          b.classList.toggle('active', (b as HTMLElement).dataset.sort === mode)
-        })
-        this.updateFilterSummary()
-        this.buildProducerCards()  // rebuild in new order
-      }
-    })
-
-    // Etkileşim izi: kullanıcı parmağı listedeyken satırlar yer değiştirmesin
-    const touch = () => { this.lastInteract = performance.now() }
-    for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'] as const) {
-      wrap.addEventListener(ev, touch, { passive: true })
-    }
-
-    this.buildProducerCards()
-    return wrap
+    return controls
   }
 
   private makeBuyModeRow(): HTMLElement {
-    const row = document.createElement('div')
-    row.className = 'ref-buy-mode-row'
+    const row = mk('div', 'ref-buy-mode-row')
     row.setAttribute('role', 'group')
     row.setAttribute('aria-label', i18n.t('firms_qty_label'))
     const cur = String(this.buyMode)
@@ -384,8 +515,7 @@ export class RefFirmsPage implements RefPage {
     this.el.querySelectorAll<HTMLElement>('.ref-buy-mode-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.buyMode === raw)
     })
-    this.buildProducerCards()
-    if (this.empireContent) this.renderEmpireTab(this.activeEmpireTab, this.empireContent)
+    this.refreshAll()
   }
 
   private filterSummaryText(): string {
@@ -405,6 +535,19 @@ export class RefFirmsPage implements RefPage {
     this.filterToggleEl.setAttribute('aria-label', `${i18n.t('firms_filter_btn')}: ${sum}`)
   }
 
+  private buildSortRowHtml(): string {
+    return SORT_MODES.map(id =>
+      `<button class="ref-sort-btn${id === this.sortMode ? ' active' : ''}" data-sort="${id}" type="button">${requiredDomainText(SORT_LABEL_KEY[id])}</button>`,
+    ).join('')
+  }
+
+  /** localStorage'daki sıralama tercihini okur; geçersiz/yok → 'smart'. Save şemasına dokunmaz. */
+  private loadSortMode(): void {
+    let raw: string | null = null
+    try { raw = localStorage.getItem(FIRM_SORT_STORAGE_KEY) } catch { /* özel pencere */ }
+    this.sortMode = (raw && (SORT_MODES as readonly string[]).includes(raw)) ? (raw as SortMode) : 'smart'
+  }
+
   private tierVisible(def: ProducerDef): boolean {
     const tier = def.tier
     return this.tierFilter === 'tumu'
@@ -413,111 +556,353 @@ export class RefFirmsPage implements RefPage {
       || (this.tierFilter === 'large'  && tier >= 7)
   }
 
-  private applyTierFilter(): void {
-    for (const [id, card] of this.producerCards) {
-      const def = NORMAL_PRODUCERS.find(p => p.id === id)
-      if (!def) continue
-      card.style.display = this.tierVisible(def) ? '' : 'none'
-    }
-  }
-
-  private buildProducerCards(): void {
-    this.producerCards.clear()
-    this.cardSignatures.clear()
-    this.producerCardsContainer.innerHTML = ''
-    const s = this.state!
-    // TUR15-B3: snapshot BİR KEZ alınır (138 kart için 138 çağrı değil).
-    const snapshot = s.companyEconomySnapshot()
-    this.economyMap = new Map(snapshot.firmBreakdowns.map(b => [b.producerId, b]))
-    const ctx = this.makeCtx(s)
-    this.applyBest(ctx.best, s)
-    const sorted = this.sortedProducers(s)
-    for (const def of sorted) {
-      const card = this.buildOneProducerCard(def, s, this.economyMap.get(def.id), ctx)
-      this.cardSignatures.set(def.id, this.rowSignature(def, s, ctx))
-      card.style.display = this.tierVisible(def) ? '' : 'none'
-      this.producerCards.set(def.id, card)
-      this.producerCardsContainer.appendChild(card)
-    }
-  }
-
-  /** localStorage'daki sıralama tercihini okur; geçersiz/yok → 'smart' (oyun için önerilen sıra). Save şemasına dokunmaz. */
-  private loadSortMode(): void {
-    let raw: string | null = null
-    try { raw = localStorage.getItem(FIRM_SORT_STORAGE_KEY) } catch { /* özel pencere */ }
-    this.sortMode = (raw && (SORT_MODES as readonly string[]).includes(raw)) ? (raw as SortMode) : 'smart'
-  }
-
-  private buildSortRowHtml(): string {
-    return SORT_MODES.map(id =>
-      `<button class="ref-sort-btn${id === this.sortMode ? ' active' : ''}" data-sort="${id}" type="button">${requiredDomainText(SORT_LABEL_KEY[id])}</button>`,
-    ).join('')
-  }
-
-  /**
-   * Yalnız görüntü sırası: her zaman [...NORMAL_PRODUCERS] KOPYASI üzerinde
-   * sıralanır; NORMAL_PRODUCERS/PRODUCERS/save state hiç mutate edilmez. Ekonomi alanları
-   * `this.economyMap`'teki (tek seferlik snapshot) `FirmEconomyBreakdown`'dan okunur.
-   */
-  private sortedProducers(s: GameState): ProducerDef[] {
-    const list = [...NORMAL_PRODUCERS]
-    const bd = (id: string) => this.economyMap.get(id)
-    switch (this.sortMode) {
-      case 'smart': {
-        // Oyun için varsayılan: sahip olunanlar → şimdi alınabilirler → henüz alınamayanlar → kilitli önizlemeler.
-        const purchaseLocked = !s.firmsPurchaseUnlocked()
-        const bucketOf = (d: ProducerDef): number => {
-          if (!isProducerUnlocked(d, s.totalEarned, s.forcedUnlocks, s.ipoCount)) return 3
-          const owned = s.producers[d.id] ?? 0
-          if (owned > 0) return 0
-          if (!purchaseLocked && s.money >= s.producerCostFor(d, owned, 1)) return 1
-          return 2
-        }
-        const b = new Map(list.map(d => [d.id, bucketOf(d)]))
-        list.sort((x, y) => ((b.get(x.id) ?? 0) - (b.get(y.id) ?? 0)) || tieBreak(x, y))
-        break
+  // ── Grup (Normal / İmparatorluk): üç bölüm + satırlar ───────────────────
+  private buildGroup(scope: Scope): Group {
+    const root = mk('div', 'ref-firms-group')
+    root.dataset.scope = scope
+    const msg = mk('div', 'ref-firms-sec__empty')
+    msg.hidden = true
+    root.appendChild(msg)
+    const sections = {} as Record<Bucket, Section>
+    for (const b of BUCKETS) {
+      const el = mk('section', `ref-firms-sec ref-firms-sec--${b}`)
+      el.dataset.bucket = b
+      const title = b === 'owned' ? i18n.t('firms_owned_title') : b === 'available' ? i18n.t('firms_section_available') : i18n.t('firms_section_locked')
+      const head = b === 'locked'
+        ? mk('button', 'ref-firms-sec__head ref-firms-sec__head--toggle')
+        : mk('div', 'ref-firms-sec__head')
+      if (b === 'locked') {
+        (head as HTMLButtonElement).type = 'button'
+        head.dataset.sectionToggle = 'locked'
+        head.setAttribute('aria-expanded', 'false')
       }
+      head.appendChild(mk('h3', 'ref-firms-sec__title', title))
+      const count = mk('span', 'ref-firms-sec__count', '0')
+      head.appendChild(count)
+      const sub = mk('span', 'ref-firms-sec__sub')
+      head.appendChild(sub)
+      let chev: HTMLElement | null = null
+      if (b === 'locked') {
+        chev = mk('span', 'ref-firms-sec__chev', '▾')
+        head.appendChild(chev)
+      }
+      el.appendChild(head)
+      const list = mk('div', 'ref-prod-list')
+      list.dataset.bucket = b
+      el.appendChild(list)
+      const empty = mk('div', 'ref-firms-sec__empty')
+      empty.hidden = true
+      const emptyText = mk('span')
+      empty.appendChild(emptyText)
+      const clear = mk('button', 'ref-firms-sec__clear', i18n.t('firms_filter_clear'))
+      clear.type = 'button'
+      clear.dataset.clearFilter = '1'
+      clear.hidden = true
+      empty.appendChild(clear)
+      el.appendChild(empty)
+      if (b === 'locked') { list.hidden = true; el.hidden = true }
+      sections[b] = { bucket: b, el, count, sub, list, empty, emptyText, clear, chev, open: false }
+      root.appendChild(el)
+    }
+    return { scope, root, msg, sections, defs: [], rows: new Map(), primed: false }
+  }
+
+  private setLockedOpen(sec: Section): void {
+    const head = sec.el.querySelector<HTMLElement>('[data-section-toggle]')
+    head?.setAttribute('aria-expanded', String(sec.open))
+    sec.list.hidden = !sec.open
+    if (sec.chev) sec.chev.textContent = sec.open ? '▴' : '▾'
+  }
+
+  private groupDefs(scope: Scope): ProducerDef[] {
+    if (scope === 'normal') return NORMAL_PRODUCERS
+    return PRODUCERS.filter(EMPIRE_PRODUCER_FILTER[this.activeEmpireTab]).sort((a, b) => a.tier - b.tier || a.unlockAt - b.unlockAt)
+  }
+
+  private activeGroup(): Group | undefined {
+    return this.mainTab === 'normal' ? this.normalGroup : this.empireGroup
+  }
+
+  private groupOf(def: ProducerDef): Group | undefined {
+    if (this.normalGroup?.rows.has(def.id)) return this.normalGroup
+    if (this.empireGroup?.rows.has(def.id)) return this.empireGroup
+    return undefined
+  }
+
+  // ── Satır: bir kez oluşturulur, sonra yerinde güncellenir ─────────────────
+  private createRow(def: ProducerDef): Row {
+    const card = mk('div', 'ref-prod-card')
+    card.dataset.id = def.id
+    card.dataset.tier = String(def.tier)
+    const main = mk('div', 'ref-prod-card__main')
+    const head = mk('div', 'ref-prod-card__head')
+    head.setAttribute('role', 'button')
+    head.tabIndex = 0
+    head.setAttribute('aria-expanded', 'false')
+    const emoji = mk('span', 'ref-prod-emoji', def.emoji)
+    const info = mk('div', 'ref-prod-info')
+    const nameRow = mk('div', 'ref-prod-name')
+    const name = mk('span', 'ref-prod-name__txt', producerName(def))
+    const best = mk('span', 'ref-prod-best-badge', '⭐')
+    best.hidden = true
+    const chip = mk('span', 'ref-prod-chip')
+    chip.hidden = true
+    nameRow.append(name, best, chip)
+    const sub = mk('div', 'ref-prod-sub')
+    const lv = mk('span', 'ref-prod-lv')
+    lv.hidden = true
+    const inc = mk('span', 'ref-prod-inc')
+    sub.append(lv, inc)
+    const meter = mk('div', 'ref-prod-meter')
+    meter.hidden = true
+    const bar = mk('span', 'ref-prod-bar')
+    const fill = mk('span', 'ref-prod-bar__fill')
+    bar.appendChild(fill)
+    const meterTxt = mk('span', 'ref-prod-meter__txt')
+    meter.append(bar, meterTxt)
+    info.append(nameRow, sub, meter)
+    const chev = mk('span', 'ref-prod-chev', '▾')
+    chev.setAttribute('aria-hidden', 'true')
+    head.append(emoji, info, chev)
+
+    const actions = mk('div', 'ref-prod-actions')
+    const buy = mk('button', 'ref-prod-btn')
+    buy.type = 'button'
+    buy.dataset.act = 'buy'
+    buy.hidden = true
+    const buyTop = mk('span', 'ref-prod-btn__top')
+    const buyPrice = mk('span', 'ref-prod-btn__price')
+    buy.append(buyTop, buyPrice)
+    const maxTxt = mk('div', 'ref-prod-maxtxt')
+    maxTxt.hidden = true
+    const sec = mk('button', 'ref-prod-sec')
+    sec.type = 'button'
+    sec.dataset.act = 'expand'
+    actions.append(buy, maxTxt, sec)
+
+    main.append(head, actions)
+    const details = mk('div', 'ref-prod-details')
+    details.hidden = true
+    card.append(main, details)
+
+    const p: RowParts = { card, head, emoji, name, best, chip, lv, inc, meter, bar, fill, meterTxt, actions, buy, buyTop, buyPrice, maxTxt, sec, details }
+    return { def, p, bucket: null, owned: undefined, sig: '', open: this.expanded.has(def.id), detailsHtml: '' }
+  }
+
+  /** Bir satırın bölüm/durum görünümü (refresh başına bir kez; ağır çağrılar burada). */
+  private viewOf(def: ProducerDef, s: GameState, bucket: Bucket): RowView {
+    const { perDay, purchaseLocked, best } = this.ctx
+    const owned = s.producers[def.id] ?? 0
+    const isBestHere = !!best && best.affordable && best.def.id === def.id
+    const v: RowView = {
+      bucket, mode: bucket, chip: '', chipKind: '', lv: '', lvMax: false, inc: '', incTone: '',
+      meter: '', meterPct: null, meterTone: '', buyKind: 'none', buyTop: '', buyPrice: '', maxTxt: '',
+      secKind: 'expand', secTxt: '', att: '', best: isBestHere, cash: false,
+    }
+
+    if (bucket === 'locked') {
+      const ipoLocked = !!def.ipoRequirement && s.ipoCount < def.ipoRequirement
+      v.mode = 'locked'
+      v.inc = ipoLocked
+        ? `🔒 ${fmt('firms_lock_ipo_fmt', { n: String(def.ipoRequirement) })}`
+        : `🔒 ${fmt('firms_lock_earn_fmt', { amount: fmtMoney(def.unlockAt) })}`
+      v.incTone = 'lock'
+      if (!ipoLocked) {
+        v.meter = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, def.unlockAt - s.totalEarned)) })
+        v.meterPct = def.unlockAt > 0 ? Math.max(0, Math.min(100, Math.floor((s.totalEarned / def.unlockAt) * 100))) : 100
+        v.meterTone = 'muted'
+      }
+      if (this.canEarlyUnlock(def, s)) {
+        const ec = earlyUnlockCost(def)
+        if (s.money >= ec) { v.buyKind = 'early'; v.buyTop = i18n.t('firmx_early_btn'); v.buyPrice = fmtMoney(ec) }
+        else { v.buyKind = 'early-nocash'; v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, ec - s.money)) }); v.buyPrice = `${i18n.t('firmx_early_btn')} ${fmtMoney(ec)}` }
+      } else {
+        v.maxTxt = '🔒'
+      }
+      return v
+    }
+
+    // ── Sahip olunan / alınabilir ──
+    const max = s.producerMaxUnits(def.id)
+    const maxed = s.isProducerMaxed(def.id)
+    const polBlocked = this.politicsBlocked(def, s)
+    const qty = this.qtyFor(def, s)
+    const cost = s.producerCostFor(def, owned, Math.max(1, qty))
+    const canBuy = !purchaseLocked && !polBlocked && !maxed && qty > 0 && s.money >= cost
+    const unitIncome = this.incomeOf(def, owned, s)
+    v.cash = canBuy
+
+    if (owned > 0) {
+      const firmLv = s.producerLevel ? s.producerLevel(def.id) : 1
+      const lvs = s.firmLevelUpStatus(def)
+      const totalIncome = this.incomeById.get(def.id) ?? 0
+      v.mode = maxed ? 'maxed' : 'owned'
+      v.chip = maxed ? i18n.t('firms_max_pill') : i18n.t('firms_chip_owned')
+      v.chipKind = maxed ? 'max' : 'owned'
+      v.lv = fmt('firms_lv_fmt', { n: String(firmLv) })
+      v.lvMax = isFirmMaxLevel(firmLv)
+      v.inc = this.perDayText(totalIncome)
+      v.incTone = 'inc'
+      v.meter = maxed
+        ? `${owned} / ${max} · ${fmt('firms_max_bonus_fmt', { pct: String(Math.round(s.firmMaxedBonus(def.id) * 100)) })}`
+        : `${owned} / ${max}`
+      v.meterPct = max > 0 ? Math.min(100, Math.round((owned / max) * 100)) : 0
+      v.meterTone = maxed ? 'gold' : 'accent'
+
+      if (maxed) {
+        v.maxTxt = i18n.t('firms_max_text')
+      } else if (isBestHere && best?.kind === 'buy') {
+        v.maxTxt = i18n.t('firms_best_on_top')
+      } else if (polBlocked) {
+        v.buyKind = 'none'
+        v.maxTxt = fmt('firmx_politics_rep', { min: String(this.politicsMinRep()) })
+      } else if (canBuy) {
+        v.buyKind = 'buy'
+        v.buyTop = this.buyLabel(qty, owned)
+        v.buyPrice = fmtMoney(cost)
+        v.att = 'firm_buy'
+      } else {
+        v.buyKind = 'nocash'
+        v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
+        v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
+      }
+
+      if (!maxed && !lvs.atMax) {
+        const lvCost = fmtMoney(lvs.cost)
+        const lvLabel = `⬆️ ${fmt('firms_lv_fmt', { n: String(lvs.nextLevel) })} · ${lvCost}`
+        if (isBestHere && best?.kind === 'level') {
+          v.secKind = 'expand'
+        } else if (lvs.canLevelUp) {
+          v.secKind = 'level'
+          v.secTxt = lvLabel
+          if (!v.att) v.att = 'firm_levelup'
+        } else {
+          v.secKind = 'levelOff'
+          v.secTxt = lvLabel
+        }
+      }
+      return v
+    }
+
+    // Sahip olunmayan, kilidi açık firma
+    v.mode = 'available'
+    v.inc = `+${this.perDayText(unitIncome)}`
+    v.incTone = 'gain'
+    if (purchaseLocked) {
+      v.mode = 'career'
+      v.maxTxt = `🔒 ${i18n.t('firms_lock_btn')}`
+      return v
+    }
+    if (polBlocked) {
+      v.mode = 'politics'
+      v.maxTxt = fmt('firmx_politics_rep', { min: String(this.politicsMinRep()) })
+      v.meter = fmt('firmx_politics_rep_long', { min: String(this.politicsMinRep()), rep: String(Math.floor(s.reputation)) })
+      return v
+    }
+    if (isBestHere) {
+      v.maxTxt = i18n.t('firms_best_on_top')
+    } else if (canBuy) {
+      v.buyKind = 'buy'
+      v.buyTop = this.buyLabel(qty, owned)
+      v.buyPrice = fmtMoney(cost)
+      v.att = 'firm_buy'
+    } else {
+      v.mode = 'cash'
+      v.buyKind = 'nocash'
+      v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
+      v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
+    }
+    if (canBuy) {
+      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, unitIncome) })
+      v.meterTone = 'muted'
+    } else {
+      const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
+      v.meter = this.etaText(Math.max(0, cost - s.money), perDay)
+      v.meterPct = pct
+      v.meterTone = 'accent'
+    }
+    return v
+  }
+
+  /** Etiket: 1× → "Satın al"; birden çok → "+N×" (sınırlı adet); Maks → "Maks (N)". */
+  private buyLabel(qty: number, owned: number): string {
+    if (this.buyMode === 'max') return fmt('firms_max_btn_fmt', { n: String(qty) })
+    if (qty > 1 || owned > 0) return `+${qty}×`
+    return i18n.t('firms_buy_button')
+  }
+
+  /** Satın alınacak adet: buy mode, kalan birim ve (Maks'ta) gerçek karşılanabilir adet. */
+  private qtyFor(def: ProducerDef, s: GameState): number {
+    const left = s.producerUnitsLeft(def.id)
+    if (left <= 0) return 0
+    if (this.buyMode === 'max') return s.countMaxAffordable(def.id)
+    return Math.min(this.buyMode, left)
+  }
+
+  /** Bir birimin günlük geliri (sahip olunmayan: 1 birim; sahip olunan: ortalama birim). */
+  private incomeOf(def: ProducerDef, owned: number, s: GameState): number {
+    if (owned > 0) return Math.round((this.incomeById.get(def.id) ?? 0) / owned)
+    return Math.round(s.producerUnitIncome(def))
+  }
+
+  private bucketOf(def: ProducerDef, s: GameState): Bucket {
+    if (!isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)) return 'locked'
+    return (s.producers[def.id] ?? 0) > 0 ? 'owned' : 'available'
+  }
+
+  /** Bölüm içi sıra. Akıllı: sahip olunanlar gelire göre; alınabilirler önce karşılanabilir olanlar. */
+  private sortDefs(b: Bucket, defs: ProducerDef[], s: GameState): ProducerDef[] {
+    const list = [...defs]
+    const mode = this.sortMode
+    const bd = (id: string) => this.economyMap.get(id)
+    const cost = (d: ProducerDef) => this.costNextById.get(d.id) ?? 0
+    const inc = (d: ProducerDef) => this.incomeById.get(d.id) ?? 0
+    const affordable = (d: ProducerDef) => !this.ctx.purchaseLocked && s.money >= cost(d)
+    if (mode === 'smart') {
+      if (b === 'owned') list.sort((x, y) => (inc(y) - inc(x)) || tieBreak(x, y))
+      else if (b === 'available') list.sort((x, y) => ((affordable(x) ? 0 : 1) - (affordable(y) ? 0 : 1)) || tieBreak(x, y))
+      else list.sort(tieBreak)
+      return list
+    }
+    switch (mode) {
       case 'price_asc':
-        list.sort((a, b) =>
-          (s.producerCostFor(a, s.producers[a.id] ?? 0, 1) - s.producerCostFor(b, s.producers[b.id] ?? 0, 1)) || tieBreak(a, b),
-        )
+        list.sort((a, c) => (cost(a) - cost(c)) || tieBreak(a, c))
         break
       case 'price_desc':
-        list.sort((a, b) =>
-          (s.producerCostFor(b, s.producers[b.id] ?? 0, 1) - s.producerCostFor(a, s.producers[a.id] ?? 0, 1)) || tieBreak(a, b),
-        )
+        list.sort((a, c) => (cost(c) - cost(a)) || tieBreak(a, c))
         break
       case 'net_desc':
-        list.sort((a, b) => {
+        list.sort((a, c) => {
           const na = bd(a.id)?.netProfit ?? 0
-          const nb = bd(b.id)?.netProfit ?? 0
+          const nc = bd(c.id)?.netProfit ?? 0
           const pa = na > 0 ? 1 : 0
-          const pb = nb > 0 ? 1 : 0
-          if (pa !== pb) return pb - pa // pozitif net kâr önce
-          if (nb !== na) return nb - na
-          return tieBreak(a, b)
+          const pc = nc > 0 ? 1 : 0
+          if (pa !== pc) return pc - pa
+          if (nc !== na) return nc - na
+          return tieBreak(a, c)
         })
         break
       case 'payback_asc':
-        list.sort((a, b) => {
+        list.sort((a, c) => {
           const pa = bd(a.id)?.paybackDays ?? null
-          const pb = bd(b.id)?.paybackDays ?? null
-          if (pa === null && pb === null) return tieBreak(a, b)
-          if (pa === null) return 1 // null sona
-          if (pb === null) return -1
-          if (pa !== pb) return pa - pb
-          return tieBreak(a, b)
+          const pc = bd(c.id)?.paybackDays ?? null
+          if (pa === null && pc === null) return tieBreak(a, c)
+          if (pa === null) return 1
+          if (pc === null) return -1
+          if (pa !== pc) return pa - pc
+          return tieBreak(a, c)
         })
         break
       case 'affordable_first':
-        list.sort((a, b) => {
-          const bucketOf = (br?: FirmEconomyBreakdown): number => {
-            if (!br || !br.unlocked) return 2 // kilitli sona
-            if (br.owned === 0 && br.affordability) return 0 // alınabilir önce
-            return 1 // sahipli / kilitsiz ama alınamaz
+        list.sort((a, c) => {
+          const bucketRank = (d: ProducerDef): number => {
+            const br = bd(d.id)
+            if (!br || !br.unlocked) return 2
+            if (br.owned === 0 && br.affordability) return 0
+            return 1
           }
-          const diff = bucketOf(bd(a.id)) - bucketOf(bd(b.id))
-          return diff !== 0 ? diff : tieBreak(a, b)
+          const diff = bucketRank(a) - bucketRank(c)
+          return diff !== 0 ? diff : tieBreak(a, c)
         })
         break
       case 'tier_asc':
@@ -528,151 +913,392 @@ export class RefFirmsPage implements RefPage {
     return list
   }
 
-  /** ProducerDef + canlı state → detay ekranı için FirmData (gerçek değerler). */
-  private producerToFirmData(def: ProducerDef, s: GameState): FirmData {
-    const owned = s.producers[def.id] ?? 0
-    const lv = s.producerLevel ? s.producerLevel(def.id) : 1
-    const income = Math.round(s.producerIncome(def))
-    const expense = Math.round(s.managerDailySalaryFor(def.id))  // gerçek: yönetici maaşı (canlı detay motor sayılarını kendisi okur)
-    const perf = 0
-    const cat = (def as ProducerDef & { category?: string }).category ?? def.id
-    return {
-      id: def.id,
-      name: producerName(def),
-      slogan: producerDesc(def),
-      category: cat,
-      emoji: def.emoji,
-      level: lv,
-      stars: Math.min(5, Math.max(1, lv)),
-      maxStars: FIRM_MAX_LEVEL,
-      status: owned > 0 ? 'karli' : 'buyuyor',
-      income,
-      expense,
-      growth: 0,
-      city: '',
-      performance: perf,
+  /** Bir bölümün satırlarını sıraya göre yerleştirir; sıra değişmiyorsa DOM'a dokunmaz. */
+  private placeRows(list: HTMLElement, rows: Row[], allowReorder: boolean): void {
+    if (allowReorder) {
+      const want = rows.map(r => r.p.card)
+      const cur = Array.from(list.children)
+      const same = cur.length === want.length && cur.every((el, i) => el === want[i])
+      if (!same) for (const el of want) list.appendChild(el)
+      return
+    }
+    // Kullanıcı etkileşimdeyken mevcut sıra korunur; yalnız yeni gelen satırlar doğru yere eklenir.
+    for (let i = 0; i < rows.length; i++) {
+      const el = rows[i].p.card
+      if (el.parentElement === list) continue
+      let ref: Element | null = null
+      for (let j = i + 1; j < rows.length; j++) {
+        const next = rows[j].p.card
+        if (next.parentElement === list) { ref = next; break }
+      }
+      list.insertBefore(el, ref)
     }
   }
 
-  /** Satın alınacak adet: buy mode + max hesabı */
-  private getQty(def: ProducerDef, s: GameState): number {
-    if (this.buyMode !== 'max') return this.buyMode
-    const owned = s.producers[def.id] ?? 0
-    if (!isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)) return 0
-    if (s.money < s.producerCostFor(def, owned, 1)) return 0
-    let lo = 1, hi = 2000
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2)
-      if (s.producerCostFor(def, owned, mid) <= s.money) lo = mid
-      else hi = mid - 1
+  /** Bir grubu (sekme) boyar: bölüm sayaçları, satır yerleşimi, yerinde güncelleme. */
+  private paintGroup(g: Group, s: GameState): void {
+    const byBucket: Record<Bucket, ProducerDef[]> = { owned: [], available: [], locked: [] }
+    for (const def of g.defs) byBucket[this.bucketOf(def, s)].push(def)
+    const allowReorder = this.forceReorder || (!this.interacting() && this.expanded.size === 0)
+    setHidden(g.msg, g.defs.length > 0)
+    if (g.defs.length === 0) {
+      setText(g.msg, i18n.t('firms_empire_empty'))
     }
-    return lo
-  }
 
-  // ── Erişilebilirlik rehberi: ilerleme çubuğu + dürüst ETA ──────────────
-
-  /** Eksik tutarı mevcut günlük gelirle kapatma süresi ("≈ 3 gün"). Saf: yalnız sayılar. */
-  private etaText(missing: number, perDay: number): string {
-    if (missing <= 0) return i18n.t('firms_eta_lt_day')
-    if (!(perDay > 0)) return i18n.t('firms_eta_no_income')
-    const d = missing / perDay
-    if (d < 1) return i18n.t('firms_eta_lt_day')
-    if (d >= 730) {
-      const y = d / 365
-      // 100× gibi uç hedeflerde "21121290 yıl" yerine sınırlı gösterim
-      return fmt('firms_eta_years_fmt', { n: y >= 1000 ? '1000+' : y >= 10 ? String(Math.round(y)) : y.toFixed(1) })
-    }
-    return fmt('firms_eta_days_fmt', { n: String(Math.ceil(d)) })
-  }
-
-  /** `cost`'a ulaşmak için ilerleme çubuğu + ETA satırı (yalnız alınamayan satırlarda kullanılır). */
-  private affordHtml(cost: number, s: GameState, perDay: number): string {
-    const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
-    return `<div class="ref-prod-afford" data-cost="${cost}">
-      <span class="ref-prod-afford-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ref-prod-afford-fill" style="width:${pct}%"></span></span>
-      <span class="ref-prod-eta">${this.etaText(Math.max(0, cost - s.money), perDay)}</span>
-    </div>`
-  }
-
-  /** Alınamayan satırların çubuk/ETA/"eksik" metinlerini DOM'u yeniden kurmadan günceller. */
-  private syncAfford(root: HTMLElement, s: GameState, perDay: number): void {
-    root.querySelectorAll<HTMLElement>('.ref-prod-afford[data-cost]').forEach(el => {
-      const cost = Number(el.dataset.cost)
-      const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
-      const fill = el.querySelector<HTMLElement>('.ref-prod-afford-fill')
-      if (fill && fill.style.width !== `${pct}%`) fill.style.width = `${pct}%`
-      el.querySelector('.ref-prod-afford-bar')?.setAttribute('aria-valuenow', String(pct))
-      const eta = el.querySelector<HTMLElement>('.ref-prod-eta')
-      const txt = this.etaText(Math.max(0, cost - s.money), perDay)
-      if (eta && eta.textContent !== txt) eta.textContent = txt
-    })
-    root.querySelectorAll<HTMLElement>('[data-missing-cost]').forEach(el => {
-      const txt = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, Number(el.dataset.missingCost) - s.money)) })
-      if (el.textContent !== txt) el.textContent = txt
-    })
-  }
-
-  // ── "En iyi hamle": motorun kendi fonksiyonlarından en hızlı geri dönüş ──
-
-  private makeCtx(s: GameState): RowCtx {
-    return { perDay: Math.max(0, s.incomePerDay()), purchaseLocked: !s.firmsPurchaseUnlocked(), best: this.computeBest(s) }
-  }
-
-  /**
-   * "En iyi hamle" = koçla AYNI hesap (NextBestAction.bestPurchaseMove): tek cevap.
-   * Alınabilir aday varsa en kısa geri dönüş; yoksa hedef = bekleme + geri dönüş toplamı en küçük aday.
-   */
-  private computeBest(s: GameState): BestPick | null {
-    const m = bestPurchaseMove(s)
-    const def = m ? PRODUCERS_BY_ID.get(m.producerId) : undefined
-    if (!m || !def) return null
-    return { kind: m.kind, def, cost: m.cost, gain: m.gain, payback: m.payback, affordable: m.affordable, eta: m.affordable ? 0 : (m.etaDays ?? Infinity), level: m.level }
-  }
-
-  /** Sabit "en iyi hamle" kartını (yalnız imza değişince) yeniden kurar; çubuk/ETA her seferinde tazelenir. */
-  private applyBest(best: BestPick | null, s: GameState): void {
-    const el = this.bestEl
-    if (!el) return
-    if (!best) { el.hidden = true; el.innerHTML = ''; this.bestSig = ''; return }
-    el.hidden = false
-    const sig = `${best.kind}|${best.def.id}|${best.affordable ? 1 : 0}|${best.cost}|${Math.round(best.gain)}|${best.level}`
-    if (sig !== this.bestSig) {
-      this.bestSig = sig
-      const what = best.kind === 'buy'
-        ? fmt('firms_best_buy_fmt', { name: producerName(best.def) })
-        : fmt('firms_best_levelup_fmt', { name: producerName(best.def), level: String(best.level) })
-      const payback = fmt('firms_best_payback_fmt', {
-        eta: this.etaText(best.payback, 1), // payback gün cinsinden: maliyet/artış → "gün" metni
-        gain: fmtMoney(Math.round(best.gain)),
-      })
-      const title = best.affordable ? i18n.t('firms_best_title') : i18n.t('firms_best_goal_title')
-      const act = best.affordable
-        ? `<button class="ref-prod-btn buyable ref-best-buy__btn" type="button" data-best-act="${best.kind}" data-best-id="${best.def.id}">
-             <span class="ref-prod-btn__top">${best.kind === 'buy' ? i18n.t('firms_buy_button') : `⬆️ Lv.${best.level}`}</span>
-             <span class="ref-prod-btn__price">${fmtMoney(best.cost)}</span></button>`
+    for (const b of BUCKETS) {
+      const sec = g.sections[b]
+      const defs = byBucket[b]
+      const sorted = this.sortDefs(b, defs, s)
+      setText(sec.count, String(defs.length))
+      const subText = b === 'owned' && defs.length > 0
+        ? (byBucket.owned.every(d => s.isProducerMaxed(d.id))
+            ? i18n.t('firms_all_maxed')
+            : fmt('firms_owned_summary_fmt', { count: String(defs.length), income: this.perDayText(sorted.reduce((a, d) => a + (this.incomeById.get(d.id) ?? 0), 0)) }))
         : ''
-      el.className = 'ref-best-buy' + (best.affordable ? ' ref-best-buy--ready' : '')
-      el.innerHTML = `
-        <div class="ref-best-buy__main">
-          <span class="ref-best-buy__emoji">${best.def.emoji}</span>
-          <div class="ref-best-buy__txt">
-            <small class="ref-best-buy__title">${best.affordable ? '⭐' : '🎯'} ${title}</small>
-            <b class="ref-best-buy__what">${what}</b>
-            <span class="ref-best-buy__sub">${payback}</span>
-          </div>
-          ${act}
-        </div>
-        ${best.affordable ? '' : this.affordHtml(best.cost, s, Math.max(0, s.incomePerDay()))}`
-    } else if (!best.affordable) {
-      this.syncAfford(el, s, Math.max(0, s.incomePerDay()))
+      setText(sec.sub, subText)
+
+      if (b === 'locked') {
+        setHidden(sec.el, defs.length === 0)
+        if (!sec.open) { setHidden(sec.list, true); setHidden(sec.empty, true); continue }
+        setHidden(sec.list, false)
+      }
+
+      const visibleCount = sorted.filter(d => this.tierVisible(d)).length
+      const rows: Row[] = []
+      for (const def of sorted) {
+        let row = g.rows.get(def.id)
+        if (!row) { row = this.createRow(def); g.rows.set(def.id, row) }
+        rows.push(row)
+      }
+      // Bölüm listesine yerleştir (sahip olunan / alınabilir / kilitli)
+      this.placeRows(sec.list, rows, allowReorder)
+
+      // Satırları boya ve bölüm değişimi animasyonlarını uygula
+      for (const row of rows) {
+        const prevBucket = row.bucket
+        const v = this.viewOf(row.def, s, b)
+        this.paintRow(row, v, g.primed)
+        if (g.primed && prevBucket !== null && prevBucket !== b) {
+          if (b === 'owned') playOnce(row.p.card, 'rise')
+          else if (prevBucket === 'locked') playOnce(row.p.card, 'unlock')
+        }
+        row.bucket = b
+      }
+
+      // Boş bölüm mesajı
+      const filtered = sorted.length > 0 && visibleCount === 0 && this.tierFilter !== 'tumu'
+      const emptyMsg = filtered ? i18n.t('firms_filter_none')
+        : b === 'owned' ? i18n.t('firms_empty_owned')
+        : b === 'available' ? i18n.t('firms_empty_available') : ''
+      if (sorted.length === 0 && b === 'locked') {
+        setHidden(sec.el, true)
+      } else if (sorted.length === 0 || filtered) {
+        setHidden(sec.el, false)
+        setHidden(sec.empty, false)
+        setText(sec.emptyText, emptyMsg)
+        setHidden(sec.emptyText, emptyMsg === '')
+        setHidden(sec.clear, !filtered)
+      } else {
+        setHidden(sec.empty, true)
+        setHidden(sec.el, false)
+      }
+    }
+    g.primed = true
+  }
+
+  private interacting(): boolean {
+    return performance.now() - this.lastInteract < 1500
+  }
+
+  /** Bir satırı görünümüne göre boyar. Yalnız değişen DOM öğeleri yazılır. */
+  private paintRow(row: Row, v: RowView, primed: boolean): void {
+    const p = row.p
+    const sig = JSON.stringify(v) + (row.open ? '1' : '0') + (this.tierVisible(row.def) ? '1' : '0')
+    const owned = this.state?.producers[row.def.id] ?? 0
+    if (row.owned !== undefined && owned > row.owned && primed) {
+      playOnce(p.card, 'pop')
+      playOnce(p.inc, 'tick')
+      playOnce(p.meterTxt, 'tick')
+    }
+    row.owned = owned
+    if (sig === row.sig) return
+    row.sig = sig
+
+    setAttr(p.card, 'data-bucket', v.bucket)
+    setAttr(p.card, 'data-mode', v.mode)
+    setAttr(p.card, 'data-cash', v.cash ? 'y' : 'n')
+    // Eski sınıf adları (RefApp hızlı-aç ve dışarıdan seçiciler): yalnız takma ad
+    p.card.classList.toggle('owned', v.bucket === 'owned')
+    p.card.classList.toggle('available', v.bucket === 'available')
+    p.card.classList.toggle('locked', v.bucket === 'locked')
+    p.card.classList.toggle('ref-prod-card--best', v.best)
+    p.card.classList.toggle('expanded', row.open)
+    p.card.style.display = this.tierVisible(row.def) ? '' : 'none'
+    setAttr(p.card, 'data-att', v.att)
+    setAttr(p.card, 'data-att-sub', v.att ? row.def.id : '')
+    p.head.setAttribute('aria-expanded', String(row.open))
+    p.head.setAttribute('aria-label', `${i18n.t('firms_expand_aria')}: ${producerName(row.def)}`)
+    p.best.hidden = !v.best
+
+    setHidden(p.chip, v.chip === '')
+    setText(p.chip, v.chip)
+    setAttr(p.chip, 'data-kind', v.chipKind)
+
+    setHidden(p.lv, v.lv === '')
+    setText(p.lv, v.lv)
+    p.lv.classList.toggle('is-max', v.lvMax)
+
+    setText(p.inc, v.inc)
+    setAttr(p.inc, 'data-tone', v.incTone)
+
+    setHidden(p.meter, v.meter === '' && v.meterPct === null)
+    setHidden(p.bar, v.meterPct === null)
+    if (v.meterPct !== null) {
+      const w = `${v.meterPct}%`
+      if (p.fill.style.width !== w) p.fill.style.width = w
+      setAttr(p.bar, 'aria-valuenow', String(v.meterPct))
+    }
+    setText(p.meterTxt, v.meter)
+    setAttr(p.meter, 'data-tone', v.meterTone)
+
+    const buyOn = v.buyKind !== 'none'
+    setHidden(p.buy, !buyOn)
+    if (buyOn) {
+      const early = v.buyKind === 'early' || v.buyKind === 'early-nocash'
+      setAttr(p.buy, 'data-act', early ? 'early' : 'buy')
+      setAttr(p.buy, 'data-kind', v.buyKind)
+      p.buy.classList.toggle('buyable', v.buyKind === 'buy')
+      p.buy.disabled = v.buyKind === 'nocash' || v.buyKind === 'early-nocash'
+      setText(p.buyTop, v.buyTop)
+      setText(p.buyPrice, v.buyPrice)
+    }
+    setHidden(p.maxTxt, v.maxTxt === '')
+    setText(p.maxTxt, v.maxTxt)
+    setAttr(p.maxTxt, 'data-mode', v.mode)
+
+    setText(p.sec, v.secKind === 'expand' ? i18n.t('firms_details_btn') : v.secTxt)
+    setAttr(p.sec, 'data-act', v.secKind === 'expand' ? 'expand' : 'level')
+    setAttr(p.sec, 'data-kind', v.secKind)
+    p.sec.disabled = v.secKind === 'levelOff'
+    p.sec.setAttribute('aria-expanded', String(row.open))
+
+    if (row.open) {
+      const html = this.detailsHtml(row.def, this.state!)
+      if (html !== row.detailsHtml) {
+        row.detailsHtml = html
+        p.details.innerHTML = html
+      }
+      p.details.hidden = false
+    } else {
+      p.details.hidden = true
+    }
+  }
+
+  /** Açılan ayrıntılar: yalnız açık satırlar için üretilir (tembel). */
+  private detailsHtml(def: ProducerDef, s: GameState): string {
+    const owned = s.producers[def.id] ?? 0
+    const unlocked = isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)
+    const purchaseLocked = this.ctx.purchaseLocked
+    const breakdown = this.economyMap.get(def.id)
+    const unitIncome = this.incomeOf(def, owned, s)
+    const totalIncome = this.incomeById.get(def.id) ?? 0
+    const qty = this.qtyFor(def, s)
+    const buyDelta = Math.round(s.producerIncomeBuyDelta(def, Math.max(1, qty)))
+    const firmLv = owned > 0 ? (s.producerLevel ? s.producerLevel(def.id) : 1) : 0
+    const lv = s.firmLevelUpStatus(def)
+    const assignedManagerId = owned > 0 ? s.firmAssignedManager(def.id) : null
+    const assignedManagerDef = assignedManagerId ? namedManagerDef(assignedManagerId) : undefined
+    const genericManagerHired = hasManager(s.managers, def.id)
+    const isModernized = !!s.producerModernized[def.id]
+    const modCost = owned > 0 && !isModernized && s.ipoCount > 0 ? modernizeCost(def, owned) : 0
+    const canModernize = owned > 0 && !isModernized && s.ipoCount > 0 && s.money >= modCost && modCost > 0
+
+    const lvPips = owned > 0
+      ? `<div class="ref-prod-lvl-pips">${Array.from({ length: FIRM_MAX_LEVEL }, (_, i) =>
+          `<span class="ref-prod-lvl-pip${i < firmLv ? ' on' : ''}"></span>`).join('')}</div>`
+      : ''
+    const incomeMult = owned > 0 && firmLv > 1
+      ? `<small class="ref-prod-lv-mult">${fmt('firms_income_mult_fmt', { mult: firmLevelIncomeMult(firmLv).toFixed(2) })}</small>`
+      : ''
+    const stats = owned > 0
+      ? `<span class="ref-prod-stat"><small>${i18n.t('firms_stat_total_income')}</small><b class="inc">${fmtMoney(totalIncome)}</b></span>
+         <span class="ref-prod-stat"><small>${i18n.t('firms_stat_unit_income')}</small><b>${fmtMoney(unitIncome)}</b></span>
+         <span class="ref-prod-stat"><small>${i18n.t('firms_stat_count')}</small><b>${owned}</b></span>`
+      : `<span class="ref-prod-stat"><small>${i18n.t('firms_one_unit_income')}</small><b class="inc">${fmtMoney(unitIncome)}</b></span>
+         <span class="ref-prod-stat"><small>${i18n.t('firms_stat_cost')}</small><b>${fmtMoney(s.producerCostFor(def, owned, 1))}</b></span>`
+    const econ = unlocked ? this.economyLineHtml(owned, breakdown) : ''
+    const labels = unlocked ? this.labelsHtml(breakdown) : ''
+    const gain = unlocked && !purchaseLocked && owned > 0
+      ? `<div class="ref-prod-buy-gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(buyDelta) })}${this.buyMode !== 1 && qty > 1 ? ` (${qty}×)` : ''}</div>`
+      : ''
+    const lvHint = owned > 0 && !lv.atMax
+      ? `<div class="ref-prod-lvl-hint">${fmt('firms_levelup_arrow_fmt', { from: String(lv.level), to: String(lv.nextLevel) })} · ${fmtMoney(lv.currentIncome)}→${fmtMoney(lv.nextIncome)} · ${fmt('firms_levelup_income_pct_fmt', { pct: String(lv.incomePct) })}</div>`
+      : ''
+    const manLabel = assignedManagerDef
+      ? `${assignedManagerDef.emoji} ${managerDisplayName(assignedManagerDef)} - ${i18n.t('firms_manager_owned')}`
+      : genericManagerHired
+        ? `${i18n.t('ref_mgr_generic_name')} - ${i18n.t('firms_manager_owned')}`
+        : i18n.t('firms_manager_button')
+    const manBtn = owned > 0
+      ? `<button class="ref-prod-action-btn manager" type="button" data-manager-panel="${def.id}">${manLabel}</button>`
+      : ''
+    const modBtn = owned > 0 && s.ipoCount > 0 && !isModernized
+      ? `<button class="ref-prod-action-btn modernize${canModernize ? '' : ' disabled'}" type="button" data-modernize="${def.id}" ${canModernize ? '' : 'disabled'}>🔧 ${i18n.t('firms_modernize_button')} · ${fmtMoney(modCost)}</button>`
+      : owned > 0 && isModernized
+        ? `<span class="ref-prod-badge-ok">✓ ${i18n.t('firms_modern_owned')}</span>`
+        : ''
+    const detailBtn = owned > 0
+      ? `<button class="ref-prod-action-btn detail" type="button" data-open-detail="${def.id}">${i18n.t('firms_details_btn')}</button>`
+      : ''
+    const franchiseBtn = owned > 0 && s.canOpenFranchise(def.id)
+      ? `<button class="ref-prod-action-btn franchise" type="button" data-open-franchise="${def.id}">${i18n.t('firmx_franchise_btn')}</button>`
+      : ''
+    const actionRow = (manBtn || modBtn || franchiseBtn || detailBtn)
+      ? `<div class="ref-prod-action-row">${manBtn}${modBtn}${franchiseBtn}${detailBtn}</div>`
+      : ''
+    return `
+      <div class="ref-prod-desc">${producerDesc(def)}${incomeMult}</div>
+      ${lvPips}
+      <div class="ref-prod-stats">${stats}</div>
+      ${econ ? `<div class="ref-prod-econ-line">${econ}</div>` : ''}
+      ${labels ? `<div class="ref-prod-labels">${labels}</div>` : ''}
+      ${gain}
+      ${lvHint}
+      ${actionRow}`
+  }
+
+  /** Bir firmanın satırını aç/kapa (durum kümesi + yerinde görünüm). */
+  private toggleRow(id: string): void {
+    const open = !this.expanded.has(id)
+    if (open) this.expanded.add(id)
+    else this.expanded.delete(id)
+    const g = this.groupOf(PRODUCERS_BY_ID.get(id)!)
+    const row = g?.rows.get(id)
+    if (row) row.open = open
+    this.lastInteract = performance.now()
+    if (this.state) this.refreshAll()
+  }
+
+  // ── Olay yönetimi (tek delege: .ref-firms-page) ───────────────────────
+  private onClick(e: Event): void {
+    const t = e.target as HTMLElement
+    const career = t.closest<HTMLElement>('[data-go-career]')
+    if (career) {
+      e.stopPropagation()
+      career.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'career' } }))
+      return
+    }
+    const clearBtn = t.closest<HTMLButtonElement>('[data-clear-filter]')
+    if (clearBtn) {
+      this.tierFilter = 'tumu'
+      this.tierFilterRow?.querySelectorAll('.ref-tier-btn').forEach(b => b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === 'tumu'))
+      this.updateFilterSummary()
+      this.refreshAll()
+      return
+    }
+    const sectionToggle = t.closest<HTMLElement>('[data-section-toggle]')
+    if (sectionToggle && this.normalGroup) {
+      const g = this.activeGroup() ?? this.normalGroup
+      const sec = g.sections.locked
+      sec.open = !sec.open
+      this.setLockedOpen(sec)
+      this.refreshAll()
+      return
+    }
+    const bestBtn = t.closest<HTMLButtonElement>('[data-best-act]')
+    if (bestBtn && !bestBtn.disabled) {
+      this.runBestAction(bestBtn.dataset.bestAct as 'buy' | 'level', bestBtn.dataset.bestId!)
+      return
+    }
+    if (t.closest('[data-filter-toggle]')) {
+      const open = this.filterPanelEl!.hidden === true
+      this.filterPanelEl!.hidden = !open
+      this.filterToggleEl?.setAttribute('aria-expanded', String(open))
+      this.filterToggleEl?.classList.toggle('open', open)
+      return
+    }
+    const buyBtn = t.closest<HTMLButtonElement>('[data-buy-mode]')
+    if (buyBtn) {
+      this.setBuyMode(buyBtn.dataset.buyMode!)
+      return
+    }
+    const tierBtn = t.closest<HTMLButtonElement>('[data-tier-filter]')
+    if (tierBtn) {
+      this.tierFilter = tierBtn.dataset.tierFilter as typeof this.tierFilter
+      this.tierFilterRow?.querySelectorAll('.ref-tier-btn').forEach(b => {
+        b.classList.toggle('active', (b as HTMLElement).dataset.tierFilter === this.tierFilter)
+      })
+      this.updateFilterSummary()
+      this.refreshAll()
+      return
+    }
+    const sortBtn = t.closest<HTMLButtonElement>('[data-sort]')
+    if (sortBtn) {
+      this.sortMode = sortBtn.dataset.sort as SortMode
+      try { localStorage.setItem(FIRM_SORT_STORAGE_KEY, this.sortMode) } catch { /* özel pencere */ }
+      this.sortRow?.querySelectorAll('.ref-sort-btn').forEach(b => {
+        b.classList.toggle('active', (b as HTMLElement).dataset.sort === this.sortMode)
+      })
+      this.updateFilterSummary()
+      this.forceReorder = true
+      this.refreshAll()
+      return
+    }
+    const empireBtn = t.closest<HTMLButtonElement>('[data-empire-tab]')
+    if (empireBtn) {
+      this.setEmpireTab(empireBtn.dataset.empireTab as EmpireTab)
+      return
+    }
+
+    // Satır içi eylemler
+    const act = t.closest<HTMLElement>('[data-act]')
+    const card = t.closest<HTMLElement>('.ref-prod-card')
+    if (act && card && this.state) {
+      const def = PRODUCERS_BY_ID.get(card.dataset.id ?? '')
+      if (!def || act.hasAttribute('disabled')) return
+      e.stopPropagation()
+      switch (act.dataset.act) {
+        case 'buy': this.act(def, 'buy', this.qtyFor(def, this.state)); break
+        case 'level': this.act(def, 'level'); break
+        case 'early': this.confirmEarlyUnlock(def); break
+        case 'expand': this.toggleRow(def.id); break
+      }
+      return
+    }
+    const head = t.closest<HTMLElement>('.ref-prod-card__head')
+    if (head && this.state) {
+      const id = head.closest<HTMLElement>('.ref-prod-card')?.dataset.id
+      if (id) this.toggleRow(id)
+      return
+    }
+    const detailCard = t.closest<HTMLElement>('.ref-prod-details')
+    if (detailCard && this.state) {
+      const id = detailCard.closest<HTMLElement>('.ref-prod-card')?.dataset.id
+      const def = id ? PRODUCERS_BY_ID.get(id) : undefined
+      if (!def) return
+      const mgr = t.closest<HTMLElement>('[data-manager-panel]')
+      const fr = t.closest<HTMLElement>('[data-open-franchise]')
+      const det = t.closest<HTMLElement>('[data-open-detail]')
+      const mod = t.closest<HTMLButtonElement>('[data-modernize]')
+      if (mgr) { e.stopPropagation(); this.openDetail(def, 'manager') }
+      else if (fr) { e.stopPropagation(); this.openDetail(def, 'franchise') }
+      else if (det) { e.stopPropagation(); this.openDetail(def) }
+      else if (mod && !mod.disabled) {
+        e.stopPropagation()
+        if (!this.gate(`modern:${def.id}`)) return
+        const ok = this.state.modernizeProducer(def.id)
+        if (ok) refToast(`🔧 ${fmt('firms_toast_modernized_fmt', { name: producerName(def) })}`, 'ok')
+        else refToast(i18n.t('firms_toast_modernize_failed'), 'err')
+        this.refreshAll()
+      }
     }
   }
 
   private runBestAction(kind: 'buy' | 'level', id: string): void {
     const s = this.state
-    const def = NORMAL_PRODUCERS.find(p => p.id === id)
+    const def = NORMAL_PRODUCERS.find(p => p.id === id) ?? PRODUCERS_BY_ID.get(id)
     if (!s || !def) return
-    this.act(def, kind)
+    this.act(def, kind, kind === 'buy' ? Math.max(1, this.qtyFor(def, s)) : 1)
   }
 
   private gates = new Map<string, number>()
@@ -718,9 +1344,16 @@ export class RefFirmsPage implements RefPage {
   private doAct(def: ProducerDef, kind: 'buy' | 'level', qty: number): void {
     const s = this.state
     if (!s) return
+    let bought = false
     if (kind === 'buy') {
-      const ok = s.buyProducer(def.id, Math.max(1, qty))
-      if (ok) refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: String(Math.max(1, qty)) })}`, 'ok')
+      const n = Math.max(1, qty)
+      let ok = false
+      this.actDepth++
+      try { ok = s.buyProducer(def.id, n) } finally { this.actDepth-- }
+      bought = ok
+      const maxed = this.maxedMsgs.splice(0)
+      if (maxed.length) refToast(maxed[maxed.length - 1], 'ok')
+      else if (ok) refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: String(n) })}`, 'ok')
       else refToast(i18n.t('firms_toast_buy_failed'), 'err')
     } else {
       const ok = s.levelUpFirm(def.id)
@@ -735,7 +1368,8 @@ export class RefFirmsPage implements RefPage {
         refToast(msg, 'err')
       }
     }
-    this.refreshProducerCards() // olay gelmese de görünür sayılar anında tutarlı olsun
+    // Başarılı alımda 'purchase' olayı sayfayı zaten yeniden çizdi; ikinci çizim yapılmaz.
+    if (!bought) this.refreshAll()
   }
 
   private perDayText(n: number): string {
@@ -777,222 +1411,6 @@ export class RefFirmsPage implements RefPage {
     })
   }
 
-  private buildOneProducerCard(def: ProducerDef, s: GameState, breakdown: FirmEconomyBreakdown | undefined, ctx: RowCtx): HTMLElement {
-    const owned    = s.producers[def.id] ?? 0
-    const unlocked = isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)
-    const purchaseLocked = ctx.purchaseLocked
-    const qty      = this.getQty(def, s)
-    const cost     = s.producerCostFor(def, owned, Math.max(1, qty))
-    const polBlocked = this.politicsBlocked(def, s)
-    const canBuy   = unlocked && !purchaseLocked && !polBlocked && qty > 0 && s.money >= cost
-    const isBest   = !!ctx.best && ctx.best.affordable && ctx.best.def.id === def.id
-
-    // TEK GELİR KAYNAĞI: tüm gelir gösterimleri gerçek producerIncome pipeline'ından türetilir.
-    const unitIncome  = Math.round(s.producerUnitIncome(def))
-    const totalIncome = Math.round(s.producerIncome(def))
-    const buyDelta    = Math.round(s.producerIncomeBuyDelta(def, Math.max(1, qty)))
-
-    const firmLv   = owned > 0 ? (s.producerLevel ? s.producerLevel(def.id) : 1) : 0
-    const lv       = s.firmLevelUpStatus(def)
-    const canLevelUp = lv.canLevelUp
-
-    const assignedManagerId = owned > 0 ? s.firmAssignedManager(def.id) : null
-    const assignedManagerDef = assignedManagerId ? namedManagerDef(assignedManagerId) : undefined
-    const genericManagerHired = hasManager(s.managers, def.id)
-
-    const isModernized = !!s.producerModernized[def.id]
-    const modCost      = owned > 0 && !isModernized && s.ipoCount > 0 ? modernizeCost(def, owned) : 0
-    const canModernize = owned > 0 && !isModernized && s.ipoCount > 0 && s.money >= modCost && modCost > 0
-
-    let stateClass: string
-    if (!unlocked) stateClass = 'locked'
-    else if (owned > 0) stateClass = canBuy ? 'owned' : 'owned no-cash'
-    else if (canBuy) stateClass = 'available'
-    else stateClass = 'no-cash'
-
-    const expanded = this.expanded.has(def.id)
-    const card = document.createElement('div')
-    card.className = `ref-prod-card ${stateClass}${isBest ? ' ref-prod-card--best' : ''}${expanded ? ' expanded' : ''}`
-    card.dataset.id = def.id
-    card.dataset.tier = String(def.tier)
-
-    // ── Satır içi eylemler (sağ sütun) ──
-    let actions = ''
-    let afford = ''
-    if (!unlocked) {
-      if (this.canEarlyUnlock(def, s)) {
-        const ec = earlyUnlockCost(def)
-        actions = s.money >= ec
-          ? `<button class="ref-prod-btn early" type="button" data-early-unlock="${def.id}"><span class="ref-prod-btn__top">${i18n.t('firmx_early_btn')}</span><span class="ref-prod-btn__price">${fmtMoney(ec)}</span></button>`
-          : `<button class="ref-prod-btn disabled" type="button" disabled title="${i18n.t('firmx_early_btn')} · ${fmtMoney(ec)}"><span class="ref-prod-btn__top" data-missing-cost="${ec}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, ec - s.money)) })}</span><span class="ref-prod-btn__price">${i18n.t('firmx_early_btn')} ${fmtMoney(ec)}</span></button>`
-      }
-    } else if (polBlocked) {
-      actions = `<button class="ref-prod-btn disabled" type="button" disabled><span class="ref-prod-btn__top">${fmt('firmx_politics_rep', { min: String(this.politicsMinRep()) })}</span><span class="ref-prod-btn__price">${fmtMoney(cost)}</span></button>`
-      afford = `<div class="ref-prod-lock-reason">${fmt('firmx_politics_rep_long', { min: String(this.politicsMinRep()), rep: String(Math.floor(s.reputation)) })}</div>`
-    } else if (purchaseLocked && owned === 0) {
-      actions = `<button class="ref-prod-btn lock" type="button" data-go-career title="${i18n.t('firms_lock_banner_need_job')}"><span class="ref-prod-btn__top">🔒 ${i18n.t('firms_lock_btn')}</span></button>`
-    } else if (canBuy) {
-      const qtyLbl = this.buyMode === 'max' ? `Max(${qty})×` : (qty > 1 || owned > 0 ? `+${qty}×` : i18n.t('firms_buy_button'))
-      actions = `<button class="ref-prod-btn buyable" type="button"><span class="ref-prod-btn__top">${qtyLbl}</span><span class="ref-prod-btn__price">${fmtMoney(cost)}</span></button>`
-    } else {
-      actions = `<button class="ref-prod-btn disabled" type="button" disabled title="${i18n.t('firms_insufficient')} · ${fmtMoney(cost)}"><span class="ref-prod-btn__top" data-missing-cost="${cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })}</span><span class="ref-prod-btn__price">${fmtMoney(cost)}</span></button>`
-      afford = this.affordHtml(cost, s, ctx.perDay)
-    }
-    if (unlocked && owned > 0 && !lv.atMax && canLevelUp) {
-      actions += `<button class="ref-prod-lvl-inline" type="button" data-levelup="${def.id}" title="${fmt('firms_levelup_arrow_fmt', { from: String(lv.level), to: String(lv.nextLevel) })} · ${fmtMoney(lv.currentIncome)}→${fmtMoney(lv.nextIncome)}">⬆️ Lv.${lv.nextLevel} · ${fmtMoney(lv.cost)}</button>`
-    }
-
-    // ── Açılan ayrıntılar (eskiden her zaman görünenler) ──
-    const lvPips = owned > 0
-      ? `<div class="ref-prod-lvl-pips">${Array.from({ length: FIRM_MAX_LEVEL }, (_, i) =>
-          `<span class="ref-prod-lvl-pip${i < firmLv ? ' on' : ''}"></span>`).join('')}</div>`
-      : ''
-
-    const lvBadge = owned > 0
-      ? `<span class="ref-prod-lv-badge${isFirmMaxLevel(firmLv) ? ' ref-prod-lv-badge--max' : ''}">Lv.${firmLv}</span>`
-      : ''
-
-    const incomeMult = owned > 0 && firmLv > 1 ? `<small class="ref-prod-lv-mult">${fmt('firms_income_mult_fmt', { mult: firmLevelIncomeMult(firmLv).toFixed(2) })}</small>` : ''
-
-    const lvPreview = lv.atMax
-      ? i18n.t('firms_upgrade_max')
-      : `${fmt('firms_levelup_arrow_fmt', { from: String(lv.level), to: String(lv.nextLevel) })} · ${fmtMoney(lv.currentIncome)}→${fmtMoney(lv.nextIncome)} · ${fmt('firms_levelup_income_pct_fmt', { pct: String(lv.incomePct) })} · ${i18n.t('firms_stat_cost')}: ${fmtMoney(lv.cost)}`
-    const lvMissing = !lv.atMax && !canLevelUp && owned > 0 ? Math.max(0, lv.cost - s.money) : 0
-    const lvBtn = owned > 0
-      ? `<button class="ref-prod-lvl-btn${canLevelUp ? ' ref-prod-lvl-btn--active' : ''}" type="button" data-levelup="${def.id}" ${canLevelUp ? '' : 'disabled'} title="${lvPreview}">
-          ⬆️ ${i18n.t('firms_upgrade_button')} ${lv.atMax ? `(${i18n.t('firms_upgrade_max')})` : `· Lv.${lv.nextLevel} · ${fmtMoney(lv.cost)}`}${lvMissing > 0 ? ` <span class="ref-prod-lvl-missing" data-missing-cost="${lv.cost}">${fmt('firms_missing_fmt', { amount: fmtMoney(lvMissing) })}</span>` : ''}
-        </button>`
-      : ''
-
-    const lvHint = owned > 0 && !lv.atMax
-      ? `<div class="ref-prod-lvl-hint">${fmtMoney(lv.currentIncome)}→${fmtMoney(lv.nextIncome)} · ${fmt('firms_levelup_income_pct_fmt', { pct: String(lv.incomePct) })}</div>`
-      : ''
-
-    const manLabel = assignedManagerDef
-      ? `${assignedManagerDef.emoji} ${managerDisplayName(assignedManagerDef)} - ${i18n.t('firms_manager_owned')}`
-      : genericManagerHired
-        ? `${i18n.t('ref_mgr_generic_name')} - ${i18n.t('firms_manager_owned')}`
-        : i18n.t('firms_manager_button')
-    const manBtn = owned > 0
-      ? `<button class="ref-prod-action-btn manager" type="button" data-manager-panel="${def.id}">${manLabel}</button>`
-      : ''
-
-    const modBtn = owned > 0 && s.ipoCount > 0 && !isModernized
-      ? `<button class="ref-prod-action-btn modernize${canModernize ? '' : ' disabled'}" type="button" data-modernize="${def.id}" ${canModernize ? '' : 'disabled'}>
-           🔧 ${i18n.t('firms_modernize_button')} · ${fmtMoney(modCost)}
-         </button>`
-      : owned > 0 && isModernized
-        ? `<span class="ref-prod-badge-ok">✓ ${i18n.t('firms_modern_owned')}</span>`
-        : ''
-    const detailBtn = owned > 0
-      ? `<button class="ref-prod-action-btn detail" type="button" data-open-detail="${def.id}">${i18n.t('firms_details_btn')}</button>`
-      : ''
-    const franchiseBtn = owned > 0 && s.canOpenFranchise(def.id)
-      ? `<button class="ref-prod-action-btn franchise" type="button" data-open-franchise="${def.id}">${i18n.t('firmx_franchise_btn')}</button>`
-      : ''
-
-    // ── Toplanmış satırın alt başlığı ──
-    let sub: string
-    if (!unlocked) {
-      sub = (def.ipoRequirement && s.ipoCount < def.ipoRequirement)
-        ? `🔒 ${fmt('firms_lock_ipo_fmt', { n: String(def.ipoRequirement) })}`
-        : `🔒 ${fmt('firms_lock_earn_fmt', { amount: fmtMoney(def.unlockAt) })}`
-    } else if (owned > 0) {
-      sub = `<b class="inc">${this.perDayText(totalIncome)}</b>`
-    } else {
-      sub = `<b class="inc">+${this.perDayText(unitIncome)}</b>`
-    }
-
-    card.innerHTML = `
-      <div class="ref-prod-card__head ref-prod-card__head--clickable" role="button" tabindex="0" aria-expanded="${expanded}" aria-label="${i18n.t('firms_expand_aria')}: ${producerName(def)}">
-        <span class="ref-prod-emoji">${def.emoji}</span>
-        <div class="ref-prod-info">
-          <div class="ref-prod-name"><span class="ref-prod-name__txt">${producerName(def)}</span>${isBest ? `<span class="ref-prod-best-badge" title="${i18n.t('firms_best_title')}">⭐</span>` : ''}<span class="ref-prod-chev" aria-hidden="true">▾</span></div>
-          <div class="ref-prod-sub">${owned > 0 ? `<span class="ref-prod-owned-badge">×${owned}</span>${lvBadge}` : ''}${sub}</div>
-          ${afford}
-        </div>
-        ${actions ? `<div class="ref-prod-actions">${actions}</div>` : ''}
-      </div>
-      <div class="ref-prod-details">
-        <div class="ref-prod-desc">${producerDesc(def)}${incomeMult}</div>
-        ${lvPips}
-        <div class="ref-prod-stats">
-          <span class="ref-prod-stat"><small>${i18n.t('firms_stat_tier')}</small><b>T${def.tier}</b></span>
-          ${owned > 0
-            ? `<span class="ref-prod-stat"><small>${i18n.t('firms_stat_total_income')}</small><b class="inc">${fmtMoney(totalIncome)}</b></span>
-               <span class="ref-prod-stat"><small>${i18n.t('firms_stat_unit_income')}</small><b>${fmtMoney(unitIncome)}</b></span>
-               <span class="ref-prod-stat"><small>${i18n.t('firms_stat_count')}</small><b>${owned}</b></span>`
-            : `<span class="ref-prod-stat"><small>${i18n.t('firms_one_unit_income')}</small><b class="inc">${fmtMoney(unitIncome)}</b></span>
-               <span class="ref-prod-stat"><small>${i18n.t('firms_stat_cost')}</small><b>${fmtMoney(s.producerCostFor(def, owned, 1))}</b></span>`}
-        </div>
-        <div class="ref-prod-econ-line">${unlocked ? this.economyLineHtml(owned, breakdown) : ''}</div>
-        <div class="ref-prod-labels">${unlocked ? this.labelsHtml(breakdown) : ''}</div>
-        ${unlocked && !purchaseLocked ? `<div class="ref-prod-buy-gain${canBuy ? '' : ' ref-prod-buy-gain--muted'}">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(buyDelta) })}${this.buyMode !== 1 && qty > 1 ? ` (${qty}×)` : ''}</div>` : ''}
-        ${(lvBtn || lvHint) ? `<div class="ref-prod-card__foot">${lvBtn}${lvHint}</div>` : ''}
-        ${(manBtn || modBtn || detailBtn) ? `<div class="ref-prod-action-row">${manBtn}${modBtn}${franchiseBtn}${detailBtn}</div>` : ''}
-      </div>
-    `
-
-    // Satır gövdesine dokun → ayrıntıları aç/kapat (eylem düğmeleri hariç)
-    const head = card.querySelector<HTMLElement>('.ref-prod-card__head')!
-    const toggle = () => {
-      const open = !card.classList.contains('expanded')
-      card.classList.toggle('expanded', open)
-      head.setAttribute('aria-expanded', String(open))
-      if (open) this.expanded.add(def.id)
-      else this.expanded.delete(def.id)
-    }
-    head.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('.ref-prod-actions')) return
-      toggle()
-    })
-    head.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggle() }
-    })
-
-    card.querySelector<HTMLButtonElement>('.ref-prod-btn.buyable')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.act(def, 'buy', this.getQty(def, this.state!))
-    })
-
-    card.querySelectorAll<HTMLButtonElement>('[data-levelup]').forEach(btn => btn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.act(def, 'level')
-    }))
-
-    card.querySelector<HTMLButtonElement>('[data-manager-panel]')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.openDetail(def, 'manager')
-    })
-
-    card.querySelector<HTMLButtonElement>('[data-early-unlock]')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.confirmEarlyUnlock(def)
-    })
-    card.querySelector<HTMLButtonElement>('[data-open-franchise]')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.openDetail(def, 'franchise')
-    })
-    card.querySelector<HTMLButtonElement>('[data-open-detail]')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.openDetail(def)
-    })
-
-    card.querySelector<HTMLButtonElement>('[data-modernize]')?.addEventListener('click', (e) => {
-      e.stopPropagation()
-      if (!this.gate(`modern:${def.id}`)) return
-      const ok = this.state?.modernizeProducer(def.id)
-      if (ok) {
-        refToast(`🔧 ${fmt('firms_toast_modernized_fmt', { name: producerName(def) })}`, 'ok')
-        this.refreshProducerCards()
-      } else {
-        refToast(i18n.t('firms_toast_modernize_failed'), 'err')
-      }
-    })
-
-    return card
-  }
-
   private openDetail(def: ProducerDef, initialPanel?: 'manager' | 'franchise'): void {
     const s2 = this.state
     if (!s2) return
@@ -1004,7 +1422,33 @@ export class RefFirmsPage implements RefPage {
     })
   }
 
-  /** Kompakt ekonomi satırı: net kâr/menajer maaşı (owned>0). Geri dönüş/amorti metni kaldırıldı. */
+  /** ProducerDef + canlı state → detay ekranı için FirmData (gerçek değerler). */
+  private producerToFirmData(def: ProducerDef, s: GameState): FirmData {
+    const owned = s.producers[def.id] ?? 0
+    const lv = s.producerLevel ? s.producerLevel(def.id) : 1
+    const income = Math.round(s.producerIncome(def))
+    const expense = Math.round(s.managerDailySalaryFor(def.id))  // gerçek: yönetici maaşı (canlı detay motor sayılarını kendisi okur)
+    const perf = 0
+    const cat = (def as ProducerDef & { category?: string }).category ?? def.id
+    return {
+      id: def.id,
+      name: producerName(def),
+      slogan: producerDesc(def),
+      category: cat,
+      emoji: def.emoji,
+      level: lv,
+      stars: Math.min(5, Math.max(1, lv)),
+      maxStars: FIRM_MAX_LEVEL,
+      status: owned > 0 ? 'karli' : 'buyuyor',
+      income,
+      expense,
+      growth: 0,
+      city: '',
+      performance: perf,
+    }
+  }
+
+  // ── Ekonomi satırı + etiketler (ayrıntı içinde) ─────────────────────────
   private economyLineHtml(owned: number, breakdown?: FirmEconomyBreakdown): string {
     const parts: string[] = []
     if (owned > 0) {
@@ -1039,86 +1483,240 @@ export class RefFirmsPage implements RefPage {
     }
   }
 
-  /** Kart tam yeniden kurulmadan ekonomi satırı + etiketleri günceller (global etiketler için gerekli). */
-  private syncEconomyRow(card: HTMLElement, def: ProducerDef, s: GameState, breakdown?: FirmEconomyBreakdown): void {
-    const econEl = card.querySelector<HTMLElement>('.ref-prod-econ-line')
-    const labelsEl = card.querySelector<HTMLElement>('.ref-prod-labels')
-    if (!econEl || !labelsEl) return
-    const owned = s.producers[def.id] ?? 0
-    const unlocked = isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)
-    const econ = unlocked ? this.economyLineHtml(owned, breakdown) : ''
-    const labels = unlocked ? this.labelsHtml(breakdown) : ''
-    if (econEl.innerHTML !== econ) econEl.innerHTML = econ
-    if (labelsEl.innerHTML !== labels) labelsEl.innerHTML = labels
+  // ── Erişilebilirlik rehberi: ETA metni (saf sayılar) ──────────────────
+  /** Eksik tutarı mevcut günlük gelirle kapatma süresi ("≈ 3 gün"). */
+  private etaText(missing: number, perDay: number): string {
+    if (missing <= 0) return i18n.t('firms_eta_lt_day')
+    if (!(perDay > 0)) return i18n.t('firms_eta_no_income')
+    const d = missing / perDay
+    if (d < 1) return i18n.t('firms_eta_lt_day')
+    if (d >= 730) {
+      const y = d / 365
+      return fmt('firms_eta_years_fmt', { n: y >= 1000 ? '1000+' : y >= 10 ? String(Math.round(y)) : y.toFixed(1) })
+    }
+    return fmt('firms_eta_days_fmt', { n: String(Math.ceil(d)) })
   }
 
-  /** Sayfa-satır imzası: görünür yapıyı değiştiren her şey (para değil, yalnız eşik geçişleri). */
-  private rowSignature(def: ProducerDef, s: GameState, ctx: RowCtx): string {
-    const owned    = s.producers[def.id] ?? 0
-    const unlocked = isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)
-    const qty      = this.getQty(def, s)
-    const cost     = s.producerCostFor(def, owned, Math.max(1, qty))
-    const canBuy   = unlocked && !ctx.purchaseLocked && !this.politicsBlocked(def, s) && qty > 0 && s.money >= cost
-    const income   = owned > 0 ? Math.round(s.producerIncome(def)) : 0
-    const early    = !unlocked && this.canEarlyUnlock(def, s) ? (s.money >= earlyUnlockCost(def) ? 'E' : 'e') : '-'
-    const fr       = owned > 0 && s.canOpenFranchise(def.id) ? 1 : 0
-    const pol      = this.politicsBlocked(def, s) ? 1 : 0
-    const mgr      = s.firmAssignedManager(def.id) ?? (hasManager(s.managers, def.id) ? 'generic' : 'none')
-    const mod      = s.producerModernized[def.id] ? 1 : 0
-    const lv       = owned > 0 ? s.firmLevelUpStatus(def) : null
-    const best     = ctx.best && ctx.best.affordable && ctx.best.def.id === def.id ? 1 : 0
-    return `${owned}|${unlocked ? 1 : 0}|${canBuy ? 1 : 0}|${cost}|${qty}|${income}|${mgr}|${mod}|${this.buyMode}|${ctx.purchaseLocked ? 1 : 0}|${lv ? `${lv.level}:${lv.canLevelUp ? 1 : 0}:${lv.cost}` : '-'}|${best}|${early}|${fr}|${pol}|${s.ipoCount > 0 && owned > 0 && !mod ? (s.money >= modernizeCost(def, owned) ? 1 : 0) : '-'}`
+  // ── "En iyi hamle": motorun kendi fonksiyonlarından en hızlı geri dönüş ──
+  private computeBest(s: GameState): BestPick | null {
+    const m = bestPurchaseMove(s)
+    const def = m ? PRODUCERS_BY_ID.get(m.producerId) : undefined
+    if (!m || !def) return null
+    return { kind: m.kind, def, cost: m.cost, gain: m.gain, payback: m.payback, affordable: m.affordable, eta: m.affordable ? 0 : (m.etaDays ?? Infinity), level: m.level }
   }
 
-  /**
-   * İmza tabanlı diff — yalnız durumu değişen satırı yeniden çizer (açık/kapalı durumu `expanded`
-   * kümesinden korunur). İmzası değişmeyen satırlarda yalnız ilerleme çubuğu/ETA/ekonomi satırı
-   * hafifçe senkronlanır. Snapshot BİR KEZ alınır.
-   */
-  private refreshAll(): void { this.refreshProducerCards() }
+  /** Sabit "en iyi hamle" kartını (yalnız imza değişince) yeniden kurar; çubuk/ETA her seferinde tazelenir. */
+  private applyBest(best: BestPick | null, s: GameState): void {
+    const el = this.bestEl
+    if (!el) return
+    // En iyi hamle yalnız Normal sekmesinde (eski düzen): İmparatorluk sekmesinin satırları ayrı bağlamda.
+    if (!best || this.mainTab !== 'normal') { el.hidden = true; el.innerHTML = ''; this.bestSig = ''; return }
+    el.hidden = false
+    const sig = `${best.kind}|${best.def.id}|${best.affordable ? 1 : 0}|${best.cost}|${Math.round(best.gain)}|${best.level}`
+    if (sig !== this.bestSig) {
+      this.bestSig = sig
+      const what = best.kind === 'buy'
+        ? fmt('firms_best_buy_fmt', { name: producerName(best.def) })
+        : fmt('firms_best_levelup_fmt', { name: producerName(best.def), level: String(best.level) })
+      const payback = fmt('firms_best_payback_fmt', {
+        eta: this.etaText(best.payback, 1), // payback gün cinsinden: maliyet/artış → "gün" metni
+        gain: fmtMoney(Math.round(best.gain)),
+      })
+      const title = best.affordable ? i18n.t('firms_best_title') : i18n.t('firms_best_goal_title')
+      const act = best.affordable
+        ? `<button class="ref-prod-btn buyable ref-best-buy__btn" type="button" data-best-act="${best.kind}" data-best-id="${best.def.id}">
+             <span class="ref-prod-btn__top">${best.kind === 'buy' ? i18n.t('firms_buy_button') : `⬆️ ${fmt('firms_lv_fmt', { n: String(best.level) })}`}</span>
+             <span class="ref-prod-btn__price">${fmtMoney(best.cost)}</span></button>`
+        : ''
+      el.className = 'ref-best-buy' + (best.affordable ? ' ref-best-buy--ready' : '')
+      el.innerHTML = `
+        <div class="ref-best-buy__main">
+          <span class="ref-best-buy__emoji">${best.def.emoji}</span>
+          <div class="ref-best-buy__txt">
+            <small class="ref-best-buy__title">${best.affordable ? '⭐' : '🎯'} ${title}</small>
+            <b class="ref-best-buy__what">${what}</b>
+            <span class="ref-best-buy__sub">${payback}</span>
+          </div>
+          ${act}
+        </div>
+        ${best.affordable ? '' : this.affordHtml(best.cost, s)}`
+    } else if (!best.affordable) {
+      this.syncAfford(el, s)
+    }
+  }
 
-  private refreshProducerCards(): void {
-    if (!this.state || !this.producerCardsContainer) return
+  /** Ayrı "en iyi" kartında hedef fiyata ilerleme çubuğu (yalnız alınamayan hedefte). */
+  private affordHtml(cost: number, s: GameState): string {
+    const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
+    return `<div class="ref-prod-afford" data-cost="${cost}">
+      <span class="ref-prod-afford-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ref-prod-afford-fill" style="width:${pct}%"></span></span>
+      <span class="ref-prod-eta">${this.etaText(Math.max(0, cost - s.money), Math.max(0, s.incomePerDay()))}</span>
+    </div>`
+  }
+
+  private syncAfford(root: HTMLElement, s: GameState): void {
+    root.querySelectorAll<HTMLElement>('.ref-prod-afford[data-cost]').forEach(el => {
+      const cost = Number(el.dataset.cost)
+      const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
+      const fill = el.querySelector<HTMLElement>('.ref-prod-afford-fill')
+      if (fill && fill.style.width !== `${pct}%`) fill.style.width = `${pct}%`
+      el.querySelector('.ref-prod-afford-bar')?.setAttribute('aria-valuenow', String(pct))
+      const eta = el.querySelector<HTMLElement>('.ref-prod-eta')
+      const txt = this.etaText(Math.max(0, cost - s.money), Math.max(0, s.incomePerDay()))
+      if (eta && eta.textContent !== txt) eta.textContent = txt
+    })
+  }
+
+  // ── Mock (saf önizleme, state yok) ───────────────────────────────────
+  private buildMockSection(): HTMLElement {
+    const wrap = document.createElement('div')
+    const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
+
+    const note = mk('div', 'ref-preview-note ref-firms-note', `🔒 ${i18n.t('firms_preview_note')}`)
+    wrap.appendChild(note)
+
+    wrap.appendChild(this.buildCatTabs())
+
+    const summary = mk('div', 'ref-summary-strip')
+    const totalIncome = data.reduce((a, f) => a + f.income, 0)
+    summary.innerHTML = `
+      <span class="ref-summary-count">${fmt('firms_mock_count_fmt', { count: String(data.length) })}</span>
+      <span class="ref-summary-total">${fmt('firms_mock_total_fmt', { total: fmtMoney(totalIncome) })}</span>`
+    wrap.appendChild(summary)
+
+    this.cardsContainer = mk('div', 'ref-cards-list')
+    wrap.appendChild(this.cardsContainer)
+
+    for (const firm of data) {
+      const card = new RefCard(firm)
+      this.cardEls.set(firm.id, card)
+      card.el.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.ref-btn, .ref-firm-menu')) return
+        this.onOpenFirm?.(firm)
+      })
+      this.cardsContainer.appendChild(card.el)
+    }
+    return wrap
+  }
+
+  private buildCatTabs(): HTMLElement {
+    const wrap = mk('div', 'ref-cat-tabs')
+    for (const cat of CATEGORIES) {
+      const btn = document.createElement('button')
+      btn.className = 'ref-cat-tab' + (cat.id === 'tumu' ? ' active' : '')
+      const catLabel = requiredDomainText(cat.labelKey)
+      btn.innerHTML = cat.icon ? `<span class="tab-ico">${cat.icon}</span>${catLabel}` : catLabel
+      btn.addEventListener('click', () => this.setCategory(cat.id))
+      this.catBtns.set(cat.id, btn)
+      wrap.appendChild(btn)
+    }
+    return wrap
+  }
+
+  private setCategory(id: CategoryKey): void {
+    this.activeCategory = id
+    this.catBtns.forEach((btn, key) => btn.classList.toggle('active', key === id))
+    for (const [, card] of this.cardEls) {
+      const match = this.activeCategory === 'tumu' || card.data.sector === this.activeCategory
+      card.el.style.display = match ? '' : 'none'
+    }
+  }
+
+  // ── İmparatorluk Yatırımları (canlı — Büyüt aktif) ───────────────────
+  private buildEmpireSection(): HTMLElement {
+    const wrap = mk('div', 'ref-empire-inv')
+
+    const note = mk('div', 'ref-preview-note' + (this.state ? ' live-mode' : ''))
+    note.textContent = this.state
+      ? `👑 ${i18n.t('firms_empire_live_note')}`
+      : `🔒 ${i18n.t('firms_preview_note')}`
+    wrap.appendChild(note)
+
+    const tabBar = mk('div', 'ref-empire-tabs')
+    this.empireTabBtns = []
+    for (const tab of EMPIRE_TABS) {
+      const btn = mk('button', 'ref-empire-tab' + (tab.id === this.activeEmpireTab ? ' active' : ''), `<span>${tab.icon}</span><span>${requiredDomainText(tab.labelKey)}</span>`)
+      btn.type = 'button'
+      btn.dataset.empireTab = tab.id
+      this.empireTabBtns.push(btn)
+      tabBar.appendChild(btn)
+    }
+    wrap.appendChild(tabBar)
+
+    this.empireContent = mk('div', 'ref-empire-inv-content')
+    if (this.state) {
+      this.empireGroup = this.buildGroup('empire')
+      this.empireGroup.defs = this.groupDefs('empire')
+      this.empireContent.appendChild(this.empireGroup.root)
+    }
+    wrap.appendChild(this.empireContent)
+    return wrap
+  }
+
+  /** Alt sekme: yalnız seçilen sekmenin satırları tutulur (öncekiler DOM'dan kalkar). */
+  private setEmpireTab(id: EmpireTab): void {
+    this.activeEmpireTab = id
+    this.empireTabBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.empireTab === id))
+    if (!this.state || !this.empireGroup) return
+    const g = this.empireGroup
+    for (const row of g.rows.values()) row.p.card.remove()
+    g.rows.clear()
+    g.primed = false
+    g.defs = this.groupDefs('empire')
+    this.refreshAll()
+  }
+
+  // ── Yenileme: tek giriş noktası ─────────────────────────────────────────
+  private refreshAll(): void {
     const s = this.state
+    if (!s || !this.normalGroup) return
     const snapshot = s.companyEconomySnapshot()
     this.economyMap = new Map(snapshot.firmBreakdowns.map(b => [b.producerId, b]))
-    const ctx = this.makeCtx(s)
-    this.applyBest(ctx.best, s)
-    for (const [id, existing] of Array.from(this.producerCards)) {
-      const def = PRODUCERS_BY_ID.get(id)
-      if (!def) continue
-      const sig = this.rowSignature(def, s, ctx)
-      const breakdown = this.economyMap.get(def.id)
-      if (sig === this.cardSignatures.get(def.id)) {
-        this.syncEconomyRow(existing, def, s, breakdown)
-        this.syncAfford(existing, s, ctx.perDay)
-        continue
-      }
-      this.cardSignatures.set(def.id, sig)
-      const newCard = this.buildOneProducerCard(def, s, breakdown, ctx)
-      newCard.style.display = existing.style.display
-      existing.replaceWith(newCard)
-      this.producerCards.set(def.id, newCard)
+    this.incomeById.clear()
+    this.costNextById.clear()
+    for (const def of PRODUCERS) {
+      const owned = s.producers[def.id] ?? 0
+      if (owned > 0) this.incomeById.set(def.id, s.producerIncome(def))
+      this.costNextById.set(def.id, s.producerCostFor(def, owned, 1))
     }
-    this.reorderSmart(s)
+    const perDay = Math.max(0, s.incomePerDay())
+    const best = this.computeBest(s)
+    this.ctx = { perDay, purchaseLocked: !s.firmsPurchaseUnlocked(), best }
+    this.applyBest(best, s)
+    this.paintSummary(s)
+    const g = this.activeGroup()
+    if (g) this.paintGroup(g, s)
     this.updateLockBanner()
+    this.flushMaxed()
+    this.forceReorder = false
   }
 
-  /**
-   * 'Önerilen' sırada satırlar yeniden dizilir (alınabilir olanlar öne) — ama yalnız oyuncu
-   * listeye dokunmuyor/kaydırmıyorsa ve hiçbir satır açık değilse; aksi halde liste parmağın altından kaymaz.
-   */
-  private reorderSmart(s: GameState): void {
-    if (this.sortMode !== 'smart') return
-    if (this.expanded.size > 0) return
-    if (performance.now() - this.lastInteract < 1500) return
-    const want = this.sortedProducers(s).map(d => d.id)
-    const have = Array.from(this.producerCardsContainer.children).map(c => (c as HTMLElement).dataset.id)
-    if (want.length === have.length && want.every((id, i) => id === have[i])) return
-    for (const id of want) {
-      const el = this.producerCards.get(id)
-      if (el) this.producerCardsContainer.appendChild(el)
+  /** `firm_maxed` olayları: kartta bir kez kutlama + bonus bildirimi (sayfa görünürken). */
+  private flushMaxed(): void {
+    if (!this.maxedQueue.size) return
+    const ids = [...this.maxedQueue]
+    this.maxedQueue.clear()
+    for (const id of ids) {
+      const def = PRODUCERS_BY_ID.get(id)
+      if (!def) continue
+      const row = this.normalGroup?.rows.get(id) ?? this.empireGroup?.rows.get(id)
+      if (row) playOnce(row.p.card, 'celebrate')
+      const msg = `🏆 ${fmt('firms_maxed_toast_fmt', { name: producerName(def), pct: String(Math.round(FIRM_MAXED_INCOME_BONUS * 100)) })}`
+      // Oyuncunun kendi alımı sırasında: alım bildirimi yerine tek bildirim olarak gösterilir (kuyrukta düşmesin).
+      if (this.actDepth > 0) this.maxedMsgs.push(msg)
+      else refToast(msg, 'ok')
     }
+  }
+
+  private bindEvents(s: GameState): void {
+    if (this.evState === s) return
+    this.evUnsub?.()
+    this.evState = s
+    this.evUnsub = s.subscribe((ev) => {
+      if (ev.type !== 'firm_maxed') return
+      if (!this.el.isConnected || this.el.offsetParent === null) return
+      this.maxedQueue.add(ev.producerId)
+    })
   }
 
   /** Firma-alımı kilidi ilerleme bandını günceller (kilit kalkınca gizlenir). */
@@ -1150,141 +1748,8 @@ export class RefFirmsPage implements RefPage {
       })}</div>`
   }
 
-  // ── Mock (saf önizleme, state yok) ───────────────────────────────────
-  private buildMockSection(): HTMLElement {
-    const wrap = document.createElement('div')
-    const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
-
-    const note = document.createElement('div')
-    note.className = 'ref-preview-note ref-firms-note'
-    note.textContent = `🔒 ${i18n.t('firms_preview_note')}`
-    wrap.appendChild(note)
-
-    wrap.appendChild(this.buildCatTabs())
-
-    const summary = document.createElement('div')
-    summary.className = 'ref-summary-strip'
-    const totalIncome = data.reduce((a, f) => a + f.income, 0)
-    summary.innerHTML = `
-      <span class="ref-summary-count">${fmt('firms_mock_count_fmt', { count: String(data.length) })}</span>
-      <span class="ref-summary-total">${fmt('firms_mock_total_fmt', { total: fmtMoney(totalIncome) })}</span>`
-    wrap.appendChild(summary)
-
-    this.cardsContainer = document.createElement('div')
-    this.cardsContainer.className = 'ref-cards-list'
-    wrap.appendChild(this.cardsContainer)
-
-    for (const firm of data) {
-      const card = new RefCard(firm)
-      this.cardEls.set(firm.id, card)
-      card.el.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.ref-btn, .ref-firm-menu')) return
-        this.onOpenFirm?.(firm)
-      })
-      this.cardsContainer.appendChild(card.el)
-    }
-    return wrap
-  }
-
-  private buildCatTabs(): HTMLElement {
-    const wrap = document.createElement('div')
-    wrap.className = 'ref-cat-tabs'
-    for (const cat of CATEGORIES) {
-      const btn = document.createElement('button')
-      btn.className = 'ref-cat-tab' + (cat.id === 'tumu' ? ' active' : '')
-      const catLabel = requiredDomainText(cat.labelKey)
-      btn.innerHTML = cat.icon ? `<span class="tab-ico">${cat.icon}</span>${catLabel}` : catLabel
-      btn.addEventListener('click', () => this.setCategory(cat.id))
-      this.catBtns.set(cat.id, btn)
-      wrap.appendChild(btn)
-    }
-    return wrap
-  }
-
-  private setCategory(id: CategoryKey): void {
-    this.activeCategory = id
-    this.catBtns.forEach((btn, key) => btn.classList.toggle('active', key === id))
-    for (const [, card] of this.cardEls) {
-      const match = this.activeCategory === 'tumu' || card.data.sector === this.activeCategory
-      card.el.style.display = match ? '' : 'none'
-    }
-  }
-
-  // ── İmparatorluk Yatırımları (canlı — Büyüt aktif) ───────────────────
-  private buildEmpireSection(): HTMLElement {
-    const wrap = document.createElement('div')
-    wrap.className = 'ref-empire-inv'
-
-    const note = document.createElement('div')
-    note.className = 'ref-preview-note' + (this.state ? ' live-mode' : '')
-    note.textContent = this.state
-      ? `👑 ${i18n.t('firms_empire_live_note')}`
-      : `🔒 ${i18n.t('firms_preview_note')}`
-    wrap.appendChild(note)
-
-    const tabBar = document.createElement('div')
-    tabBar.className = 'ref-empire-tabs'
-    const content = document.createElement('div')
-    content.className = 'ref-empire-inv-content'
-    this.empireContent = content
-    for (const tab of EMPIRE_TABS) {
-      const btn = document.createElement('button')
-      btn.className = 'ref-empire-tab' + (tab.id === this.activeEmpireTab ? ' active' : '')
-      btn.innerHTML = `<span>${tab.icon}</span><span>${requiredDomainText(tab.labelKey)}</span>`
-      btn.addEventListener('click', () => this.switchEmpireTab(tab.id, tabBar, content))
-      tabBar.appendChild(btn)
-    }
-    wrap.appendChild(tabBar)
-    wrap.appendChild(content)
-    wrap.addEventListener('click', (e) => {
-      const career = (e.target as HTMLElement).closest<HTMLElement>('[data-go-career]')
-      if (career) career.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: 'career' } }))
-      const bm = (e.target as HTMLElement).closest<HTMLElement>('[data-buy-mode]')
-      if (bm) this.setBuyMode(bm.dataset.buyMode!)
-    })
-    this.renderEmpireTab(this.activeEmpireTab, content)
-    return wrap
-  }
-
-  private switchEmpireTab(id: EmpireTab, tabBar: HTMLElement, content: HTMLElement): void {
-    this.activeEmpireTab = id
-    tabBar.querySelectorAll<HTMLButtonElement>('.ref-empire-tab').forEach((btn, i) => {
-      btn.classList.toggle('active', EMPIRE_TABS[i]?.id === id)
-    })
-    this.renderEmpireTab(id, content)
-  }
-
-  /** Empire sekmesi: normal satırlarla AYNI kart (genişlet, seviye, yönetici, modernize, ayrıntı, erken aç). */
-  private renderEmpireTab(id: EmpireTab, content: HTMLElement): void {
-    // Önceki sekmenin kartlarını kayıttan düş
-    for (const [cid, el] of Array.from(this.producerCards)) {
-      if (!NORMAL_PRODUCERS.some(p => p.id === cid)) { this.producerCards.delete(cid); this.cardSignatures.delete(cid); void el }
-    }
-    content.innerHTML = ''
-    const list = PRODUCERS.filter(EMPIRE_PRODUCER_FILTER[id]).sort((a, b) => a.tier - b.tier || a.unlockAt - b.unlockAt)
-    if (!list.length) {
-      content.innerHTML = `<div class="ref-empire-empty">${i18n.t('firms_empire_empty')}</div>`
-      return
-    }
-    const s = this.state
-    if (!s) return
-    content.appendChild(this.makeBuyModeRow())
-    const snapshot = s.companyEconomySnapshot()
-    this.economyMap = new Map(snapshot.firmBreakdowns.map(b => [b.producerId, b]))
-    const ctx = this.makeCtx(s)
-    const grid = document.createElement('div')
-    grid.className = 'ref-prod-list ref-empire-cards'
-    for (const def of list) {
-      const card = this.buildOneProducerCard(def, s, this.economyMap.get(def.id), ctx)
-      this.cardSignatures.set(def.id, this.rowSignature(def, s, ctx))
-      this.producerCards.set(def.id, card)
-      grid.appendChild(card)
-    }
-    content.appendChild(grid)
-  }
-
   private scrollEl: Element | null = null
-  /** Kaydırma sırasında 'Önerilen' sıra yeniden dizilmesin diye .ref-body kaydırmasını izler. */
+  /** Kaydırma sırasında sıralama yeniden dizilmesin diye .ref-body kaydırmasını izler. */
   private hookScroll(): void {
     const sc = this.el.closest('.ref-body')
     if (!sc || sc === this.scrollEl) return
@@ -1292,10 +1757,19 @@ export class RefFirmsPage implements RefPage {
     sc.addEventListener('scroll', () => { this.lastInteract = performance.now() }, { passive: true })
   }
 
-  /** RefApp tek aboneliğinden çağrılır: KPI + kart durumlarını canlı tazeler (DOM yeniden kurmadan). */
+  /** RefApp tek aboneliğinden çağrılır: özet + satırlar canlı tazelenir (DOM yeniden kurulmadan). */
   refresh(state: GameState): void {
     this.state = state
     this.hookScroll()
-    this.refreshProducerCards()
+    if (this.normalGroup) {
+      this.bindEvents(state)
+      this.refreshAll()
+    }
+  }
+
+  destroy(): void {
+    this.evUnsub?.()
+    this.evUnsub = undefined
+    this.evState = undefined
   }
 }

@@ -1,7 +1,7 @@
 import type { GameState, GameEvent } from '../../game/GameState'
 import { crisisDef, crisisTitle, crisisDesc, crisisChoiceLabel, crisisChoiceDesc } from '../../game/CrisisEvents'
 import { LIFE_EVENTS, lifeEventTitle, lifeEventDesc, lifeChoiceLabel } from '../../game/LifeEvents'
-import type { LifeEventChoice } from '../../game/LifeEvents'
+import type { LifeEventChoice, LifeEventId } from '../../game/LifeEvents'
 import { gameDay, MS_PER_GAME_DAY } from '../../game/GameClock'
 import {
   canConsumePacedEvent,
@@ -13,7 +13,7 @@ import {
   isNormalSeriousDecision,
   type EventPacingMeta,
 } from '../../game/EventPacing'
-import { fmtMoney, refToast } from './refShared'
+import { fmtMoney, refToast, takeAchievementAnnouncement } from './refShared'
 import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
 import { achievementName } from '../../game/Achievements'
@@ -54,8 +54,9 @@ interface DecisionSpec {
   title: string
   body: string
   options: DecisionOption[]
-  /** X ile kapatılabilir mi? false → kullanıcı seçim yapmadan kapatamaz. */
-  dismissable: boolean
+  /** Sonuç satırı + feed kaydı kategorisi (V4 LS-04). Kriz kendi sonuç bildirimini zaten gösterir → false. */
+  reportsOutcome?: boolean
+  gazette?: 'player' | 'rival' | 'crisis'
   /** Seçenek KÜMESİNİN kimliği: açıkken değişirse (ör. varis listesi) kart yeni seçeneklerle yeniden kurulur. */
   sig?: string
   /** Kart açıkken canlı güncellenen düz metin (ör. mirassız devir bedeli nakitle değişir). */
@@ -81,6 +82,17 @@ const esc = (v: string): string => v.replace(/[&<>"']/g, (c) => (
   c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
 ))
 
+/** HTML içeren etiketi düz metne çevirir (bildirim metni textContent ile basılır). */
+const plainText = (html: string): string => {
+  const d = document.createElement('div')
+  d.innerHTML = html
+  return (d.textContent ?? '').trim()
+}
+
+/** Etiketin sonundaki "— ₺1,2K" / "— −₺200K" biçimli bedel parçasını söker (bedel artık rozetten okunur). */
+const stripTrailingPrice = (label: string): string =>
+  label.replace(/\s*[—–-]\s*[−-]?\s*₺[\d.,]+\s*[KMBkmb]?\s*$/u, '').trim()
+
 const DEATH_META: EventPacingMeta = {
   category: 'critical_decision',
   priority: 1,
@@ -97,6 +109,8 @@ interface QueuedToast {
   key: string
   meta: EventPacingMeta
   sequence: number
+  /** Başarı bildirimi: talep sonucunda zaten duyurulduysa atlanır; kuyruk taşmasında asla düşmez (v4). */
+  achId?: string
 }
 
 type FocusDecisionIdentity =
@@ -115,6 +129,17 @@ const DECISION_MAX_WAIT_MS = 30_000
 const DECISION_URGENT_MS = 40_000
 const DECISION_INPUT_LOCK_MS = 700
 const DECISION_WATCHDOG_MS = 700
+/** V4 LS-03: "Sonra karar ver" ile ertelenen karar bu kadar süre sonra yeniden sorulur (kapatma = sonsuz engel değil). */
+const DECISION_PARK_MS = 90_000
+/** V4: gezinme dokunuşundan sonra 2 sn içinde hiçbir karar modalı açılmaz. */
+const NAV_OPEN_GUARD_MS = 2000
+/** Açılamayan (başka modal açık / gezinme koruması) karar için yeniden deneme aralığı. */
+const DECISION_RETRY_MS = 1000
+/** Bu seçicilerden biri görünürse başka bir katman açıktır: karar modalı onun üstüne binmez. */
+const OTHER_MODAL_SELECTOR = [
+  '.ref-trade-overlay', '.ref-ach-detail-scrim', '.ref-opps__scrim:not([hidden])', '.ref-reward-overlay',
+  '.ref-tabconflict', '.ref-reset-modal-overlay', '.onboarding-overlay',
+].join(', ')
 
 export interface RefDecisionGateOptions {
   canShowDecision?: () => boolean
@@ -154,6 +179,13 @@ export class RefNotificationBridge {
   private currentItem: QueuedDecision | null = null
   private currentSpec: DecisionSpec | null = null
   private watchdogTimer: ReturnType<typeof setInterval> | null = null
+  /** Ertelenen kararlar: dedupeKey → yeniden sorulacağı an (ms). */
+  private parkedUntil = new Map<string, number>()
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
+  /** Son gezinme dokunuşu (alt sekme / sayfa geçişi): bu andan NAV_OPEN_GUARD_MS sonrasına kadar karar açılmaz. */
+  private lastNavTapAt = Number.NEGATIVE_INFINITY
+  /** Seçimin hemen ardından motorun yaydığı şans sonucu başlığı (sonuç satırına eklenir). */
+  private pendingRiskHeadline: string | null = null
 
   constructor(state: GameState, onResolved: () => void, opts: RefDecisionGateOptions = {}) {
     this.state = state
@@ -161,7 +193,44 @@ export class RefNotificationBridge {
     this.canShowDecision = opts.canShowDecision ?? (() => true)
     this.now = opts.now ?? (() => Date.now())
     this.sessionStartedAt = this.now()
+    document.addEventListener('pointerdown', this.onDocPointerDown, true)
+    document.addEventListener('ref-nav', this.onNavEvent)
+    document.addEventListener('ref-decide', this.onDecideEvent)
   }
+
+  /** Yaşam sayfasındaki "Karara bak" düğmesi: bekleyen aile kararını hemen (pacing'siz) yeniden açar. */
+  private readonly onDecideEvent = (e: Event): void => {
+    const kind = (e as CustomEvent<{ kind?: unknown }>).detail?.kind
+    if (kind === 'annual_summary' || kind === 'age_milestone' || kind === 'marriage_crisis') this.reopenPendingKind(kind)
+  }
+
+  private reopenPendingKind(kind: 'annual_summary' | 'age_milestone' | 'marriage_crisis'): void {
+    const s = this.state
+    let ev: GameEvent | null = null
+    for (const pd of s.pendingDecisions) {
+      if (kind === 'annual_summary' && pd.type === 'annual_summary') {
+        ev = { type: 'annual_summary', year: pd.year, playerAge: pd.playerAge, totalEarned: pd.totalEarned, businessCount: pd.businessCount, incomePerDay: pd.incomePerDay }
+        break
+      }
+      if (kind === 'age_milestone' && pd.type === 'age_milestone') {
+        ev = { type: 'age_milestone', age: pd.age, question: pd.question }
+        break
+      }
+      if (kind === 'marriage_crisis' && pd.type === 'marriage_crisis' && s.dynasty.spouseId && pd.spouseId === s.dynasty.spouseId) {
+        ev = { type: 'marriage_crisis' }
+        break
+      }
+    }
+    if (!ev) return
+    this.reopenNow(ev, getEventPacingMeta(ev))
+  }
+
+  private readonly onDocPointerDown = (e: Event): void => {
+    const target = e.target as Element | null
+    if (target && typeof target.closest === 'function' && target.closest('.ref-bottom-nav')) this.lastNavTapAt = this.now()
+  }
+
+  private readonly onNavEvent = (): void => { this.lastNavTapAt = this.now() }
 
   start(): void {
     if (this.destroyed) return
@@ -190,7 +259,21 @@ export class RefNotificationBridge {
     if (ev.type === 'money_changed') this.revalidate()
     if (ev.type === 'crisis_resolved') this.announceCrisisOutcome(ev)
     if (ev.type === 'player_death') { this.enqueueDeath(); return }
+    if (ev.type === 'life_event_risk_outcome') this.pendingRiskHeadline = ev.headline
+    if (ev.type === 'life_event_consequence') this.announceLifeConsequence(ev)
     this.routeEvent(ev)
+  }
+
+  /** Yaşam olayının GECİKMELİ sonucu (önceki seçimin etkisi): sessiz kalmaz, bir bildirim + feed kaydı. */
+  private announceLifeConsequence(ev: Extract<GameEvent, { type: 'life_event_consequence' }>): void {
+    const money = ev.moneyDelta === 0 ? '' : `${T('ref_dec_cash_label')} ${ev.moneyDelta > 0 ? '+' : '−'}${fmtMoney(Math.abs(ev.moneyDelta))}`
+    showNotice({
+      key: `lifeconsq:${ev.headline}:${this.currentGameDay()}`,
+      emoji: '⏳',
+      title: ev.headline,
+      body: money,
+      tone: ev.moneyDelta < 0 ? 'warn' : 'info',
+    })
   }
 
   /** Kriz sonucu sessiz kalmasın: seçilen yolun ne yaptığı söylenir. */
@@ -295,6 +378,9 @@ export class RefNotificationBridge {
   private enqueueDecision(ev: GameEvent, meta: EventPacingMeta): void {
     const key = meta.dedupeKey
     if (this.currentDecisionKey === key) return
+    // Ertelenmiş karar süresi dolana kadar yeniden sorulmaz (karar motorda bekler; bildirimden hemen açılabilir).
+    const parkedTo = this.parkedUntil.get(key)
+    if (parkedTo !== undefined && this.now() < parkedTo) return
     if (this.queuedDecisionKeys.has(key)) {
       // Yükleme sonrası geri gelen karar zaten başka yoldan sıraya girmişse "restored" işaretini ona ver.
       if (this.restoring) for (const q of this.queue) if (q.key === key) q.restored = true
@@ -331,6 +417,10 @@ export class RefNotificationBridge {
     if (this.queue.length === 0) return
     const day = this.currentGameDay()
     const now = this.now()
+    // V4 LS-03: gezinme dokunuşundan hemen sonra modal açılmaz; başka bir katman açıksa onun üstüne binmez.
+    const sinceNav = now - this.lastNavTapAt
+    if (sinceNav < NAV_OPEN_GUARD_MS) { this.scheduleRetry(NAV_OPEN_GUARD_MS - sinceNav); return }
+    if (this.otherModalOpen()) { this.scheduleRetry(DECISION_RETRY_MS); return }
     // Sıra öncelik sırasındadır; ilk gösterilebilir karar açılır, bekleyenler kuyrukta KALIR (düşmez).
     for (const item of [...this.queue]) {
       const spec = item.bypass ? this.deathSpec() : this.specFor(item.ev)
@@ -339,7 +429,7 @@ export class RefNotificationBridge {
         this.announceExpired(item)
         continue
       }
-      if (!this.canShowDecision()) return
+      if (!this.canShowDecision()) { this.scheduleRetry(DECISION_RETRY_MS); return }
       if (item.bypass || item.restored) { this.removeQueued(item); this.render(spec, item.key, item); return }
       const forced = now - item.queuedAt >= DECISION_MAX_WAIT_MS || this.remainingMs(item.ev) <= DECISION_URGENT_MS
       if (isNormalSeriousDecision(item.meta) && !forced && !this.canOpenNormalDecisionNow()) continue
@@ -351,6 +441,8 @@ export class RefNotificationBridge {
       this.render(spec, item.key, item)
       return
     }
+    // Hepsi kuralla (tempo/oturum) bekletildi: düşmez; birkaç saniye sonra yeniden denenir (oyun tick'ine bağlı kalmaz).
+    if (this.queue.length > 0) this.scheduleRetry(DECISION_RETRY_MS)
   }
 
   private pumping = false
@@ -359,6 +451,113 @@ export class RefNotificationBridge {
     const i = this.queue.indexOf(item)
     if (i >= 0) this.queue.splice(i, 1)
     this.queuedDecisionKeys.delete(item.key)
+  }
+
+  private scheduleRetry(ms: number): void {
+    if (this.retryTimer !== null || this.destroyed) return
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      this.pump()
+    }, Math.max(50, Math.ceil(ms)))
+  }
+
+  /** Başka bir tam ekran katman (sayfa sheet'i, sandık, başarı detayı…) açık mı? Karar onun üstüne binmez. */
+  private otherModalOpen(): boolean {
+    if (document.body.classList.contains('ref-sheet-open')) return true
+    // Yalnız GÖRÜNEN katman sayılır: gizli kalmış bir kalıntı karar kuyruğunu sonsuza dek tutmaz.
+    for (const el of document.querySelectorAll<HTMLElement>(OTHER_MODAL_SELECTOR)) {
+      if (el.getClientRects().length > 0) return true
+    }
+    return false
+  }
+
+  /** Karar seçiminden önceki durum: sonuç satırı bunun farkından üretilir. */
+  private snapshot(): { money: number; rep: number; stress: number; health: number } {
+    const s = this.state
+    return { money: s.money, rep: s.reputation, stress: s.lifestyle.stress, health: s.health.health }
+  }
+
+  /** "−₺992 · İtibar −3 · Stres +5": yalnız değişen kalemler; hiçbiri değişmediyse "Etkisi yok". */
+  private resultLine(before: { money: number; rep: number; stress: number; health: number }): { text: string; bad: boolean; good: boolean } {
+    const after = this.snapshot()
+    const parts: string[] = []
+    let bad = false
+    let good = false
+    // Her kalem için oyuncu açısından iyi/kötü yön: para, itibar, sağlık yukarı = iyi; stres yukarı = kötü.
+    const judge = (dir: number, positiveIsGood: boolean): void => {
+      if (dir === 0) return
+      const isGood = (dir > 0) === positiveIsGood
+      if (isGood) good = true; else bad = true
+    }
+    const dm = Math.round(after.money - before.money)
+    if (dm !== 0) { parts.push(`${dm > 0 ? '+' : '−'}${fmtMoney(Math.abs(dm))}`); judge(dm, true) }
+    const dr = Math.round(after.rep - before.rep)
+    if (dr !== 0) { parts.push(`${i18n.t('ref_preview_rep')} ${dr > 0 ? '+' : '−'}${Math.abs(dr)}`); judge(dr, true) }
+    const ds = Math.round(after.stress - before.stress)
+    if (ds !== 0) { parts.push(`${i18n.t('ref_preview_stress')} ${ds > 0 ? '+' : '−'}${Math.abs(ds)}`); judge(ds, false) }
+    const dh = Math.round(after.health - before.health)
+    if (dh !== 0) { parts.push(`${i18n.t('ref_preview_health')} ${dh > 0 ? '+' : '−'}${Math.abs(dh)}`); judge(dh, true) }
+    return { text: parts.length ? parts.join(' · ') : T('ref_dec_result_none'), bad, good }
+  }
+
+  /**
+   * Seçim sonrası sonuç (V4 LS-04): bildirim satırı + gazete kaydı. Motor bu seçim için zaten gazete yazdıysa
+   * (kriz, rakip, varis…) ikinci kayıt eklenmez; yalnız bildirim gösterilir.
+   */
+  private reportOutcome(spec: DecisionSpec, optionLabel: string, before: { money: number; rep: number; stress: number; health: number }, gazetteBefore: string): void {
+    if (spec.reportsOutcome === false) return
+    const res = this.resultLine(before)
+    const risk = this.pendingRiskHeadline
+    this.pendingRiskHeadline = null
+    const label = plainText(optionLabel)
+    // Sayısal değişim yoksa ama motor bir gazete satırı yazdıysa (ör. yıllık odak: gelir çarpanı) "Etkisi yok" yerine o yazılır.
+    const newHeadline = this.state.latestGazetteHeadlines(1)[0]?.headline ?? ''
+    const useHeadline = res.text === T('ref_dec_result_none') && newHeadline !== gazetteBefore && newHeadline !== ''
+    const body = useHeadline
+      ? (risk ? `${newHeadline}\n${risk}` : newHeadline)
+      : (risk ? `${label} — ${res.text}\n${risk}` : `${label} — ${res.text}`)
+    showNotice({
+      key: `decision-result:${spec.title}:${this.now()}`,
+      emoji: spec.emoji,
+      title: spec.title,
+      body,
+      tone: res.bad ? 'warn' : res.good ? 'good' : 'info',
+    })
+    const latest = this.state.latestGazetteHeadlines(1)[0]?.headline ?? ''
+    if (latest === gazetteBefore) {
+      this.state.addGazette(`${spec.emoji} ${spec.title}: ${body.replace(/\n/g, ' ')}`, spec.gazette ?? 'player')
+    }
+  }
+
+  /**
+   * "Sonra karar ver": karar motorda kalır, bu kadar süre sonra yeniden sorulur; hemen açmak için bildirim düğmesi.
+   * Ölüm kararı ertelenemez (çağıran kontrol eder).
+   */
+  private postpone(item: QueuedDecision, spec: DecisionSpec): void {
+    this.parkedUntil.set(item.key, this.now() + DECISION_PARK_MS)
+    this.close(false)
+    showNotice({
+      key: `parked:${item.key}`,
+      emoji: spec.emoji,
+      title: spec.title,
+      body: T('ref_dec_parked_body'),
+      tone: 'info',
+      // Ertelenen karar bildirimden hemen açılabilsin diye uzun kalır (varsayılan ~7 sn çok kısa).
+      autoMs: 20000,
+      action: { label: T('ref_dec_parked_now'), run: () => { this.reopenNow(item.ev, item.meta); return true } },
+    })
+  }
+
+  /** Ertelenmiş bir kararı hemen (pacing'siz) yeniden açar. */
+  private reopenNow(ev: GameEvent, meta: EventPacingMeta): void {
+    const key = meta.dedupeKey
+    this.parkedUntil.delete(key)
+    if (this.currentDecisionKey === key) return
+    if (!this.queuedDecisionKeys.has(key)) {
+      this.queue.push({ ev, key, meta, sequence: this.nextDecisionSequence++, restored: true, queuedAt: this.now() })
+      this.queuedDecisionKeys.add(key)
+    }
+    this.pump()
   }
 
   /** Süre dolduğu için artık yaşamayan karar: sonucu oyuncuya söylenmeden kaybolmaz. */
@@ -402,8 +601,14 @@ export class RefNotificationBridge {
   }
   private toastParams(ev: GameEvent, meta: EventPacingMeta): QueuedToast | null {
     switch (ev.type) {
-      case 'achievement':
-        return { msg: `${ev.def.emoji} ${achievementName(ev.def)}`, kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
+      case 'achievement': {
+        // v4 (REW-08): başarı ödülü tutarıyla gösterilir; ödül yoksa yalnız ad.
+        const name = achievementName(ev.def)
+        const msg = ev.def.reward > 0
+          ? fmt('v4_rw_ach_toast_fmt', { name: `${ev.def.emoji} ${name}`, amount: fmtMoney(ev.def.reward) })
+          : `${ev.def.emoji} ${name}`
+        return { msg, kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++, achId: ev.def.id }
+      }
       case 'milestone_reached':
         return { msg: fmt('ref_toast_milestone', { amount: fmtMoney(ev.amount) }), kind: 'ok', key: meta.dedupeKey, meta, sequence: this.nextToastSequence++ }
       case 'reputation_changed':
@@ -436,8 +641,13 @@ export class RefNotificationBridge {
     this.queuedToastKeys.add(item.key)
     this.toastQueue.sort((a, b) => a.meta.priority - b.meta.priority || a.sequence - b.sequence)
     if (this.toastQueue.length > MAX_TOAST_QUEUE) {
-      const dropped = this.toastQueue.pop()!
-      this.queuedToastKeys.delete(dropped.key)
+      // Taşmada yalnız başarı dışındaki (en düşük öncelikli) bildirim düşer; başarılar ayrı sınırla korunur.
+      let idx = -1
+      for (let i = this.toastQueue.length - 1; i >= 0; i--) if (!this.toastQueue[i]!.achId) { idx = i; break }
+      if (idx >= 0) {
+        const dropped = this.toastQueue.splice(idx, 1)[0]!
+        this.queuedToastKeys.delete(dropped.key)
+      }
     }
     this.drainToastQueue()
   }
@@ -453,8 +663,15 @@ export class RefNotificationBridge {
       const item = this.toastQueue.shift()!
       this.queuedToastKeys.delete(item.key)
       const day = this.currentGameDay()
-      if (canConsumePacedEvent(this.state.eventPacing, item.meta, day)) {
-        consumePacedEvent(this.state.eventPacing, item.meta, day)
+      // Talep sonucunda zaten gösterilen başarı: ikinci kez değil.
+      if (item.achId && takeAchievementAnnouncement(item.achId)) {
+        this.drainToastQueue()
+        return
+      }
+      // Başarı bildirimi aralık/ritim kuralıyla düşmez (ödülü taşır); diğerleri eskisi gibi ritimlenir.
+      const paced = canConsumePacedEvent(this.state.eventPacing, item.meta, day)
+      if (paced || item.achId) {
+        if (paced) consumePacedEvent(this.state.eventPacing, item.meta, day)
         const shownAt = Date.now()
         this.runtimeToast.lastToastAtMs = shownAt
         this.runtimeToast.dedupeUntilMs[item.key] = shownAt + EVENT_TOAST_DEDUPE_MS
@@ -470,14 +687,23 @@ export class RefNotificationBridge {
       if (!Number.isFinite(until) || until <= now) delete this.runtimeToast.dedupeUntilMs[key]
     }
   }
-  /** Yaşam olayı seçeneğinin etki önizlemesi (HUD ile aynı kalemler). */
-  private lifePreview(c: LifeEventChoice): string {
+  /**
+   * Yaşam olayı seçeneğinin GERÇEK etkisi (V4 LS-02/LS-04): motorun lifeEventChoiceEffect'i — tahsil edilecek
+   * nakit (%40 üst sınırı uygulanmış), itibar, stres (beceri çarpanlı), sağlık. Bedel ve metin aynı kaynaktan.
+   */
+  private lifePreview(eventId: LifeEventId, c: LifeEventChoice): { sub: string; cash: number } {
+    const eff = this.state.lifeEventChoiceEffect(eventId, c.id)
+    const cash = eff ? eff.moneyDelta : c.moneyDelta
     const parts: string[] = []
-    if (c.moneyDelta) parts.push(`${c.moneyDelta > 0 ? '+' : ''}${fmtMoney(c.moneyDelta)}`)
-    if (c.reputationDelta) parts.push(`${i18n.t('ref_preview_rep')} ${c.reputationDelta > 0 ? '+' : ''}${c.reputationDelta}`)
-    if (c.stressDelta) parts.push(`${i18n.t('ref_preview_stress')} ${c.stressDelta > 0 ? '+' : ''}${c.stressDelta}`)
-    if (c.healthDelta) parts.push(`${i18n.t('ref_preview_health')} ${c.healthDelta > 0 ? '+' : ''}${c.healthDelta}`)
-    return parts.join(' · ')
+    if (cash) parts.push(`${cash > 0 ? '+' : '−'}${fmtMoney(Math.abs(cash))}`)
+    const rep = eff ? eff.reputationDelta : c.reputationDelta
+    if (rep) parts.push(`${i18n.t('ref_preview_rep')} ${rep > 0 ? '+' : '−'}${Math.abs(rep)}`)
+    const stress = eff ? eff.stressDelta : c.stressDelta
+    if (stress) parts.push(`${i18n.t('ref_preview_stress')} ${stress > 0 ? '+' : '−'}${Math.abs(Math.round(stress * 10) / 10)}`)
+    const health = eff ? eff.healthDelta : (c.healthDelta ?? 0)
+    if (health) parts.push(`${i18n.t('ref_preview_health')} ${health > 0 ? '+' : '−'}${Math.abs(health)}`)
+    if (eff?.moneyCapped) parts.push(`⚠ ${T('ref_dec_capped_note')}`)
+    return { sub: parts.join(' · '), cash }
   }
 
   private focusOptions(decision: FocusDecisionIdentity): DecisionOption[] {
@@ -605,7 +831,6 @@ export class RefNotificationBridge {
       title: F('ref_death_title', { name }),
       body: `${F('ref_death_age_cause', { age: sum.age, cause })}`,
       extraHtml: `<div class="ref-death">${stats}${legacy}<p class="ref-death-next">${esc(next + ins)}</p>${sum.canSucceed ? `<p class="ref-death-pick"><b>${T('ref_death_pick')}</b></p>` : ''}</div>`,
-      dismissable: false,
       sig: sum.canSucceed ? kids.map((k) => k.id).join(',') : 'none',
       liveText: { sel: '.ref-death-next', text: next + ins },
       options,
@@ -622,7 +847,7 @@ export class RefNotificationBridge {
           emoji: def.emoji,
           title: crisisTitle(def),
           body: crisisDesc(def),
-          dismissable: false,
+          reportsOutcome: false,
           staleNotice: () => ({ title: crisisTitle(def), body: T('ref_dec_expired_crisis') }),
           options: def.choices.map((choice) => ({
             label: crisisChoiceLabel(def.id, choice),
@@ -645,18 +870,23 @@ export class RefNotificationBridge {
           emoji: def.emoji,
           title: lifeEventTitle(def),
           body: lifeEventDesc(def),
-          dismissable: false,
-          options: def.choices.map((c) => ({
-            label: `${c.emoji} ${lifeChoiceLabel(def.id, c)}`,
-            sub: this.lifePreview(c),
-            ...(c.moneyDelta < 0 ? this.priced(-c.moneyDelta) : {}),
-            resolve: () => {
-              const choice = def.choices.find((candidate) => candidate.id === c.id)
-              if (!choice || !this.isLatestLifeEventUnresolved(def.id)) return false
-              s.resolveLifeEventChoice(def.id, choice.id)
-              return true
-            },
-          })),
+          gazette: 'player',
+          options: def.choices.map((c) => {
+            const pv = this.lifePreview(def.id, c)
+            return {
+              // Etiket metnindeki sabit "— ₺200K" parçası kaldırılır: gerçek bedel rozette ve önizlemede gösterilir.
+              label: `${c.emoji} ${stripTrailingPrice(lifeChoiceLabel(def.id, c))}`,
+              sub: pv.sub,
+              // Rozet = tahsil edilecek GERÇEK tutar (üst sınır uygulanmış); tıklayınca bu kadar çekilir.
+              ...(pv.cash < 0 ? this.priced(-pv.cash) : {}),
+              resolve: () => {
+                const choice = def.choices.find((candidate) => candidate.id === c.id)
+                if (!choice || !this.isLatestLifeEventUnresolved(def.id)) return false
+                s.resolveLifeEventChoice(def.id, choice.id)
+                return true
+              },
+            }
+          }),
         }
       }
       case 'marriage_crisis': {
@@ -674,7 +904,6 @@ export class RefNotificationBridge {
           emoji: '💔',
           title: i18n.t('ref_marriage_crisis_title'),
           body: fmt('ref_marriage_crisis_body', { name }),
-          dismissable: false,
           options: [
             {
               label: i18n.t('ref_marriage_crisis_gift_label'),
@@ -706,7 +935,6 @@ export class RefNotificationBridge {
           emoji: '📅',
           title: fmt('ref_annual_title', { year: ev.year }),
           body: fmt('ref_annual_body', { age: ev.playerAge, biz: ev.businessCount, income: fmtMoney(ev.incomePerDay) }),
-          dismissable: false,
           options: this.focusOptions(decision),
         }
       }
@@ -717,7 +945,6 @@ export class RefNotificationBridge {
           emoji: '🎂',
           title: `${ev.age} ${i18n.t('ref_age_suffix')}`,
           body: ev.question,
-          dismissable: false,
           options: this.focusOptions(decision),
         }
       }
@@ -730,7 +957,6 @@ export class RefNotificationBridge {
           emoji: '⚔️',
           title: esc(e.rivalName),
           body: `${esc(e.headline)} — ${esc(e.description)}${this.rivalRiskHtml(e.id)}`,
-          dismissable: false,
           staleNotice: () => {
             if (this.currentGameDay() < e.expiresAtDay) return null // süre dolmadan başka yoldan çözüldü
             const snap = this.rivalIgnoreSnapshot.get(e.id)
@@ -777,11 +1003,18 @@ export class RefNotificationBridge {
     banner.style.margin = '0'
     banner.style.transform = 'translateX(-50%)'
     banner.style.zIndex = '3200'
+    // V4 LS-15: düğmedeki tutar GERÇEK nakit çıkışı: ücret + (satışta) geri alınan satış geliri.
+    const reversal = this.state.pendingUndo?.id === ev.undoId ? (this.state.pendingUndo.soldCost ?? 0) : 0
+    const total = ev.cost + reversal
+    const breakdown = reversal > 0
+      ? `<div class="ref-rival-offer-banner__sub">${esc(fmt('ref_undo_breakdown_fmt', { sale: fmtMoney(reversal), fee: fmtMoney(ev.cost) }))}</div>`
+      : ''
     banner.innerHTML = `
       <div class="ref-rival-offer-banner__head">↩️ ${i18n.t('ref_undo_modal_title')}</div>
       <div class="ref-rival-offer-banner__msg">${esc(ev.label)}</div>
+      ${breakdown}
       <div class="ref-rival-offer-banner__actions">
-        <button class="ref-world-btn" type="button" data-action="undo_exec">${fmt('ref_undo_confirm_label', { cost: fmtMoney(ev.cost) })}</button>
+        <button class="ref-world-btn" type="button" data-action="undo_exec">${fmt('ref_undo_confirm_label', { cost: fmtMoney(total) })}</button>
         <button class="ref-world-btn danger" type="button" data-action="undo_dismiss">${i18n.t('ref_undo_dismiss_label')}</button>
       </div>`
     banner.querySelector<HTMLButtonElement>('[data-action="undo_exec"]')?.addEventListener('click', () => {
@@ -793,7 +1026,7 @@ export class RefNotificationBridge {
       const ok = this.state.executeUndo()
       if (ok) {
         this.onResolved()
-        refToast(fmt('ref_undo_confirm_label', { cost: fmtMoney(ev.cost) }), 'ok')
+        refToast(fmt('ref_undo_confirm_label', { cost: fmtMoney(total) }), 'ok')
         this.clearUndoBanner()
       } else {
         refToast(i18n.t('ref_action_failed'), 'err')
@@ -831,9 +1064,11 @@ export class RefNotificationBridge {
     overlay.style.setProperty('--r-lock-ms', `${DECISION_INPUT_LOCK_MS}ms`)
     this.decisionBusy = false
     this.decisionInputLockedUntilMs = this.now() + DECISION_INPUT_LOCK_MS
+    // V4 LS-03: ölüm dışındaki her karar ertelenebilir (motorda bekler); ertelemek her zaman görünür.
+    const canPostpone = !item.bypass
     overlay.innerHTML = `
       <div class="ref-decision-card" role="dialog" aria-modal="true">
-        ${spec.dismissable ? `<button class="ref-decision-close" type="button" aria-label="${i18n.t('ref_decision_close')}">✕</button>` : ''}
+        ${canPostpone ? `<button class="ref-decision-close" type="button" aria-label="${i18n.t('ref_decision_close')}">✕</button>` : ''}
         <div class="ref-decision-emoji">${spec.emoji}</div>
         <h2 class="ref-decision-title">${spec.title}</h2>
         <p class="ref-decision-body">${spec.body}</p>
@@ -841,7 +1076,7 @@ export class RefNotificationBridge {
         <p class="ref-decision-note" hidden></p>
         <div class="ref-decision-options"></div>
         <p class="ref-decision-error" role="alert" hidden></p>
-        <button class="ref-decision-later" type="button" hidden>${T('ref_dec_later')}</button>
+        <button class="ref-decision-later" type="button" ${canPostpone ? '' : 'hidden'}>${T('ref_dec_later')}</button>
       </div>
     `
     // Arka plandaki sayfaya dokunuş/scroll sızmasın diye overlay olayları yutar.
@@ -866,7 +1101,8 @@ export class RefNotificationBridge {
       b.className = 'ref-decision-opt'
       b.type = 'button'
       b.disabled = true
-      const price = opt.price && opt.price > 0 ? `<span class="ref-decision-opt__price">−${fmtMoney(opt.price)}</span>` : ''
+      const hasPrice = !!opt.price && opt.price > 0
+      const price = `<span class="ref-decision-opt__price"${hasPrice ? '' : ' hidden'}>${hasPrice ? `−${fmtMoney(opt.price!)}` : ''}</span>`
       b.innerHTML = `<span class="ref-decision-opt__row"><span>${opt.label}</span>${price}</span>${opt.sub ? `<span class="ref-decision-opt__sub">${opt.sub}</span>` : ''}<span class="ref-decision-opt__why" hidden></span>`
       b.addEventListener('click', (ev) => {
         ev.preventDefault()
@@ -874,6 +1110,8 @@ export class RefNotificationBridge {
         if (this.decisionBusy || this.now() < this.decisionInputLockedUntilMs) return
         this.decisionBusy = true
         this.setDecisionOptionsDisabled(true)
+        const before = this.snapshot()
+        const gazetteBefore = this.state.latestGazetteHeadlines(1)[0]?.headline ?? ''
         let ok = false
         try {
           ok = opt.resolve()
@@ -882,6 +1120,9 @@ export class RefNotificationBridge {
         }
         if (ok) {
           this.onResolved()
+          if (item.bypass) { this.close(true); return }
+          // Sonuç her zaman görünür: değişen kalemler + gazete kaydı (V4 LS-04).
+          this.reportOutcome(spec, opt.label, before, gazetteBefore)
           this.close(true)
           return
         }
@@ -899,13 +1140,15 @@ export class RefNotificationBridge {
     laterBtn.addEventListener('click', (ev) => {
       ev.preventDefault()
       ev.stopPropagation()
-      this.close(false)
+      if (this.decisionBusy || this.now() < this.decisionInputLockedUntilMs) return
+      if (item.bypass) { this.close(false); return }
+      this.postpone(item, spec)
     })
     overlay.querySelector('.ref-decision-close')?.addEventListener('click', (ev) => {
       ev.preventDefault()
       ev.stopPropagation()
       if (this.decisionBusy || this.now() < this.decisionInputLockedUntilMs) return
-      this.close(false)
+      this.postpone(item, spec)
     })
     this.currentDecisionKey = key
     this.currentItem = item
@@ -958,6 +1201,14 @@ export class RefNotificationBridge {
       const subEl = btn.querySelector<HTMLElement>('.ref-decision-opt__sub')
       const liveSub = spec.options[i]?.sub
       if (subEl && liveSub && subEl.innerHTML !== liveSub) subEl.innerHTML = liveSub // nakit değişince "zarar" rakamı canlı kalır
+      // Bedel rozeti de canlı: nakit değişince tahsil edilecek GERÇEK tutar güncellenir.
+      const livePrice = spec.options[i]?.price ?? 0
+      const priceEl = btn.querySelector<HTMLElement>('.ref-decision-opt__price')
+      if (priceEl) {
+        priceEl.hidden = livePrice <= 0
+        const txt = livePrice > 0 ? `−${fmtMoney(livePrice)}` : ''
+        if (priceEl.textContent !== txt) priceEl.textContent = txt
+      }
       btn.disabled = reason !== null
       btn.classList.toggle('is-blocked', reason !== null)
       if (why) {
@@ -1028,6 +1279,13 @@ export class RefNotificationBridge {
 
   destroy(): void {
     this.destroyed = true
+    document.removeEventListener('pointerdown', this.onDocPointerDown, true)
+    document.removeEventListener('ref-nav', this.onNavEvent)
+    document.removeEventListener('ref-decide', this.onDecideEvent)
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer)
+      this.retryTimer = null
+    }
     if (this.toastDrainTimer !== null) {
       clearTimeout(this.toastDrainTimer)
       this.toastDrainTimer = null

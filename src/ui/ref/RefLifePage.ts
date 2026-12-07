@@ -1,4 +1,4 @@
-import { ua, starsHtml, demoBanner, fmtMoney, refToast, escapeHtml } from './refShared'
+import { ua, starsHtml, demoBanner, fmtMoney, refToast, escapeHtml, dailyNetIncomeOf } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
@@ -68,6 +68,9 @@ interface RowOpts {
   confirmHtml?: string
   /** Satırın altında ek blok (ör. çocuk kriz müdahalesi). */
   extra?: string
+  /** Eyleme dönüşebilir kap (dikkat şeridi): `data-att` türü, `data-att-sub` alt kimlik. */
+  att?: string
+  attSub?: string
 }
 
 /** Erişilebilirlik ölçeri: bakiye / maliyet. */
@@ -222,7 +225,7 @@ export class RefLifePage implements RefPage {
   private missingText(s: GameState, cost: number, have = s.money): string {
     const missing = Math.max(0, cost - have)
     if (missing <= 0) return ''
-    const inc = s.incomePerDay()
+    const inc = dailyNetIncomeOf(s)
     const eta = inc > 0
       ? fmt('ref_life_eta_days_fmt', { days: String(Math.max(1, Math.ceil(missing / inc))), inc: fmtMoney(inc) })
       : t('ref_life_eta_no_income')
@@ -231,11 +234,16 @@ export class RefLifePage implements RefPage {
 
   private lockedText(s: GameState, unlockAt: number): string {
     const left = Math.max(0, unlockAt - s.totalEarned)
-    const inc = s.incomePerDay()
+    const inc = dailyNetIncomeOf(s)
     const eta = inc > 0
       ? fmt('ref_life_eta_days_fmt', { days: String(Math.max(1, Math.ceil(left / inc))), inc: fmtMoney(inc) })
       : t('ref_life_eta_no_income')
     return `${fmt('ref_life_need_earned_fmt', { amount: fmtMoney(unlockAt), left: fmtMoney(left) })} · ${eta}`
+  }
+
+  /** V4 LS-06: stres rahatlaması gerçekte min(mevcut stres, etki) kadar düşer; önizleme/tost bunu gösterir. */
+  private reliefNow(s: GameState, full: number): number {
+    return Math.round(Math.max(0, Math.min(s.lifestyle.stress, full)))
   }
 
   private etaOrNow(s: GameState, cost: number): string {
@@ -263,8 +271,9 @@ export class RefLifePage implements RefPage {
         <div class="life-row__name">${o.name}${o.tags ? ` ${o.tags}` : ''}${hasDetails ? `<span class="life-row__chev" aria-hidden="true">${open ? '▴' : '▾'}</span>` : ''}</div>
         <div class="life-row__effect">${o.effect}</div>
       </div>`
+    const attAttrs = `${o.att ? ` data-att="${o.att}"` : ''}${o.attSub ? ` data-att-sub="${escapeHtml(o.attSub)}"` : ''}`
     return `
-      <div class="life-row ${o.state}" data-key="${o.key}">
+      <div class="life-row ${o.state}" data-key="${o.key}"${attAttrs}>
         <span class="life-row__ico">${o.ico}</span>
         ${main}
         <div class="life-row__act">${o.action ?? ''}</div>
@@ -395,6 +404,10 @@ export class RefLifePage implements RefPage {
       case 'nav':
         btnEl.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: id } }))
         return
+      case 'decide':
+        // Bekleyen aile kararı (evlilik krizi, yaş dönümü, yıllık özet): karar köprüsü modalı yeniden açar.
+        btnEl.dispatchEvent(new CustomEvent('ref-decide', { bubbles: true, detail: { kind: id } }))
+        return
       case 'toggle':
         if (this.expanded.has(id)) this.expanded.delete(id); else this.expanded.add(id)
         this.rebuild(tab); return
@@ -410,9 +423,11 @@ export class RefLifePage implements RefPage {
     }
 
     // Çift dokunma: aynı eylem 600 ms içinde ikinci kez işlenmez (satır yeniden çizilip aynı düğme gelse bile).
+    // V4 LS-07: koruma düğmenin ETİKETİNE de bakar; "Seç" → "Kaldır" gibi karşıt bir ikinci dokunuş yutulmaz.
     const nowMs = Date.now()
-    if (this.lastAct.key === action && nowMs - this.lastAct.at < 600) return
-    this.lastAct = { key: action, at: nowMs }
+    const guardKey = `${action}|${(btnEl.textContent ?? '').trim()}`
+    if (this.lastAct.key === guardKey && nowMs - this.lastAct.at < 600) return
+    this.lastAct = { key: guardKey, at: nowMs }
 
     // — "do:<verb>:<id>" onaylı eylem veya doğrudan eylem —
     let verb = kind
@@ -499,8 +514,9 @@ export class RefLifePage implements RefPage {
       }
       case 'travel': {
         const def = TRAVEL_DESTINATIONS.find(d => d.id === arg)
+        const relief = this.reliefNow(s, def?.stressReduction ?? 0)
         ok = s.goTravel(arg as TravelDestinationId)
-        if (def) okMsg = `✈️ ${travelName(def)} · −${fmtMoney(def.cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
+        if (def) okMsg = `✈️ ${travelName(def)} · −${fmtMoney(def.cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`
         break
       }
       case 'hobby': { s.setHobby(arg as HobbyId); ok = true; okMsg = `🎯 ${t('ref_life_toast_hobby_selected')}`; break }
@@ -508,10 +524,11 @@ export class RefLifePage implements RefPage {
         const def = WELLBEING_ACTIVITIES.find(w => w.id === arg)
         const wst = s.wellbeingStatus(arg as WellbeingActivityId)
         const cost = wst.cost
+        const relief = this.reliefNow(s, def?.stressReduction ?? 0)
         if (wst.reason === 'active') { failMsg = fmt('ref_life_ls_already_active', { days: String(wst.daysLeft) }); break }
         if (wst.reason === 'no_stress') { failMsg = t('ref_life_stress_already_low'); break }
         ok = s.buyWellbeing(arg as WellbeingActivityId)
-        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(def.stressReduction) })}`
+        if (def) okMsg = `🧘 ${wellbeingName(def)} · −${fmtMoney(cost)} · ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`
         break
       }
       case 'visit_sibling': {
@@ -624,7 +641,7 @@ export class RefLifePage implements RefPage {
     let nextNav: { tab: string; label: string } | undefined
     if (!married && cheapest) {
       next = fmt('ref_life_next_marry_fmt', { name: cheapest.name, cost: fmtMoney(cheapest.cost), eta: this.etaOrNow(s, cheapest.cost) })
-      if (s.money < cheapest.cost && s.incomePerDay() <= 0) nextNav = { tab: 'career', label: t('ref_life_go_earn') }
+      if (s.money < cheapest.cost && dailyNetIncomeOf(s) <= 0) nextNav = { tab: 'career', label: t('ref_life_go_earn') }
     } else if (married && d.children.length < MAX_CHILDREN) {
       next = t('ref_life_next_child')
     } else if (selected.size === 0) {
@@ -642,7 +659,9 @@ export class RefLifePage implements RefPage {
           <img src="${ua(REF_ASSETS_V2_GENERIC.family.crest)}" alt="" class="ref-dynasty-crest">
           <div class="ref-dynasty-info">
             <div class="ref-dynasty-name">${fmt('ref_life_dynasty_name_fmt', { name: escapeHtml(s.playerName || t('ref_life_dynasty_default_name')) })}</div>
-            <div class="ref-dynasty-sub">${fmt('ref_life_dynasty_generation_fmt', { gen: String(d.generation), members: String(members) })}</div>
+            <div class="ref-dynasty-sub">${members === 1
+              ? fmt('ref_life_dynasty_generation_one_fmt', { gen: String(d.generation) })
+              : fmt('ref_life_dynasty_generation_fmt', { gen: String(d.generation), members: String(members) })}</div>
             <div class="ref-dynasty-stars">${starsHtml(famStars)}</div>
           </div>
           <div class="ref-dynasty-score">
@@ -657,6 +676,9 @@ export class RefLifePage implements RefPage {
         ])}
         ${this.nextStep(next, nextNav)}
       </div>`
+
+    // Bekleyen aile kararları (V4 WAVE2): sayfadan doğrudan açılır; dikkat şeridi bu kapları kaydırır.
+    html += this.pendingDecisionsHtml(s)
 
     // Evlilik / eş
     let deferredMarriage = ''
@@ -729,6 +751,35 @@ export class RefLifePage implements RefPage {
     html += this.friendsHtml(s)
     html += deferredMarriage
     wrap.innerHTML = html
+  }
+
+  /** Bekleyen aile kararları kartları: evlilik krizi, yaş dönümü, yıllık özet (motorun pendingDecisions'ı). */
+  private pendingDecisionsHtml(s: GameState): string {
+    const cards: Array<{ kind: 'marriage_crisis' | 'age_milestone' | 'annual_summary'; ico: string; sub: string }> = []
+    const seen = new Set<string>()
+    for (const d of s.pendingDecisions) {
+      if (d.type === 'marriage_crisis') {
+        if (!s.dynasty.spouseId || d.spouseId !== s.dynasty.spouseId || seen.has('marriage_crisis')) continue
+        seen.add('marriage_crisis')
+        cards.push({ kind: 'marriage_crisis', ico: '💔', sub: s.dynasty.spouseName ?? '' })
+      } else if (d.type === 'age_milestone' && !seen.has('age_milestone')) {
+        seen.add('age_milestone')
+        cards.push({ kind: 'age_milestone', ico: '🎂', sub: `${d.age} ${t('ref_age_suffix')}` })
+      } else if (d.type === 'annual_summary' && !seen.has('annual_summary')) {
+        seen.add('annual_summary')
+        cards.push({ kind: 'annual_summary', ico: '📅', sub: String(d.year) })
+      }
+    }
+    if (cards.length === 0) return ''
+    return `<div class="life-list life-pending">${cards.map((c) => `
+      <div class="life-row can" data-att="${c.kind}">
+        <span class="life-row__ico">${c.ico}</span>
+        <div class="life-row__main">
+          <div class="life-row__name">${t(`v4_att_${c.kind}` as K)}</div>
+          <div class="life-row__effect">${escapeHtml(c.sub)}</div>
+        </div>
+        <div class="life-row__act">${btn(`decide:${c.kind}`, t('ref_life_decide_btn'))}</div>
+      </div>`).join('')}</div>`
   }
 
   /* ── Çocuk & varis hazırlığı ─────────────────────────────────────── */
@@ -883,6 +934,8 @@ export class RefLifePage implements RefPage {
           action: can ? btn(`child_time:${c.id}`, `❤️ ${t('ref_life_spend_time')}`) : btn('', `❤️ ${t('ref_life_spend_time')}`, { disabled: true }),
           why: !can ? t(ts.reason === 'done_today' ? 'ref_life_kid_time_done' : 'ref_life_kid_time_full') : undefined,
           extra: crisis ? this.crisisRowHtml(s, c) : undefined,
+          att: crisis ? 'child_crisis' : undefined,
+          attSub: crisis ? c.id : undefined,
           details: this.kidDetails(s, c) + `<div class="life-kid__line">${t('ref_life_kid_time_effect')}</div>`,
           meter: `<div class="life-bars">
             <span>🎓 ${t('ref_life_education_label')} ${eduPct}%</span>
@@ -1018,7 +1071,7 @@ export class RefLifePage implements RefPage {
     // sıradaki adım
     let next: string
     let nextNav: { tab: string; label: string } | undefined
-    const noIncome = s.incomePerDay() <= 0
+    const noIncome = dailyNetIncomeOf(s) <= 0
     if (ls.residence === 'kira' && buyRes[0]) {
       const r = buyRes[0]
       next = fmt('ref_life_next_home_fmt', { rent: fmtMoney(homeDef?.monthlyRent ?? 0), name: residenceName(r), cost: fmtMoney(r.buyCost), eta: this.etaOrNow(s, r.buyCost) })
@@ -1201,12 +1254,12 @@ export class RefLifePage implements RefPage {
     let nextNav: { tab: string; label: string } | undefined
     if (s.money < cheapestAny) {
       next = fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestAny), eta: this.missingText(s, cheapestAny) })
-      nextNav = { tab: s.incomePerDay() > 0 ? 'firms' : 'career', label: t('ref_life_go_earn') }
+      nextNav = { tab: dailyNetIncomeOf(s) > 0 ? 'firms' : 'career', label: t('ref_life_go_earn') }
     } else if (stress >= 40 && penalty < 1) {
       // en ucuz bütçeye uygun rahatlama
       const best = [...WELLBEING_ACTIVITIES].filter(w => s.wellbeingStatus(w.id).canBuy).sort((a, b) => s.wellbeingStatus(a.id).cost / a.stressReduction - s.wellbeingStatus(b.id).cost / b.stressReduction)[0]
       next = best
-        ? fmt('ref_life_next_stress_fmt', { stress: String(stress), mult: `×${penalty}`, name: wellbeingName(best), cost: fmtMoney(s.wellbeingStatus(best.id).cost), n: String(best.stressReduction) })
+        ? fmt('ref_life_next_stress_fmt', { stress: String(stress), mult: `×${penalty}`, name: wellbeingName(best), cost: fmtMoney(s.wellbeingStatus(best.id).cost), n: String(this.reliefNow(s, best.stressReduction)) })
         : fmt('ref_life_next_early_fmt', { cost: fmtMoney(cheapestCost), eta: this.missingText(s, cheapestCost) })
     } else if (!activeHobby) {
       next = t('ref_life_next_hobby')
@@ -1236,10 +1289,11 @@ export class RefLifePage implements RefPage {
       const left = wst.daysLeft
       const active = wst.reason === 'active'
       const can = wst.canBuy
+      const relief = this.reliefNow(s, w.stressReduction)
       const effectParts = [
-        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(w.stressReduction) })}`,
+        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`,
         w.durationDays ? `🌴 ${fmt('ref_life_ls_vac_effect_fmt', { days: String(w.durationDays), n: String(this.restReliefPerDay(s, w.id === 'terapi' ? 'therapy' : 'rest')) })}` : '',
-        this.perStress(wCost, w.stressReduction),
+        this.perStress(wCost, relief),
       ].filter(Boolean)
       let why: string | undefined
       if (active) why = fmt('ref_life_ls_already_active', { days: String(left) })
@@ -1265,10 +1319,11 @@ export class RefLifePage implements RefPage {
       const unlocked = s.totalEarned >= dest.unlockAt
       const can = unlocked && s.money >= dest.cost
       const isActive = travelActive?.id === dest.id
+      const relief = this.reliefNow(s, dest.stressReduction)
       const effectParts = [
-        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(dest.stressReduction) })}`,
+        `😌 ${fmt('ref_life_relief_now_fmt', { n: String(relief) })}`,
         dest.incomePenaltyDays > 0 ? `🌴 ${fmt('ref_life_ls_vac_effect_fmt', { days: String(dest.incomePenaltyDays), n: String(this.restReliefPerDay(s, 'rest')) })}` : '',
-        this.perStress(dest.cost, dest.stressReduction),
+        this.perStress(dest.cost, relief),
         `🎁 ${travelBonus(dest)}`,
       ].filter(Boolean)
       let why: string | undefined

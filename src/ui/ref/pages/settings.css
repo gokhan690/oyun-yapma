@@ -57,15 +57,32 @@
 
 /* ── Tema seçici ── */
 .ref-settings-page .ref-settings-theme-wrap { margin-bottom: var(--r-sp-3); }
-.ref-settings-page .ref-settings-theme-row { display: flex; flex-wrap: wrap; gap: var(--r-sp-3); }
+/* V4 LS-09: her tema bir karo — renk, emoji, ad; kilitliyse gereksinim karonun içinde (44px+ dokunma alanı). */
+.ref-settings-page .ref-settings-theme-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--r-sp-2); }
 .ref-settings-page .ref-settings-theme-btn {
-  width: 44px; height: 44px; padding: 0;
-  display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--r-border); border-radius: var(--r-pill);
-  font-size: var(--r-fs-lg); line-height: 1; cursor: pointer;
+  width: 100%; height: auto; min-height: 52px; padding: var(--r-sp-2);
+  display: flex; align-items: center; gap: var(--r-sp-2); flex-wrap: wrap; text-align: start;
+  border: 2px solid var(--r-border); border-radius: var(--r-md);
+  background: var(--r-surface); color: var(--r-text);
+  font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.25; cursor: pointer;
   box-shadow: var(--r-elev-1);
   transition: border-color var(--r-dur) var(--r-ease), box-shadow var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
+.ref-settings-page .ref-settings-theme-btn__sw {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: var(--r-pill);
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--r-border-lt); font-size: 14px; line-height: 1;
+}
+.ref-settings-page .ref-settings-theme-btn__name { min-width: 0; overflow-wrap: anywhere; }
+.ref-settings-page .ref-settings-theme-btn__req {
+  flex: 1 0 100%; font-size: 12px; font-weight: 600; color: var(--r-text2);
+}
+.ref-settings-page .ref-settings-sound-note {
+  margin: var(--r-sp-1) 0 var(--r-sp-2); font-size: 12px; font-weight: 600; color: var(--r-text2);
+}
+.ref-settings-page .ref-settings-toggle-row.is-disabled { opacity: 0.55; }
+.ref-settings-page .ref-settings-toggle-row.is-disabled button:disabled,
+.ref-settings-page .ref-settings-toggle-row.is-disabled input:disabled { cursor: not-allowed; }
 .ref-settings-page .ref-settings-theme-btn:active { filter: var(--r-pressed); }
 .ref-settings-page .ref-settings-theme-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-settings-page .ref-settings-theme-btn.active {
@@ -87,15 +104,9 @@
   background: var(--r-fill); color: var(--r-on-dark);
   font-size: var(--r-fs-xs); font-weight: 800; line-height: 1;
 }
-/* kilitli tema: soluk + kilit işareti */
-.ref-settings-page .ref-settings-theme-btn.locked { opacity: var(--r-disabled-opacity); border-style: dashed; }
-.ref-settings-page .ref-settings-theme-btn.locked::after {
-  content: '🔒'; position: absolute; right: -6px; bottom: -6px;
-  width: 20px; height: 20px; border-radius: var(--r-pill);
-  display: flex; align-items: center; justify-content: center;
-  background: var(--r-surface); border: 1px solid var(--r-border);
-  font-size: var(--r-fs-xs); line-height: 1;
-}
+/* kilitli tema: kesikli çerçeve; gereksinim metni karoda (yazı soluklaştırılmaz: kontrast) */
+.ref-settings-page .ref-settings-theme-btn.locked { border-style: dashed; }
+.ref-settings-page .ref-settings-theme-btn.locked .ref-settings-theme-btn__sw { opacity: 0.6; }
 .ref-settings-page .ref-settings-theme-note {
   display: none; margin-top: var(--r-sp-3);
   font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2);

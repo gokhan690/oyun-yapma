@@ -50,13 +50,7 @@
 .ref-opps__chip--teal { background: var(--r-fill); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
 .ref-opps__chip--active { background: var(--r-surface); border-color: var(--r-success-brd); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ref-opps__chip--pulse { animation: ref-opps-pulse 1.1s var(--r-ease) infinite; }
-  @keyframes ref-opps-pulse {
-    0%, 100% { box-shadow: var(--r-elev-2), 0 0 0 0 var(--r-gold-brd); }
-    50% { box-shadow: var(--r-elev-2), 0 0 0 8px transparent; }
-  }
-}
+/* v4 (DOT-11): sonsuz nabız kaldırıldı; altın fırsat hap'ı sabit altın renkte durur. */
 
 /* Kart: alt çubuğu ve karar modalını (body düzeyinde, daha yüksek z) örtmez. */
 .ref-opps__scrim {
@@ -116,6 +110,5 @@
 .ref-opps__btn--sm { width: auto; min-height: 44px; margin-top: 0; font-size: var(--r-fs-md); }
 .ref-opps__btn:disabled { background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed; }
 
-/* Azaltılmış hareket: sistem ayarı VEYA oyun içi anahtar (html.reduced-motion) → nabız tamamen durur. */
-html.reduced-motion .ref-opps__chip--pulse { animation: none; }
+
 

@@ -1,5 +1,5 @@
 import { assetUrl } from '../../utils/assetUrl'
-import { i18n } from '../../i18n'
+import { i18n, fmt } from '../../i18n'
 import type { GameState } from '../../game/GameState'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
@@ -90,21 +90,38 @@ export function starsHtml(count: number, max = 5): string {
   ).join('')
 }
 
-/** Kısa süreli bildirim (satın alma başarı/başarısızlık geri bildirimi). */
+/**
+ * Kısa süreli bildirim — v4 (HC-01). Kurallar:
+ * - En son eylemin sonucu HEMEN görünür (kuyruk ve bekleme yok; eski mesajlar bir sonraki olarak gösterilmez).
+ * - Bir patlama (BURST_WINDOW_MS içinde art arda gelen 'ok' sonuçlar) tek satırda birleşir: kazançlar toplanır
+ *   ("+₺520 · 4 hamle"), diğer sonuçlar "… · N işlem daha" ile sayılır. Hiçbir sonuç sayılmadan düşmez.
+ * - Hata ('err') hemen gösterilir ve o an görünen mesajın yerine geçer; her sonuç en az bir kez gösterilmiş olur.
+ * - Bitince gizlenir (bayat mesaj kalmaz). Yerleşim, alt çubuğu ve birincil düğmeleri örtmez (placeToast).
+ */
+const BURST_WINDOW_MS = 1500
+const BURST_MAX_RESULTS = 20
 let refToastEl: HTMLElement | null = null
 let refToastTimer: number | null = null
-let refToastGapTimer: number | null = null
 let refToastPlaceTimer: number | null = null
-interface QueuedToast { message: string; kind: 'ok' | 'err' }
-const refToastQueue: QueuedToast[] = []
-let refToastCurrent: QueuedToast | null = null
-const TOAST_MAX_QUEUE = 4
-const TOAST_GAP_MS = 160
 
-/** Okuma süresi: mesaj uzunluğuna göre 2.4–5 sn; hata mesajı biraz daha uzun kalır. */
-function toastDuration(t: QueuedToast): number {
-  const base = 1900 + t.message.length * 42
-  return Math.min(5000, Math.max(2400, t.kind === 'err' ? base + 600 : base))
+interface ToastBurst {
+  kind: 'ok' | 'err'
+  /** Kazanç olmayan sonuçlar (sırayla). */
+  others: string[]
+  /** Kazanç sonuçları: toplam ve adet. */
+  gains: number
+  sum: number
+  gainLabel: string | null
+  count: number
+  lastAt: number
+  unit: string
+}
+let refToastBurst: ToastBurst | null = null
+
+/** Okuma süresi: metin uzunluğuna göre 2.4–5 sn; hata biraz daha uzun kalır. */
+function toastDuration(text: string, kind: 'ok' | 'err'): number {
+  const base = 1900 + text.length * 42
+  return Math.min(5000, Math.max(2400, kind === 'err' ? base + 600 : base))
 }
 
 function toastEl(): HTMLElement {
@@ -167,67 +184,105 @@ function placeToast(el: HTMLElement): void {
   }
 }
 
-function showToastNow(t: QueuedToast): void {
+function burstText(b: ToastBurst): string {
+  const parts: string[] = []
+  if (b.gains > 0) {
+    parts.push(b.gains === 1 && b.gainLabel
+      ? b.gainLabel
+      : fmt('v4_rw_gain_burst_fmt', { amount: fmtMoney(b.sum), n: String(b.gains), unit: b.unit }))
+  }
+  if (b.others.length > 0) {
+    // İlk (birincil, ör. talep sonucu) ve en son farklı sonuç görünür; aradakiler "N işlem daha" ile sayılır.
+    const distinct: string[] = []
+    for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
+    const shown = distinct.length >= 2 ? [distinct[0]!, distinct[distinct.length - 1]!] : [distinct[0]!]
+    const extra = b.others.length - shown.length
+    const text = shown.join(' · ')
+    parts.push(extra > 0 ? `${text} · ${fmt('v4_rw_toast_more_fmt', { n: String(extra) })}` : text)
+  }
+  return parts.join(' · ')
+}
+
+function showBurst(b: ToastBurst): void {
   const el = toastEl()
-  refToastCurrent = t
-  el.textContent = t.message
-  el.setAttribute('role', t.kind === 'err' ? 'alert' : 'status')
+  const text = burstText(b)
+  el.textContent = text
+  el.setAttribute('role', b.kind === 'err' ? 'alert' : 'status')
   el.classList.remove('ok', 'err', 'show')
   void el.offsetWidth   // reflow → geçiş yeniden tetiklensin
-  el.classList.add(t.kind)
+  el.classList.add(b.kind)
   placeToast(el)
   el.classList.add('show')
-  // Toast ekrandayken yeni bir kart/sheet açılırsa (yarış) bant yeniden ölçülür.
   if (refToastPlaceTimer !== null) window.clearInterval(refToastPlaceTimer)
   refToastPlaceTimer = window.setInterval(() => placeToast(el), 250)
   if (refToastTimer !== null) window.clearTimeout(refToastTimer)
-  refToastTimer = window.setTimeout(hideToast, toastDuration(t))
+  refToastTimer = window.setTimeout(hideToast, toastDuration(text, b.kind))
 }
 
 function hideToast(): void {
   refToastTimer = null
   if (refToastPlaceTimer !== null) { window.clearInterval(refToastPlaceTimer); refToastPlaceTimer = null }
   refToastEl?.classList.remove('show')
-  refToastCurrent = null
-  if (refToastGapTimer !== null) window.clearTimeout(refToastGapTimer)
-  refToastGapTimer = window.setTimeout(() => {
-    refToastGapTimer = null
-    const next = refToastQueue.shift()
-    if (next) showToastNow(next)
-  }, TOAST_GAP_MS)
+  refToastBurst = null
+}
+
+/** Sonucu kaydeder ve HEMEN gösterir; açık bir ok patlaması varsa aynı satırda birleşir. */
+function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number; unit?: string } | null): void {
+  const now = Date.now()
+  let b = refToastBurst
+  const joinable = !!b && kind === 'ok' && b.kind === 'ok' && now - b.lastAt <= BURST_WINDOW_MS && b.count < BURST_MAX_RESULTS
+  if (!joinable) {
+    b = { kind, others: [], gains: 0, sum: 0, gainLabel: null, count: 0, lastAt: now, unit: i18n.t('v4_rw_unit_default') }
+  }
+  const burst = b!
+  burst.count++
+  burst.lastAt = now
+  if (gain && gain.amount > 0 && Number.isFinite(gain.amount)) {
+    burst.gains++
+    burst.sum += gain.amount
+    burst.gainLabel = message
+    if (gain.unit) burst.unit = gain.unit
+  } else {
+    burst.others.push(message)
+    if (burst.others.length > BURST_MAX_RESULTS) burst.others.splice(0, burst.others.length - BURST_MAX_RESULTS)
+  }
+  refToastBurst = burst
+  showBurst(burst)
 }
 
 /**
- * Kısa süreli bildirim. TEK toast öğesi, ama SIRALI: yeni mesaj eskisini ezmez, sıraya girer
- * (aynı mesaj art arda gelirse tekrar edilmez; sıra en çok 4). Hata ('err') beklemez: gösterilen
- * 'ok' mesajının yerine hemen geçer, böylece geri bildirim gecikmez. Süre metin uzunluğuna göre.
+ * Kısa süreli bildirim (eylem sonucu). Hemen gösterilir; art arda gelirse tek satırda birleşir.
  */
 export function refToast(message: string, kind: 'ok' | 'err' = 'ok'): void {
   if (!message) return
-  const t: QueuedToast = { message, kind }
-  if (refToastCurrent && refToastCurrent.message === message && refToastCurrent.kind === kind) {
-    // Aynı mesaj ekrandayken tekrar: süreyi uzat, yeniden çizme/sıralama yok.
-    if (refToastTimer !== null) window.clearTimeout(refToastTimer)
-    refToastTimer = window.setTimeout(hideToast, toastDuration(t))
-    return
-  }
-  if (kind === 'err') {
-    // Hata hemen görünür; bekleyen 'ok' mesajlarından önce gelir.
-    if (refToastGapTimer !== null) { window.clearTimeout(refToastGapTimer); refToastGapTimer = null }
-    showToastNow(t)
-    return
-  }
-  const last = refToastQueue[refToastQueue.length - 1]
-  if (last && last.message === message && last.kind === kind) return
-  if (!refToastCurrent && refToastGapTimer === null && refToastQueue.length === 0) {
-    showToastNow(t)
-    return
-  }
-  refToastQueue.push(t)
-  while (refToastQueue.length > TOAST_MAX_QUEUE) {
-    const i = refToastQueue.findIndex((q) => q.kind === 'ok')
-    refToastQueue.splice(i < 0 ? 0 : i, 1)
-  }
+  recordToast(kind, message, null)
+}
+
+/**
+ * Kazançlı eylem sonucu: `amount` (para) toplanır; bir patlamada "+₺520 · 4 hamle" gibi tek satır olur.
+ * `message` tek sonuç gösterilirken kullanılan metindir. `unit` toplamın yanındaki birimdir (varsayılan "hamle").
+ */
+export function refToastGain(amount: number, message: string, unit?: string): void {
+  if (!message) return
+  recordToast('ok', message, { amount, unit })
+}
+
+/**
+ * Talep sırasında açılan başarılar: oyun olay köprüsü bunları ayrıca "🏆 ad" diye göstermesin (tutar zaten
+ * talep sonucu satırında). Kısa ömürlü (talep senkron biter; köprü bir sonraki zamanlayıcıda okur).
+ */
+const announcedAchievements = new Map<string, number>()
+export function announceAchievement(id: string): void {
+  const now = Date.now()
+  for (const [k, until] of announcedAchievements) if (until <= now) announcedAchievements.delete(k)
+  announcedAchievements.set(id, now + 5_000)
+}
+/** Bu başarı talep sonucunda zaten duyurulduysa true (ve kaydı tüketir). */
+export function takeAchievementAnnouncement(id: string): boolean {
+  const until = announcedAchievements.get(id)
+  if (until === undefined) return false
+  announcedAchievements.delete(id)
+  return until > Date.now()
 }
 
 /**
