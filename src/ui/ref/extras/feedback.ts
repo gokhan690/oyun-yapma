@@ -129,22 +129,33 @@ export function install(ctx: ExtrasCtx): void {
     el.remove()
   }
 
-  const anchorTop = (): { x: number; y: number } => {
-    const h = document.querySelector('.ref-header')?.getBoundingClientRect()
-    return { x: window.innerWidth / 2, y: (h ? h.bottom : 90) + 6 }
-  }
-  const anchor = (): { x: number; y: number; tapped: boolean } => {
-    if (now() - tap.t < TAP_WINDOW_MS) return { x: tap.x, y: tap.y, tapped: true }
-    return { ...anchorTop(), tapped: false }
+  /**
+   * Yüzen para farkları YALNIZ üst çubuktaki nakit göstergesinin yanında çıkar (dokunulan yere değil: o yer bir
+   * firma başlığı ya da "NET GÜNLÜK" etiketi olabiliyordu). Nakit göstergesi bir katmanın altındaysa (modal, firma
+   * detayı) rakam hiç çıkmaz: bakılmayan bir yerde kontrol ya da başlığın üstüne binmez.
+   */
+  const cashAnchor = (): { x: number; y: number } | null => {
+    const cash = document.querySelector<HTMLElement>('.ref-hdr-cash')
+    if (!cash) return null
+    const r = cash.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) return null
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const top = document.elementFromPoint(x, y)
+    if (!top || !top.closest('.ref-hdr-cash')) return null
+    // Çapa nakit değerinin HEMEN ALTI: rakam, değerin üstünde değil yanında/altında okunur kalır.
+    return { x, y: r.bottom + 2 }
   }
 
   const showDelta = (amount: number, credit: boolean, stackIndex: number): void => {
-    const a = anchor()
+    const a = cashAnchor()
+    if (!a) return
     const el = document.createElement('span')
-    el.className = 'ii-delta ' + (credit ? 'up' : 'down') + (reduced() ? ' is-static' : '')
+    // Yerinde solan (yükselmez): rakam nakit değerinin üstünden geçip başlığı örtmesin.
+    el.className = 'ii-delta ' + (credit ? 'up' : 'down') + ' is-static'
     el.textContent = `${credit ? '+' : '−'}${fmtMoney(Math.abs(amount))}`
     const x = Math.min(Math.max(a.x, 56), window.innerWidth - 56)
-    const y = Math.max(a.y - 34 - stackIndex * 26, 8)
+    const y = Math.max(a.y + stackIndex * 20, 8)
     el.style.left = `${x}px`
     el.style.top = `${y}px`
     getLayer().appendChild(el)
@@ -157,11 +168,12 @@ export function install(ctx: ExtrasCtx): void {
 
   const burst = (): void => {
     if (reduced()) return
-    const a = anchor()
+    const a = cashAnchor()
+    if (!a) return
     const box = document.createElement('div')
     box.className = 'ii-burst'
     box.style.left = `${Math.min(Math.max(a.x, 40), window.innerWidth - 40)}px`
-    box.style.top = `${Math.max(a.y, 80)}px`
+    box.style.top = `${Math.max(a.y, 8)}px`
     const N = 12
     for (let i = 0; i < N; i++) {
       const p = document.createElement('i')

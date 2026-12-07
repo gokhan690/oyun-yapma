@@ -2,15 +2,14 @@ import type { AttentionItem, AttentionTab, GameState } from '../../game/GameStat
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { DEPARTMENTS, departmentName } from '../../game/EmpireDepartments'
 import { EXPANSION_CITIES } from '../../game/ExpansionMap'
-import { reputationPoliticsBlocked } from '../../game/Reputation'
 
 /**
  * Dikkat sınıfları (WAVE2 sözleşmesi). Tek kaynak: motorun `attentionItems()` listesi.
- * Bu modül yalnız sınıflandırır, dar filtre uygular ve her öğenin hedef sekmesini çözer;
- * nav rozetleri, üst "🏆" sayacı ve sayfa şeridi bu çıktıyı kullanır.
+ * Bu modül yalnız sınıflandırır ve her öğenin hedefini çözer; nav rozetleri, üst "🏆" sayacı ve sayfa
+ * şeridi bu çıktıyı kullanır. Siyasi firma itibar kapısı motorda (`attentionItems` = `buyProducer`) uygulanır.
  *
  *  - claim     (altın)  : toplanacak ödül                         (reward_*)
- *  - decide    (kırmızı): karar/kriz/rakip, süreli veya zarar    (rival_*, *_crisis, age_milestone, annual_summary)
+ *  - decide    (kırmızı): karar/kriz/rakip/düşman/yaşam olayı    (rival_*, enemy, *_crisis, age_milestone, annual_summary, life_event)
  *  - today     (nötr)   : günlük ücretsiz hamle                   (career_job, career_action)
  *  - milestone (altın)  : bir kerelik dönüm noktası               (ipo_ready, city_unlock)
  *  - suggest            : öneri. Nokta ve sayı ASLA üretmez; yalnız şeritte "Öneri" olarak görünür.
@@ -19,6 +18,10 @@ export type AttClass = 'claim' | 'decide' | 'today' | 'milestone' | 'suggest'
 export type AttCountClass = Exclude<AttClass, 'suggest'>
 
 const KIND_CLASS: Readonly<Record<string, AttClass>> = {
+  reward_offline: 'claim',
+  reward_comeback: 'claim',
+  reward_bankruptcy: 'claim',
+  reward_boost: 'claim',
   reward_mission: 'claim',
   reward_daily: 'claim',
   reward_daily_goal: 'claim',
@@ -31,10 +34,12 @@ const KIND_CLASS: Readonly<Record<string, AttClass>> = {
   reward_daily_bonus: 'claim',
   rival_offer: 'decide',
   rival_event: 'decide',
+  enemy: 'decide',
   marriage_crisis: 'decide',
   child_crisis: 'decide',
   age_milestone: 'decide',
   annual_summary: 'decide',
+  life_event: 'decide',
   career_job: 'today',
   career_action: 'today',
   ipo_ready: 'milestone',
@@ -52,10 +57,14 @@ const TABS: readonly AttentionTab[] = ['home', 'career', 'firms', 'market', 'emp
 /** Bir sekmenin şeridindeki en çok öneri satırı (öneriler sayılmaz). */
 const SUGGEST_PER_TAB = 3
 
-/** Hedef: navigate(tab, sub). `sub` yoksa yalnız sekme açılır. Sub kimlikleri sayfaların openSub'ına göre. */
+/**
+ * Hedef: navigate(tab, sub). `sub` yoksa yalnız sekme açılır. Sub kimlikleri sayfaların openSub'ına göre.
+ * `layer: 'achievements'` → sekmeden sonra ödül kutusu (achievements katmanı) açılır ve satır orada vurgulanır.
+ */
 export interface AttTarget {
   tab: AttentionTab
   sub?: string
+  layer?: 'achievements'
 }
 
 export interface AttRow {
@@ -114,22 +123,33 @@ function detailOf(item: AttentionItem): string | undefined {
   }
 }
 
-/** Motor bir firma önerisi/alımı veriyor ama itibar kapısı kapalı: siyasi firma (min itibar 30) yalnız önerilmez. */
-function isBlockedPoliticalFirm(item: AttentionItem, s: GameState): boolean {
-  if (!item.sub) return false
-  const def = PRODUCERS.find((p) => p.id === item.sub)
-  if (!def || def.category !== 'politics') return false
-  return (s.producers[def.id] ?? 0) === 0 && reputationPoliticsBlocked(s.reputation)
-}
-
 function targetOf(item: AttentionItem): AttTarget {
   switch (item.kind) {
     case 'reward_department':
     case 'department_upgrade':
       return { tab: 'empire', sub: 'manage' }
+    // Ödül kutusu (achievements katmanı) tek yerdir: her talep edilebilir ödülün satırı orada data-att taşır.
+    case 'reward_offline':
+    case 'reward_comeback':
+    case 'reward_bankruptcy':
+    case 'reward_boost':
+    case 'reward_mission':
+    case 'reward_daily':
+    case 'reward_daily_goal':
+    case 'reward_weekly':
+    case 'reward_campaign':
+    case 'reward_season':
+    case 'reward_chest':
+    case 'reward_daily_task':
+    case 'reward_daily_bonus':
+      return { tab: 'home', layer: 'achievements' }
     case 'rival_offer':
     case 'rival_event':
+    case 'enemy':
       return { tab: 'empire', sub: 'rivals' }
+    // Bekleyen yaşam olayı: karar modalı yeniden açılır (RefApp); sekme yalnız arka plandır.
+    case 'life_event':
+      return { tab: 'life' }
     case 'city_unlock':
       return { tab: 'empire', sub: 'city' }
     case 'firm_buy':
@@ -162,7 +182,6 @@ export function attentionSummary(s: GameState): AttSummary {
   for (const item of s.attentionItems()) {
     const cls = KIND_CLASS[item.kind]
     if (!cls) continue
-    if (item.kind === 'firm_buy' && isBlockedPoliticalFirm(item, s)) continue
     const row: AttRow = {
       id: item.id,
       kind: item.kind,

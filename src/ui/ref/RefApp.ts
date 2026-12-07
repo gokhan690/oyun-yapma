@@ -97,6 +97,26 @@ function writeNewsSeen(id: string): void {
   try { localStorage.setItem(NEWS_SEEN_KEY, id) } catch { /* depolama yok: yalnız oturum içinde */ }
 }
 
+/**
+ * Oyuncunun kendi eyleminden doğan (kategori 'player' olmayan, ama bir dokunuşun hemen ardından yazılan) haber
+ * kimlikleri. Zil bunları saymaz; yenilemede de hatırlanır. Kayıt en çok 40 kimlik tutar.
+ */
+const OWN_NEWS_KEY = 'v4_gazette_own'
+const OWN_NEWS_MAX = 40
+
+function readOwnNews(): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OWN_NEWS_KEY) || '[]') as unknown
+    return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeOwnNews(ids: Set<string>): void {
+  try { localStorage.setItem(OWN_NEWS_KEY, JSON.stringify([...ids].slice(-OWN_NEWS_MAX))) } catch { /* yalnız oturum içinde */ }
+}
+
 function prefersReducedMotion(): boolean {
   return document.documentElement.classList.contains('reduced-motion')
     || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -167,6 +187,17 @@ export class RefApp {
   private lastAttAt = 0
   /** Son görülen haberin kimliği (bellek kopyası; kalıcı kopya localStorage'da). null = henüz kurulmadı. */
   private newsSeen: string | null = null
+  /** Oyuncunun kendi dokunuşu/kararının hemen ardından yazılan haberler: zili yakmaz (kalıcı kopya localStorage'da). */
+  private ownNews: Set<string> = readOwnNews()
+  /**
+   * Bir tıklama işleyicisi çalışırken true: o sırada yazılan haber oyuncunun kendi kararının/eyleminin sonucudur.
+   * Belge yakalamada açılır, bir sonraki makro görevde kapanır (zamanlayıcının yazdığı dünya haberi buna girmez).
+   */
+  private inTapDispatch = false
+  private readonly handleTapCapture = (): void => {
+    this.inTapDispatch = true
+    window.setTimeout(() => { this.inTapDispatch = false }, 0)
+  }
   /** Şerit: ana sayfa/sekme/gizli. Kapsam her sekme geçişinde mountBody'de belirlenir. */
   private strip!: RefAttentionStrip
   private lastCashAt = 0
@@ -286,7 +317,7 @@ export class RefApp {
     this.el = document.createElement('div')
     this.el.className = 'ref-shell'
 
-    // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open / ref-claimables ──
+    // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open ──
     this.el.addEventListener('ref-nav', (e) => {
       const d = (e as CustomEvent<{ tab?: unknown; sub?: unknown }>).detail
       if (isRefNavTab(d?.tab)) this.navigate(d.tab, typeof d.sub === 'string' ? d.sub : undefined)
@@ -298,7 +329,6 @@ export class RefApp {
       else if (page === 'notifs') this.showNotifs()
       else if (page === 'settings') this.showSettings()
     })
-    // ref-claimables artık yok sayılır: 🏆 sayacı attentionSummary().claimTotal ile tek kaynaktan gelir (v4).
 
     // ── Shared header (gerçek veri varsa oyuncudan) ──
     const vm = this.vm
@@ -389,14 +419,19 @@ export class RefApp {
         }
         else if (ev.type === 'daily_plan_updated') this.refreshActive(st)
         else if (ev.type === 'gazette_headline') {
-          // 🔔: yalnız dünya haberleri sayılır; oyuncunun kendi kayıtları ('player') zil rozetini yakmaz.
+          // 🔔: yalnız dünya haberleri sayılır. Oyuncunun kendi kararının/eyleminin sonucu (kategori 'player', ya da
+          // bir dokunuşun hemen ardından yazılan satır) zili yakmaz.
+          const own = ev.category === 'player' || this.inTapDispatch
+          if (own && ev.category !== 'player') this.rememberOwnNews(st)
           if (this.mounted === this.notifs) { this.notifs?.refresh(st); this.markNewsSeen(st) }
-          else if (ev.category !== 'player') this.header.setNewsCount(this.unreadNews(st))
+          else this.header.setNewsCount(this.unreadNews(st))
         }
       })
       document.addEventListener('visibilitychange', this.handleVisibilityChange)
     }
     window.addEventListener('popstate', this.handlePopState)
+    // Tıklama bağlamı (karar modalları dahil): belge yakalamada; bkz. gazette_headline.
+    document.addEventListener('click', this.handleTapCapture, true)
 
     // ── Reward kuyruğu: pending offline/comeback/daily/bankruptcy ödülleri ──
     // Canlı state + AdManager varsa kur. Shell mount edildikten sonra (ilk
@@ -471,24 +506,43 @@ export class RefApp {
   }
 
   /**
-   * Şerit "Git": hedef sekmeye/alt sekmeye gider, sonra öğeyi bulup ortalar ve kısa süre vurgular.
-   * Öğe yoksa (sayfa henüz data-att koymadıysa) yalnız sekme açılır.
+   * Şerit "Git": hedef sekmeye/alt sekmeye gider (ödüller: ödül kutusu), sonra öğeyi bulup ortalar ve kısa süre
+   * vurgular. Öğe yoksa yalnız sekme/katman açılır. Yaşam olayı: sekme + bekleyen seçim modalı.
    */
   private goAttention(row: AttRow): void {
-    this.navigate(row.target.tab, row.target.sub)
-    requestAnimationFrame(() => {
-      const kind = CSS.escape(row.kind)
-      const exact = row.dataSub
-        ? this.content.querySelector<HTMLElement>(`[data-att="${kind}"][data-att-sub="${CSS.escape(row.dataSub)}"]`)
-        : null
-      const el = exact ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
-      if (!el) return
-      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-      el.classList.remove('v4-flash')
-      void el.offsetWidth
-      el.classList.add('v4-flash')
-      window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
-    })
+    if (row.kind === 'life_event') {
+      this.navigate(row.target.tab)
+      this.notifBridge?.reopenLifeEvent(row.id.replace(/^life:/, ''))
+      return
+    }
+    if (row.target.layer === 'achievements') {
+      this.show(row.target.tab)
+      this.showAchievements()
+    } else {
+      this.navigate(row.target.tab, row.target.sub)
+    }
+    requestAnimationFrame(() => this.flashAttention(row))
+  }
+
+  /**
+   * `data-att` öğesini bulur (sırayla: tür + alt kimlik, alt kimlik, yalnız tür), ortalar ve 1,2 sn vurgular.
+   * Alt kimlik yedeği: bir firma kartı aynı anda "satın al" ve "yükselt" öğesi olabilir; kart tek `data-att` taşır,
+   * yani yükseltme satırı kartın alım türüyle eşleşir (aynı firma, aynı kart).
+   */
+  private flashAttention(row: AttRow): void {
+    const kind = CSS.escape(row.kind)
+    const sub = row.dataSub ? CSS.escape(row.dataSub) : ''
+    const el = (sub
+      ? this.content.querySelector<HTMLElement>(`[data-att="${kind}"][data-att-sub="${sub}"]`)
+        ?? this.content.querySelector<HTMLElement>(`[data-att][data-att-sub="${sub}"]`)
+      : null)
+      ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    el.classList.remove('v4-flash')
+    void el.offsetWidth
+    el.classList.add('v4-flash')
+    window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
   }
 
   /**
@@ -513,7 +567,16 @@ export class RefApp {
     const seen = this.newsSeen ?? ''
     const idx = seen === '' ? -1 : entries.findIndex((e) => e.id === seen)
     const fresh = idx === -1 ? entries : entries.slice(0, idx)
-    return fresh.filter((e) => e.category !== 'player').length
+    return fresh.filter((e) => e.category !== 'player' && !this.ownNews.has(e.id)).length
+  }
+
+  /** Dokunuştan hemen sonra yazılan haberin kimliğini kaydeder (en yeni satır: olay emit edilirken zaten eklenmiş). */
+  private rememberOwnNews(st: GameState): void {
+    const id = st.latestGazetteHeadlines(1)[0]?.id
+    if (!id || this.ownNews.has(id)) return
+    this.ownNews.add(id)
+    if (this.ownNews.size > OWN_NEWS_MAX) this.ownNews = new Set([...this.ownNews].slice(-OWN_NEWS_MAX))
+    writeOwnNews(this.ownNews)
   }
 
   /** Bildirimler açıldı: en yeni haber görüldü → rozet söner ve kalıcı işaret güncellenir. */
@@ -731,6 +794,7 @@ export class RefApp {
   /** Overlay kapanınca çağrılır: tüm GameState aboneliklerini bırak (sızıntı önleme). */
   destroy(): void {
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    document.removeEventListener('click', this.handleTapCapture, true)
     window.removeEventListener('popstate', this.handlePopState)
     this.rewardQueue?.destroy()
     this.rewardQueue = undefined

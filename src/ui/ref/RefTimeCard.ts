@@ -147,27 +147,35 @@ export class RefTimeCard {
       this.el.classList.toggle('ref-timebar--stopped', stopped)
 
       if (paused) {
-        this.btnEl.textContent = '▶'
+        this.setBtn('▶', i18n.t('ref_time_resume'))
         this.btnEl.classList.add('resume')
         this.btnEl.classList.remove('restart')
         this.btnEl.title = i18n.t('ref_time_resume')
         this.btnEl.setAttribute('aria-label', this.btnEl.title)
         this.btnEl.disabled = false
       } else if (stopped) {
-        this.btnEl.textContent = '▶'
+        this.setBtn('▶', i18n.t('ref_time_resume'))
         this.btnEl.classList.remove('resume')
         this.btnEl.classList.add('restart')
         this.btnEl.title = i18n.t('ref_time_resume')
         this.btnEl.setAttribute('aria-label', this.btnEl.title)
         this.btnEl.disabled = !s.isIntroFlowReady()
       } else {
-        this.btnEl.textContent = '⏸'
+        this.setBtn('⏸', i18n.t('ref_time_pause'))
         this.btnEl.classList.remove('resume', 'restart')
         this.btnEl.title = i18n.t('ref_time_pause')
         this.btnEl.setAttribute('aria-label', this.btnEl.title)
         this.btnEl.disabled = false
       }
     }
+  }
+
+  /**
+   * Duraklat/devam düğmesi: simge + görünür etiket (HC: etiketsiz kırmızı kare anlaşılmıyordu).
+   * Etiket aynı i18n anahtarlarından gelir (title/aria ile aynı metin).
+   */
+  private setBtn(icon: string, label: string): void {
+    this.btnEl.innerHTML = `<span class="ref-timebar__btn-ico" aria-hidden="true">${icon}</span><span class="ref-timebar__btn-lbl">${label}</span>`
   }
 
   /** Bileşen DOM'dan kaldırılınca çağrılmalı (bellek sızıntısını önler). */

@@ -256,7 +256,10 @@ export class RefNotificationBridge {
       }
       this.pump()
     }
-    if (ev.type === 'money_changed') this.revalidate()
+    if (ev.type === 'money_changed') {
+      this.revalidate()
+      this.refreshUndoAffordability()
+    }
     if (ev.type === 'crisis_resolved') this.announceCrisisOutcome(ev)
     if (ev.type === 'player_death') { this.enqueueDeath(); return }
     if (ev.type === 'life_event_risk_outcome') this.pendingRiskHeadline = ev.headline
@@ -546,6 +549,18 @@ export class RefNotificationBridge {
       autoMs: 20000,
       action: { label: T('ref_dec_parked_now'), run: () => { this.reopenNow(item.ev, item.meta); return true } },
     })
+  }
+
+  /**
+   * Şerit "Git" (life_event): bekleyen yaşam olayının seçim modalını hemen yeniden açar (ertelenmiş olsa da).
+   * Olay artık bekleyen değilse (seçim yapılmış) false döner.
+   */
+  reopenLifeEvent(eventId: string): boolean {
+    const def = LIFE_EVENTS.find((e) => e.id === eventId)
+    if (!def || !this.isLatestLifeEventUnresolved(def.id)) return false
+    const ev: GameEvent = { type: 'life_event_triggered', eventDef: def }
+    this.reopenNow(ev, getEventPacingMeta(ev))
+    return true
   }
 
   /** Ertelenmiş bir kararı hemen (pacing'siz) yeniden açar. */
@@ -1009,12 +1024,16 @@ export class RefNotificationBridge {
     const breakdown = reversal > 0
       ? `<div class="ref-rival-offer-banner__sub">${esc(fmt('ref_undo_breakdown_fmt', { sale: fmtMoney(reversal), fee: fmtMoney(ev.cost) }))}</div>`
       : ''
+    // Motor geri almada toplam kadar nakit ister (satış geliri + ücret); yetmiyorsa düğme kapalı, neden yazılı.
+    const short = this.state.money < total
+    const why = `<div class="ref-rival-offer-banner__sub ref-undo-banner__why"${short ? '' : ' hidden'}>${esc(i18n.t('ref_market_insufficient_cash'))}</div>`
     banner.innerHTML = `
       <div class="ref-rival-offer-banner__head">↩️ ${i18n.t('ref_undo_modal_title')}</div>
       <div class="ref-rival-offer-banner__msg">${esc(ev.label)}</div>
       ${breakdown}
+      ${why}
       <div class="ref-rival-offer-banner__actions">
-        <button class="ref-world-btn" type="button" data-action="undo_exec">${fmt('ref_undo_confirm_label', { cost: fmtMoney(total) })}</button>
+        <button class="ref-world-btn" type="button" data-action="undo_exec"${short ? ' disabled' : ''}>${fmt('ref_undo_confirm_label', { cost: fmtMoney(total) })}</button>
         <button class="ref-world-btn danger" type="button" data-action="undo_dismiss">${i18n.t('ref_undo_dismiss_label')}</button>
       </div>`
     banner.querySelector<HTMLButtonElement>('[data-action="undo_exec"]')?.addEventListener('click', () => {
@@ -1047,6 +1066,20 @@ export class RefNotificationBridge {
     document.body.appendChild(banner)
     const ttl = Math.max(0, (this.state.pendingUndo?.expiresAt ?? Date.now()) - Date.now())
     this.undoBannerTimer = setTimeout(() => this.clearUndoBanner(), ttl)
+  }
+
+  /** Geri alma düğmesi nakit yetince açılır (gerçek toplam: satış geliri + ücret; bkz. renderUndoBanner). */
+  private refreshUndoAffordability(): void {
+    const banner = this.undoBanner
+    const u = this.state.pendingUndo
+    if (!banner || !u || this.undoBannerKey === null) return
+    const btn = banner.querySelector<HTMLButtonElement>('[data-action="undo_exec"]')
+    const why = banner.querySelector<HTMLElement>('.ref-undo-banner__why')
+    if (!btn) return
+    const total = u.cost + (u.soldCost ?? 0)
+    const short = this.state.money < total
+    btn.disabled = short
+    if (why) why.hidden = !short
   }
 
   private clearUndoBanner(): void {

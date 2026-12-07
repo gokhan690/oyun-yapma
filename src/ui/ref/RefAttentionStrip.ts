@@ -10,6 +10,10 @@ export type AttStripMode = { kind: 'home' } | { kind: 'tab'; tab: AttentionTab }
 const MAX_VISIBLE = 3
 
 const ICON: Readonly<Record<string, string>> = {
+  reward_offline: '💰',
+  reward_comeback: '🎁',
+  reward_bankruptcy: '🧾',
+  reward_boost: '🔋',
   reward_mission: '🎯',
   reward_daily: '🎁',
   reward_daily_goal: '🎯',
@@ -22,10 +26,12 @@ const ICON: Readonly<Record<string, string>> = {
   reward_daily_bonus: '🎁',
   rival_offer: '🤝',
   rival_event: '⚔️',
+  enemy: '🗡️',
   marriage_crisis: '💍',
   child_crisis: '👶',
   age_milestone: '🎂',
   annual_summary: '📜',
+  life_event: '🎭',
   career_job: '💼',
   career_action: '⚡',
   ipo_ready: '🚀',
@@ -111,6 +117,8 @@ export class RefAttentionStrip {
     if (!this.mode) {
       this.el.hidden = true
       this.rows = []
+      this.listEl.innerHTML = ''
+      this.sig = ''
       return
     }
     const mode = this.mode
@@ -124,6 +132,9 @@ export class RefAttentionStrip {
     this.rows = rows.slice()
 
     if (rows.length === 0) {
+      // Gizlenen şeridin eski satırları DOM'da kalmasın (Git/ölçüm yanlış satıra gitmesin).
+      this.listEl.innerHTML = ''
+      this.moreBtn.hidden = true
       this.el.hidden = true
       return
     }
@@ -147,6 +158,7 @@ export class RefAttentionStrip {
     shown.forEach((row, index) => {
       const item = document.createElement('div')
       item.className = `v4-att__row v4-att__row--${row.cls}`
+      item.dataset.kind = row.kind
       item.setAttribute('role', 'listitem')
 
       const ico = document.createElement('span')
