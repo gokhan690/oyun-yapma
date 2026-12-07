@@ -1,6 +1,6 @@
 import './../pages/opportunities.css'
 import type { GameState, AttentionItem } from '../../../game/GameState'
-import { i18n, fmt } from '../../../i18n'
+import { i18n, fmt, tRaw } from '../../../i18n'
 import { fmtMoney, refToast, announceAchievement } from '../refShared'
 import { missionProgressLabel } from '../../../game/Missions'
 import { DEPARTMENTS, departmentName } from '../../../game/EmpireDepartments'
@@ -271,7 +271,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         if (!d || !s.departmentTaskReady(d.id)) break
         rows.push(ready({
           id: `dept:${d.id}`, kind: 'dept', icon: d.emoji,
-          title: `${departmentName(d)} · ${i18n.t('ref_empire_task_ready')}`, sub: i18n.t('ref_empire_tab_manage'),
+          title: fmt('v4_fp_dept_task_fmt', { name: departmentName(d) }), sub: i18n.t('ref_empire_task_reward'),
           reward: i18n.t('ref_empire_task_reward'), amount: 0, subId: d.id,
           claim: () => measureClaim(s, () => ({ ok: s.claimDepartmentTask(d.id), money: 0 })),
         }))
@@ -371,7 +371,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
     const n = chestUnits
     rows.push(ready({
       id: 'chest', kind: 'chest', icon: '🎁',
-      title: fmt('ref_chest_tickets_fmt', { n: String(n) }),
+      title: plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
       sub: i18n.t('ref_chest_reveal_title'), reward: i18n.t('ref_chest_open'), amount: 0,
       units: n, collectAll: false,
       claim: () => (openOneChest(s) ? { base: 0, achMoney: 0, achievements: [] } : null),
@@ -553,6 +553,12 @@ function fmtClock(ms: number): string {
 
 const BOOST_MULT: Record<string, string> = { income_2x: '2', income_3x: '3', shop_1_5x: '1.5' }
 
+/** REW-15: sayıya göre tekil/çoğul anahtar seçer (Intl.PluralRules, dil koduna göre). */
+function plural(one: string, other: string, n: number): string {
+  const key = new Intl.PluralRules(i18n.getLang()).select(n) === 'one' ? one : other
+  return fmt(key as Parameters<typeof fmt>[0], { n: String(n) })
+}
+
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
 }
@@ -573,7 +579,7 @@ export function install(ctx: ExtrasCtx): void {
 
   let panel: Panel = null
   let lastSig = ''
-  let lastCount = -1
+  let hintShown = false
   let timer: number | null = null
   let dirtyTimer: number | null = null
   let wasConnected = false
@@ -620,13 +626,7 @@ export function install(ctx: ExtrasCtx): void {
     const off = offerInfo()
     const pending = s.pendingBoosts.length
     const active = activeBoosts()
-    const count = countClaimables(s)
-
-    // Dış sayaç/rozet: yalnız sayı değişince bildir.
-    if (count !== lastCount) {
-      lastCount = count
-      root.dispatchEvent(new CustomEvent('ref-claimables', { bubbles: true, detail: { count } }))
-    }
+    // Sayaç (🏆) RefApp'te attentionSummary().claimTotal'dan gelir; ref-claimables artık yayınlanmaz (v4).
 
     // Açık panelin içeriği artık geçersizse kapat.
     if (panel === 'event' && !ev) panel = null
@@ -643,29 +643,49 @@ export function install(ctx: ExtrasCtx): void {
     if (!force && sig === lastSig) { tickTexts(); return }
     lastSig = sig
 
-    const chips: string[] = []
+    // Hap'lar (v4 / LS-26): en fazla iki görünür; kalanlar "+N" hap'ında, ödül merkezinde toplanır.
+    // Her hap kısa etiket + süre/sayı taşır (yalnız emoji + sayaç değil).
+    const all: string[] = []
     if (ev) {
-      chips.push(chip('ref-opps__chip--gold', 'event',
-        `<span class="ref-opps__emoji">${ev.emoji}</span><b data-t="event">${fmtClock(ev.left)}</b>`, i18n.t('ref_rw_evt_label')))
+      all.push(chip('ref-opps__chip--gold', 'event',
+        `<span class="ref-opps__emoji">${ev.emoji}</span><span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_event'))}</span><b data-t="event">${fmtClock(ev.left)}</b>`,
+        i18n.t('ref_rw_evt_label')))
     }
     if (off) {
-      chips.push(chip('ref-opps__chip--blue', 'invest',
-        `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><b data-t="invest">${fmtClock(off.left)}</b>`, i18n.t('ref_rw_inv_title')))
+      all.push(chip('ref-opps__chip--blue', 'invest',
+        `<span class="ref-opps__emoji">${esc(off.o.emoji ?? '📈')}</span><span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_invest'))}</span><b data-t="invest">${fmtClock(off.left)}</b>`, i18n.t('ref_rw_inv_title')))
     }
     if (pending > 0) {
-      chips.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><span>${esc(i18n.t('v4_rw_boost_chip'))}</span><b>${pending}</b>`, fmt('ref_rw_boost_pending_fmt', { n: String(pending) })))
+      all.push(chip('ref-opps__chip--teal', 'boost', `<span>🎁</span><span class="ref-opps__lbl">${esc(i18n.t('v4_rw_boost_chip'))}</span><b>${pending}</b>`,
+        plural('v4_fp_boost_one_fmt', 'v4_fp_boost_other_fmt', pending)))
     }
     const chestN = s.chestTickets + (s.luckyChestReady ? 1 : 0)
     if (ACTION_LIVE.chests && chestN > 0) {
-      chips.push(chip('ref-opps__chip--teal', 'chest', `<span>📦</span><b>${chestN}</b>`, i18n.t('ref_chest_open')))
+      all.push(chip('ref-opps__chip--teal', 'chest', `<span>📦</span><span class="ref-opps__lbl">${esc(i18n.t('v4_fp_chip_chest'))}</span><b>${chestN}</b>`,
+        `${i18n.t('ref_chest_open')} · ${plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', chestN)}`))
     }
     if (active.length > 0) {
       const top = active.reduce((a, b) => (b.left > a.left ? b : a))
-      chips.push(chip('ref-opps__chip--active', 'boost',
+      all.push(chip('ref-opps__chip--active', 'boost',
         `<span>⚡</span><span>×${top.mult}</span><b data-t="boost">${fmtClock(top.left)}</b>`, i18n.t('ref_rw_boost_active_title')))
+    }
+    const chips = all.slice(0, 2)
+    if (all.length > 2) {
+      const more = all.length - 2
+      chips.push(chip('ref-opps__chip--more', 'more', `<b>+${more}</b>`, fmt('v4_fp_more_fmt', { n: String(more) })))
     }
     stack.innerHTML = chips.join('')
     root.classList.toggle('ref-opps-docked', chips.length > 0)
+    // Bir kez: ilk hap göründüğünde kısa ipucu (yerel tercih; kayıt değil).
+    if (chips.length > 0 && !hintShown) {
+      hintShown = true
+      try {
+        if (!localStorage.getItem('v4fp.dockHint')) {
+          localStorage.setItem('v4fp.dockHint', '1')
+          refToast(i18n.t('v4_fp_dock_hint'), 'ok')
+        }
+      } catch { /* depolama yoksa ipucu atlanır */ }
+    }
 
     renderPanel(ev, off, afford)
     tickTexts()
@@ -745,7 +765,8 @@ export function install(ctx: ExtrasCtx): void {
     const chipEl = target.closest<HTMLElement>('[data-chip]')
     if (chipEl) {
       const k = chipEl.dataset.chip
-      if (k === 'chest') { root.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } })); return }
+      // Sandık ve "+N" hap'ları ödül merkezine götürür (orada tüm bekleyen ödüller listelenir).
+      if (k === 'chest' || k === 'more') { root.dispatchEvent(new CustomEvent('ref-open', { bubbles: true, detail: { page: 'achievements' } })); return }
       panel = k === 'event' ? 'event' : k === 'invest' ? 'invest' : 'boost'
       render(true)
       return
@@ -791,7 +812,12 @@ export function install(ctx: ExtrasCtx): void {
 
   // Sayfa gezintisi (HTML değişimi) hint çipini etkiler: kısa aralıkla tazelenir.
   const unsub = s.subscribe((ev) => {
-    if (ev.type === 'event_missed') refToast(i18n.t('ref_rw_evt_missed_toast'), 'err')
+    // LS-13: kaçan fırsatın adı (yerelleştirilmiş) ile bildir; ad yoksa genel etiket.
+    if (ev.type === 'event_missed') {
+      const missed = ev.event
+      const nm = tRaw(`event_${missed.id}_title`) ?? i18n.t('ref_rw_evt_label')
+      refToast(fmt('v4_fp_missed_named_fmt', { name: `${missed.emoji} ${nm}` }), 'err')
+    }
     // REW-12: kabul edilen yatırımın sonucu nakde eklendiğinde görünür bildirim (tutarıyla).
     if (ev.type === 'investment_payout') refToast(fmt('v4_rw_investment_payout_fmt', { amount: fmtMoney(ev.amount) }), 'ok')
     if (ev.type === 'golden_event' || ev.type === 'investment_offer' || ev.type === 'event_claimed' || ev.type === 'event_missed' || ev.type === 'pending_boost_added' || ev.type === 'boost_activated') {
