@@ -12,6 +12,8 @@ export const OPEN_GUARD_MS = 2000
 export const SHEET_LAYER_SELECTOR = [
   '.ref-trade-overlay', '.ref-ach-detail-scrim', '.ref-opps__scrim:not([hidden])',
   '.ref-tabconflict', '.ref-reset-modal-overlay', '.onboarding-overlay', '.ref-shell.ref-detail',
+  // Ayarlar sayfasında ödül kartı hiç açılmaz (sıfırlama onayı gibi düğmelerin üstüne binmesin).
+  '.ref-settings-page',
 ].join(', ')
 
 let lastTapAt = Number.NEGATIVE_INFINITY
