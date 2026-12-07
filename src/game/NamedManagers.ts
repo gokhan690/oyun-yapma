@@ -64,7 +64,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '👩‍💼',
     specialty: 'Lojistik +%30',
     dailySalary: 750,
-    hireCost: 32_000,
+    hireCost: 1_500,
     tier: 'junior',
     unlock: { totalEarned: 20_000 },
     role: 'economic',
@@ -78,7 +78,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '👨‍💻',
     specialty: 'Yazılım +%25',
     dailySalary: 1250,
-    hireCost: 160_000,
+    hireCost: 21_000,
     tier: 'mid',
     unlock: { totalEarned: 150_000 },
     role: 'economic',
@@ -91,7 +91,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '🧑‍💼',
     specialty: 'Tüm işletmeler +%5',
     dailySalary: 2500,
-    hireCost: 5_000_000,
+    hireCost: 46_000,
     tier: 'senior',
     unlock: { totalEarned: 2_500_000 },
     role: 'economic',
@@ -116,7 +116,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '👩‍⚕️',
     specialty: 'Sağlık & İlaç +%35',
     dailySalary: 1200,
-    hireCost: 95_000,
+    hireCost: 38_000,
     tier: 'mid',
     unlock: { totalEarned: 320_000 },
     role: 'economic',
@@ -129,7 +129,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '👨‍🌾',
     specialty: 'Tarım & Gıda +%30',
     dailySalary: 750,
-    hireCost: 60_000,
+    hireCost: 7_300,
     tier: 'junior',
     unlock: { totalEarned: 50_000 },
     role: 'economic',
@@ -142,7 +142,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '👩‍💻',
     specialty: 'Fintech +%30',
     dailySalary: 1500,
-    hireCost: 20_000_000,
+    hireCost: 28_000_000,
     tier: 'senior',
     unlock: { totalEarned: 4_500_000 },
     role: 'economic',
@@ -155,7 +155,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
     emoji: '🤵',
     specialty: 'Lüks İmparatorluk +%25',
     dailySalary: 1500,
-    hireCost: 180_000,
+    hireCost: 27_000,
     tier: 'mid',
     unlock: { totalEarned: 360_000 },
     role: 'economic',
@@ -166,35 +166,35 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
   // ── v4: genişletilmiş havuz (id'ler kararlı; asla silinmez) ──────────────────
   {
     id: 'selin', name: 'Selin Aksoy', emoji: '🧑‍🎓', specialty: 'Küçük işletmeler +%10',
-    dailySalary: 0, hireCost: 6_000,
+    dailySalary: 0, hireCost: 1_600,
     tier: 'junior',
     unlock: { totalEarned: 5_000, firmTypes: 2 }, role: 'economic', salaryShare: 0.2,
     scope: { kind: 'general', maxTier: 2, legalOnly: true, bonus: 0.10 },
   },
   {
     id: 'burak', name: 'Burak Yıldırım', emoji: '🧑‍🔧', specialty: 'Orta işletmeler +%8',
-    dailySalary: 0, hireCost: 24_000,
+    dailySalary: 0, hireCost: 2_500,
     tier: 'junior',
     unlock: { totalEarned: 40_000 }, role: 'economic', salaryShare: 0.2,
     scope: { kind: 'general', minTier: 3, maxTier: 4, legalOnly: true, bonus: 0.08 },
   },
   {
     id: 'deniz', name: 'Deniz Karaca', emoji: '👩‍🎨', specialty: 'Perakende & Hizmet +%26',
-    dailySalary: 0, hireCost: 90_000,
+    dailySalary: 0, hireCost: 3_900,
     tier: 'mid',
     unlock: { totalEarned: 45_000, firmTypes: 4 }, role: 'economic', salaryShare: 0.24,
     scope: { kind: 'specific', bonus: 0.26, ids: ['giyim', 'market_zincir', 'optik', 'otopark', 'pet_shop', 'veteriner', 'guzellik', 'sinema', 'fotograf_stud', 'ic_mimar', 'mobilya', 'coworking', 'bahce_merkez', 'cicekci'] },
   },
   {
     id: 'gamze', name: 'Gamze Tunç', emoji: '👩‍🏫', specialty: 'Eğitim & Medya +%30',
-    dailySalary: 0, hireCost: 300_000,
+    dailySalary: 0, hireCost: 1_000_000,
     tier: 'mid',
     unlock: { totalEarned: 300_000 }, role: 'economic', salaryShare: 0.26,
     scope: { kind: 'specific', bonus: 0.30, ids: ['universite', 'egitim_app', 'online_egitim', 'radyo', 'medya', 'reklam_ajansi', 'spor_okulu', 'streaming'] },
   },
   {
     id: 'tolga', name: 'Tolga Erdem', emoji: '👷', specialty: 'İnşaat & Enerji +%28',
-    dailySalary: 0, hireCost: 1_400_000,
+    dailySalary: 0, hireCost: 750_000,
     tier: 'mid',
     unlock: { totalEarned: 1_200_000, firmTypes: 6 }, role: 'economic', salaryShare: 0.26,
     scope: { kind: 'specific', bonus: 0.28, ids: ['insaat', 'geri_donusum', 'maden', 'su_aritma', 'ruzgar', 'enerji', 'akaryakit', 'nukleer', 'telekom'] },
@@ -208,7 +208,7 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
   },
   {
     id: 'cem', name: 'Cem Özkan', emoji: '🧑‍⚖️', specialty: 'Hukuk & Siyaset +%28',
-    dailySalary: 0, hireCost: 450_000,
+    dailySalary: 0, hireCost: 720_000,
     tier: 'mid',
     unlock: { totalEarned: 1_000_000, reputation: 55 }, role: 'economic', salaryShare: 0.28,
     scope: { kind: 'specific', bonus: 0.28, ids: ['hukuk', 'guvenlik'], categories: ['politics'], maxTier: 8 },
@@ -229,21 +229,21 @@ export const NAMED_MANAGERS: NamedManagerDef[] = [
   },
   {
     id: 'emre', name: 'Emre Sönmez', emoji: '🧑‍🚀', specialty: 'Büyük işletmeler (T7-9) +%7',
-    dailySalary: 0, hireCost: 45_000_000,
+    dailySalary: 0, hireCost: 770_000_000,
     tier: 'senior',
     unlock: { totalEarned: 25_000_000, firmTypes: 12 }, role: 'economic', salaryShare: 0.3,
     scope: { kind: 'general', minTier: 7, maxTier: 9, legalOnly: true, bonus: 0.07 },
   },
   {
     id: 'hakan', name: 'Hakan Vural', emoji: '🧔', specialty: 'Dev işletmeler (T10-13) +%6',
-    dailySalary: 0, hireCost: 18_000_000_000,
+    dailySalary: 0, hireCost: 1_800_000_000_000,
     tier: 'elite',
     unlock: { totalEarned: 2_000_000_000, ipoCount: 1 }, role: 'economic', salaryShare: 0.32,
     scope: { kind: 'general', minTier: 10, maxTier: 13, legalOnly: true, bonus: 0.06 },
   },
   {
     id: 'melek', name: 'Melek Duran', emoji: '👵', specialty: 'Efsane işletmeler (T14+) +%6',
-    dailySalary: 0, hireCost: 40_000_000_000_000,
+    dailySalary: 0, hireCost: 150_000_000_000_000_000,
     tier: 'elite',
     unlock: { totalEarned: 150_000_000_000, ipoCount: 2, reputation: 65 }, role: 'economic', salaryShare: 0.32,
     scope: { kind: 'general', minTier: 14, legalOnly: true, bonus: 0.06 },
@@ -263,8 +263,28 @@ export function managerDisplayName(m: NamedManagerDef): string {
   return tRaw('mgr_' + m.id) ?? m.name
 }
 
+/** Menajerin tek bir firmada verebileceği EN YÜKSEK gelir bonusu (oran). */
+export function managerMaxBonus(m: NamedManagerDef): number {
+  const vals: number[] = []
+  if (m.producerMult) vals.push(...Object.values(m.producerMult))
+  if (m.scope) vals.push(m.scope.bonus)
+  if (m.globalPassiveMult) vals.push(m.globalPassiveMult)
+  return vals.length ? Math.max(...vals) : 0
+}
+
+/**
+ * H2-05 — Uzmanlık metni menajerin GERÇEK yaptığını söyler: yalnız atandığı TEK firmada çalışır.
+ * Alan adı yerelleştirilmiş `mgr_<id>_spec` metninin sonundaki "+%N" kısmı atılarak elde edilir; yüzde
+ * `managerMaxBonus` (o firmanın gelirine en çok eklenen oran) olarak motor verisinden gelir.
+ */
 export function managerSpecialty(m: NamedManagerDef): string {
-  return tRaw('mgr_' + m.id + '_spec') ?? m.specialty
+  const raw = tRaw('mgr_' + m.id + '_spec') ?? m.specialty
+  const pct = Math.round(managerMaxBonus(m) * 100)
+  if (pct <= 0) return raw
+  const isAny = !!m.globalPassiveMult && !m.producerMult && !m.scope
+  if (isAny) return (tRaw('mgr_spec_any_fmt') ?? 'In the firm he runs: +{pct}%').replace('{pct}', String(pct))
+  const area = raw.replace(/\s*\(?[+＋]\s*%?\s*\d+(?:[.,]\d+)?\s*%?\)?\s*$/, '').trim()
+  return (tRaw('mgr_spec_one_fmt') ?? '{area}: up to +{pct}% in the one firm he runs').replace('{area}', area).replace('{pct}', String(pct))
 }
 
 /**

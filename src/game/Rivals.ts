@@ -372,7 +372,7 @@ export function tickRivals(
         rivalName: rival.name,
         playerSector: playerSec,
         rivalSector: rivalSec,
-        message: `${rival.name}: "${fmt('rival_alliance_message', { playerSec, rivalSec })}"`,
+        message: `${rival.name}: "${fmt('rival_alliance_message', { playerSec: requiredDomainText(`rival_sector_${playerSec}`), rivalSec: requiredDomainText(`rival_sector_${rivalSec}`) })}"`,
         expiresAt: Date.now() + 120_000,
       }
       events.push({

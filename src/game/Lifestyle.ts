@@ -428,6 +428,8 @@ export interface LifestyleState {
   meditationLevel: number
   therapyActiveUntilDay: number
   vacationActiveUntilDay: number
+  /** H3-08: her rahatlama etkinliğinin KENDİ bitiş günü (ortak sayaç yalnız gelir/stres etkisi için kalır). */
+  wellbeingUntil?: Record<string, number>
   ownedResidences: OwnedPropertyEntry[]
   ownedVehicles: OwnedPropertyEntry[]
   homeRooms?: HomeRoomId[]
@@ -444,6 +446,7 @@ export function createLifestyleState(): LifestyleState {
     meditationLevel: 0,
     therapyActiveUntilDay: 0,
     vacationActiveUntilDay: 0,
+    wellbeingUntil: {},
     ownedResidences: [],
     ownedVehicles: [],
     ownedPets: [],

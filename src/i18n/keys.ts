@@ -4862,6 +4862,29 @@ export interface Translations {
   todo_hint_manager: string
   todo_hint_card: string
   todo_hint_afford: string
+  hfix_engine_anchor: string
+  mgr_spec_one_fmt: string
+  mgr_spec_any_fmt: string
+  mission_fmt_buy_business: string
+  mission_fmt_buy_upgrade: string
+  mission_fmt_earn_money: string
+  mission_fmt_season_xp: string
+  mission_fmt_autobuy_enable: string
+  mission_fmt_use_underground: string
+  mission_fmt_claim_daily: string
+  mission_fmt_season_tier: string
+  mission_fmt_stock_trade: string
+  mission_fmt_reach_heat: string
+  firms_unlocked_actions_fmt: string
+  firms_unlocked_wage_fmt: string
+  settle_insurance: string
+  settle_lifestyle_monthly: string
+  settle_hobby_monthly: string
+  settle_rental_income: string
+  settle_loan_interest: string
+  settle_deposit_interest: string
+  gz_monthly_skipped: string
+  gz_life_event_expired: string
   hfix_pages_anchor: string
   hp_mk_pl_net: string
   hp_ins_open_anyway: string
@@ -4883,6 +4906,20 @@ export interface Translations {
   hp_empire_goal_firms_desc: string
   hp_empire_pick_title: string
   hp_offline_basis_fmt: string
+  rival_sector_retail: string
+  rival_sector_industry: string
+  rival_sector_tech: string
+  rival_sector_finance: string
+  rival_sector_media: string
+  rival_sector_politics: string
+  rival_sector_illegal: string
+  rival_sector_luxury: string
+  rival_sector_science: string
+  rival_sector_sport: string
+  undo_manager_fmt: string
+  undo_named_manager_fmt: string
+  undo_sell_fmt: string
+  chronicle_business_founded_fmt: string
   city2_anchor: string
   city2_close: string
   city2_d_share: string

@@ -298,6 +298,8 @@ export interface DynastyState {
   hasFamilyConstitution?: boolean
   /** Nesil bonusu (Aşama 19 — hanedan puanı) */
   dynastyGenerationBonus?: number
+  /** H3-01/02: doğum günleri hayat-günü olarak saklanıyor (eski kayıtlarda yok → yüklemede dönüştürülür). */
+  lifeDayBirths?: boolean
 }
 
 export const SPOUSE_OPTIONS: SpouseOption[] = [
@@ -360,6 +362,7 @@ export function createDynastyState(): DynastyState {
     pendingDeath: null,
     spouseSatisfaction: 70,
     lastMarriageCrisisDay: 0,
+    lifeDayBirths: true,
   }
 }
 

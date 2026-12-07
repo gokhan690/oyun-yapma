@@ -16,7 +16,7 @@
  */
 import type { GameState } from './GameState'
 import type { Translations } from '../i18n/keys'
-import { PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
+import { formatMoney, PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
 import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview, careerStressPenalty } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL } from './FirmLevels'
@@ -24,7 +24,7 @@ import { cityLabel } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
 import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty, type WellbeingActivityId } from './Lifestyle'
 import { currentTier } from './SeasonPass'
-import { DISEASES } from './Diseases'
+import { DISEASES, diseaseName } from './Diseases'
 import { TASK_DEFS, TASK_SEQUENTIAL_DEPS, taskLabel, dailyCompletionBonusAmount, type DailyTaskId } from './DailyPlan'
 import { NAMED_MANAGERS, managerDisplayName, type NamedManagerId } from './NamedManagers'
 import { LONG_TERM_PAYBACK_DAYS } from './CompanyEconomy'
@@ -176,7 +176,7 @@ function diseaseAction(s: GameState, perDay: number): NextAction | null {
   return make({
     id: 'treat_disease', priority: ok ? 30 : 82, emoji: def.emoji,
     titleKey: 'ref_dash_nba_treat_t', descKey: 'ref_dash_nba_treat_d', ctaKey: 'ref_dash_nba_cta_treat',
-    params: { name: def.name }, money: { cost: def.treatCost },
+    params: { name: diseaseName(def) }, money: { cost: def.treatCost },
     target: ok ? { kind: 'treat', diseaseId: def.id } : tab('career', 'health'), ready: ok, inPlace: ok,
     missing: ok ? undefined : moneyMissing(def.treatCost, money, perDay),
   })
@@ -361,7 +361,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       out.push(make({
         id: 'career_unlock', priority: 20, emoji: '🔨',
         titleKey: 'ref_dash_nba_career_unlock_t', descKey: 'ref_dash_nba_career_unlock_d2', ctaKey: 'ref_dash_nba_cta_do_all',
-        params: { cur, need: lock.actionsNeeded, ...choreParams }, money: { pay: pv.pay },
+        params: { cur, need: lock.actionsNeeded, wage: formatMoney(lock.incomeNeeded), ...choreParams }, money: { pay: pv.pay },
         target: { kind: 'careerAll' }, ready: true, inPlace: true,
         missing: { kind: 'progress', cur, need: lock.actionsNeeded },
       }))
@@ -418,13 +418,17 @@ export function computeNextActions(s: GameState): NextAction[] {
   interface MgrOpt { p: ProducerDef; mgr: NamedManagerId; cost: number; net: number; payback: number }
   let bestMgr: MgrOpt | undefined
   if (ownedFirms.length > 0 && typeof s.firmAssignedManager === 'function' && typeof s.managerHireStatus === 'function') {
+    // H2-15: boşta (işe alınmış, görevsiz) menajer varken yeni ücretli menajer önerilmez — önce o atanır.
+    const idleHired = typeof s.managerTotals === 'function' ? s.managerTotals().idle > 0 : false
     for (const p of ownedFirms) {
       if (s.firmAssignedManager(p.id)) continue
       for (const m of NAMED_MANAGERS) {
         if (m.role !== 'economic') continue
+        if (idleHired && !s.isNamedManagerHired(m.id)) continue
         const st = s.managerHireStatus(p.id, m.id)
-        if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(st.hireCost)) continue
-        const payback = st.hireCost > 0 ? st.hireCost / st.netDailyDelta : 0
+        const outlay = st.hireCost + st.reassignFee
+        if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(outlay)) continue
+        const payback = outlay > 0 ? outlay / st.netDailyDelta : 0
         if (payback > LONG_TERM_PAYBACK_DAYS) continue // çok uzun geri dönüş: önerme
         if (!bestMgr || payback < bestMgr.payback) bestMgr = { p, mgr: m.id, cost: st.hireCost, net: st.netDailyDelta, payback }
       }
@@ -512,7 +516,9 @@ export function computeNextActions(s: GameState): NextAction[] {
     dailyMoney += dailyCompletionBonusAmount(plan.taskIds)
   }
   const hubN = claimableRewards(s)
-  const claimN = readyTasks.length + bonusN + hubN
+  // H1-16/H2-13: başlıktaki sayı, rozet/dikkat listesinin CLAIM toplamıyla AYNI (tek tanım); eski formül yedek.
+  const attnClaims = typeof s.attentionItems === 'function' ? s.attentionItems().filter((i) => i.kind.startsWith('reward_')).length : 0
+  const claimN = Math.max(attnClaims, readyTasks.length + bonusN + hubN)
   if (claimN > 0) {
     const onlyOneTask = claimN === 1 && readyTasks.length === 1
     out.push(make({
