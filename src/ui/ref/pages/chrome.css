@@ -279,7 +279,7 @@
 }
 .ref-nav-btn {
   min-width: 0; min-height: 48px;
-  gap: 2px; padding: var(--r-sp-1) 3px;
+  gap: 2px; padding: var(--r-sp-1) 1px; /* yatay iç boşluk 1 px: uzun etiketler (TR/RU) 360 px'te de sığar */
   border-radius: var(--r-md);
   transition: background var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
@@ -407,3 +407,10 @@ html.reduced-motion .ref-timebar__progress-fill { transition: none; }
 }
 .ref-tabconflict__primary { background: var(--r-fill); color: var(--r-on-dark); border: none; }
 .ref-tabconflict__secondary { background: transparent; color: var(--r-text); border: 1px solid var(--r-border); }
+
+/* Dar ekranda (≤ 390 px) unvan sütunu daha geniş kalsın: nakit bloğu ve düğme aralığı daralır (düğmeler 44 px kalır). */
+@media (max-width: 390px) {
+  .ref-hdr-cash { width: 92px; }
+  .ref-header__actions { gap: 6px; }
+  .ref-header__left { gap: 8px; }
+}
