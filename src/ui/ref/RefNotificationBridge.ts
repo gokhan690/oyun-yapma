@@ -75,6 +75,8 @@ interface QueuedDecision {
   bypass?: boolean
   /** Yükleme sonrası geri gelen, motorda hâlâ yaşayan karar: oyuncuya zaten bildirilmişti, pacing'e takılmaz. */
   restored?: boolean
+  /** Oyuncu bir şerit/liste satırına dokunarak açtı: gezinme koruması (NAV_OPEN_GUARD_MS) bunu bekletmez. */
+  userOpen?: boolean
   /** Sıraya girdiği an (ms): tempo kapıları en çok DECISION_MAX_WAIT_MS bekletir. */
   queuedAt: number
 }
@@ -197,15 +199,15 @@ export class RefNotificationBridge {
     if (kind === 'annual_summary' || kind === 'age_milestone' || kind === 'marriage_crisis') this.reopenPendingKind(kind)
   }
 
-  private reopenPendingKind(kind: 'annual_summary' | 'age_milestone' | 'marriage_crisis'): void {
+  private reopenPendingKind(kind: 'annual_summary' | 'age_milestone' | 'marriage_crisis', id?: string): boolean {
     const s = this.state
     let ev: GameEvent | null = null
     for (const pd of s.pendingDecisions) {
-      if (kind === 'annual_summary' && pd.type === 'annual_summary') {
+      if (kind === 'annual_summary' && pd.type === 'annual_summary' && (!id || id === `year:${pd.year}`)) {
         ev = { type: 'annual_summary', year: pd.year, playerAge: pd.playerAge, totalEarned: pd.totalEarned, businessCount: pd.businessCount, incomePerDay: pd.incomePerDay }
         break
       }
-      if (kind === 'age_milestone' && pd.type === 'age_milestone') {
+      if (kind === 'age_milestone' && pd.type === 'age_milestone' && (!id || id === `age:${pd.age}`)) {
         ev = { type: 'age_milestone', age: pd.age, question: pd.question }
         break
       }
@@ -214,8 +216,31 @@ export class RefNotificationBridge {
         break
       }
     }
-    if (!ev) return
+    if (!ev) return false
     this.reopenNow(ev, getEventPacingMeta(ev))
+    return true
+  }
+
+  /**
+   * Yapılacaklar satırı (oyuncu dokunuşu): bekleyen kararı HEMEN açar, bulunduğu sayfada (sekme değişmez). Gezinme
+   * koruması bu açılışı bekletmez: dokunuşun kendisi korumayı başlatmış olsa da karar gecikmeden gelir.
+   * Karar artık bekleyen değilse (başka yoldan çözülmüş) false döner.
+   */
+  openAttentionDecision(kind: string, id: string): boolean {
+    switch (kind) {
+      case 'life_event': return this.reopenLifeEvent(id.replace(/^life:/, ''))
+      case 'annual_summary':
+      case 'age_milestone':
+      case 'marriage_crisis': return this.reopenPendingKind(kind, id)
+      case 'rival_event': {
+        const e = this.state.activeRivalEvents.find((x) => `rival:${x.id}` === id)
+        if (!e || e.expiresAtDay <= this.currentGameDay()) return false
+        const ev: GameEvent = { type: 'rival_event', event: e }
+        this.reopenNow(ev, getEventPacingMeta(ev))
+        return true
+      }
+      default: return false
+    }
   }
 
   /** UI-FIX: her dokunuş (hedef ne olursa olsun) 2 sn'lik açılış korumasını başlatır. */
@@ -400,7 +425,7 @@ export class RefNotificationBridge {
     const now = this.now()
     // V4 LS-03: gezinme dokunuşundan hemen sonra modal açılmaz; başka bir katman açıksa onun üstüne binmez.
     const sinceNav = now - this.lastNavTapAt
-    if (sinceNav < NAV_OPEN_GUARD_MS) { this.scheduleRetry(NAV_OPEN_GUARD_MS - sinceNav); return }
+    if (sinceNav < NAV_OPEN_GUARD_MS && !this.queue[0]?.userOpen) { this.scheduleRetry(NAV_OPEN_GUARD_MS - sinceNav); return }
     if (this.otherModalOpen()) { this.scheduleRetry(DECISION_RETRY_MS); return }
     // Sıra öncelik sırasındadır; ilk gösterilebilir karar açılır, bekleyenler kuyrukta KALIR (düşmez).
     for (const item of [...this.queue]) {
@@ -558,10 +583,16 @@ export class RefNotificationBridge {
     const key = meta.dedupeKey
     this.parkedUntil.delete(key)
     if (this.currentDecisionKey === key) return
-    if (!this.queuedDecisionKeys.has(key)) {
-      this.queue.push({ ev, key, meta, sequence: this.nextDecisionSequence++, restored: true, queuedAt: this.now() })
+    let item = this.queue.find((q) => q.key === key)
+    if (!item) {
+      item = { ev, key, meta, sequence: this.nextDecisionSequence++, restored: true, queuedAt: this.now() }
+      this.queue.push(item)
       this.queuedDecisionKeys.add(key)
     }
+    // Oyuncunun kendi isteği: kuyruğun başına geçer ve gezinme korumasına takılmaz (dokunuş no-op olmasın).
+    item.userOpen = true
+    this.queue.splice(this.queue.indexOf(item), 1)
+    this.queue.unshift(item)
     this.pump()
   }
 
