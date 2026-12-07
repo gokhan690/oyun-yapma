@@ -418,13 +418,17 @@ export function computeNextActions(s: GameState): NextAction[] {
   interface MgrOpt { p: ProducerDef; mgr: NamedManagerId; cost: number; net: number; payback: number }
   let bestMgr: MgrOpt | undefined
   if (ownedFirms.length > 0 && typeof s.firmAssignedManager === 'function' && typeof s.managerHireStatus === 'function') {
+    // H2-15: boşta (işe alınmış, görevsiz) menajer varken yeni ücretli menajer önerilmez — önce o atanır.
+    const idleHired = typeof s.managerTotals === 'function' ? s.managerTotals().idle > 0 : false
     for (const p of ownedFirms) {
       if (s.firmAssignedManager(p.id)) continue
       for (const m of NAMED_MANAGERS) {
         if (m.role !== 'economic') continue
+        if (idleHired && !s.isNamedManagerHired(m.id)) continue
         const st = s.managerHireStatus(p.id, m.id)
-        if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(st.hireCost)) continue
-        const payback = st.hireCost > 0 ? st.hireCost / st.netDailyDelta : 0
+        const outlay = st.hireCost + st.reassignFee
+        if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(outlay)) continue
+        const payback = outlay > 0 ? outlay / st.netDailyDelta : 0
         if (payback > LONG_TERM_PAYBACK_DAYS) continue // çok uzun geri dönüş: önerme
         if (!bestMgr || payback < bestMgr.payback) bestMgr = { p, mgr: m.id, cost: st.hireCost, net: st.netDailyDelta, payback }
       }

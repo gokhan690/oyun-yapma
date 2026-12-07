@@ -3020,6 +3020,8 @@ export class GameState {
       const perDay = Math.max(1, this.incomePerDay())
       const worthIt = (gain: number, cost: number): boolean =>
         gain > 0 && cost / gain <= ATTENTION_FIRM_MAX_PAYBACK_DAYS && gain / perDay >= ATTENTION_FIRM_MIN_INCOME_GAIN
+      // H2-10/H2-16: firma satırları geri ödeme süresine göre SIRALANIR — şeritteki ilk öneri "en iyi hamle" kartıyla çelişmez.
+      const firmRows: { payback: number; id: string; kind: string; sub: string }[] = []
       for (const def of PRODUCERS) {
         if (def.illegal) continue
         const owned = this.producers[def.id] ?? 0
@@ -3027,17 +3029,21 @@ export class GameState {
           const cost = this.firmLevelUpCostFor(def)
           if (this.money >= cost) {
             const lv = this.firmLevelUpStatus(def)
-            if (worthIt(lv.nextIncome - lv.currentIncome, cost)) add(`firm_lvl:${def.id}`, 'firms', 'firm_levelup', { sub: def.id })
+            const gain = lv.nextIncome - lv.currentIncome
+            if (worthIt(gain, cost)) firmRows.push({ payback: cost / gain, id: `firm_lvl:${def.id}`, kind: 'firm_levelup', sub: def.id })
           }
         }
         if (this.producerUnitsLeft(def.id) > 0 && isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) {
           const cost = this.producerCostFor(def, owned, 1)
           // Aynı kapı buyProducer'da: siyasi firma itibar 30 altında açılmaz (öneri de gösterilmez).
-          if (this.money >= cost && !this.politicsFirmGated(def, owned) && worthIt(this.producerIncomeBuyDelta(def, 1), cost)) {
-            add(`firm_buy:${def.id}`, 'firms', 'firm_buy', { sub: def.id })
+          const buyGain = this.producerIncomeBuyDelta(def, 1)
+          if (this.money >= cost && !this.politicsFirmGated(def, owned) && worthIt(buyGain, cost)) {
+            firmRows.push({ payback: cost / buyGain, id: `firm_buy:${def.id}`, kind: 'firm_buy', sub: def.id })
           }
         }
       }
+      firmRows.sort((a, b) => a.payback - b.payback)
+      for (const r of firmRows) add(r.id, 'firms', r.kind, { sub: r.sub })
     }
 
     // Menajer: boşta (yedekte) bir menajer + onu gerçekten kazandıracak menajersiz sahip olunan firma = yapılabilir iş.
