@@ -107,7 +107,7 @@ import {
 import { localDayKey, yesterdayLocalKey, calendarWeekKey, setClockFloor, getClockFloor } from './dateUtils'
 import { gameDay, gameYear, isGameNight, isGameWeekend, MS_PER_GAME_DAY, realSecondsToGameMs, gameCalendarDate } from './GameClock'
 import { createCareerState, autoWorkActions, applyCareerAction, applyDailyWage, applyDailyStressRecovery, ensureCareerDay, FIRST_GOAL_TARGET, backgroundDef, careerStressPenalty, dailyCareerWage, careerJobEligibility, isCareerJobId, type CareerState, type CareerActionId, type CareerJobId, type CharacterBackgroundId, type CareerJobChangeResult, type CareerJobEligibility } from './Career'
-import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL } from './FirmLevels'
+import { firmLevelIncomeMult, firmLevelUpCost, FIRM_MAX_LEVEL, tierEfficiencyCost, tierEfficiencyMultFor, TIER_EFFICIENCY_MAX_LEVEL, TIER_EFFICIENCY_UNLOCK_EARNED } from './FirmLevels'
 import { BINDABLE_CAREER_ACTION_IDS } from './Career'
 import { firmUpgradeDef, firmUpgradeIncomeBonus, firmUpgradeCost } from './FirmUpgrades'
 import { createDepartmentState, departmentUpgradeCost, departmentDef, isDepartmentTaskComplete, DEPARTMENTS, DEPARTMENT_MAX_LEVEL, operasyonLegalBonus, finansProducerBonus, pazarlamaGlobalBonus, hukukRaidReduction, argeBonus, aileOfisiInheritanceBonus, lojistikCostReduction, guvenlikRivalReduction, type DepartmentId } from './EmpireDepartments'
@@ -726,6 +726,7 @@ export interface SerializableState {
   profileExpenseMult?: number
   career?: CareerState
   producerLevels?: Record<string, number>
+  tierEfficiency?: Record<number, number>
   producerUpgrades?: Record<string, string[]>
   /** ENG2-04: varlık alımlarında GERÇEKTE ödenen tutarlar (servet değerlemesi). Eski kayıtlarda yok → türetilir. */
   assetPaid?: Record<string, number>
@@ -859,6 +860,10 @@ export type GameEvent =
   | { type: 'career_phase_changed'; isEntrepreneur: boolean }
   | { type: 'daily_plan_updated' }
 
+/** Yükseltme arama tablosu (perf: her gelir hesabında doğrusal UPGRADES.find yerine O(1)). */
+const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeDef> = new Map(UPGRADES.map((u) => [u.id, u]))
+/** Firma arama tablosu (perf: birim/gelir hesabı her firma için doğrusal arama yapmasın). */
+const PRODUCER_BY_ID: ReadonlyMap<string, ProducerDef> = new Map(PRODUCERS.map((p) => [p.id, p]))
 const MILESTONE_THRESHOLDS = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]
 const BASE_OFFLINE_CAP_GAME_DAYS = 365
 /** Rastgele olay kaybının nakde oranı üst sınırı. */
@@ -1017,6 +1022,8 @@ export class GameState {
   profileExpenseMult = 1
   career: CareerState = createCareerState()
   producerLevels: Record<string, number> = {}
+  /** Sektör verimliliği seviyesi, tier başına (0..TIER_EFFICIENCY_MAX_LEVEL). */
+  tierEfficiency: Record<number, number> = {}
   producerUpgrades: Record<string, string[]> = {}
   private assetPaid: Record<string, number> = {}
   departments: Record<DepartmentId, number> = createDepartmentState()
@@ -1154,6 +1161,10 @@ export class GameState {
   private eventExpireRemainingMs = 0
   private eventPreviewTimer: number | null = null
   private _checkingAchievements = false
+  /** checkAchievements sırasında zirve izlemesi ertelenir (döngü sonunda tek seferde yapılır). */
+  private peakTrackingDeferred = false
+  /** incomePerDay kapsamında önbelleğe alınmış pasif çarpan (null = kapsam dışı). */
+  private incomeScopePassive: number | null = null
   private _ensuringWeekly = false
   private lastNearMissToastAt = 0
   // DİKKAT: tick döngüsü requestAnimationFrame ile çalışıyor, yani tickStock'a
@@ -1862,7 +1873,7 @@ export class GameState {
       const owned = this.producers[p.id] ?? 0
       if (owned <= 0) continue
       // 'illegal_risk_down' (Avukat Ağı) baskın riskini −15% düşürür. Eskiden gelir çarpanı olarak yanlış bağlıydı (gelir −15%).
-      const lawyerMult = this.purchasedUpgrades.has('illegal_risk_down') ? (UPGRADES.find((u) => u.id === 'illegal_risk_down')?.value ?? 1) : 1
+      const lawyerMult = this.purchasedUpgrades.has('illegal_risk_down') ? (UPGRADE_BY_ID.get('illegal_risk_down')?.value ?? 1) : 1
       const chance = Math.min(0.35, p.riskChance * heatMult * lawyerMult * (1 - raidChanceReduction(this.undergroundTree)))
       if (torpilRaidWarning(this.torpil) && Math.random() < 0.35) {
         this.addGazette(requiredDomainText('gz_raid_blocked_torpil'), 'player')
@@ -2028,7 +2039,7 @@ export class GameState {
     let mult = this.prestigeIncomeMultiplier() * (1 + prestigeMultBonus(this.prestigeTree))
     mult *= Math.pow(1.15, this.ipoCount)
     for (const id of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === id)
+      const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
     }
     if (Date.now() < this.adIncomeBoostUntil) mult *= 2
@@ -2111,7 +2122,7 @@ export class GameState {
     const factors: IncomeFactor[] = []
     if (owned === 0) return { base: 0, owned: 0, factors, passiveMult: 1 }
     for (const id of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === id)
+      const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'producer_mult' && u.producerId === def.id) factors.push({ id: 'upgrades', mult: u.value })
     }
     factors.push({ id: 'synergy', mult: 1 + producerSynergyBonus(def.id, this.producers) * researchSynergyMultiplier(this.research) * this.weeklySynergyMult() })
@@ -2154,11 +2165,13 @@ export class GameState {
     if (cityBonus > 0) factors.push({ id: 'city', mult: 1 + cityBonus })
     const firmLv = this.producerLevels[def.id] ?? 1
     if (firmLv > 1) factors.push({ id: 'firm_level', mult: firmLevelIncomeMult(firmLv) })
+    const tierLv = this.tierEfficiency[def.tier] ?? 0
+    if (tierLv > 0) factors.push({ id: 'tier_efficiency', mult: tierEfficiencyMultFor(tierLv) })
     const firmPurchased = this.producerUpgrades[def.id] ?? []
     if (firmPurchased.length > 0) factors.push({ id: 'firm_upgrades', mult: 1 + firmUpgradeIncomeBonus(def, firmPurchased) })
     if (!def.illegal) factors.push({ id: 'departments', mult: 1 + operasyonLegalBonus(this.departments['operasyon'] ?? 0) })
     if (def.category === 'finance') factors.push({ id: 'departments', mult: 1 + finansProducerBonus(this.departments['finans'] ?? 0) })
-    return { base: scaledBaseIncome(def.baseIncome, def), owned, factors, passiveMult: this.passiveMultiplier() }
+    return { base: scaledBaseIncome(def.baseIncome, def), owned, factors, passiveMult: this.incomeScopePassive ?? this.passiveMultiplier() }
   }
 
   producerIncome(def: ProducerDef): number {
@@ -2604,6 +2617,17 @@ export class GameState {
   }
 
   incomePerDay(): number {
+    // perf: pasif çarpan tüm firmalar için aynıdır; bir hesap boyunca bir kez hesaplanır (iç içe çağrılarda yeniden kullanılır).
+    if (this.incomeScopePassive !== null) return this.sumIncomePerDay()
+    this.incomeScopePassive = this.passiveMultiplier()
+    try {
+      return this.sumIncomePerDay()
+    } finally {
+      this.incomeScopePassive = null
+    }
+  }
+
+  private sumIncomePerDay(): number {
     return PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0) + this.dynastyPassiveIncome + this.characterIncomeDailyBonus
   }
 
@@ -2620,11 +2644,12 @@ export class GameState {
     }
     let mult = 1
     for (const uid of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === uid)
+      const u = UPGRADE_BY_ID.get(uid)
       if (u?.effect === 'producer_mult' && u.producerId === def.id) mult *= u.value
     }
     mult *= 1 + producerSynergyBonus(def.id, this.producers) * researchSynergyMultiplier(this.research) * this.weeklySynergyMult()
     mult *= this.weeklyProducerBonus(def.id)
+    mult *= tierEfficiencyMultFor(this.tierEfficiency[def.tier] ?? 0)
     if (def.illegal) mult *= traitIllegalMult(activeDynastyTrait(this.dynasty))
     if (def.illegal) mult *= personalityIllegalMult(this.personality)
     mult *= this.marketNewsProducerMult(def.id)
@@ -2666,6 +2691,8 @@ export class GameState {
     for (const d of DEPARTMENTS) if (this.departmentTaskReady(d.id)) add(`dept:${d.id}`, 'empire', 'reward_department', { sub: d.id })
     const chests = this.chestTickets + (this.luckyChestReady ? 1 : 0)
     if (chests > 0) add('chest', 'home', 'reward_chest', { count: chests })
+    // Bekleyen bonuslar (DOT-07): etkinleştirilmeyi bekleyen süreli çarpanlar. Sayı = bekleyen bonus adedi.
+    if (this.pendingBoosts.length > 0) add('boosts', 'home', 'reward_boost', { count: this.pendingBoosts.length })
 
     // Günlük plan görevleri ve tamamlama bonusu (claimDailyTask / claimDailyCompletionBonus ile aynı koşullar)
     this.ensureDailyPlan()
@@ -2679,13 +2706,24 @@ export class GameState {
     }
 
     // Teklif, olay, karar, kriz
-    if (this.pendingRivalOffer) add('rival_offer', 'empire', 'rival_offer')
-    for (const e of this.activeRivalEvents) add(`rival:${e.id}`, 'empire', 'rival_event')
+    if (this.pendingRivalOffer) add('rival_offer', 'empire', 'rival_offer', { sub: 'rivals' })
+    for (const e of this.activeRivalEvents) add(`rival:${e.id}`, 'empire', 'rival_event', { sub: 'rivals' })
+    // Düşman (mentor rakibi): etkisi > 0 iken karar bekler (DOT-09). Etkisi 0 ise (yok / çözüldü) öğe yok.
+    if (this.mentorEnemy.enemyId && !this.mentorEnemy.enemyResolved && enemyIncomePenalty(this.mentorEnemy) < 1) {
+      add(`enemy:${this.mentorEnemy.enemyId}`, 'empire', 'enemy', { sub: 'rivals' })
+    }
     for (const d of this.pendingDecisions) {
       if (d.type === 'marriage_crisis') add(`marriage:${d.spouseId}`, 'life', 'marriage_crisis')
       else if (d.type === 'age_milestone') add(`age:${d.age}`, 'life', 'age_milestone')
       else if (d.type === 'annual_summary') add(`year:${d.year}`, 'life', 'annual_summary')
     }
+    // Bekleyen yaşam olayı: tetiklendi ama seçim kaydı yok (RefNotificationBridge ile aynı kural). Ertelenmiş
+    // (park) karar UI durumudur; motor bu olayın hâlâ bekletildiğini bilir, o yüzden öğe burada kalır.
+    const lastLifeChoice = new Map<string, number>()
+    for (const r of this.eventChoiceHistory) lastLifeChoice.set(r.eventId, Math.max(lastLifeChoice.get(r.eventId) ?? -1, r.gameDay))
+    const pendingLifeEvents = new Set<string>()
+    for (const e of this.lifeEvents) if ((lastLifeChoice.get(e.eventId) ?? -1) < e.seenAtGameDay) pendingLifeEvents.add(e.eventId)
+    for (const eventId of pendingLifeEvents) add(`life:${eventId}`, 'life', 'life_event')
     for (const c of this.dynasty.children) if (this.childCrisisInfo(c.id).active) add(`child:${c.id}`, 'life', 'child_crisis', { sub: c.id })
     if (this.ipoProgress().ready) add('ipo', 'market', 'ipo_ready')
 
@@ -2706,7 +2744,10 @@ export class GameState {
         }
         if (this.producerUnitsLeft(def.id) > 0 && isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) {
           const cost = this.producerCostFor(def, owned, 1)
-          if (this.money >= cost && worthIt(this.producerIncomeBuyDelta(def, 1), cost)) add(`firm_buy:${def.id}`, 'firms', 'firm_buy', { sub: def.id })
+          // Aynı kapı buyProducer'da: siyasi firma itibar 30 altında açılmaz (öneri de gösterilmez).
+          if (this.money >= cost && !this.politicsFirmGated(def, owned) && worthIt(this.producerIncomeBuyDelta(def, 1), cost)) {
+            add(`firm_buy:${def.id}`, 'firms', 'firm_buy', { sub: def.id })
+          }
         }
       }
     }
@@ -2715,7 +2756,9 @@ export class GameState {
     const c = this.career
     if (c.jobId == null && !c.isEntrepreneur) add('career_job', 'career', 'career_job')
     else if (c.jobId != null) {
-      const unused = BINDABLE_CAREER_ACTION_IDS.filter((id) => !c.actionsUsedToday.includes(id)).length
+      // Aynı gün kontrolü remainingCareerActions ile birebir (gün değiştiyse bugünkü kullanım sıfırdır).
+      const usedToday = c.lastActionDay === gameDay(this.gameTimeMs) ? c.actionsUsedToday : []
+      const unused = BINDABLE_CAREER_ACTION_IDS.filter((id) => !usedToday.includes(id)).length
       if (unused > 0) add('career_actions', 'career', 'career_action', { count: unused })
     }
 
@@ -2733,6 +2776,11 @@ export class GameState {
       }
     }
     return out
+  }
+
+  /** Siyasi firma itibar kapısı (buyProducer ile aynı kural): ilk alım, itibar 30 altındayken kapalı. */
+  politicsFirmGated(def: ProducerDef, owned: number): boolean {
+    return def.category === 'politics' && owned === 0 && reputationPoliticsBlocked(this.reputation)
   }
 
   /** @deprecated v4: dokunma geliri kaldırıldı; her zaman 0. */
@@ -2786,7 +2834,7 @@ export class GameState {
   }
 
   earlyUnlockProducer(id: string): boolean {
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def || isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) return false
     const cost = earlyUnlockCost(def)
     if (!this.canAfford(cost)) return false
@@ -2933,6 +2981,7 @@ export class GameState {
   }
 
   private trackBaronPeak(): void {
+    if (this.peakTrackingDeferred) return
     const nw = this.financeNetWorth()
     if (nw > this.baronLifePeakNetWorth) this.baronLifePeakNetWorth = nw
   }
@@ -2987,7 +3036,7 @@ export class GameState {
   }
 
   getProducerBreakdown(id: string): ProducerBreakdown | null {
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def) return null
     const owned = this.producers[id] ?? 0
     const lines: { label: string; value: string }[] = []
@@ -2997,7 +3046,7 @@ export class GameState {
 
     let prodMult = 1
     for (const uid of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === uid)
+      const u = UPGRADE_BY_ID.get(uid)
       if (u?.effect === 'producer_mult' && u.producerId === id) prodMult *= u.value
     }
     if (prodMult > 1) lines.push({ label: 'Yükseltme', value: `x${prodMult}` })
@@ -3087,7 +3136,7 @@ export class GameState {
 
   /** v4: firma azami birim sayısı. */
   producerMaxUnits(id: string): number {
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     return def ? maxUnitsFor(def) : 0
   }
 
@@ -3108,7 +3157,7 @@ export class GameState {
 
   /** v4: maksimuma kadar, bakiyenin yettiği en çok birim sayısı (gerçek satın alma maliyetiyle aynı hesap). */
   countMaxAffordable(id: string): number {
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def) return 0
     const owned = this.producers[id] ?? 0
     const left = this.producerUnitsLeft(id)
@@ -3119,7 +3168,7 @@ export class GameState {
 
   buyProducer(id: string, count = 1): boolean {
     this.ensureDailyPlan()
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def || !isProducerUnlocked(def, this.totalEarned, this.forcedUnlocks, this.ipoCount)) return false
     // Erken oyun kariyer kilidi: ilk firmayı satın almadan önce kariyere girilmeli.
     // (Zaten firma sahibi / girişimci / eski save'ler kilitsiz — bu yalnız ilk alımı geciktirir.)
@@ -3129,7 +3178,7 @@ export class GameState {
     count = Math.min(Math.floor(count), this.producerUnitsLeft(id))
     if (count <= 0) return false
     const hadAnyBusiness = this.hasAnyBusiness()
-    if (def.category === 'politics' && owned === 0 && reputationPoliticsBlocked(this.reputation)) {
+    if (this.politicsFirmGated(def, owned)) {
       this.emit({ type: 'loan_denied', reason: 'Siyasi işletme kapalı — itibarın çok düşük (min 30)' })
       return false
     }
@@ -3195,7 +3244,7 @@ export class GameState {
 
   buyUpgrade(id: string): boolean {
     if (this.purchasedUpgrades.has(id)) return false
-    const def = UPGRADES.find((u) => u.id === id)
+    const def = UPGRADE_BY_ID.get(id)
     if (!def) return false
     if (!this.upgradeTargetOwned(def)) return false
     const cost = this.upgradeCostFor(def)
@@ -3304,7 +3353,7 @@ export class GameState {
    * Hesap geçici olarak uygulanıp geri alınır; oyun durumu değişmez.
    */
   upgradeEffectPreview(id: string): { deltaPerDay: number; hasEffect: boolean; blocked: 'bought' | 'target_missing' | null } {
-    const def = UPGRADES.find((u) => u.id === id)
+    const def = UPGRADE_BY_ID.get(id)
     if (!def || this.purchasedUpgrades.has(id)) return { deltaPerDay: 0, hasEffect: false, blocked: 'bought' }
     if (!this.upgradeTargetOwned(def)) return { deltaPerDay: 0, hasEffect: false, blocked: 'target_missing' }
     const before = this.incomePerDay()
@@ -3373,7 +3422,7 @@ export class GameState {
    */
   private migrateUnownedTargetUpgrades(): void {
     for (const id of [...this.purchasedUpgrades]) {
-      const def = UPGRADES.find((u) => u.id === id)
+      const def = UPGRADE_BY_ID.get(id)
       if (!def || this.upgradeTargetOwned(def)) continue
       this.purchasedUpgrades.delete(id)
       const paid = this.assetPaid[`g:${id}`] ?? Math.floor(def.cost * ECONOMY_UPGRADE_COST_SCALE)
@@ -3719,8 +3768,11 @@ export class GameState {
       }
     }
     for (const id of this.purchasedUpgrades) {
-      const u = UPGRADES.find((x) => x.id === id)
+      const u = UPGRADE_BY_ID.get(id)
       if (u) total += this.assetPaid[`g:${id}`] ?? Math.floor(u.cost * ECONOMY_UPGRADE_COST_SCALE * (1 - upgradeCostDiscount(this.prestigeTree)))
+    }
+    for (const [tierKey, lv] of Object.entries(this.tierEfficiency)) {
+      for (let l = 0; l < Number(lv); l++) total += this.assetPaid[`t:${tierKey}:${l}`] ?? 0
     }
     return total
   }
@@ -4531,7 +4583,7 @@ export class GameState {
 
   hireManager(producerId: string, withDiscount = false): boolean {
     if (hasManager(this.managers, producerId)) return false
-    const def = PRODUCERS.find((p) => p.id === producerId)
+    const def = PRODUCER_BY_ID.get(producerId)
     if (!def) return false
     const owned = this.producers[producerId] ?? 0
     if (owned <= 0) return false
@@ -5413,11 +5465,21 @@ export class GameState {
     return Math.max(3000, this.incomePerDay() * 0.1)
   }
 
-  rivalLobby(rivalId: string): boolean {
+  /**
+   * RIV-01: rakip fiyatları her oyun gününde değişir (net değer ve gelir). Arayüz etiketinde gösterilen tutar
+   * `quotedCost` olarak verilirse, güncel fiyat farklıysa İŞLEM YAPILMAZ (false). Böylece etiket ile
+   * düşülen tutar asla ayrışmaz; arayüz yeniden okuyup tekrar sormalıdır. Verilmezse güncel fiyat kullanılır.
+   */
+  private quoteMatches(quotedCost: number | undefined, current: number): boolean {
+    return quotedCost === undefined || quotedCost === current
+  }
+
+  rivalLobby(rivalId: string, quotedCost?: number): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
     const global = hasMechanic(this.victoryMechanics, 'global_lobby')
     const cost = this.rivalLobbyCost(rivalId)
+    if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_lobby' } })
     lobbyAgainstRival(rival, cost, global)
@@ -5427,10 +5489,11 @@ export class GameState {
     return true
   }
 
-  rivalCooperate(rivalId: string): boolean {
+  rivalCooperate(rivalId: string, quotedCost?: number): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
     const cost = this.rivalCooperateCost(rivalId)
+    if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
     cooperateWithRival(rival)
@@ -5440,10 +5503,11 @@ export class GameState {
     return true
   }
 
-  rivalMerge(rivalId: string): boolean {
+  rivalMerge(rivalId: string, quotedCost?: number): boolean {
     const rival = rivalById(this.rivals, rivalId)
     if (!rival || rival.relation === 'merged') return false
     const cost = mergeRivalCost(rival)
+    if (!this.quoteMatches(quotedCost, cost)) return false
     if (!this.canAfford(cost)) return false
     if (!mergeRival(rival)) return false
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_merge' } })
@@ -6977,7 +7041,7 @@ export class GameState {
       openedGameDay: gameDay(this.gameTimeMs),
       incomeMult: 0.08,
     })
-    const p = PRODUCERS.find((x) => x.id === producerId)
+    const p = PRODUCER_BY_ID.get(producerId)
     this.addGazette(fmt('gz_franchise_opened', { name: this.playerName.trim() || 'Baron', city: cityDef.label, firm: p ? producerName(p) : '—' }), 'player')
     this.emit({ type: 'money_changed' })
     return true
@@ -7066,7 +7130,7 @@ export class GameState {
     canAssign: boolean
   } {
     const def = namedManagerDef(managerId)
-    const prod = PRODUCERS.find((p) => p.id === producerId)
+    const prod = PRODUCER_BY_ID.get(producerId)
     const ownedCount = this.producers[producerId] ?? 0
     const owned = ownedCount > 0
     const alreadyHired = this.isNamedManagerHired(managerId)
@@ -7165,7 +7229,7 @@ export class GameState {
     bonusPct: number
   } | null {
     const mgr = this.firmManagerAssignments[producerId]
-    const prod = PRODUCERS.find((p) => p.id === producerId)
+    const prod = PRODUCER_BY_ID.get(producerId)
     if (!mgr || !prod) return null
     const st = this.managerHireStatus(producerId, mgr)
     const bonusPct = st.incomeBefore > 0 ? Math.round((st.incomeAfter / st.incomeBefore - 1) * 100) : 0
@@ -7205,7 +7269,7 @@ export class GameState {
   assignFirmManager(producerId: string, managerId: NamedManagerId): { ok: boolean; reason: string } {
     const def = namedManagerDef(managerId)
     if (!def) return { ok: false, reason: 'not_found' }
-    const prod = PRODUCERS.find((p) => p.id === producerId)
+    const prod = PRODUCER_BY_ID.get(producerId)
     const owned = this.producers[producerId] ?? 0
     if (owned <= 0) return { ok: false, reason: 'not_owned' }
     if (!prod || managerApplicability(def, producerId, !!prod.illegal) === null) return { ok: false, reason: 'not_eligible' }
@@ -7256,7 +7320,7 @@ export class GameState {
     const mdef = namedManagerDef(mgrId)
     if (!mdef) return 0
     if (mdef.role === 'utility' || mdef.salaryShare === undefined) return mdef.dailySalary
-    const def = PRODUCERS.find((p) => p.id === firmId)
+    const def = PRODUCER_BY_ID.get(firmId)
     if (!def) return 0
     const f = this.producerIncomeFactors(def)
     if (f.owned === 0) return 0
@@ -7442,7 +7506,7 @@ export class GameState {
    */
   sellProducerPreview(id: string, count: number): { count: number; refund: number; incomeNow: number; incomeAfter: number; incomeDrop: number; remaining: number } {
     const owned = this.producers[id] ?? 0
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     const n = Math.max(0, Math.min(Math.floor(count), owned))
     if (!def || n <= 0) {
       const inc = def ? Math.round(this.producerIncome(def)) : 0
@@ -7463,7 +7527,7 @@ export class GameState {
   sellProducer(id: string, count = 1): boolean {
     const owned = this.producers[id] ?? 0
     if (count <= 0 || count > owned) return false
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def) return false
     const refund = Math.floor(this.producerCostFor(def, owned - count, count) * 0.55)
     this.producers[id] = owned - count
@@ -7480,7 +7544,8 @@ export class GameState {
       kind: 'sell_producer',
       label: `${def.name} satışını geri al`,
       cost: Math.max(200, Math.floor(refund * 0.12)),
-      expiresAt: Date.now() + 10_000,
+      // LS-15: iki düğmeyi okuyup seçmek için 10 sn kısaydı; satış geri alma penceresi 25 sn.
+      expiresAt: Date.now() + 25_000,
       producerId: id,
       soldCount: count,
       soldCost: refund,
@@ -7573,7 +7638,7 @@ export class GameState {
   }
 
   modernizeProducer(id: string): boolean {
-    const def = PRODUCERS.find((p) => p.id === id)
+    const def = PRODUCER_BY_ID.get(id)
     if (!def || (this.producers[id] ?? 0) <= 0) return false
     if (this.producerModernized[id]) return false
     const cost = modernizeCost(def, this.producers[id] ?? 0)
@@ -7585,7 +7650,7 @@ export class GameState {
   }
 
   obsolescenceLabel(producerId: string): string | null {
-    const def = PRODUCERS.find((p) => p.id === producerId)
+    const def = PRODUCER_BY_ID.get(producerId)
     if (!def || this.ipoCount <= 0 || this.producerModernized[producerId]) return null
     const mult = obsolescenceMult(def.tier, this.ipoCount)
     if (mult >= 0.98) return null
@@ -7629,6 +7694,8 @@ export class GameState {
   private checkAchievements(): void {
     if (this._checkingAchievements) return
     this._checkingAchievements = true
+    // perf: başarı ödülleri tek seferde birikir (harcama yok, net değer yalnız artar); zirve izleme döngü sonunda bir kez yapılır.
+    this.peakTrackingDeferred = true
     try {
       const ctx = {
         totalEarned: this.totalEarned,
@@ -7664,6 +7731,8 @@ export class GameState {
       }
     } finally {
       this._checkingAchievements = false
+      this.peakTrackingDeferred = false
+      this.trackBaronPeak()
     }
   }
 
@@ -7804,7 +7873,7 @@ export class GameState {
 
   levelUpFirm(producerId: string): boolean {
     this.ensureDailyPlan()
-    const def = PRODUCERS.find((p) => p.id === producerId)
+    const def = PRODUCER_BY_ID.get(producerId)
     if (!def) return false
     const owned = this.producers[producerId] ?? 0
     if (owned <= 0) return false
@@ -7819,6 +7888,60 @@ export class GameState {
     this.emit({ type: 'purchase' })
     this.emit({ type: 'money_changed' })
     this.recordDailyEvent('firm_level_upgraded')
+    return true
+  }
+
+  /** Bir tier'daki tüm (sahip olunan) firmaların toplam günlük geliri. */
+  tierIncomePerDay(tier: number): number {
+    return PRODUCERS.reduce((sum, p) => (p.tier === tier ? sum + this.producerIncome(p) : sum), 0)
+  }
+
+  /**
+   * Sektör verimliliği durumu (geç oyun para sink'i). eligible: en az bir firma sahibi ve maks değil ve para yeter.
+   * gainPerDay: bir seviye eklenince günlük gelir farkı (tam hesap, durum değişmez). reason: null | 'maxed' | 'no_firm' | 'money'.
+   */
+  tierEfficiencyStatus(tier: number): {
+    tier: number
+    level: number
+    max: number
+    cost: number
+    gainPerDay: number
+    eligible: boolean
+    reason: 'locked' | 'maxed' | 'no_firm' | 'money' | null
+  } {
+    const level = this.tierEfficiency[tier] ?? 0
+    const max = TIER_EFFICIENCY_MAX_LEVEL
+    const tierIncome = this.tierIncomePerDay(tier)
+    const cost = tierEfficiencyCost(tierIncome, level)
+    let reason: 'locked' | 'maxed' | 'no_firm' | 'money' | null = null
+    // Kilit ömür boyu kazanca bağlı: IPO sonrası sıfırlanan totalEarned kilidi tekrar kapatmasın.
+    if (this.lifetimeTotalEarned < TIER_EFFICIENCY_UNLOCK_EARNED) reason = 'locked'
+    else if (level >= max) reason = 'maxed'
+    else if (tierIncome <= 0) reason = 'no_firm'
+    else if (!this.canAfford(cost)) reason = 'money'
+    let gainPerDay = 0
+    if (level < max && tierIncome > 0 && reason !== 'locked') {
+      const before = this.incomePerDay()
+      this.tierEfficiency[tier] = level + 1
+      try {
+        gainPerDay = this.incomePerDay() - before
+      } finally {
+        this.tierEfficiency[tier] = level
+      }
+    }
+    return { tier, level, max, cost: Number.isFinite(cost) ? cost : 0, gainPerDay, eligible: reason === null, reason }
+  }
+
+  /** Sektör verimliliğinde bir seviye satın al. Yalnızca tier'da firma varken ve maks seviye değilken. */
+  buyTierEfficiency(tier: number): boolean {
+    const st = this.tierEfficiencyStatus(tier)
+    if (!st.eligible) return false
+    this.debitMoney(st.cost, { source: 'expense', metadata: { kind: 'tier_efficiency', tier } })
+    // Ödenen tutar varlık olarak sayılır (firma seviyesi ve yükseltmelerle aynı): satın alma servet kaybı yaratmaz.
+    this.assetPaid[`t:${tier}:${st.level}`] = st.cost
+    this.tierEfficiency[tier] = st.level + 1
+    this.emit({ type: 'purchase' })
+    this.emit({ type: 'money_changed' })
     return true
   }
 
@@ -7884,7 +8007,7 @@ export class GameState {
     dailyIncomeDelta: number
     paybackDays: number | null
   } {
-    const def = PRODUCERS.find((p) => p.id === producerId)
+    const def = PRODUCER_BY_ID.get(producerId)
     if (!def) {
       return {
         producerId,
@@ -7962,7 +8085,7 @@ export class GameState {
   }
 
   buyFirmUpgrade(producerId: string, upgradeId: string): boolean {
-    const def = PRODUCERS.find((p) => p.id === producerId)
+    const def = PRODUCER_BY_ID.get(producerId)
     if (!def) return false
     const owned = this.producers[producerId] ?? 0
     if (owned <= 0) return false
@@ -8208,6 +8331,7 @@ export class GameState {
       characterBackground: this.characterBackground,
       career: { ...this.career, actionsUsedToday: [...this.career.actionsUsedToday] },
       producerLevels: { ...this.producerLevels },
+      tierEfficiency: { ...this.tierEfficiency },
       assetPaid: { ...this.assetPaid },
       producerUpgrades: Object.fromEntries(
         Object.entries(this.producerUpgrades).map(([k, v]) => [k, [...v]])
@@ -8564,6 +8688,7 @@ export class GameState {
     ensureCareerDay(this.career, gameDay(this.gameTimeMs))
     this.reconcileStress()
     this.producerLevels = data.producerLevels ? { ...data.producerLevels } : {}
+    this.tierEfficiency = data.tierEfficiency ? { ...data.tierEfficiency } : {}
     this.assetPaid = { ...(data.assetPaid ?? {}) }
     this.producerUpgrades = data.producerUpgrades
       ? Object.fromEntries(Object.entries(data.producerUpgrades).map(([k, v]) => [k, [...(v as string[])]]))
