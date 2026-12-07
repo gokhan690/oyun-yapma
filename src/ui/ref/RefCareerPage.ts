@@ -1,4 +1,5 @@
 import { sectionTitle, fmtMoney, fmtMoneyTrim, refToast, refToastGain, escapeHtml } from './refShared'
+import { artImg } from './refArt'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import { RefSubTabs } from './RefSubTabs'
 import type { RefCareerVM } from './refAppDataAdapter'
@@ -468,7 +469,7 @@ export class RefCareerPage implements RefPage {
       ${flash}
       <div class="ref-cj-sum">
         <div class="ref-cj-sum__row">
-          <span class="ref-cj-sum__name">${job.emoji} ${careerJobName(job)}</span>
+          <span class="ref-cj-sum__name">${artImg({ group: 'kariyer', id: job.id, kind: 'icon', size: 32, fallbackHtml: `${job.emoji} `, cls: 'ref-art-ico ref-art-ico--inline' })}${careerJobName(job)}</span>
           <span class="ref-cj-sum__lvl">${fmt('ref_career_job_level_fmt', { level: String(career.level) })}</span>
           <span class="ref-cj-sum__wage">${this.perDay(wage)}</span>
         </div>
@@ -554,7 +555,7 @@ export class RefCareerPage implements RefPage {
     return `
         <button class="ref-career-action-btn${used ? ' used' : ''}${this.justDone === actId ? ' just-done' : ''}" type="button"
                 data-career-action="${actId}" title="${meta.desc}" ${used ? 'disabled' : ''}>
-          <span class="ref-career-action-btn__ico">${meta.emoji}</span>
+          <span class="ref-career-action-btn__ico">${artImg({ group: 'kariyer-eylemleri', id: actId, kind: 'icon', size: 32, fallback: meta.emoji, cls: 'ref-art-ico' })}</span>
           <span class="ref-career-action-btn__main">
             <span class="ref-career-action-btn__label">${meta.label}</span>
             ${sub}
@@ -789,7 +790,7 @@ export class RefCareerPage implements RefPage {
     return `
       <button class="ref-career-job-card${active ? ' is-active' : ''}${locked ? ' is-locked' : ''}${isRec ? ' is-rec' : ''}" type="button"
               data-career-job="${job.id}" title="${careerJobDesc(job)}" ${active || locked ? 'disabled' : ''}>
-        <span class="ref-career-job-card__ico">${job.emoji}</span>
+        <span class="ref-career-job-card__ico">${artImg({ group: 'kariyer', id: job.id, kind: 'icon', size: 40, fallback: job.emoji, cls: 'ref-art-ico' })}</span>
         <span class="ref-career-job-card__body">
           <span class="ref-career-job-card__name">${careerJobName(job)}${isRec ? ` <em class="ref-cj-rec">⭐ ${i18n.t('ref_career_recommended')}</em>` : ''}</span>
           <span class="ref-career-job-card__facts">
@@ -912,7 +913,7 @@ export class RefCareerPage implements RefPage {
         const row = document.createElement('div')
         row.className = 'ref-disease-row'
         row.innerHTML = `
-          <span class="ref-disease-emoji">${d.emoji}</span>
+          <span class="ref-disease-emoji">${artImg({ group: 'hastalik', id: d.id, kind: 'icon', size: 40, fallback: d.emoji, cls: 'ref-art-ico' })}</span>
           <div class="ref-disease-info">
             <div class="ref-disease-name">${d.name}</div>
             <div class="ref-disease-dmg">−${d.dailyDamage} ${i18n.t('ref_career_health_per_day_unit')}</div>
@@ -996,7 +997,7 @@ export class RefCareerPage implements RefPage {
         : ws.reason === 'no_stress' ? `<div class="ref-treat-hint">${i18n.t('ref_career_well_stress_zero')}</div>` : ''
       return `
         <div class="ref-wellbeing-row">
-          <span class="ref-routine-btn__ico">${act.emoji}</span>
+          <span class="ref-routine-btn__ico">${artImg({ group: 'saglik-aktiviteleri', id: id, kind: 'icon', size: 40, fallback: act.emoji, cls: 'ref-art-ico' })}</span>
           <div class="ref-wellbeing-row__main">
             <div class="ref-wellbeing-row__name">${wellbeingName(act)}</div>
             <div class="ref-wellbeing-row__effect">😌 ${effective > 0 ? fmt('ref_career_delta_stress_fmt', { n: String(effective) }) : i18n.t('ref_career_well_stress_zero')} <span class="ref-wellbeing-row__after">· ${stressNow}% → ${stressAfter}%${daily} · ${dur}</span></div>

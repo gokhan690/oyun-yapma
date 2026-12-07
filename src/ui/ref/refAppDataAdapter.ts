@@ -33,7 +33,8 @@ export interface RefPlayerVM {
   title: string
   age: number
   city: string
-  avatarAsset: string
+  /** Oyuncu portresi cinsiyeti (kurulumda seçilir); portre paket görselinden gelir. */
+  avatarGender: 'male' | 'female'
 }
 
 export interface RefIncomeSource { label: string; value: number; color: string }
@@ -92,8 +93,6 @@ export interface RefViewModel {
 }
 
 /* ── Yardımcılar ── */
-
-const AVATAR = '/assets/ref-v2/avatars/avatar_main_businessman.png'
 
 // Deterministik hash (id → 0..n) — sadece küçük variance için, ana değer her zaman mantıksal türetme
 function hash(s: string): number {
@@ -316,7 +315,7 @@ export function playerVMFromState(state: GameState): RefPlayerVM {
     title: rank.title,
     age: state.playerAge(),
     city: cityLabel(state.cities.activeCity),
-    avatarAsset: AVATAR,
+    avatarGender: state.playerGender === 'female' ? 'female' : 'male',
   }
 }
 
@@ -457,7 +456,7 @@ export function buildRefViewModel(state: GameState): RefViewModel {
     title: rank.title,
     age,
     city: cityLabel(state.cities.activeCity),
-    avatarAsset: AVATAR,
+    avatarGender: state.playerGender === 'female' ? 'female' : 'male',
   }
 
   return { source: 'real', player, dashboard, firms, career }

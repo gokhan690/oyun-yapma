@@ -1,4 +1,4 @@
-import { assetUrl } from '../../utils/assetUrl'
+import { artImg } from './refArt'
 import { i18n, fmt } from '../../i18n'
 import { fmtMoney, formatSignedMoneyPerDay, escapeHtml } from './refShared'
 
@@ -8,8 +8,8 @@ export interface HeaderData {
   age: number
   city: string
   avatarEmoji: string
-  /** Generic avatar asset yolu; yoksa emoji fallback. */
-  avatarAsset?: string
+  /** Oyuncu portresi (paket görseli, cinsiyete göre); yoksa/yüklenmezse emoji. */
+  avatarGender?: 'male' | 'female'
   notifCount?: number
   /** Test/overlay modunda header'a kapat (✕) butonu ekler. */
   onClose?: () => void
@@ -25,9 +25,10 @@ export class RefHeader {
   readonly el: HTMLElement
 
   constructor(data: HeaderData) {
-    const avatarInner = data.avatarAsset
-      ? `<img src="${assetUrl(data.avatarAsset.startsWith('/') ? data.avatarAsset.slice(1) : data.avatarAsset)}" alt="" class="ref-avatar__img">`
-      : `<span style="font-size:28px">${escapeHtml(data.avatarEmoji)}</span>`
+    const avatarInner = artImg({
+      group: 'oyuncu-portreleri', id: data.avatarGender ?? 'male', kind: 'portrait', size: 40, round: true, eager: true, cls: 'ref-avatar__img',
+      fallbackHtml: `<span style="font-size:28px">${escapeHtml(data.avatarEmoji)}</span>`,
+    })
 
     this.el = document.createElement('div')
     this.el.className = 'ref-header'

@@ -130,7 +130,6 @@ const PLAYER: HeaderData = {
   age: 34,
   city: 'İstanbul',
   avatarEmoji: '👤',
-  avatarAsset: '/assets/ref-v2/avatars/avatar_main_businessman.png',
   notifCount: 0,
 }
 
@@ -336,7 +335,7 @@ export class RefApp {
     const vm = this.vm
     this.header = new RefHeader({
       ...PLAYER,
-      ...(vm ? { name: vm.player.name, title: vm.player.title, age: vm.player.age, city: vm.player.city, avatarAsset: vm.player.avatarAsset } : {}),
+      ...(vm ? { name: vm.player.name, title: vm.player.title, age: vm.player.age, city: vm.player.city, avatarGender: vm.player.avatarGender } : {}),
       onClose: opts.onExit ? () => this.onExit?.() : undefined,
       onProfile: () => this.showProfile(),
       onAchievements: () => this.showAchievements(),

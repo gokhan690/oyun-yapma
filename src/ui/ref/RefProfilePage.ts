@@ -1,9 +1,10 @@
-import { fmtMoney, ua, backRow } from './refShared'
+import { fmtMoney, backRow } from './refShared'
 import type { RefPage } from './RefApp'
 import type { RefViewModel } from './refAppDataAdapter'
 import { playerVMFromState } from './refAppDataAdapter'
 import type { GameState } from '../../game/GameState'
-import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
+import { artImg, artCover, hasArt, countryCityKey } from './refArt'
+import { countryDisplayName } from '../../game/Countries'
 import { RefKpiStrip, type KpiItem } from './RefKpiStrip'
 import { CAREER_JOBS, careerJobName } from '../../game/Career'
 import { netWorthOf, dailyNetIncomeOf, reachableAchievements, reachableDoneCount, incomeName } from './extras/opportunities'
@@ -54,6 +55,33 @@ export class RefProfilePage implements RefPage {
   private lastCareerSig = ''
   private mentorSectionEl?: HTMLElement
   private lastMentorSig = ''
+  private cityBandKey = ''
+  private cityBandEl: HTMLElement | null = null
+
+  /** Aktif şehrin boyalı kapağı: ülkenin 3 yerel şehri `ulke-sehirleri`, açılan dünya şehirleri `sehirler`. */
+  private cityArt(state: GameState): { group: string; id: string } {
+    const slot = ['istanbul', 'ankara', 'izmir'].indexOf(state.cities.activeCity)
+    return slot >= 0
+      ? { group: 'ulke-sehirleri', id: countryCityKey(state.country, slot) }
+      : { group: 'sehirler', id: state.cities.activeCity }
+  }
+
+  private mountCityBand(state: GameState): string {
+    const a = this.cityArt(state)
+    const key = `${a.group}/${a.id}`
+    if (!hasArt(a.group, a.id)) { this.cityBandEl?.remove(); this.cityBandEl = null; return key }
+    const html = artCover({
+      group: a.group, id: a.id, cls: 'ref-profile-cityband', eager: true,
+      scrim: `<span class="ref-profile-cityband__txt">📍 ${esc(playerVMFromState(state).city)} · ${esc(countryDisplayName(state.country))}</span>`,
+    })
+    const tpl = document.createElement('template')
+    tpl.innerHTML = html.trim()
+    const band = tpl.content.firstElementChild as HTMLElement
+    if (this.cityBandEl) this.cityBandEl.replaceWith(band)
+    else this.el.insertBefore(band, this.el.children[1] ?? null)
+    this.cityBandEl = band
+    return key
+  }
 
   constructor(vm?: RefViewModel, state?: GameState) {
     this.vm = vm
@@ -63,6 +91,9 @@ export class RefProfilePage implements RefPage {
 
     // ── Geri ──
     this.el.appendChild(backRow(() => this.onBack?.()))
+
+    // ── Şehir kapağı (ince şerit; resim yoksa hiç çizilmez) ──
+    if (state) this.cityBandKey = this.mountCityBand(state)
 
     // ── Hero card ──
     this.el.appendChild(this.buildHero(vm))
@@ -123,11 +154,10 @@ export class RefProfilePage implements RefPage {
     const hero = document.createElement('div')
     hero.className = 'ref-profile-hero'
 
-    const avatarSrc = vm?.player.avatarAsset ?? REF_ASSETS_V2_GENERIC.avatars.mainBusinessman
     hero.innerHTML = `
       <div class="ref-profile-avatar-wrap">
         <div class="ref-profile-avatar-ring" data-ref="ring" style="--ring-pct:${ringPct(vm?.dashboard.reputation ?? 0)}"></div>
-        <img src="${ua(avatarSrc)}" alt="" class="ref-profile-avatar">
+        ${artImg({ group: 'oyuncu-portreleri', id: vm?.player.avatarGender ?? 'male', kind: 'portrait', size: 76, round: true, eager: true, cls: 'ref-profile-avatar', fallback: '👤' })}
       </div>
       <div class="ref-profile-hero-info">
         <div class="ref-profile-name" data-ref="name">${esc(vm?.player.name ?? 'Mert Karahan')}</div>
@@ -306,6 +336,9 @@ export class RefProfilePage implements RefPage {
 
   refresh(state: GameState): void {
     const vm = this.vm
+
+    const a = this.cityArt(state)
+    if (`${a.group}/${a.id}` !== this.cityBandKey) this.cityBandKey = this.mountCityBand(state)
 
     // KPI strip patch-only
     this.kpiStrip.update(this.buildKpis(vm, state))

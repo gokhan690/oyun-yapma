@@ -202,3 +202,11 @@
 .ref-profile-page .ref-profile-go-btn:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-profile-page .ref-profile-mentor-section[hidden] { display: none; }
 .ref-profile-page .ref-profile-mentor-section .ref-profile-info-title:not(:first-child) { margin-top: var(--r-sp-4); }
+
+/* Şehir kapağı şeridi (paket V3 ulke-sehirleri / sehirler): ince, yazı sabit koyu örtü üstünde */
+.ref-profile-page .ref-profile-cityband { aspect-ratio: 744 / 190; margin-bottom: var(--r-sp-3); }
+.ref-profile-page .ref-profile-cityband__txt { font-size: var(--r-fs-sm); font-weight: 800; }
+/* Portre: görsel yüklenene dek madalyon boş görünmesin, kayma yok */
+.ref-profile-page .ref-profile-avatar.art-img { max-width: none; }
+.ref-profile-page .ref-profile-cityband { width: calc(100% - 28px); margin-inline: 14px; }
+.ref-profile-page .ref-profile-avatar.art-fb { border-radius: 50%; }
