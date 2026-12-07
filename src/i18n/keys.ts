@@ -4343,4 +4343,27 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_firms_anchor: string
+  firms_sum_owned: string
+  firms_sum_income: string
+  firms_sum_max: string
+  firms_units_fmt: string
+  firms_owned_title: string
+  firms_owned_summary_fmt: string
+  firms_section_available: string
+  firms_section_locked: string
+  firms_empty_owned: string
+  firms_empty_available: string
+  firms_filter_none: string
+  firms_filter_clear: string
+  firms_all_maxed: string
+  firms_chip_owned: string
+  firms_max_pill: string
+  firms_max_text: string
+  firms_max_bonus_fmt: string
+  firms_payback_fmt: string
+  firms_best_on_top: string
+  firms_lv_fmt: string
+  firms_maxed_toast_fmt: string
+  firms_max_btn_fmt: string
 }
