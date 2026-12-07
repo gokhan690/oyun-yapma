@@ -25,6 +25,8 @@
    Küçük ikon/portre belirme efekti kullanmaz: listeler yeniden çizilince titremesin (kayma zaten yok: width/height öznitelikli).
    Fade yalnız kapakta/büyük görselde. */
 .art-icon { background: transparent; flex: none; }
+/* Yüklenene kadar (yavaş ağ) kutu boş kalmaz: yumuşak yuvarlak zemin; yüklenince kalkar (medalyonun şeffaf köşeleri temiz kalır). */
+.art-icon:not(.is-loaded) { background: var(--art-ph, color-mix(in srgb, var(--r-border, #ddd0ae) 55%, transparent)); border-radius: 50%; }
 .art-icon, .art-portrait { opacity: 1; transition: none; animation: none; }
 .art-icon--24 { width: 24px; height: 24px; }
 .art-icon--28 { width: 28px; height: 28px; }

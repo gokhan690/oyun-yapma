@@ -193,7 +193,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
         id: p.id,
         sort: ok ? -gross : 1e18 + p.tier,
         html: `<button class="mgr2-firm" type="button" data-pick-firm="${p.id}" ${pv.ok ? '' : 'disabled'}>
-          <span class="mgr2-firm__emoji" aria-hidden="true">${p.emoji}</span>
+          <span class="mgr2-firm__emoji" aria-hidden="true">${artImg({ group: 'firmalar', id: p.id, kind: 'icon', size: 40, fallback: p.emoji })}</span>
           <span class="mgr2-firm__main"><span class="mgr2-firm__name">${escapeHtml(producerName(p))}</span>${state}${fxt}</span>
         </button>`,
       })

@@ -84,7 +84,8 @@
 }
 .mgr2-firm:active { filter: var(--r-pressed); }
 .mgr2-firm[disabled] { border-style: dashed; cursor: not-allowed; }
-.mgr2-firm__emoji { font-size: 24px; flex-shrink: 0; }
+.mgr2-firm__emoji { font-size: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 40px; }
+.mgr2-firm__emoji .art-fb { width: 40px; height: 40px; font-size: 24px; }
 .mgr2-firm__main { display: flex; flex-direction: column; gap: var(--r-sp-1); min-width: 0; }
 .mgr2-firm__name { font-size: var(--r-fs-lg); font-weight: 800; overflow-wrap: anywhere; }
 .mgr2-firm__now { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-gold-text); }
