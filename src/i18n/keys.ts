@@ -4450,4 +4450,19 @@ export interface Translations {
   v4_rw_ach_toast_fmt: string
   v4_rw_daily_streak_fmt: string
   v4_rw_season_more_fmt: string
+  v4_career_anchor: string
+  ref_career_income_sum_fmt: string
+  ref_career_income_wage_part_fmt: string
+  ref_career_income_profile_part_fmt: string
+  ref_career_income_firms_part_fmt: string
+  ref_career_income_cost_part_fmt: string
+  ref_career_today_total_fmt: string
+  ref_career_downgrade_text_fmt: string
+  ref_career_downgrade_yes: string
+  ref_career_routine_spouse_fmt: string
+  ref_career_routine_child_fmt: string
+  ob_chip_career_income_fmt: string
+  ob_chip_heat_pts_fmt: string
+  ob_summary_profile_fmt: string
+  ob_summary_job_from_fmt: string
 }
