@@ -4003,4 +4003,8 @@ export const fr: Translations = {
   ref_dec_cash_label: 'Trésorerie',
   ref_undo_breakdown_fmt: 'Les {sale} de la vente sont repris · frais {fee}',
   ref_settings_sound_needed: 'L\'ambiance sonore et le volume nécessitent les effets sonores activés.',
+  ref_life_dynasty_generation_one_fmt: 'Génération {gen} · 1 membre',
+  ref_profile_units: 'unités',
+  ref_profile_types: 'types',
+  ref_life_decide_btn: 'Voir',
 }

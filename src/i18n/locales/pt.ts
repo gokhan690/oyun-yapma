@@ -3995,4 +3995,8 @@ export const pt: Translations = {
   ref_dec_cash_label: 'Caixa',
   ref_undo_breakdown_fmt: '{sale} da venda são devolvidos · taxa {fee}',
   ref_settings_sound_needed: 'Som ambiente e volume exigem efeitos sonoros ativados.',
+  ref_life_dynasty_generation_one_fmt: 'Geração {gen} · 1 membro',
+  ref_profile_units: 'unidades',
+  ref_profile_types: 'tipos',
+  ref_life_decide_btn: 'Ver',
 }

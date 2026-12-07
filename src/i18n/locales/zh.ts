@@ -3995,4 +3995,8 @@ export const zh: Translations = {
   ref_dec_cash_label: '现金',
   ref_undo_breakdown_fmt: '撤回售出所得 {sale} · 手续费 {fee}',
   ref_settings_sound_needed: '环境音和音量需要开启音效。',
+  ref_life_dynasty_generation_one_fmt: '第{gen}代 · 1 位成员',
+  ref_profile_units: '单位',
+  ref_profile_types: '类',
+  ref_life_decide_btn: '查看',
 }

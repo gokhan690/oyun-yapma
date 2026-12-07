@@ -4351,4 +4351,8 @@ export interface Translations {
   ref_dec_cash_label: string
   ref_undo_breakdown_fmt: string
   ref_settings_sound_needed: string
+  ref_life_dynasty_generation_one_fmt: string
+  ref_profile_units: string
+  ref_profile_types: string
+  ref_life_decide_btn: string
 }

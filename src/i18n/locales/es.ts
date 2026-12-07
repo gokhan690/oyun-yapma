@@ -3995,4 +3995,8 @@ export const es: Translations = {
   ref_dec_cash_label: 'Efectivo',
   ref_undo_breakdown_fmt: 'Se devuelven {sale} de la venta · comisión {fee}',
   ref_settings_sound_needed: 'El sonido ambiente y el volumen requieren efectos de sonido activados.',
+  ref_life_dynasty_generation_one_fmt: 'Generación {gen} · 1 miembro',
+  ref_profile_units: 'unidades',
+  ref_profile_types: 'tipos',
+  ref_life_decide_btn: 'Revisar',
 }

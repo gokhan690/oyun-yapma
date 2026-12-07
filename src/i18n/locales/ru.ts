@@ -3995,4 +3995,8 @@ export const ru: Translations = {
   ref_dec_cash_label: 'Наличные',
   ref_undo_breakdown_fmt: 'Выручка {sale} возвращается · комиссия {fee}',
   ref_settings_sound_needed: 'Фоновый звук и громкость работают только при включённых звуковых эффектах.',
+  ref_life_dynasty_generation_one_fmt: 'Поколение {gen} · 1 член семьи',
+  ref_profile_units: 'ед.',
+  ref_profile_types: 'видов',
+  ref_life_decide_btn: 'Посмотреть',
 }

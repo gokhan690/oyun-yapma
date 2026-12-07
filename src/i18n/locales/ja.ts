@@ -3996,4 +3996,8 @@ export const ja: Translations = {
   ref_dec_cash_label: '現金',
   ref_undo_breakdown_fmt: '売却益{sale}を戻します · 手数料 {fee}',
   ref_settings_sound_needed: '環境音と音量を使うには効果音をオンにしてください。',
+  ref_life_dynasty_generation_one_fmt: '{gen}世代 · メンバー1人',
+  ref_profile_units: '単位',
+  ref_profile_types: '種類',
+  ref_life_decide_btn: '確認する',
 }

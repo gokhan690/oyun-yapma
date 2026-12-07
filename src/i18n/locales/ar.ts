@@ -4003,4 +4003,8 @@ export const ar: Translations = {
   ref_dec_cash_label: 'النقد',
   ref_undo_breakdown_fmt: 'يُسترد ربح البيع {sale} · رسوم {fee}',
   ref_settings_sound_needed: 'الصوت المحيط ومستوى الصوت يحتاجان إلى تفعيل المؤثرات الصوتية.',
+  ref_life_dynasty_generation_one_fmt: 'الجيل {gen} · عضو واحد',
+  ref_profile_units: 'وحدة',
+  ref_profile_types: 'أنواع',
+  ref_life_decide_btn: 'مراجعة',
 }

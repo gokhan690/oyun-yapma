@@ -4042,4 +4042,8 @@ export const tr: Translations = {
   ref_dec_cash_label: 'Nakit',
   ref_undo_breakdown_fmt: 'Satış geliri {sale} geri alınır · ücret {fee}',
   ref_settings_sound_needed: 'Fon sesi ve ses düzeyi için ses efektleri açık olmalı.',
+  ref_life_dynasty_generation_one_fmt: '{gen}. Nesil · 1 üye',
+  ref_profile_units: 'birim',
+  ref_profile_types: 'tür',
+  ref_life_decide_btn: 'Karara bak',
 }

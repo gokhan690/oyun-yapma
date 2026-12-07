@@ -155,6 +155,7 @@ export class RefProfilePage implements RefPage {
     const netWorth  = state ? netWorthOf(state) : vm?.dashboard.netWorth ?? 0
     const rep       = state ? Math.round(state.reputation) : vm?.dashboard.reputation ?? 0
     const firmCount = state ? Object.values(state.producers).filter(c => c > 0).length : vm?.dashboard.firmCount ?? 0
+    const units     = state ? Object.values(state.producers).reduce((a, n) => a + (n ?? 0), 0) : firmCount
     const cityCount = state ? state.cities.unlocked.length : vm?.dashboard.cityCount ?? 1
     const repLbl    = state ? reputationLabel(state.reputation) : (vm?.dashboard.reputationLabel ?? '')
     const incomeItem: KpiItem = income > 0
@@ -166,7 +167,8 @@ export class RefProfilePage implements RefPage {
       incomeItem,
       { icon: '💎', label: i18n.t('ref_dash_wealth_lbl'), value: fmtMoney(netWorth), sub: i18n.t('ref_dash_net_worth_sub'), subDir: 'muted' },
       { icon: '⭐', label: i18n.t('ref_profile_reputation'), value: String(rep), sub: repLbl ? `${i18n.t('ref_profile_status')}: ${repLbl}` : '', subDir: 'muted' },
-      { icon: '🏢', label: i18n.t('ref_profile_empire'), value: `${firmCount} ${i18n.t('ref_profile_firms')}`, sub: `${cityCount} ${i18n.t('ref_profile_cities')}`, subDir: 'muted' },
+      // V4 LS-21: "birim" = işletme sayısı (firmalar sayfasıyla aynı); "tür" = farklı firma türü sayısı.
+      { icon: '🏢', label: i18n.t('ref_profile_empire'), value: `${units} ${i18n.t('ref_profile_units')}`, sub: `${firmCount} ${i18n.t('ref_profile_types')} · ${cityCount} ${i18n.t('ref_profile_cities')}`, subDir: 'muted' },
     ]
   }
 

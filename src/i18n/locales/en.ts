@@ -4016,4 +4016,8 @@ export const en: Translations = {
   ref_dec_cash_label: 'Cash',
   ref_undo_breakdown_fmt: 'Sale proceeds {sale} are taken back · fee {fee}',
   ref_settings_sound_needed: 'Ambient sound and volume need sound effects turned on.',
+  ref_life_dynasty_generation_one_fmt: 'Generation {gen} · 1 member',
+  ref_profile_units: 'units',
+  ref_profile_types: 'types',
+  ref_life_decide_btn: 'Review',
 }

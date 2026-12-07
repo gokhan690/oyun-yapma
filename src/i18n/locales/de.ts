@@ -3995,4 +3995,8 @@ export const de: Translations = {
   ref_dec_cash_label: 'Bargeld',
   ref_undo_breakdown_fmt: 'Verkaufserlös {sale} wird zurückgebucht · Gebühr {fee}',
   ref_settings_sound_needed: 'Hintergrundton und Lautstärke brauchen aktivierte Soundeffekte.',
+  ref_life_dynasty_generation_one_fmt: 'Generation {gen} · 1 Mitglied',
+  ref_profile_units: 'Einheiten',
+  ref_profile_types: 'Arten',
+  ref_life_decide_btn: 'Ansehen',
 }

@@ -193,6 +193,34 @@ export class RefNotificationBridge {
     this.sessionStartedAt = this.now()
     document.addEventListener('pointerdown', this.onDocPointerDown, true)
     document.addEventListener('ref-nav', this.onNavEvent)
+    document.addEventListener('ref-decide', this.onDecideEvent)
+  }
+
+  /** Yaşam sayfasındaki "Karara bak" düğmesi: bekleyen aile kararını hemen (pacing'siz) yeniden açar. */
+  private readonly onDecideEvent = (e: Event): void => {
+    const kind = (e as CustomEvent<{ kind?: unknown }>).detail?.kind
+    if (kind === 'annual_summary' || kind === 'age_milestone' || kind === 'marriage_crisis') this.reopenPendingKind(kind)
+  }
+
+  private reopenPendingKind(kind: 'annual_summary' | 'age_milestone' | 'marriage_crisis'): void {
+    const s = this.state
+    let ev: GameEvent | null = null
+    for (const pd of s.pendingDecisions) {
+      if (kind === 'annual_summary' && pd.type === 'annual_summary') {
+        ev = { type: 'annual_summary', year: pd.year, playerAge: pd.playerAge, totalEarned: pd.totalEarned, businessCount: pd.businessCount, incomePerDay: pd.incomePerDay }
+        break
+      }
+      if (kind === 'age_milestone' && pd.type === 'age_milestone') {
+        ev = { type: 'age_milestone', age: pd.age, question: pd.question }
+        break
+      }
+      if (kind === 'marriage_crisis' && pd.type === 'marriage_crisis' && s.dynasty.spouseId && pd.spouseId === s.dynasty.spouseId) {
+        ev = { type: 'marriage_crisis' }
+        break
+      }
+    }
+    if (!ev) return
+    this.reopenNow(ev, getEventPacingMeta(ev))
   }
 
   private readonly onDocPointerDown = (e: Event): void => {
@@ -1228,6 +1256,7 @@ export class RefNotificationBridge {
     this.destroyed = true
     document.removeEventListener('pointerdown', this.onDocPointerDown, true)
     document.removeEventListener('ref-nav', this.onNavEvent)
+    document.removeEventListener('ref-decide', this.onDecideEvent)
     if (this.retryTimer !== null) {
       clearTimeout(this.retryTimer)
       this.retryTimer = null

@@ -68,6 +68,9 @@ interface RowOpts {
   confirmHtml?: string
   /** Satırın altında ek blok (ör. çocuk kriz müdahalesi). */
   extra?: string
+  /** Eyleme dönüşebilir kap (dikkat şeridi): `data-att` türü, `data-att-sub` alt kimlik. */
+  att?: string
+  attSub?: string
 }
 
 /** Erişilebilirlik ölçeri: bakiye / maliyet. */
@@ -268,8 +271,9 @@ export class RefLifePage implements RefPage {
         <div class="life-row__name">${o.name}${o.tags ? ` ${o.tags}` : ''}${hasDetails ? `<span class="life-row__chev" aria-hidden="true">${open ? '▴' : '▾'}</span>` : ''}</div>
         <div class="life-row__effect">${o.effect}</div>
       </div>`
+    const attAttrs = `${o.att ? ` data-att="${o.att}"` : ''}${o.attSub ? ` data-att-sub="${escapeHtml(o.attSub)}"` : ''}`
     return `
-      <div class="life-row ${o.state}" data-key="${o.key}">
+      <div class="life-row ${o.state}" data-key="${o.key}"${attAttrs}>
         <span class="life-row__ico">${o.ico}</span>
         ${main}
         <div class="life-row__act">${o.action ?? ''}</div>
@@ -400,6 +404,10 @@ export class RefLifePage implements RefPage {
       case 'nav':
         btnEl.dispatchEvent(new CustomEvent('ref-nav', { bubbles: true, detail: { tab: id } }))
         return
+      case 'decide':
+        // Bekleyen aile kararı (evlilik krizi, yaş dönümü, yıllık özet): karar köprüsü modalı yeniden açar.
+        btnEl.dispatchEvent(new CustomEvent('ref-decide', { bubbles: true, detail: { kind: id } }))
+        return
       case 'toggle':
         if (this.expanded.has(id)) this.expanded.delete(id); else this.expanded.add(id)
         this.rebuild(tab); return
@@ -415,9 +423,11 @@ export class RefLifePage implements RefPage {
     }
 
     // Çift dokunma: aynı eylem 600 ms içinde ikinci kez işlenmez (satır yeniden çizilip aynı düğme gelse bile).
+    // V4 LS-07: koruma düğmenin ETİKETİNE de bakar; "Seç" → "Kaldır" gibi karşıt bir ikinci dokunuş yutulmaz.
     const nowMs = Date.now()
-    if (this.lastAct.key === action && nowMs - this.lastAct.at < 600) return
-    this.lastAct = { key: action, at: nowMs }
+    const guardKey = `${action}|${(btnEl.textContent ?? '').trim()}`
+    if (this.lastAct.key === guardKey && nowMs - this.lastAct.at < 600) return
+    this.lastAct = { key: guardKey, at: nowMs }
 
     // — "do:<verb>:<id>" onaylı eylem veya doğrudan eylem —
     let verb = kind
@@ -649,7 +659,9 @@ export class RefLifePage implements RefPage {
           <img src="${ua(REF_ASSETS_V2_GENERIC.family.crest)}" alt="" class="ref-dynasty-crest">
           <div class="ref-dynasty-info">
             <div class="ref-dynasty-name">${fmt('ref_life_dynasty_name_fmt', { name: escapeHtml(s.playerName || t('ref_life_dynasty_default_name')) })}</div>
-            <div class="ref-dynasty-sub">${fmt('ref_life_dynasty_generation_fmt', { gen: String(d.generation), members: String(members) })}</div>
+            <div class="ref-dynasty-sub">${members === 1
+              ? fmt('ref_life_dynasty_generation_one_fmt', { gen: String(d.generation) })
+              : fmt('ref_life_dynasty_generation_fmt', { gen: String(d.generation), members: String(members) })}</div>
             <div class="ref-dynasty-stars">${starsHtml(famStars)}</div>
           </div>
           <div class="ref-dynasty-score">
@@ -664,6 +676,9 @@ export class RefLifePage implements RefPage {
         ])}
         ${this.nextStep(next, nextNav)}
       </div>`
+
+    // Bekleyen aile kararları (V4 WAVE2): sayfadan doğrudan açılır; dikkat şeridi bu kapları kaydırır.
+    html += this.pendingDecisionsHtml(s)
 
     // Evlilik / eş
     let deferredMarriage = ''
@@ -736,6 +751,35 @@ export class RefLifePage implements RefPage {
     html += this.friendsHtml(s)
     html += deferredMarriage
     wrap.innerHTML = html
+  }
+
+  /** Bekleyen aile kararları kartları: evlilik krizi, yaş dönümü, yıllık özet (motorun pendingDecisions'ı). */
+  private pendingDecisionsHtml(s: GameState): string {
+    const cards: Array<{ kind: 'marriage_crisis' | 'age_milestone' | 'annual_summary'; ico: string; sub: string }> = []
+    const seen = new Set<string>()
+    for (const d of s.pendingDecisions) {
+      if (d.type === 'marriage_crisis') {
+        if (!s.dynasty.spouseId || d.spouseId !== s.dynasty.spouseId || seen.has('marriage_crisis')) continue
+        seen.add('marriage_crisis')
+        cards.push({ kind: 'marriage_crisis', ico: '💔', sub: s.dynasty.spouseName ?? '' })
+      } else if (d.type === 'age_milestone' && !seen.has('age_milestone')) {
+        seen.add('age_milestone')
+        cards.push({ kind: 'age_milestone', ico: '🎂', sub: `${d.age} ${t('ref_age_suffix')}` })
+      } else if (d.type === 'annual_summary' && !seen.has('annual_summary')) {
+        seen.add('annual_summary')
+        cards.push({ kind: 'annual_summary', ico: '📅', sub: String(d.year) })
+      }
+    }
+    if (cards.length === 0) return ''
+    return `<div class="life-list life-pending">${cards.map((c) => `
+      <div class="life-row can" data-att="${c.kind}">
+        <span class="life-row__ico">${c.ico}</span>
+        <div class="life-row__main">
+          <div class="life-row__name">${t(`v4_att_${c.kind}` as K)}</div>
+          <div class="life-row__effect">${escapeHtml(c.sub)}</div>
+        </div>
+        <div class="life-row__act">${btn(`decide:${c.kind}`, t('ref_life_decide_btn'))}</div>
+      </div>`).join('')}</div>`
   }
 
   /* ── Çocuk & varis hazırlığı ─────────────────────────────────────── */
@@ -890,6 +934,8 @@ export class RefLifePage implements RefPage {
           action: can ? btn(`child_time:${c.id}`, `❤️ ${t('ref_life_spend_time')}`) : btn('', `❤️ ${t('ref_life_spend_time')}`, { disabled: true }),
           why: !can ? t(ts.reason === 'done_today' ? 'ref_life_kid_time_done' : 'ref_life_kid_time_full') : undefined,
           extra: crisis ? this.crisisRowHtml(s, c) : undefined,
+          att: crisis ? 'child_crisis' : undefined,
+          attSub: crisis ? c.id : undefined,
           details: this.kidDetails(s, c) + `<div class="life-kid__line">${t('ref_life_kid_time_effect')}</div>`,
           meter: `<div class="life-bars">
             <span>🎓 ${t('ref_life_education_label')} ${eduPct}%</span>
