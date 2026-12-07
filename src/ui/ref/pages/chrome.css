@@ -57,7 +57,7 @@
 }
 .ref-hdr-cash__inc {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-dark-muted);
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-dark);
   font-variant-numeric: tabular-nums;
 }
 .ref-hdr-cash__inc.is-neg { color: color-mix(in srgb, var(--r-danger) 55%, var(--r-on-dark)); }

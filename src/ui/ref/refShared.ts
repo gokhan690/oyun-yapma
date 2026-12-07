@@ -347,7 +347,7 @@ export function ringSvg(pct: number, centerTop: string, centerSub: string, size 
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
       stroke-linecap="round" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}"
       transform="rotate(-90 ${size / 2} ${size / 2})"/>
-    <text x="${size / 2}" y="${size / 2 - 2}" text-anchor="middle" font-size="26" font-weight="900" fill="#123A52">${centerTop}</text>
-    <text x="${size / 2}" y="${size / 2 + 16}" text-anchor="middle" font-size="10" font-weight="700" fill="#5F7F91">${centerSub}</text>
+    <text x="${size / 2}" y="${size / 2 - 2}" text-anchor="middle" font-size="26" font-weight="900" style="fill:var(--r-text)">${centerTop}</text>
+    <text x="${size / 2}" y="${size / 2 + 16}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--r-text2)">${centerSub}</text>
   </svg>`
 }
