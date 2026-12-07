@@ -7905,7 +7905,7 @@ export class GameState {
   }
 
   progressPath(): ProgressPathSnapshot {
-    return progressPathSnapshot(this.totalEarned, this.ipoCount)
+    return progressPathSnapshot(this.totalEarned, this.ipoCount, this.ipoValue())
   }
 
   baronDynastySummary(): ReturnType<typeof dynastyHistorySummary> {

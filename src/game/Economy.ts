@@ -159,7 +159,7 @@ export const PRODUCERS: ProducerDef[] = [
   { id: 'sovereign_fund', name: 'Ulusal Varlık Fonu', emoji: '💰', description: 'Ülke bütçesinden pay al.', tier: 17, unlockAt: 900_000_000_000, baseCost: 800_000_000_000, baseIncome: 1_600_000_000_000, costMultiplier: 1.25, category: 'finance', ipoRequirement: 13 },
   { id: 'su_monopol', name: 'Küresel Su Hakları', emoji: '💧', description: 'Nehir ve aquifer lisansları.', tier: 18, unlockAt: 2_000_000_000_000, baseCost: 1_800_000_000_000, baseIncome: 6_729_351_536_910, costMultiplier: 1.25, ipoRequirement: 13 },
   { id: 'dunya_duzeni', name: 'Dünya Ekonomik Konseyi', emoji: '🌐', description: 'Küresel ticaret kurallarını yaz.', tier: 19, unlockAt: 4_500_000_000_000, baseCost: 4_000_000_000_000, baseIncome: 13_333_333_333_333, costMultiplier: 1.26, category: 'politics', ipoRequirement: 13 },
-  { id: 'multiverse', name: 'Çoklu Evren Ticaret Ağı', emoji: '♾️', description: 'Son sınır — başka boyutlardan vergi.', tier: 20, unlockAt: 10_000_000_000_000, baseCost: 9_000_000_000_000, baseIncome: 30_000_000_000_000, costMultiplier: 1.26, ipoRequirement: 15 },
+  { id: 'multiverse', name: 'Çoklu Evren Ticaret Ağı', emoji: '♾️', description: 'Son sınır — başka boyutlardan vergi.', tier: 20, unlockAt: 10_000_000_000_000, baseCost: 9_000_000_000_000, baseIncome: 30_000_000_000_000, costMultiplier: 1.26, ipoRequirement: 14 },
 
   // —— Ek işletmeler (düzeltilmiş geri dönüş oranları) ——
   { id: 'market_zincir', name: 'Market Zinciri', emoji: '🛍️', description: 'Mahalle marketlerinden zincire.', tier: 2, unlockAt: 4_000, baseCost: 7_000, baseIncome: 20_577, costMultiplier: 1.17 },

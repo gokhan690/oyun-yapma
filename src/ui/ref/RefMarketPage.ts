@@ -308,14 +308,14 @@ export class RefMarketPage implements RefPage {
     } else el?.remove()
   }
 
-  /** Halka arz hazırsa başlatma kontrolü Sigorta & IPO sekmesinin en üstüne çıkar; değilse sigorta üstte kalır. */
-  private placeIpo(s: GameState): void {
-    const ready = s.ipoProgress().ready
-    if (!this.secIns || !this.ipoBlock || ready === this.ipoTop) return
-    this.ipoTop = ready
-    const parts = ready
-      ? [this.ipoBlock, this.insTitleEl, this.insGrid, this.presTitleEl, this.presGrid]
-      : [this.insTitleEl, this.insGrid, this.ipoBlock, this.presTitleEl, this.presGrid]
+  /**
+   * Halka arz kartı (ilerleme çubuğu ve sonraki eşik) bu sekmede HER ZAMAN en üsttedir; hemen altında prestij
+   * mağazası (puanlar orada harcanır), sonra sigorta. Tur yapılınca kart yer değiştirmez.
+   */
+  private placeIpo(_s: GameState): void {
+    if (!this.secIns || !this.ipoBlock || this.ipoTop === true) return
+    this.ipoTop = true
+    const parts = [this.ipoBlock, this.presTitleEl, this.presGrid, this.insTitleEl, this.insGrid]
     for (const el of parts) if (el) this.secIns.appendChild(el)
   }
 
