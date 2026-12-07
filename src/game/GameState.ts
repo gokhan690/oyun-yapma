@@ -24,7 +24,7 @@ import {
 } from './Research'
 import { EVENT_DEFS, pickRandomEvent, type GameEventDef } from './Events'
 import { computeGoldenEventDelay, EVENT_PREVIEW_LEAD_MS, NEAR_MISS_COOLDOWN_MS } from './EventDirector'
-import { achievementPayout, checkNewAchievements, type AchievementDef } from './Achievements'
+import { achievementPayout, checkNewAchievements, type AchievementDef, type AchievementContext } from './Achievements'
 import { generateDailyMissions, type MissionProgress } from './Missions'
 import { managerCost, managerMultiplier, hasManager } from './Managers'
 import {
@@ -550,6 +550,13 @@ export const DAY_GATE_KEYS = [
 ] as const
 export type DayGateKey = typeof DAY_GATE_KEYS[number]
 
+/** ENG3-06: yükleme sırasında verilen güncelleme iadesi kalemi (currency: 'money' nakit, 'prestige' PP). */
+export interface MigrationRefundItem {
+  reasonKey: string
+  amount: number
+  currency: 'money' | 'prestige'
+}
+
 /** ENG3-04: IPO tavsiyesinin gerekçe anahtarı (UI i18n anahtarı: v4_ipo_reason_<key>). */
 export type IpoReasonKey = 'not_ready' | 'growth_stalled' | 'small_gain' | 'growing'
 
@@ -767,6 +774,8 @@ export interface SerializableState {
   peakIncomePerDay?: number
   /** ENG3-04: son gün gelir örnekleri (IPO tavsiyesi büyüme ölçüsü). */
   ipoIncomeHistory?: number[]
+  /** ENG3-06: onaylanmamış güncelleme iadesi (yalnız ackMigrationRefund ile temizlenir). */
+  migrationRefund?: { items: MigrationRefundItem[]; total: number } | null
   prestigeShopPurchased?: string[]
   eventChoiceHistory?: EventChoiceRecord[]
   characterAlignment?: { temiz: number; acımasız: number; gölge: number }
@@ -825,6 +834,7 @@ export interface ProducerBreakdown {
 }
 
 export type GameEvent =
+  | { type: 'migration_refund'; items: MigrationRefundItem[]; total: number }
   | { type: 'money_changed' }
   | { type: 'passive_income' }
   | { type: 'stock_tick' }
@@ -1206,6 +1216,12 @@ export class GameState {
   peakIncomePerDay = 0
   /** ENG3-04: her oyun günü başındaki günlük gelir (son IPO_HISTORY_DAYS gün). */
   ipoIncomeHistory: number[] = []
+  /** ENG3-06: onaylanmamış güncelleme iadesi (kayda yazılır). */
+  migrationRefundPending: { items: MigrationRefundItem[]; total: number } | null = null
+  /** ENG3-06: bu yüklemede verilen iade kalemleri (finalizeMigrationRefund ile birleşir). */
+  private migrationItemsLoad: MigrationRefundItem[] = []
+  /** ENG3-06: iade olayı ilk abonesine bu oturumda teslim edildi mi. */
+  private migrationRefundDelivered = false
   prestigeShopPurchased: string[] = []
   private lastCalendarEmitDay = ''
   private lastCommodityTick = Date.now()
@@ -1323,7 +1339,43 @@ export class GameState {
 
   subscribe(listener: (event: GameEvent) => void): () => void {
     this.listeners.add(listener)
+    // ENG3-06: güncelleme iadesi yüklemede verildiyse ilk abone bir kez alır (UI geç bağlansa da kaybolmaz;
+    // pendingMigrationRefund() her zaman okunabilir).
+    if (this.migrationRefundPending && !this.migrationRefundDelivered) {
+      this.migrationRefundDelivered = true
+      const p = this.migrationRefundPending
+      queueMicrotask(() => {
+        if (this.listeners.has(listener)) listener({ type: 'migration_refund', items: p.items, total: p.total } as GameEvent)
+      })
+    }
     return () => this.listeners.delete(listener)
+  }
+
+  /** ENG3-06 (salt okunur): onaylanmamış güncelleme iadesi (kalemler ve nakit toplamı), yoksa null. */
+  pendingMigrationRefund(): { items: MigrationRefundItem[]; total: number } | null {
+    return this.migrationRefundPending
+  }
+
+  /** ENG3-06: iade kartı kapatıldı; tekrar gösterilmez (kayda yazılır). */
+  ackMigrationRefund(): void {
+    this.migrationRefundPending = null
+  }
+
+  /** ENG3-06: yükleme sırasındaki iadeyi defter kaydıyla verir (nakit: creditMoney; PP: prestige). */
+  private addMigrationRefund(reasonKey: string, amount: number, currency: 'money' | 'prestige', kind: string): void {
+    if (!(amount > 0)) return
+    // Kaynak 'reward' (UI'nın MoneySource etiket tablosu değişmesin diye); ayırt edici tür metadata.kind'da.
+    if (currency === 'money') this.creditMoney(amount, { source: 'reward', countsAsEarned: false, metadata: { kind: 'migration_refund', reason: kind } })
+    else this.prestigePoints += amount
+    this.migrationItemsLoad.push({ reasonKey, amount, currency })
+  }
+
+  /** ENG3-06: yüklemedeki iadeleri bekleyen kayda birleştirir (bir kez; ack edilene dek kalır). */
+  private finalizeMigrationRefund(): void {
+    if (this.migrationItemsLoad.length === 0) return
+    const items = [...(this.migrationRefundPending?.items ?? []), ...this.migrationItemsLoad]
+    this.migrationRefundPending = { items, total: items.reduce((s, i) => s + (i.currency === 'money' ? i.amount : 0), 0) }
+    this.migrationItemsLoad = []
   }
 
   private emit(event: GameEvent): void {
@@ -3558,7 +3610,7 @@ export class GameState {
       if (!def || this.upgradeTargetOwned(def)) continue
       this.purchasedUpgrades.delete(id)
       const paid = this.assetPaid[`g:${id}`] ?? Math.floor(def.cost * ECONOMY_UPGRADE_COST_SCALE)
-      this.money += paid
+      this.addMigrationRefund('v4_mig_reason_no_target_upgrade', paid, 'money', 'no_target_upgrade')
       delete this.assetPaid[`g:${id}`]
     }
   }
@@ -7877,13 +7929,9 @@ export class GameState {
     return this.activeCrisis !== null && !this.activeCrisis.resolved
   }
 
-  private checkAchievements(): void {
-    if (this._checkingAchievements) return
-    this._checkingAchievements = true
-    // perf: başarı ödülleri tek seferde birikir (harcama yok, net değer yalnız artar); zirve izleme döngü sonunda bir kez yapılır.
-    this.peakTrackingDeferred = true
-    try {
-      const ctx = {
+  /** ENG3-06: başarı denetimi bağlamı (checkAchievements ve achievementPayoutIfEarned aynısını kullanır). */
+  private achievementContext(): AchievementContext {
+      return {
         totalEarned: this.totalEarned,
         totalClicks: this.totalClicks,
         comboBest: this.comboBest,
@@ -7909,6 +7957,30 @@ export class GameState {
         dynastyMarried: !!this.dynasty.spouseName,
         advisorBuys: this.advisorBuys,
       }
+  }
+
+  /**
+   * ENG3-06 (salt okunur): bir talep `extraMoney` nakit verdiğinde (ve bayrakları `flags` ile değiştiğinde) o an
+   * açılacak başarıların ödenecek toplamı (achievementPayout ile sınırlı). Durumu değiştirmez; ödül kartı
+   * "ödül ₺X + başarı ₺Y" gösterebilsin diye. countsAsEarned=false: nakit kazanç sayılmaz (ör. çevrimdışı ödül).
+   */
+  achievementPayoutIfEarned(extraMoney: number, opts: { countsAsEarned?: boolean; flags?: Partial<AchievementContext> } = {}): number {
+    const base = this.achievementContext()
+    const earned = opts.countsAsEarned === false ? 0 : Math.max(0, extraMoney)
+    const ctx: AchievementContext = { ...base, totalEarned: base.totalEarned + earned, lifetimeTotalEarned: base.lifetimeTotalEarned + earned, ...(opts.flags ?? {}) }
+    const newOnes = checkNewAchievements(ctx)
+    if (newOnes.length === 0) return 0
+    const dayIncome = this.dailySettlementBreakdown().total
+    return newOnes.reduce((s, a) => s + achievementPayout(a.reward, dayIncome), 0)
+  }
+
+  private checkAchievements(): void {
+    if (this._checkingAchievements) return
+    this._checkingAchievements = true
+    // perf: başarı ödülleri tek seferde birikir (harcama yok, net değer yalnız artar); zirve izleme döngü sonunda bir kez yapılır.
+    this.peakTrackingDeferred = true
+    try {
+      const ctx = this.achievementContext()
       const newOnes = checkNewAchievements(ctx)
       // Ödül, açıldığı andaki günlük net gelire göre sınırlanır (achievementPayout); ödenen tutar olayla birlikte gider.
       const dayIncome = newOnes.length > 0 ? this.dailySettlementBreakdown().total : 0
@@ -8499,6 +8571,7 @@ export class GameState {
       activeRivalEvents: this.activeRivalEvents.map((e) => ({ ...e })),
       lastRivalEventFiredDay: this.lastRivalEventFiredDay,
       dayGates: this.dayGateValues(),
+      migrationRefund: this.migrationRefundPending ? { items: this.migrationRefundPending.items.map((i) => ({ ...i })), total: this.migrationRefundPending.total } : null,
       health: { ...this.health },
       lastAnnualSummaryYear: this.lastAnnualSummaryYear,
       personality: this.personality,
@@ -8679,7 +8752,7 @@ export class GameState {
       if (!this.purchasedUpgrades.has(id)) continue
       this.purchasedUpgrades.delete(id)
       const paid = raw.assetPaid?.[`g:${id}`]
-      this.money += paid ?? Math.floor(REMOVED_CLICK_UPGRADE_REFUNDS[id]! * ECONOMY_UPGRADE_COST_SCALE)
+      this.addMigrationRefund('v4_mig_reason_click_upgrade', paid ?? Math.floor(REMOVED_CLICK_UPGRADE_REFUNDS[id]! * ECONOMY_UPGRADE_COST_SCALE), 'money', `removed_click_upgrade:${id}`)
     }
     if (Array.isArray(raw.prestigeShopPurchased)) {
       this.prestigeShopPurchased = [...new Set(raw.prestigeShopPurchased.map((id) => PRESTIGE_REMOVED_IDS[id]?.replacedBy ?? id))]
@@ -8688,7 +8761,7 @@ export class GameState {
       if (this.prestigeTree[id] !== true) continue
       delete this.prestigeTree[id]
       if (info.replacedBy) this.prestigeTree[info.replacedBy] = true
-      if (info.refundPoints) this.prestigePoints += info.refundPoints
+      if (info.refundPoints) this.addMigrationRefund('v4_mig_reason_prestige_stock', info.refundPoints, 'prestige', `removed_prestige:${id}`)
     }
     const mentorTap = raw.mentorEnemy?.mentorClickBonusPct ?? 0
     if (mentorTap > 0) this.mentorEnemy.mentorIncomeBonusPct += mentorTap
@@ -9174,9 +9247,12 @@ export class GameState {
     this.ensureWeekly()
     this.ensureSeason()
     this.ensureDailyPlan()
+    this.migrationRefundPending = data.migrationRefund ?? null
+    this.migrationItemsLoad = []
     this.migrateV4RemovedContent(data)
     this.migrateLifetimePrestige()
     if (data.upgradeTargetMigrated === undefined) this.migrateUnownedTargetUpgrades()
+    this.finalizeMigrationRefund()
     this.restoreDayGates(data.dayGates)
     const ge = data.goldenEvent
     const geDef = ge ? EVENT_DEFS.find((e) => e.id === ge.id) : undefined
