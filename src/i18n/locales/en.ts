@@ -4546,4 +4546,11 @@ export const en: Translations = {
   mission_fmt_reach_heat: 'Reach heat level: {n}%',
   firms_unlocked_actions_fmt: 'Firms unlocked: you completed {n} career moves.',
   firms_unlocked_wage_fmt: 'Firms unlocked: your career income passed {n}.',
+  settle_insurance: 'Insurance premium',
+  settle_lifestyle_monthly: 'Living costs (monthly)',
+  settle_hobby_monthly: 'Hobby fee (monthly)',
+  settle_rental_income: 'Rental income (monthly)',
+  settle_loan_interest: 'Loan interest (added to debt)',
+  settle_deposit_interest: 'Deposit/bond yield (added to balance)',
+  gz_monthly_skipped: 'Monthly payment skipped: {what} ({amount}) — not enough cash.',
 }

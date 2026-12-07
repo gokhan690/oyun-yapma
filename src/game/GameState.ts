@@ -54,6 +54,8 @@ import {
 import {
   createBankState,
   tickBankInterest,
+  projectInterestTick,
+  INTEREST_TICK_MS,
   maxLoan,
   netWorth,
   type BankState,
@@ -876,6 +878,7 @@ export type GameEvent =
   | { type: 'underground_market_lapsed'; actions: string[]; cost: number }
   | { type: 'research_purchased'; nodeId: string; level: number }
   | { type: 'milestone_reached'; amount: number }
+  | { type: 'monthly_payment_skipped'; kind: 'lifestyle' | 'hobby'; amount: number }
   | { type: 'firms_unlocked'; reason: 'actions' | 'wage' | 'other'; text: string }
   | { type: 'rank_up'; index: number; id: string; name: string; emoji: string; label: string }
   | { type: 'manager_hired'; producerId: string }
@@ -1500,6 +1503,7 @@ export class GameState {
           if (wage > 0) {
             this.creditMoney(wage, { source: 'career_salary', countsAsEarned: true })
             this.emit({ type: 'career_wage', amount: wage })
+            this.checkFirmsUnlock()
           }
           // TUR14 P5: yalnız ATANMIŞ (firması ayakta) isimli menajerlerin günlük
           // maaşı manager_salary debit'i olarak settlement'tan kesilir (boştaki
@@ -5309,6 +5313,28 @@ export class GameState {
     this.emit({ type: 'dynasty_update', kind: 'child_education', name: child.name })
   }
 
+  /** Her oyun günü kesilen sigorta primi (tickInsurance ve günlük kırılım TEK formül). */
+  dailyInsurancePremium(): number {
+    const totalBiz = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
+    return insuranceDailyCost(this.insurance, totalBiz, this.ipoCount, this.incomePerDay())
+  }
+
+  /**
+   * H3-06 — Bir sonraki AYLIK borcun tek kaynağı: yaşam tarzı (profil gider çarpanıyla) + hobi ücreti; kira
+   * geliri ayrı. Ekranda gösterilen = tick'in düştüğü. `canPay` false ise ödeme atlanır (olay + gazete yayınlanır).
+   */
+  nextMonthlyBill(): { lines: { id: 'lifestyle' | 'hobby'; amount: number }[]; total: number; rentalIncome: number; daysUntil: number; canPay: boolean } {
+    const lines: { id: 'lifestyle' | 'hobby'; amount: number }[] = []
+    const ls = Math.round(lifestyleMonthlyExpense(this.lifestyle) * this.profileExpenseMult)
+    if (ls > 0) lines.push({ id: 'lifestyle', amount: ls })
+    const hob = this.hobby.hobbyId ? hobbyMonthlyCost(this.hobby) : 0
+    if (hob > 0) lines.push({ id: 'hobby', amount: hob })
+    const total = lines.reduce((a, l) => a + l.amount, 0)
+    const day = gameDay(this.gameTimeMs)
+    const r = day % 30
+    return { lines, total, rentalIncome: Math.round(lifestyleRentalIncome(this.lifestyle)), daysUntil: r === 0 ? 30 : 30 - r, canPay: this.money >= total }
+  }
+
   /**
    * TUR14 — Günlük yerleşim (settlement) için TEK KAYNAK. Hem tick (gün değişimi)
    * hem de UI bu metodu kullanır; böylece gösterilen kırılım her zaman gerçekten
@@ -5321,9 +5347,12 @@ export class GameState {
    */
   dailySettlementBreakdown(): {
     lines: { source: MoneySource; labelKey: string; value: number }[]
+    /** H2-03: günlük DEĞİL ama düzenli olan kalemler (aylık gider/kira/hobi, faiz tahakkuku); `perDay` = günlük eşdeğeri, toplama KATILMAZ. */
+    periodic: { id: 'lifestyle_monthly' | 'hobby_monthly' | 'rental_income' | 'loan_interest' | 'deposit_interest'; labelKey: string; value: number; perDay: number }[]
     businessIncome: number
     careerWage: number
     managerSalary: number
+    insurance: number
     total: number
   } {
     const firms = PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0)
@@ -5340,7 +5369,19 @@ export class GameState {
     if (careerWage > 0) lines.push({ source: 'career_salary', labelKey: 'settle_career', value: careerWage })
     if (managerSalary > 0) lines.push({ source: 'manager_salary', labelKey: 'settle_manager_salary', value: -managerSalary })
     if (marketCost > 0) lines.push({ source: 'expense', labelKey: 'settle_underground_market', value: -marketCost })
-    return { lines, businessIncome, careerWage, managerSalary, total: businessIncome + careerWage - managerSalary - marketCost }
+    // H2-03: her oyun günü defterden gerçekten düşen sigorta primi (tickInsurance ile AYNI formül).
+    const insurance = this.dailyInsurancePremium()
+    if (insurance > 0) lines.push({ source: 'expense', labelKey: 'settle_insurance', value: -insurance })
+    const periodic: ReturnType<GameState['dailySettlementBreakdown']>['periodic'] = []
+    const bill = this.nextMonthlyBill()
+    const monthDays = 30
+    for (const l of bill.lines) periodic.push({ id: l.id === 'lifestyle' ? 'lifestyle_monthly' : 'hobby_monthly', labelKey: l.id === 'lifestyle' ? 'settle_lifestyle_monthly' : 'settle_hobby_monthly', value: -l.amount, perDay: -l.amount / monthDays })
+    if (bill.rentalIncome > 0) periodic.push({ id: 'rental_income', labelKey: 'settle_rental_income', value: bill.rentalIncome, perDay: bill.rentalIncome / monthDays })
+    const tickPerDay = MS_PER_GAME_DAY / INTEREST_TICK_MS
+    const proj = projectInterestTick(this.bank, this.stock.centralBankRate ?? 0.02)
+    if (proj.loanCost > 0) periodic.push({ id: 'loan_interest', labelKey: 'settle_loan_interest', value: -proj.loanCost, perDay: -proj.loanCost * tickPerDay })
+    if (proj.depositGain + proj.bondGain > 0) periodic.push({ id: 'deposit_interest', labelKey: 'settle_deposit_interest', value: proj.depositGain + proj.bondGain, perDay: (proj.depositGain + proj.bondGain) * tickPerDay })
+    return { lines, periodic, businessIncome, careerWage, managerSalary, insurance, total: businessIncome + careerWage - managerSalary - marketCost - insurance }
   }
 
   /**
@@ -5972,6 +6013,10 @@ export class GameState {
       if (expense > 0 && this.money >= expense) {
         this.debitMoney(expense, { source: 'expense', metadata: { kind: 'lifestyle_monthly' } })
         this.emit({ type: 'money_changed' })
+      } else if (expense > 0) {
+        // H3-06: nakit yetmeyen aylık gider artık SESSİZCE atlanmaz — olay + gazete.
+        this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_lifestyle_monthly'), amount: formatMoney(expense) }), 'crisis')
+        this.emit({ type: 'monthly_payment_skipped', kind: 'lifestyle', amount: expense })
       }
       const rentalInc = lifestyleRentalIncome(ls)
       if (rentalInc > 0) {
@@ -6148,6 +6193,9 @@ export class GameState {
         tickHobbyMonth(this.hobby)
       } else if (cost <= 0) {
         tickHobbyMonth(this.hobby)
+      } else {
+        this.addGazette(fmt('gz_monthly_skipped', { what: requiredDomainText('settle_hobby_monthly'), amount: formatMoney(cost) }), 'crisis')
+        this.emit({ type: 'monthly_payment_skipped', kind: 'hobby', amount: cost })
       }
     }
   }
@@ -7059,8 +7107,7 @@ export class GameState {
   private tickInsurance(day: number): void {
     if (day === this.lastInsuranceChargeDay) return
     this.lastInsuranceChargeDay = day
-    const totalBiz = Object.values(this.producers).reduce((a, b) => a + (b ?? 0), 0)
-    const cost = insuranceDailyCost(this.insurance, totalBiz, this.ipoCount, this.incomePerDay())
+    const cost = this.dailyInsurancePremium()
     if (cost > 0 && this.money >= cost) {
       // Defter üzerinden: çıplak `money -= cost` hiçbir iz bırakmıyordu ve
       // sigorta HER oyun günü kesildiği için oyuncu parasının nereye gittiğini

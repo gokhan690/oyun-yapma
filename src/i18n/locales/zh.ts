@@ -4525,4 +4525,11 @@ export const zh: Translations = {
   mission_fmt_reach_heat: '达到热度等级：{n}%',
   firms_unlocked_actions_fmt: '企业已解锁：你完成了 {n} 次职业行动。',
   firms_unlocked_wage_fmt: '企业已解锁：你的职业收入已超过 {n}。',
+  settle_insurance: '保险费',
+  settle_lifestyle_monthly: '生活开销（每月）',
+  settle_hobby_monthly: '爱好费用（每月）',
+  settle_rental_income: '租金收入（每月）',
+  settle_loan_interest: '贷款利息（计入债务）',
+  settle_deposit_interest: '存款/债券收益（计入余额）',
+  gz_monthly_skipped: '每月付款被跳过：{what}（{amount}）— 现金不足。',
 }

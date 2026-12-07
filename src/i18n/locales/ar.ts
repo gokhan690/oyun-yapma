@@ -4533,4 +4533,11 @@ export const ar: Translations = {
   mission_fmt_reach_heat: 'بلغ مستوى الحرارة: {n}%',
   firms_unlocked_actions_fmt: 'تم فتح الشركات: أكملت {n} حركات مهنية.',
   firms_unlocked_wage_fmt: 'تم فتح الشركات: تجاوز دخلك المهني {n}.',
+  settle_insurance: 'قسط التأمين',
+  settle_lifestyle_monthly: 'تكاليف المعيشة (شهريًا)',
+  settle_hobby_monthly: 'رسوم الهواية (شهريًا)',
+  settle_rental_income: 'دخل الإيجار (شهريًا)',
+  settle_loan_interest: 'فائدة القرض (تُضاف إلى الدين)',
+  settle_deposit_interest: 'عائد الودائع/السندات (يُضاف إلى الرصيد)',
+  gz_monthly_skipped: 'تعذّر الدفع الشهري: {what} ({amount}) — النقد غير كافٍ.',
 }

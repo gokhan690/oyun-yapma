@@ -4571,4 +4571,11 @@ export const tr: Translations = {
   mission_fmt_reach_heat: 'Heat seviyesine ulaş: %{n}',
   firms_unlocked_actions_fmt: 'Firmalar açıldı: {n} kariyer hamlesini tamamladın.',
   firms_unlocked_wage_fmt: 'Firmalar açıldı: kariyer gelirin {n}\'yi geçti.',
+  settle_insurance: 'Sigorta primi',
+  settle_lifestyle_monthly: 'Yaşam gideri (aylık)',
+  settle_hobby_monthly: 'Hobi ücreti (aylık)',
+  settle_rental_income: 'Kira geliri (aylık)',
+  settle_loan_interest: 'Kredi faizi (borca eklenir)',
+  settle_deposit_interest: 'Mevduat/tahvil getirisi (bakiyeye eklenir)',
+  gz_monthly_skipped: 'Aylık ödeme yapılamadı: {what} ({amount}) — nakit yetmedi.',
 }

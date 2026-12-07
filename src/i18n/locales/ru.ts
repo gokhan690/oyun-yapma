@@ -4525,4 +4525,11 @@ export const ru: Translations = {
   mission_fmt_reach_heat: 'Достигни уровня розыска: {n}%',
   firms_unlocked_actions_fmt: 'Фирмы открыты: ты выполнил {n} карьерных ходов.',
   firms_unlocked_wage_fmt: 'Фирмы открыты: доход от карьеры превысил {n}.',
+  settle_insurance: 'Страховой взнос',
+  settle_lifestyle_monthly: 'Расходы на жизнь (в месяц)',
+  settle_hobby_monthly: 'Плата за хобби (в месяц)',
+  settle_rental_income: 'Доход от аренды (в месяц)',
+  settle_loan_interest: 'Проценты по кредиту (добавляются к долгу)',
+  settle_deposit_interest: 'Доход по вкладу/облигациям (добавляется к балансу)',
+  gz_monthly_skipped: 'Ежемесячный платёж пропущен: {what} ({amount}) — не хватило денег.',
 }

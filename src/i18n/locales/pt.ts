@@ -4525,4 +4525,11 @@ export const pt: Translations = {
   mission_fmt_reach_heat: 'Alcance o nível de calor: {n}%',
   firms_unlocked_actions_fmt: 'Empresas desbloqueadas: você concluiu {n} jogadas de carreira.',
   firms_unlocked_wage_fmt: 'Empresas desbloqueadas: sua renda de carreira passou de {n}.',
+  settle_insurance: 'Prêmio de seguro',
+  settle_lifestyle_monthly: 'Custos de vida (mensal)',
+  settle_hobby_monthly: 'Taxa do hobby (mensal)',
+  settle_rental_income: 'Renda de aluguel (mensal)',
+  settle_loan_interest: 'Juros do empréstimo (somados à dívida)',
+  settle_deposit_interest: 'Rendimento de depósito/título (somado ao saldo)',
+  gz_monthly_skipped: 'Pagamento mensal não efetuado: {what} ({amount}) — dinheiro insuficiente.',
 }

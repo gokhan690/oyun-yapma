@@ -4880,4 +4880,11 @@ export interface Translations {
   mission_fmt_reach_heat: string
   firms_unlocked_actions_fmt: string
   firms_unlocked_wage_fmt: string
+  settle_insurance: string
+  settle_lifestyle_monthly: string
+  settle_hobby_monthly: string
+  settle_rental_income: string
+  settle_loan_interest: string
+  settle_deposit_interest: string
+  gz_monthly_skipped: string
 }

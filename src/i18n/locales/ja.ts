@@ -4526,4 +4526,11 @@ export const ja: Translations = {
   mission_fmt_reach_heat: 'ヒートレベルに到達: {n}%',
   firms_unlocked_actions_fmt: '企業が解放されました: キャリア行動を{n}回完了。',
   firms_unlocked_wage_fmt: '企業が解放されました: キャリア収入が{n}を超えました。',
+  settle_insurance: '保険料',
+  settle_lifestyle_monthly: '生活費（月額）',
+  settle_hobby_monthly: '趣味代（月額）',
+  settle_rental_income: '賃貸収入（月額）',
+  settle_loan_interest: 'ローン利息（負債に加算）',
+  settle_deposit_interest: '預金・債券の利回り（残高に加算）',
+  gz_monthly_skipped: '月額の支払いをスキップ: {what}（{amount}）— 現金不足。',
 }
