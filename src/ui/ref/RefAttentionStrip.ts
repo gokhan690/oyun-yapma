@@ -40,6 +40,7 @@ const ICON: Readonly<Record<string, string>> = {
   firm_buy: '🏢',
   firm_levelup: '⬆️',
   department_upgrade: '🏛️',
+  manager_idle: '👔',
 }
 
 /** Paket ikonu olan satır türleri: [grup, kimlik]. Diğerleri emoji kalır. */

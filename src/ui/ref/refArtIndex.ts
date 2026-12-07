@@ -793,6 +793,7 @@ export const ART_INDEX: Readonly<Record<string, Readonly<Record<string, ArtEntry
     "trilyoner": ["B","v3/rutbe/trilyoner.png"],
   },
   "saglik-aktiviteleri": {
+    "meditasyon": ["B","v3/saglik-aktiviteleri/meditasyon.png"],
     "tatil_kisa": ["B","v3/saglik-aktiviteleri/tatil_kisa.png"],
     "tatil_uzun": ["B","v3/saglik-aktiviteleri/tatil_uzun.png"],
     "terapi": ["B","v3/saglik-aktiviteleri/terapi.png"],
