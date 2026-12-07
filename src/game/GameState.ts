@@ -3672,13 +3672,27 @@ export class GameState {
     return out
   }
 
+  /**
+   * ENG3-06 (salt okunur): IPO'yu bir KOPYA üzerinde çalıştırır (kayıt → yeni motor → doPrestige). Döndürülen
+   * para ve başarı nakdi gerçek IPO ile aynıdır; bu durumu değiştirmez.
+   */
+  private ipoDryRun(): { money: number; achievementCash: number } {
+    const copy = new GameState()
+    copy.loadFrom(JSON.parse(JSON.stringify(this.toJSON())) as SerializableState)
+    const before = copy.achievementPaidTotal
+    copy.doPrestige()
+    return { money: copy.money, achievementCash: copy.achievementPaidTotal - before }
+  }
+
   ipoPreview(): IpoPreviewData {
     const pointsToEarn = this.pendingPrestigePoints()
     const portfolio = portfolioValue(this.stock)
     const liquidationNet = portfolio + this.bank.deposit + this.bank.bonds - this.bank.loan
     // newTotal: IPO sonrası toplam KAZANILAN puan (çarpanın okuduğu değer). Harcanmış puanlar düşülmez.
     const newTotal = this.lifetimePrestige + pointsToEarn
+    const dry = pointsToEarn > 0 ? this.ipoDryRun() : null
     return {
+      firstIpoBonus: dry?.achievementCash ?? 0,
       pointsToEarn,
       newTotal,
       newMultiplier: prestigeMultiplier(newTotal),
@@ -3687,7 +3701,7 @@ export class GameState {
       bondValue: this.bank.bonds,
       loanDebt: this.bank.loan,
       liquidationNet,
-      startingCash: this.ipoStartingCashFor(pointsToEarn, liquidationNet),
+      startingCash: dry ? dry.money : this.ipoStartingCashFor(pointsToEarn, liquidationNet),
       businessesOwned: Object.values(this.producers).reduce((s, n) => s + (n > 0 ? 1 : 0), 0),
       upgradesOwned: this.purchasedUpgrades.size,
       managersOwned: Object.values(this.managers).filter(Boolean).length,
@@ -3849,6 +3863,8 @@ export class GameState {
   claimBankruptcyRecovery(multiplier = 1): number {
     if (!this.hasPendingBankruptcyRecovery()) return 0
     const cash = this.bankruptcyRecoveryPreview(multiplier)
+    // ENG3-06: başarı nakdi kredi sırasında da ödenebilir; ölçüm kredinin öncesinde alınır.
+    const achBefore = this.achievementPaidTotal
     this.creditMoney(cash, { source: 'bankruptcy_liquidation', countsAsEarned: true, metadata: { kind: 'bankruptcy_recovery' } })
     if (this.bankruptcySeizedSnapshot.length > 0) {
       this.producers = restoreSeizedBusinesses(
@@ -3861,8 +3877,10 @@ export class GameState {
     this.bankruptcyRecoveryClaimed = true
     this.bankruptcyRecoveryPool = 0
     this.bankruptcySeizedSnapshot = []
+    // ENG3-06: talebin açtığı başarılar aynı anda ödenir ve dönüş değerine dahil edilir (kart gerçek tutarı gösterir).
+    this.checkAchievements()
     this.emit({ type: 'money_changed' })
-    return cash
+    return cash + (this.achievementPaidTotal - achBefore)
   }
 
   discardBankruptcyRecovery(): void {
