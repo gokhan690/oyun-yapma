@@ -685,6 +685,7 @@ export interface SerializableState {
   season: SeasonState
   prestigeTree: Record<string, boolean>
   managerAutoBuy: Record<string, boolean>
+  autoBuyReservePct?: number
   nightEarningsSession: number
   hapticsEnabled: boolean
   reducedMotion: boolean
@@ -2085,11 +2086,33 @@ export class GameState {
     for (const p of PRODUCERS) {
       if (!this.managerAutoBuy[p.id] || !this.canAutoBuyFirm(p.id) || this.isProducerMaxed(p.id)) continue
       if (!isProducerUnlocked(p, this.totalEarned, this.forcedUnlocks, this.ipoCount)) continue
+      // H2-17: otomatik alım nakdi sıfırlamaz — rezerv (en az 1 günlük gider ve oyuncunun yüzdesi) kalmalı.
+      const nextCost = this.producerCostFor(p, this.producers[p.id] ?? 0, 1)
+      if (this.money - nextCost < this.autoBuyReserve()) continue
       if (this.buyProducer(p.id, 1)) {
         this.emit({ type: 'auto_buy', producerId: p.id })
         break
       }
     }
+  }
+
+  /** Oyuncunun belirlediği otomatik alım rezervi (nakdin %'si, 0–90). Varsayılan %10. */
+  autoBuyReservePct = 10
+
+  setAutoBuyReservePct(pct: number): void {
+    this.autoBuyReservePct = Math.max(0, Math.min(90, Math.round(Number.isFinite(pct) ? pct : 10)))
+  }
+
+  /** Günlük zorunlu çıkışlar (sigorta + atanmış menajer maaşları + yeraltı pazarı + kredi faizi eşdeğeri). */
+  dailyOutflow(): number {
+    const bd = this.dailySettlementBreakdown()
+    const loanInterest = bd.periodic.filter((x) => x.id === 'loan_interest').reduce((a, x) => a - x.perDay, 0)
+    return bd.managerSalary + bd.insurance + this.undergroundMarketDailyCost() + Math.max(0, loanInterest)
+  }
+
+  /** Otomatik alımın dokunmayacağı nakit: max(1 günlük gider, nakdin %pct'i). UI "Rezerv: ₺…" gösterir. */
+  autoBuyReserve(): number {
+    return Math.max(this.dailyOutflow(), this.money * (this.autoBuyReservePct / 100))
   }
 
 
@@ -9074,6 +9097,7 @@ export class GameState {
       },
       prestigeTree: { ...this.prestigeTree },
       managerAutoBuy: { ...this.managerAutoBuy },
+      autoBuyReservePct: this.autoBuyReservePct,
       nightEarningsSession: this.nightEarningsSession,
       hapticsEnabled: this.hapticsEnabled,
       reducedMotion: this.reducedMotion,
@@ -9476,6 +9500,7 @@ export class GameState {
       : createSeasonState()
     this.prestigeTree = { ...(data.prestigeTree ?? {}) }
     this.managerAutoBuy = { ...(data.managerAutoBuy ?? {}) }
+    this.autoBuyReservePct = typeof data.autoBuyReservePct === "number" ? data.autoBuyReservePct : 10
     for (const p of PRODUCERS) {
       if (this.managerAutoBuy[p.id] === undefined) this.managerAutoBuy[p.id] = false
     }
