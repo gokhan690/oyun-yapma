@@ -2862,7 +2862,7 @@ export const ru: Translations = {
   ref_annual_body: 'Тебе {age} · {biz} бизнесов · Ежедневный доход {income}. Каков твой фокус на новый год?',
   ref_undo_modal_title: 'Отменить?',
   ref_undo_confirm_label: 'Отменить — {cost}',
-  ref_undo_dismiss_label: 'Принять (отказаться)',
+  ref_undo_dismiss_label: 'Оставить продажу',
   ref_rival_risk_label: 'Риск:',
   ref_rival_rep_damage: 'Репутация −{amount}',
 
@@ -3987,4 +3987,12 @@ export const ru: Translations = {
   v4_att_ipo_ready: 'IPO готово',
   v4_att_reward_daily_task: 'Награда за ежедневное задание готова',
   v4_att_reward_daily_bonus: 'Бонус за выполнение дня готов',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'Списывается только 40% наличных, а не полная сумма',
+  ref_dec_parked_body: 'Решение отложено. Вас снова спросят позже.',
+  ref_dec_parked_now: 'Решить сейчас',
+  ref_dec_result_none: 'Без последствий',
+  ref_dec_cash_label: 'Наличные',
+  ref_undo_breakdown_fmt: 'Выручка {sale} возвращается · комиссия {fee}',
+  ref_settings_sound_needed: 'Фоновый звук и громкость работают только при включённых звуковых эффектах.',
 }

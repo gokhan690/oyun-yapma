@@ -2863,7 +2863,7 @@ export const ja: Translations = {
   ref_annual_body: '{age}歳 · {biz}社 · 日収入{income}。新年の焦点は？',
   ref_undo_modal_title: '元に戻す？',
   ref_undo_confirm_label: '元に戻す — {cost}',
-  ref_undo_dismiss_label: '受け入れる（諦める）',
+  ref_undo_dismiss_label: '売却を維持',
   ref_rival_risk_label: 'リスク：',
   ref_rival_rep_damage: '評判 −{amount}',
 
@@ -3988,4 +3988,12 @@ export const ja: Translations = {
   v4_att_ipo_ready: 'IPO の準備完了',
   v4_att_reward_daily_task: 'デイリータスク報酬を受け取れます',
   v4_att_reward_daily_bonus: 'デイリー完了ボーナスを受け取れます',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: '手持ち現金の40%のみ差し引かれます（全額ではありません）',
+  ref_dec_parked_body: '判断を保留しました。準備ができたら再度確認します。',
+  ref_dec_parked_now: '今すぐ判断',
+  ref_dec_result_none: '影響なし',
+  ref_dec_cash_label: '現金',
+  ref_undo_breakdown_fmt: '売却益{sale}を戻します · 手数料 {fee}',
+  ref_settings_sound_needed: '環境音と音量を使うには効果音をオンにしてください。',
 }

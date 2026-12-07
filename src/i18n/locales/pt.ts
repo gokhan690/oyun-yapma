@@ -2862,7 +2862,7 @@ export const pt: Translations = {
   ref_annual_body: 'Você tem {age} anos · {biz} negócios · Renda diária {income}. Qual é seu foco para o novo ano?',
   ref_undo_modal_title: 'Desfazer?',
   ref_undo_confirm_label: 'Desfazer — {cost}',
-  ref_undo_dismiss_label: 'Aceitar (desistir)',
+  ref_undo_dismiss_label: 'Manter venda',
   ref_rival_risk_label: 'Risco:',
   ref_rival_rep_damage: 'Reputação −{amount}',
 
@@ -3987,4 +3987,12 @@ export const pt: Translations = {
   v4_att_ipo_ready: 'IPO pronto',
   v4_att_reward_daily_task: 'Recompensa de tarefa diária pronta',
   v4_att_reward_daily_bonus: 'Bônus de conclusão diária pronto',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'Só 40% do seu dinheiro é cobrado, não o preço total',
+  ref_dec_parked_body: 'Decisão adiada. Você será perguntado de novo mais tarde.',
+  ref_dec_parked_now: 'Decidir agora',
+  ref_dec_result_none: 'Sem efeito',
+  ref_dec_cash_label: 'Caixa',
+  ref_undo_breakdown_fmt: '{sale} da venda são devolvidos · taxa {fee}',
+  ref_settings_sound_needed: 'Som ambiente e volume exigem efeitos sonoros ativados.',
 }

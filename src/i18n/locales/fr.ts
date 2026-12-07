@@ -2870,7 +2870,7 @@ export const fr: Translations = {
   ref_annual_body: 'Vous avez {age} ans · {biz} entreprises · Revenu quotidien {income}. Quel est votre objectif pour la nouvelle année ?',
   ref_undo_modal_title: 'Annuler ?',
   ref_undo_confirm_label: 'Annuler — {cost}',
-  ref_undo_dismiss_label: 'Accepter (abandonner)',
+  ref_undo_dismiss_label: 'Garder la vente',
   ref_rival_risk_label: 'Risque :',
   ref_rival_rep_damage: 'Réputation −{amount}',
 
@@ -3995,4 +3995,12 @@ export const fr: Translations = {
   v4_att_ipo_ready: 'IPO prête',
   v4_att_reward_daily_task: 'Récompense de tâche quotidienne prête',
   v4_att_reward_daily_bonus: 'Bonus de fin de journée prêt',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'Seuls 40 % de votre trésorerie sont prélevés, pas le prix complet',
+  ref_dec_parked_body: 'Décision reportée. Elle vous sera de nouveau proposée plus tard.',
+  ref_dec_parked_now: 'Décider maintenant',
+  ref_dec_result_none: 'Aucun effet',
+  ref_dec_cash_label: 'Trésorerie',
+  ref_undo_breakdown_fmt: 'Les {sale} de la vente sont repris · frais {fee}',
+  ref_settings_sound_needed: 'L\'ambiance sonore et le volume nécessitent les effets sonores activés.',
 }

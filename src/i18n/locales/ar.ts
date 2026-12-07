@@ -2870,7 +2870,7 @@ export const ar: Translations = {
   ref_annual_body: 'عمرك {age} · {biz} أعمال · دخل يومي {income}. ما هو تركيزك للعام الجديد؟',
   ref_undo_modal_title: 'تراجع؟',
   ref_undo_confirm_label: 'تراجع — {cost}',
-  ref_undo_dismiss_label: 'قبول (التخلي)',
+  ref_undo_dismiss_label: 'الإبقاء على البيع',
   ref_rival_risk_label: 'خطر:',
   ref_rival_rep_damage: 'السمعة −{amount}',
 
@@ -3995,4 +3995,12 @@ export const ar: Translations = {
   v4_att_ipo_ready: 'الطرح العام جاهز',
   v4_att_reward_daily_task: 'مكافأة المهمة اليومية جاهزة',
   v4_att_reward_daily_bonus: 'مكافأة إكمال اليوم جاهزة',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'يُخصم 40% من نقدك فقط، لا السعر الكامل',
+  ref_dec_parked_body: 'تم تأجيل القرار. سيُعرض عليك مرة أخرى لاحقاً.',
+  ref_dec_parked_now: 'قرر الآن',
+  ref_dec_result_none: 'بلا أثر',
+  ref_dec_cash_label: 'النقد',
+  ref_undo_breakdown_fmt: 'يُسترد ربح البيع {sale} · رسوم {fee}',
+  ref_settings_sound_needed: 'الصوت المحيط ومستوى الصوت يحتاجان إلى تفعيل المؤثرات الصوتية.',
 }

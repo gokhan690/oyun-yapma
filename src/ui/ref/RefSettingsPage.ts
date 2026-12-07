@@ -55,13 +55,11 @@ export class RefSettingsPage implements RefPage {
 
     this.el.appendChild(backRow(() => onBack()))
 
+    // V4 LS-22: başlık üst çubuktadır; burada yalnız açıklama satırı (aynı başlık iki kez yazılmaz).
     const title = document.createElement('div')
     title.className = 'ref-settings-header'
-    title.innerHTML = `<h2 class="ref-settings-title">${i18n.t('ref_settings_title')}</h2><p class="ref-settings-subtitle">${i18n.t('ref_settings_subtitle')}</p>`
+    title.innerHTML = `<p class="ref-settings-subtitle">${i18n.t('ref_settings_subtitle')}</p>`
     this.el.appendChild(title)
-
-    // ── Nasıl oynanır / sözlük (COMFORT-17/20) ──
-    this.el.appendChild(this.buildHelp())
 
     // ── Section 1: Language ──
     this.el.appendChild(this.buildSection(i18n.t('ref_settings_lang_title'), this.buildLangSection(), '🌐'))
@@ -79,6 +77,9 @@ export class RefSettingsPage implements RefPage {
     if (this.opts.onResetConfirmed) {
       this.el.appendChild(this.buildResetSection())
     }
+
+    // ── Nasıl oynanır / sözlük (COMFORT-17/20) — V4 LS-22: ayarların sonunda, ayarlardan önce değil ──
+    this.el.appendChild(this.buildHelp())
 
     // ── Version ──
     const ver = document.createElement('p')
@@ -229,9 +230,23 @@ export class RefSettingsPage implements RefPage {
       btn.setAttribute('aria-label', label)
       btn.setAttribute('aria-pressed', String(theme.id === state.activeTheme))
       if (locked) btn.setAttribute('aria-disabled', 'true')
-      btn.textContent = theme.emoji ?? ''
+      // V4 LS-09: ad ve (kilitliyse) gereksinim her karoda görünür; yalnız emoji değil.
+      const sw = document.createElement('span')
+      sw.className = 'ref-settings-theme-btn__sw'
+      sw.setAttribute('aria-hidden', 'true')
+      sw.textContent = theme.emoji ?? ''
       // Tema rengi veri kaynaklı (Themes.ts); yoksa token rengi
-      btn.style.background = (theme.colors?.[1]) ?? 'var(--r-muted-lt)'
+      sw.style.background = (theme.colors?.[1]) ?? 'var(--r-muted-lt)'
+      const nm = document.createElement('span')
+      nm.className = 'ref-settings-theme-btn__name'
+      nm.textContent = theme.name
+      btn.append(sw, nm)
+      if (locked) {
+        const req = document.createElement('span')
+        req.className = 'ref-settings-theme-btn__req'
+        req.textContent = `🔒 ${reqText(theme)}`
+        btn.appendChild(req)
+      }
       btn.addEventListener('click', () => {
         if (!state.unlockedThemes.has(theme.id)) {
           // Kilitli: hiçbir şey değişmez, yalnız gereksinim açıklanır.
@@ -279,22 +294,35 @@ export class RefSettingsPage implements RefPage {
     ))
 
     // Ses: tercihler localStorage'da; feedback eklentisi 'ii-feel-prefs' olayıyla uygular.
+    // V4 LS-08: ses efektleri kapalıyken fon sesi ve ses düzeyi çalışmaz → devre dışı ve açıklamalı (değer korunur).
     const prefs = readFeelPrefs()
-    wrap.appendChild(this.buildToggle(
+    const soundNote = document.createElement('p')
+    soundNote.className = 'ref-settings-sound-note'
+    soundNote.textContent = i18n.t('ref_settings_sound_needed')
+    const sfxRow = this.buildToggle(
       i18n.t('ref_settings_sound'),
       prefs.sfx,
-      (val) => { prefs.sfx = val; writeFeelPrefs(prefs, true) },
-    ))
-    wrap.appendChild(this.buildSlider(
+      (val) => { prefs.sfx = val; writeFeelPrefs(prefs, true); syncSoundDeps() },
+    )
+    const volRow = this.buildSlider(
       i18n.t('ref_settings_volume'),
       prefs.volume,
       (val, commit) => { prefs.volume = val; writeFeelPrefs(prefs, commit) },
-    ))
-    wrap.appendChild(this.buildToggle(
+    )
+    const ambRow = this.buildToggle(
       i18n.t('ref_settings_ambient'),
       prefs.ambient,
       (val) => { prefs.ambient = val; writeFeelPrefs(prefs, true) },
-    ))
+    )
+    const syncSoundDeps = (): void => {
+      for (const row of [volRow, ambRow]) {
+        row.classList.toggle('is-disabled', !prefs.sfx)
+        row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach((c) => { c.disabled = !prefs.sfx })
+      }
+      soundNote.hidden = prefs.sfx
+    }
+    wrap.append(sfxRow, soundNote, volRow, ambRow)
+    syncSoundDeps()
 
     return wrap
   }

@@ -2862,7 +2862,7 @@ export const zh: Translations = {
   ref_annual_body: '你{age}岁 · {biz}家企业 · 日收入{income}。新年的重点是什么？',
   ref_undo_modal_title: '撤销？',
   ref_undo_confirm_label: '撤销 — {cost}',
-  ref_undo_dismiss_label: '接受（放弃）',
+  ref_undo_dismiss_label: '保留出售',
   ref_rival_risk_label: '风险：',
   ref_rival_rep_damage: '声誉 −{amount}',
 
@@ -3987,4 +3987,12 @@ export const zh: Translations = {
   v4_att_ipo_ready: 'IPO 已就绪',
   v4_att_reward_daily_task: '每日任务奖励可领取',
   v4_att_reward_daily_bonus: '每日完成奖励可领取',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: '只扣除你现金的40%，而不是全部价格',
+  ref_dec_parked_body: '决定已推迟，准备好后会再次询问你。',
+  ref_dec_parked_now: '立即决定',
+  ref_dec_result_none: '无影响',
+  ref_dec_cash_label: '现金',
+  ref_undo_breakdown_fmt: '撤回售出所得 {sale} · 手续费 {fee}',
+  ref_settings_sound_needed: '环境音和音量需要开启音效。',
 }

@@ -2862,7 +2862,7 @@ export const es: Translations = {
   ref_annual_body: 'Tienes {age} años · {biz} negocios · Ingresos diarios {income}. ¿Cuál es tu enfoque para el nuevo año?',
   ref_undo_modal_title: '¿Deshacer?',
   ref_undo_confirm_label: 'Deshacer — {cost}',
-  ref_undo_dismiss_label: 'Aceptar (renunciar)',
+  ref_undo_dismiss_label: 'Mantener venta',
   ref_rival_risk_label: 'Riesgo:',
   ref_rival_rep_damage: 'Reputación −{amount}',
 
@@ -3987,4 +3987,12 @@ export const es: Translations = {
   v4_att_ipo_ready: 'IPO listo',
   v4_att_reward_daily_task: 'Recompensa de tarea diaria lista',
   v4_att_reward_daily_bonus: 'Bonus de finalización diaria listo',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'Solo se cobra el 40 % de tu efectivo, no el precio completo',
+  ref_dec_parked_body: 'Decisión aplazada. Se te volverá a preguntar más tarde.',
+  ref_dec_parked_now: 'Decidir ahora',
+  ref_dec_result_none: 'Sin efecto',
+  ref_dec_cash_label: 'Efectivo',
+  ref_undo_breakdown_fmt: 'Se devuelven {sale} de la venta · comisión {fee}',
+  ref_settings_sound_needed: 'El sonido ambiente y el volumen requieren efectos de sonido activados.',
 }

@@ -4343,4 +4343,12 @@ export interface Translations {
   v4_att_ipo_ready: string
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
+  v4_life_anchor: string
+  ref_dec_capped_note: string
+  ref_dec_parked_body: string
+  ref_dec_parked_now: string
+  ref_dec_result_none: string
+  ref_dec_cash_label: string
+  ref_undo_breakdown_fmt: string
+  ref_settings_sound_needed: string
 }

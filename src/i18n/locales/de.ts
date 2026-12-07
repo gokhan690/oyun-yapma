@@ -2862,7 +2862,7 @@ export const de: Translations = {
   ref_annual_body: 'Du bist {age} · {biz} Unternehmen · Tageseinkommen {income}. Was ist dein Fokus fürs neue Jahr?',
   ref_undo_modal_title: 'Rückgängig machen?',
   ref_undo_confirm_label: 'Rückgängig — {cost}',
-  ref_undo_dismiss_label: 'Akzeptieren (aufgeben)',
+  ref_undo_dismiss_label: 'Verkauf behalten',
   ref_rival_risk_label: 'Risiko:',
   ref_rival_rep_damage: 'Ansehen −{amount}',
 
@@ -3987,4 +3987,12 @@ export const de: Translations = {
   v4_att_ipo_ready: 'IPO bereit',
   v4_att_reward_daily_task: 'Tagesaufgaben-Belohnung bereit',
   v4_att_reward_daily_bonus: 'Tagesabschluss-Bonus bereit',
+  v4_life_anchor: 'v4',
+  ref_dec_capped_note: 'Es werden nur 40 % deines Bargelds abgezogen, nicht der volle Preis',
+  ref_dec_parked_body: 'Entscheidung verschoben. Du wirst erneut gefragt, wenn es so weit ist.',
+  ref_dec_parked_now: 'Jetzt entscheiden',
+  ref_dec_result_none: 'Keine Auswirkung',
+  ref_dec_cash_label: 'Bargeld',
+  ref_undo_breakdown_fmt: 'Verkaufserlös {sale} wird zurückgebucht · Gebühr {fee}',
+  ref_settings_sound_needed: 'Hintergrundton und Lautstärke brauchen aktivierte Soundeffekte.',
 }
