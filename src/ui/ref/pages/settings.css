@@ -60,7 +60,7 @@
 /* V4 LS-09: her tema bir karo — renk, emoji, ad; kilitliyse gereksinim karonun içinde (44px+ dokunma alanı). */
 .ref-settings-page .ref-settings-theme-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--r-sp-2); }
 .ref-settings-page .ref-settings-theme-btn {
-  width: 100%; min-height: 52px; padding: var(--r-sp-2);
+  width: 100%; height: auto; min-height: 52px; padding: var(--r-sp-2);
   display: flex; align-items: center; gap: var(--r-sp-2); flex-wrap: wrap; text-align: start;
   border: 2px solid var(--r-border); border-radius: var(--r-md);
   background: var(--r-surface); color: var(--r-text);
