@@ -2,6 +2,7 @@ import type { AttentionItem, AttentionTab, GameState } from '../../game/GameStat
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { DEPARTMENTS, departmentName } from '../../game/EmpireDepartments'
 import { EXPANSION_CITIES } from '../../game/ExpansionMap'
+import { TASK_DEFS, taskLabel } from '../../game/DailyPlan'
 
 /**
  * Dikkat sınıfları (WAVE2 sözleşmesi). Tek kaynak: motorun `attentionItems()` listesi.
@@ -118,6 +119,11 @@ function detailOf(item: AttentionItem): string | undefined {
     }
     case 'city_unlock':
       return EXPANSION_CITIES.find((c) => c.id === item.sub)?.label
+    // UI-FIX 5: aynı başlıklı günlük görev satırları görev adıyla ayrışır (ör. "Kariyerini İncele").
+    case 'reward_daily_task': {
+      const def = TASK_DEFS.find((d) => d.id === item.sub)
+      return def ? taskLabel(def) : undefined
+    }
     default:
       return undefined
   }

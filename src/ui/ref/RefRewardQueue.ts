@@ -6,6 +6,7 @@ import { calcDailyLoginReward } from '../../game/DailyGoal'
 import { i18n, fmt } from '../../i18n'
 import type { Translations } from '../../i18n/keys'
 import { measureClaim, claimToast, type ClaimOutcome } from './extras/opportunities'
+import { cardMayOpenNow } from './refOpenGuard'
 import './pages/decision.css'
 
 /**
@@ -15,6 +16,9 @@ import './pages/decision.css'
  * - Bir ödül yalnız TALEP EDİLDİĞİNDE sunulmuş sayılır. Kart çizilmesi hiçbir kalıcı işaret yazmaz; yeniden
  *   yükleme sonrası talep edilmemiş ödül yeniden gösterilir ve ödül merkezinde (hub) her zaman listelidir.
  * - ✕ ve "Sonra" ödülü KORUR (kart kapanır, ödül merkezinde kalır). Hiçbir kapatma sessizce para vermez.
+ *   UI-FIX: "Sonra" kartı O OTURUM için kapatır; kart yalnız yeni bir oturumda (yeniden yükleme) bir kez
+ *   yeniden sunulur. Zamanlayıcıyla geri gelmez. Ödül merkezi her zaman listeler.
+ * - Kartlar sheet'in üstüne ve son dokunuştan 2 sn içinde açılmaz (refOpenGuard).
  * - Kart tutarı = talepte kredilenen tutar (günlük için motorun kesin önizlemesi). Başarı ödülleri talep
  *   sırasında oluşursa talepten hemen sonra ayrı satırda gösterilir (`claimToast`).
  * - Oyun sırasında uygun hâle gelen ödüller (ör. günlük ödül) periyodik denetimle sıraya girer.
@@ -22,14 +26,16 @@ import './pages/decision.css'
  * State mutation'ın TEK kaynağı mevcut GameState metotlarıdır. UI yalnız kullanıcının onayını/ad izlemesini
  * toplar ve doğru metodu BİR kez çağırır.
  */
-export type RewardId = 'offline' | 'comeback' | 'daily' | 'bankruptcy'
-const ORDER: RewardId[] = ['offline', 'comeback', 'daily', 'bankruptcy']
+export type RewardId = 'migration' | 'offline' | 'comeback' | 'daily' | 'bankruptcy'
+// UI-FIX 8: güncelleme iadesi (tek seferlik bilgi kartı) en önce gelir.
+const ORDER: RewardId[] = ['migration', 'offline', 'comeback', 'daily', 'bankruptcy']
 
 /** Reklam bonusu çarpanı: reklam yalnız ÜSTÜNE ekler, taban tutar her zaman ücretsiz verilir. */
 const AD_BONUS_MULTIPLIER = 2
 const DECISION_OVERLAY_SELECTOR = '.ref-decision-overlay'
 const RETRY_MS = 800
 const RECHECK_MS = 4000
+// UI-FIX: 'Sonra' ile kapatılan ödüller (oturum boyunca, bellekte) yeniden sunulmaz.
 
 const T = (key: string): string => i18n.t(key as keyof Translations)
 const F = (key: string, params: Record<string, string | number>): string => fmt(key as keyof Translations, params)
@@ -54,6 +60,12 @@ interface RewardSpec {
   detailHtml?: string
   /** Tanımlıysa ikinci düğme: reklam izle → çarpanlı (bonuslu) claim. */
   bonus?: { type: RewardedAdType; label: string; multiplier: number }
+  /** UI-FIX 8: talepte açılacak başarıların ödemesi (engine: achievementPayoutIfEarned); 0 = yok. */
+  achPreview?: number
+  /** Tek seferlik bilgi kartı (güncelleme iadesi): "Tamam" ya da ✕ ile kapanır, bir daha gösterilmez. */
+  oneTime?: boolean
+  /** Büyük tutar satırı metni (yoksa fmtMoney(amount)). */
+  amountText?: string
   /** GameState claim'i: kredilenen taban tutar + talepte açılan başarılar; null = bir şey alınmadı. */
   claim: (multiplier: number) => ClaimOutcome | null
   /** Açık "vazgeç" aksiyonu (geri alınamaz → iki dokunuşla onaylanır). */
@@ -80,8 +92,8 @@ export class RefRewardQueue {
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private recheckTimer: ReturnType<typeof setInterval> | null = null
   private adTimer: ReturnType<typeof setInterval> | null = null
-  private reofferTimer: ReturnType<typeof setTimeout> | null = null
-  private reofferedBankruptcy = false
+  /** 'Sonra' / ✕ ile kapatılanlar: bu oturumda yeniden sunulmaz (ödül yine ödül merkezinde durur). */
+  private dismissed = new Set<RewardId>()
   private bankruptcyInfo: BankruptcyInfo | null = null
 
   constructor(
@@ -106,7 +118,8 @@ export class RefRewardQueue {
       }
       if (ev.type !== 'bankruptcy') return
       this.bankruptcyInfo = { loss: ev.loss, reason: ev.reason }
-      this.reofferedBankruptcy = false
+      // Yeni bir iflas yeni bir ödüldür: önceki 'Sonra' onu engellemez.
+      this.dismissed.delete('bankruptcy')
       if (this.destroyed) return
       if (this.isPending('bankruptcy') && !this.queue.includes('bankruptcy')) this.queue.push('bankruptcy')
       this.pump()
@@ -127,6 +140,7 @@ export class RefRewardQueue {
 
   private enqueuePending(): void {
     for (const id of ORDER) {
+      if (this.dismissed.has(id)) continue
       if (this.isPending(id) && !this.queue.includes(id) && this.overlayId !== id) this.queue.push(id)
     }
   }
@@ -153,6 +167,7 @@ export class RefRewardQueue {
 
   private isPending(id: RewardId): boolean {
     switch (id) {
+      case 'migration':  return this.state.pendingMigrationRefund() !== null
       case 'offline':    return this.state.shouldPresentOfflineReward()
       case 'comeback':   return this.state.shouldPresentComeback()
       case 'daily':      return this.state.canClaimDaily() && this.state.canShowDailyRewardPrompt()
@@ -163,6 +178,8 @@ export class RefRewardQueue {
   /** Başka bir karar modalı açıkken veya giriş akışı bitmemişken ödül gösterilmez. */
   private mustWait(): boolean {
     if (document.querySelector(DECISION_OVERLAY_SELECTOR)) return true
+    // UI-FIX: açık bir sheet'in üstüne binmez; son dokunuştan sonraki 2 sn içinde açılmaz.
+    if (!cardMayOpenNow()) return true
     return this.allDoneFired && !this.state.isIntroFlowReady()
   }
 
@@ -181,7 +198,7 @@ export class RefRewardQueue {
       return
     }
     let next = this.queue.shift()
-    while (next && !this.isPending(next)) next = this.queue.shift()
+    while (next && (!this.isPending(next) || this.dismissed.has(next))) next = this.queue.shift()
     if (!next) {
       if (!this.allDoneFired) {
         this.allDoneFired = true
@@ -206,6 +223,27 @@ export class RefRewardQueue {
   private specFor(id: RewardId): RewardSpec | null {
     const s = this.state
     switch (id) {
+      case 'migration': {
+        const r = s.pendingMigrationRefund()
+        if (!r) return null
+        const money = r.items.filter((i) => i.currency === 'money').reduce((n, i) => n + i.amount, 0)
+        const pp = r.items.filter((i) => i.currency === 'prestige').reduce((n, i) => n + i.amount, 0)
+        const lines = r.items.map((i) => `<p class="ref-reward-detail">${T(i.reasonKey)} · <b>${i.currency === 'money' ? fmtMoney(i.amount) : F('v4_mig_pp_fmt', { n: String(i.amount) })}</b></p>`)
+        if (money > 0 && pp > 0) lines.push(`<p class="ref-reward-detail"><b>${F('v4_mig_total_fmt', { amount: fmtMoney(money) })}</b> + ${F('v4_mig_pp_fmt', { n: String(pp) })}</p>`)
+        else if (money > 0) lines.push(`<p class="ref-reward-detail"><b>${F('v4_mig_total_fmt', { amount: fmtMoney(money) })}</b></p>`)
+        return {
+          id, emoji: '🛠️', title: T('v4_mig_card_title'),
+          amount: money,
+          amountText: money > 0 ? undefined : F('v4_mig_pp_fmt', { n: String(pp) }),
+          desc: T('v4_mig_card_desc'),
+          detailHtml: lines.join(''),
+          primaryLabel: T('v4_mig_ack'),
+          oneTime: true,
+          // Tutar zaten hesapta (yükleme sırasında kredilendi); "Tamam" yalnız kartı kapatır ve kaydı işaretler.
+          claim: () => { s.ackMigrationRefund(); return { base: 0, achMoney: 0, achievements: [] } },
+          sig: `migration:${money}:${pp}`,
+        }
+      }
       case 'offline': {
         if (!s.hasPendingOfflineReward()) return null
         const base = Math.floor(s.pendingOfflineEarnings)
@@ -231,6 +269,8 @@ export class RefRewardQueue {
             label: F('ref_offline_claim_ad', { amount: fmtMoney(total), bonus: fmtMoney(total - base) }),
           },
           claim: (multiplier) => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, multiplier); return { ok: m > 0, money: m } }),
+          // Çevrimdışı talep başarı kontrolünü çalıştırmaz (engine): kartta başarı payı yok; açık başarılar
+          // bir sonraki kontrolde ayrıca ödenir ve kendi bildirimiyle gösterilir.
           sig: `offline:${base}:${settlementAt}`,
         }
       }
@@ -250,6 +290,7 @@ export class RefRewardQueue {
             label: F('ref_offline_claim_ad', { amount: fmtMoney(total), bonus: fmtMoney(total - base) }),
           },
           claim: (multiplier) => measureClaim(s, () => { const m = s.claimComebackBonus(multiplier); return { ok: m > 0, money: m } }),
+          achPreview: s.achievementPayoutIfEarned(base, { countsAsEarned: false, flags: { comebackClaimed: true } }),
           sig: `comeback:${base}:${settlementAt}`,
         }
       }
@@ -265,9 +306,12 @@ export class RefRewardQueue {
           amount,
           desc: i18n.t('ref_reward_daily_desc'),
           warn,
-          detailHtml: milestone > 0 ? `<p class="ref-reward-detail"><b>${F('v4_rw_daily_bonus_fmt', { amount: fmtMoney(milestone) })}</b></p>` : undefined,
+          // UI-FIX 5: seri numarası kartta da görünür (kırıldıysa yeni seri: 1. gün; uyarı ayrıca yazılır).
+          detailHtml: `<p class="ref-reward-detail"><b>${F('v4_rw_daily_streak_fmt', { n: String(s.nextDailyStreak()) })}</b></p>`
+            + (milestone > 0 ? `<p class="ref-reward-detail"><b>${F('v4_rw_daily_bonus_fmt', { amount: fmtMoney(milestone) })}</b></p>` : ''),
           primaryLabel: i18n.t('ref_reward_daily_btn'),
           claim: () => measureClaim(s, () => { const m = s.claimDailyReward(); return { ok: m > 0, money: m } }),
+          achPreview: s.achievementPayoutIfEarned(amount, { flags: { dailyStreak: s.nextDailyStreak() } }),
           sig: `daily:${amount}:${s.nextDailyStreak()}`,
         }
       }
@@ -301,6 +345,7 @@ export class RefRewardQueue {
           },
           claim: (multiplier) => measureClaim(s, () => { const m = s.claimBankruptcyRecovery(multiplier); return { ok: m > 0, money: m } }),
           discard: { label: i18n.t('ref_reward_discard'), confirm: T('ref_bank_decline_confirm'), run: () => s.discardBankruptcyRecovery() },
+          achPreview: s.achievementPayoutIfEarned(base),
           sig: `bankruptcy:${base}`,
         }
       }
@@ -322,15 +367,16 @@ export class RefRewardQueue {
         <button class="ref-reward-close" type="button" aria-label="${i18n.t('v4_rw_later')}">✕</button>
         <div class="ref-reward-emoji">${spec.emoji}</div>
         <h2 class="ref-reward-title">${spec.title}</h2>
-        <div class="ref-reward-amount">${fmtMoney(spec.amount)}</div>
+        <div class="ref-reward-amount">${spec.amountText ?? fmtMoney(spec.amount)}</div>
+        ${spec.achPreview && spec.achPreview > 0 ? `<p class="ref-reward-ach" role="note">${F('v4_rw_pre_ach_fmt', { base: fmtMoney(spec.amount), ach: fmtMoney(spec.achPreview), total: fmtMoney(spec.amount + spec.achPreview) })}</p>` : ''}
         ${spec.desc ? `<p class="ref-reward-desc">${spec.desc}</p>` : ''}
         ${spec.detailHtml ?? ''}
         ${spec.warn ? `<p class="ref-reward-warn">⚠️ ${spec.warn}</p>` : ''}
         <button class="ref-reward-primary" type="button" data-reward-id="${spec.id}">${spec.primaryLabel}</button>
         ${spec.bonus ? `<button class="ref-reward-bonus" type="button">${spec.bonus.label}</button><p class="ref-reward-hint" role="status"></p>` : ''}
         ${spec.discard ? `<button class="ref-reward-discard" type="button" data-discard="1">${spec.discard.label}</button>` : ''}
-        <button class="ref-reward-discard" type="button" data-later="1">${i18n.t('v4_rw_later')}</button>
-        <p class="ref-reward-desc">${i18n.t('v4_rw_later_hint')}</p>
+        ${spec.oneTime ? '' : `<button class="ref-reward-discard" type="button" data-later="1">${i18n.t('v4_rw_later')}</button>
+        <p class="ref-reward-desc">${i18n.t('v4_rw_later_hint')}</p>`}
       </div>
     `
     const wasOpen = this.overlay !== null
@@ -360,8 +406,10 @@ export class RefRewardQueue {
     // ✕ ve "Sonra": ödül KALIR (ödül merkezinde). Hiçbir kapatma para vermez.
     const later = (): void => {
       if (this.busy) return
+      // Tek seferlik kart (güncelleme iadesi): kapatmak kaydı işaretler, bir daha gösterilmez.
+      if (spec.oneTime) this.state.ackMigrationRefund()
+      this.dismissed.add(spec.id)
       this.close()
-      if (spec.id === 'bankruptcy') this.scheduleBankruptcyReoffer()
     }
     closeBtn.addEventListener('click', later)
     laterBtns.forEach((b) => b.addEventListener('click', later))
@@ -399,7 +447,11 @@ export class RefRewardQueue {
     this.busy = true
     const outcome = spec.claim(multiplier)
     if (outcome) {
-      claimToast(outcome, `+${fmtMoney(outcome.base + outcome.achMoney)}`)
+      // Tek seferlik bilgi kartı: tutar zaten hesapta; talep bildirimi yok.
+      if (spec.oneTime) { this.close(); return }
+      // UI-FIX 4: para vermeyen talep (ör. boost) "+₺0" yazmaz; ne alındığı yazılır.
+      const paid = outcome.base + outcome.achMoney
+      claimToast(outcome, paid >= 1 ? `+${fmtMoney(paid)}` : F('ref_rw_claimed_toast_fmt', { reward: spec.title }))
       this.onClaimed()
       this.close()
       return
@@ -445,18 +497,6 @@ export class RefRewardQueue {
     this.collect(spec, spec.bonus.multiplier)
   }
 
-  /** İflas ✕ ile kapatıldıysa teklif kaybolmasın: bir kez, bir süre sonra yeniden sun (ödül merkezinde de durur). */
-  private scheduleBankruptcyReoffer(): void {
-    if (this.reofferedBankruptcy || this.destroyed || !this.isPending('bankruptcy')) return
-    this.reofferedBankruptcy = true
-    this.reofferTimer = setTimeout(() => {
-      this.reofferTimer = null
-      if (this.destroyed || !this.isPending('bankruptcy')) return
-      if (!this.queue.includes('bankruptcy')) this.queue.push('bankruptcy')
-      this.pump()
-    }, 90_000)
-  }
-
   private close(): void {
     const wasOpen = this.overlay !== null
     this.overlay?.remove()
@@ -480,9 +520,8 @@ export class RefRewardQueue {
     this.overlayId = null
     this.unsubscribe?.()
     this.unsubscribe = null
-    for (const t of [this.retryTimer, this.reofferTimer]) if (t !== null) clearTimeout(t)
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer)
     this.retryTimer = null
-    this.reofferTimer = null
     if (this.recheckTimer !== null) clearInterval(this.recheckTimer)
     this.recheckTimer = null
     if (this.adTimer !== null) clearInterval(this.adTimer)

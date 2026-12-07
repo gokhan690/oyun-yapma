@@ -43,6 +43,15 @@ export function compactMoney(value: number): string {
  * ₺ kısaltmalı para formatı (RefApp'in tüm sayfaları bunu kullanır). Normal değerlerde eski
  * oyunun formatMoney'siyle aynı çıktı; sınırlar ve ₺1T üstü düzeltildi — bkz. compactMoney.
  */
+/**
+ * UI-FIX 3: TEK alım onay kuralı (firma listesi + firma detayı, tüm adetler: 1× / 10× / 100× / Max).
+ * Toplam tutar nakdin en az %25'i ise onay sheet'i (tam toplamla) açılır; değilse anında alınır.
+ */
+export const BUY_CONFIRM_CASH_SHARE = 0.25
+export function buyNeedsConfirm(cost: number, money: number): boolean {
+  return money > 0 && cost <= money && cost >= money * BUY_CONFIRM_CASH_SHARE
+}
+
 export function fmtMoney(n: number): string {
   const body = compactMoney(Math.abs(n))
   const neg = n < 0 && body !== '0' ? '-' : ''

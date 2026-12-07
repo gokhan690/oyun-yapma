@@ -107,6 +107,12 @@ export interface RewardRow {
   subId?: string
   /** Talep; başarıda sonuç (kredilenen tutar + tetiklenen başarılar), yoksa null. */
   claim: () => ClaimOutcome | null
+  /** UI-FIX 8: talebin başarı ön izlemesi için engine seçenekleri (countsAsEarned, flags). */
+  achOpts?: Parameters<GameState['achievementPayoutIfEarned']>[1]
+  /** UI-FIX 8: talepte açılacak başarıların ödemesi (achOpts varsa; 0 = yok). */
+  achPreview?: number
+  /** UI-FIX 8: talep engine'de başarı denetimini çalıştırmıyorsa false (ön izleme başarı göstermez). */
+  runsAchCheck?: boolean
 }
 
 /** Bir talebin sonucu: kredilenen taban tutar ve talep sırasında açılan başarıların parası. */
@@ -203,7 +209,14 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
   const rows: RewardRow[] = []
   const ready = (
     r: Omit<RewardRow, 'ready' | 'claimed' | 'pct' | 'progress' | 'units' | 'collectAll' | 'repeat'> & { units?: number; collectAll?: boolean; repeat?: number },
-  ): RewardRow => ({ ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, repeat: r.repeat ?? 1, ...r })
+  ): RewardRow => {
+    // UI-FIX 8: talebin başarı payı talepten ÖNCE gösterilir ("ödül ₺A + başarı ₺B"); engine salt okunur ön izleme.
+    const achPreview = r.achOpts && r.runsAchCheck !== false ? s.achievementPayoutIfEarned(r.amount, r.achOpts) : 0
+    const sub = achPreview > 0
+      ? [r.sub, fmt('v4_rw_pre_ach_fmt', { base: fmtMoney(r.amount), ach: fmtMoney(achPreview), total: fmtMoney(r.amount + achPreview) })].filter(Boolean).join(' · ')
+      : r.sub
+    return { ready: true, claimed: false, pct: 100, progress: '', units: r.units ?? 1, collectAll: r.collectAll ?? true, repeat: r.repeat ?? 1, ...r, sub, achPreview }
+  }
   let chestUnits = 0
   for (const it of items) {
     switch (it.kind) {
@@ -212,6 +225,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: 'offline', kind: 'offline', icon: '💰', title: i18n.t('ref_reward_offline_title'),
           sub: i18n.t('ref_reward_offline_desc'), reward: fmtMoney(s.pendingOfflineEarnings), amount: Math.floor(s.pendingOfflineEarnings),
+          achOpts: { countsAsEarned: false }, runsAchCheck: false,
           claim: () => measureClaim(s, () => { const m = s.claimOfflineReward(settlementAt, 1); return { ok: m > 0, money: m } }),
         }))
         break
@@ -220,6 +234,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: 'comeback', kind: 'comeback', icon: '🎁', title: i18n.t('ref_reward_comeback_title'),
           sub: i18n.t('ref_reward_comeback_desc'), reward: fmtMoney(s.comebackPending), amount: Math.floor(s.comebackPending),
+          achOpts: { countsAsEarned: false, flags: { comebackClaimed: true } },
           claim: () => measureClaim(s, () => { const m = s.claimComebackBonus(1); return { ok: m > 0, money: m } }),
         }))
         break
@@ -231,6 +246,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
           id: 'daily', kind: 'daily', icon: '🗓️', title: i18n.t('ref_reward_daily_title'),
           sub: s.peekDailyStreakReset() ? i18n.t('ref_reward_daily_streak_reset') : fmt('v4_rw_daily_streak_fmt', { n: String(streak) }),
           reward: fmtMoney(amount), amount,
+          achOpts: { flags: { dailyStreak: streak } },
           claim: () => measureClaim(s, () => { const m = s.claimDailyReward(); return { ok: m > 0, money: m } }),
         }))
         break
@@ -240,6 +256,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: 'bankruptcy', kind: 'bankruptcy', icon: '⚠️', title: i18n.t('ref_reward_bankruptcy_title'),
           sub: i18n.t('ref_reward_bankruptcy_desc'), reward: fmtMoney(amount), amount, collectAll: false,
+          achOpts: {},
           claim: () => measureClaim(s, () => { const m = s.claimBankruptcyRecovery(1); return { ok: m > 0, money: m } }),
         }))
         break
@@ -297,6 +314,7 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
         rows.push(ready({
           id: 'weekly', kind: 'weekly', icon: '🗓️', title: i18n.t('ref_rw_weekly'),
           sub: '', reward: fmtMoney(amount), amount,
+          achOpts: { flags: { weeklyClaimed: true } },
           claim: () => measureClaim(s, () => { const m = s.claimWeeklyReward(); return { ok: m > 0, money: m } }),
         }))
         break
@@ -374,9 +392,11 @@ function readyRowsFor(s: GameState, items: AttentionItem[]): RewardRow[] {
   }
   if (chestUnits > 0) {
     const n = chestUnits
+    // UI-FIX 5: yalnız şans sandığı varsa "sandık bileti" demez; düz başlık kullanır.
+    const luckyOnly = s.chestTickets === 0 && s.luckyChestReady
     rows.push(ready({
-      id: 'chest', kind: 'chest', icon: '🎁',
-      title: plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
+      id: 'chest', kind: 'chest', icon: luckyOnly ? '📦' : '🎁',
+      title: luckyOnly ? i18n.t('v4_chest_lucky_title') : plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', n),
       sub: i18n.t('ref_chest_reveal_title'), reward: i18n.t('ref_chest_open'), amount: 0,
       units: n, collectAll: false,
       claim: () => (openOneChest(s) ? { base: 0, achMoney: 0, achievements: [] } : null),
@@ -465,15 +485,23 @@ export function buildRewardRows(s: GameState): RewardRow[] {
 }
 
 /** "Hepsini topla" kapsamındaki hazır satırların toplam tutarı (talepten önce gösterilir). */
-export function collectAllTotal(rows: RewardRow[]): { count: number; amount: number } {
+export function collectAllTotal(rows: RewardRow[], s?: GameState): { count: number; amount: number; ach: number; total: number } {
   let count = 0
   let amount = 0
+  // UI-FIX 8: kapsamdaki talepler birlikte yapılınca açılacak başarılar (engine ön izlemesi, bayrakların birleşimiyle).
+  let earned = 0
+  const flags: NonNullable<NonNullable<RewardRow['achOpts']>['flags']> = {}
   for (const r of rows) {
     if (!r.ready || !r.collectAll) continue
     count += r.units
     amount += r.amount
+    if (r.achOpts?.countsAsEarned !== false) earned += r.amount
+    if (r.achOpts?.flags) Object.assign(flags, r.achOpts.flags)
   }
-  return { count, amount }
+  // Başarı denetimini çalıştıran talep yoksa (yalnız çevrimdışı ödül) bu tıklamada başarı payı yoktur.
+  const checks = rows.some((r) => r.ready && r.collectAll && r.runsAchCheck !== false)
+  const ach = s && checks ? s.achievementPayoutIfEarned(earned, { flags }) : 0
+  return { count, amount, ach, total: amount + ach }
 }
 
 /** "Hepsini topla" sonucu. */

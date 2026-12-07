@@ -24,6 +24,16 @@ import {
 } from '../../game/DailyPlan'
 
 type Key = Parameters<typeof i18n.t>[0]
+
+/** Süreli bonusun kalan süresi: "m:ss" (1 saatten azsa), "h:mm:ss" (daha uzunsa). */
+function fmtRemain(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000))
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`
+}
 type Goal = RefDashboardVM['goals'][number]
 type SheetKind = 'networth' | 'income' | 'goals'
 type TaskUiState = 'claimed' | 'ready_to_claim' | 'blocked_by_previous' | 'in_progress'
@@ -519,11 +529,11 @@ export class RefDashboardPage implements RefPage {
     const bonusAmount = bonus && plan ? dailyCompletionBonusAmount(plan.taskIds) : 0
     const taskAmount = taskIds.reduce((a, id) => a + (TASK_DEFS.find((d) => d.id === id)?.reward ?? 0), 0)
     const hub = buildRewardRows(s).filter((r) => r.ready && r.collectAll)
-    const hubTotal = collectAllTotal(hub)
+    const hubTotal = collectAllTotal(hub, s)
     return {
       taskIds, bonus, bonusAmount, hub,
       dailyAmount: taskAmount + bonusAmount,
-      hubAmount: hubTotal.amount,
+      hubAmount: hubTotal.total,
       count: taskIds.length + (bonus ? 1 : 0) + hubTotal.count,
     }
   }
@@ -1148,6 +1158,12 @@ export class RefDashboardPage implements RefPage {
     const rows = lines.map((l) => `
       <div class="ref-dash-sheet__row"><span>${escapeHtml(labelOf(l.labelKey))}</span><b class="${l.value > 0 ? 'is-pos' : 'is-neg'}">${signed(l.value)}</b></div>`).join('')
     const unit = i18n.t('v4_home_income_unit')
+    // UI-FIX 8: gelirin açıklaması — etkin süreli bonuslar (engine activeTimedMultipliers) kalan süreleriyle.
+    const timed = s.activeTimedMultipliers()
+    const timedHtml = timed.length
+      ? `<div class="ref-dash-sheet__total-lbl">${escapeHtml(i18n.t('v4_tm_title'))}</div>`
+        + timed.map((t) => `<div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t(`v4_tm_${t.id}` as Key))} ×${Number(t.factor.toFixed(2))}</span><b class="is-pos">${fmtRemain(t.remainingMs)}</b></div>`).join('')
+      : ''
     // Üstteki toplam = ana sayfadaki sayının aynısı; kalemler bu toplama eşittir (dailySettlementBreakdown).
     wrap.innerHTML = `
       <div class="ref-dash-sheet__total">
@@ -1155,6 +1171,7 @@ export class RefDashboardPage implements RefPage {
         <span class="ref-dash-sheet__total-val ${total > 0 ? 'is-pos' : total < 0 ? 'is-neg' : ''}">${signed(total)}${unit}</span>
       </div>
       ${lines.length ? `${donut}<div class="ref-dash-sheet__rows">${rows}</div>` : `<p class="ref-dash-sheet__empty">${escapeHtml(i18n.t('v4_home_inc_empty'))}</p>`}
+      ${timedHtml}
       <p class="ref-dash-sheet__note">${escapeHtml(i18n.t('v4_home_inc_note'))}</p>`
     return wrap
   }
