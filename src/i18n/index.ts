@@ -139,7 +139,6 @@ export function resolvePlurals(text: string, params: Record<string, string | num
   return text.replace(/\{([a-zA-Z0-9_]+)#((?:[^{}]|\{[a-zA-Z0-9_]+\})+)\}/g, (match, name: string, body: string) => {
     if (!Object.prototype.hasOwnProperty.call(params, name)) return match
     const n = Number(params[name])
-    if (!Number.isFinite(n)) return match
     const lang = i18n.getLang()
     let rules = pluralRulesCache.get(lang)
     if (!rules) {
@@ -151,7 +150,7 @@ export function resolvePlurals(text: string, params: Record<string, string | num
       const eq = part.indexOf('=')
       if (eq > 0) forms.set(part.slice(0, eq).trim(), part.slice(eq + 1))
     }
-    const cat = rules.select(Math.abs(n))
+    const cat = Number.isFinite(n) ? rules.select(Math.abs(n)) : 'other' // "1000+" gibi metin sayı → çoğul biçim
     return forms.get(cat) ?? forms.get('other') ?? [...forms.values()].pop() ?? ''
   })
 }
