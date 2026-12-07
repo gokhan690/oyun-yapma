@@ -4909,4 +4909,14 @@ export interface Translations {
   hp_empire_goal_firms_desc: string
   hp_empire_pick_title: string
   hp_offline_basis_fmt: string
+  rival_sector_retail: string
+  rival_sector_industry: string
+  rival_sector_tech: string
+  rival_sector_finance: string
+  rival_sector_media: string
+  rival_sector_politics: string
+  rival_sector_illegal: string
+  rival_sector_luxury: string
+  rival_sector_science: string
+  rival_sector_sport: string
 }
