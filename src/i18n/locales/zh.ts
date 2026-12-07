@@ -4157,7 +4157,7 @@ export const zh: Translations = {
   v4_chest_lucky_title: '幸运宝箱',
   v4_career_done_reason: '今日已完成 · 明天刷新',
   v4_career_goal_rule_fmt: '首家公司：{actions}/{needed} 次行动 · 每项行动每天只计一次',
-  v4_mig_card_desc: '上一版本中移除的点击和声望选项的退款。金额已经存入你的账户。',
+  v4_mig_card_desc: '本次更新中被移除或更改的选项的退款。金额已计入你的账户。',
   v4_mig_pp_fmt: '{n} 声望点',
   v4_mig_total_fmt: '合计：{amount}',
   v4_mig_ack: '知道了',

@@ -4178,7 +4178,7 @@ export const en: Translations = {
   v4_chest_lucky_title: 'Lucky chest',
   v4_career_done_reason: 'Done today · renews tomorrow',
   v4_career_goal_rule_fmt: 'First firm: {actions}/{needed} actions · each action counts once a day',
-  v4_mig_card_desc: 'Refund for click and prestige options removed in the previous version. The amount is already in your account.',
+  v4_mig_card_desc: 'Refund for options that were removed or changed in this update. The amount is already in your account.',
   v4_mig_pp_fmt: '{n} prestige points',
   v4_mig_total_fmt: 'Total: {amount}',
   v4_mig_ack: 'OK',

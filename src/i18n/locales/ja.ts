@@ -4158,7 +4158,7 @@ export const ja: Translations = {
   v4_chest_lucky_title: '幸運の宝箱',
   v4_career_done_reason: '本日済み・明日更新',
   v4_career_goal_rule_fmt: '最初の会社：{actions}/{needed} 回 · 各行動は1日1回まで',
-  v4_mig_card_desc: '前のバージョンで削除されたクリックとプレステージの項目の払い戻しです。金額はすでに口座に入っています。',
+  v4_mig_card_desc: 'このアップデートで削除・変更された項目の払い戻しです。金額はすでに口座に加算されています。',
   v4_mig_pp_fmt: 'プレステージ{n}pt',
   v4_mig_total_fmt: '合計：{amount}',
   v4_mig_ack: 'OK',

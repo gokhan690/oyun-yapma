@@ -4165,7 +4165,7 @@ export const ar: Translations = {
   v4_chest_lucky_title: 'صندوق الحظ',
   v4_career_done_reason: 'تم اليوم · يتجدد غدًا',
   v4_career_goal_rule_fmt: 'أول شركة: {actions}/{needed} إجراءات · كل إجراء يُحسب مرة واحدة في اليوم',
-  v4_mig_card_desc: 'استرداد لخيارات النقر والمكانة المحذوفة في الإصدار السابق. المبلغ أُضيف إلى حسابك بالفعل.',
+  v4_mig_card_desc: 'استرداد للخيارات التي حُذفت أو تغيّرت في هذا التحديث. المبلغ أُضيف إلى حسابك بالفعل.',
   v4_mig_pp_fmt: '{n} نقطة مكانة',
   v4_mig_total_fmt: 'الإجمالي: {amount}',
   v4_mig_ack: 'حسنًا',

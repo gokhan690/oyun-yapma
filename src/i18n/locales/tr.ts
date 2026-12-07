@@ -4203,7 +4203,7 @@ export const tr: Translations = {
   v4_chest_lucky_title: 'Şans sandığı',
   v4_career_done_reason: 'Bugün yapıldı · yarın yenilenir',
   v4_career_goal_rule_fmt: 'İlk firma: {actions}/{needed} hamle · her hamle günde bir kez sayılır',
-  v4_mig_card_desc: 'Eski sürümdeki tıklama ve prestij seçeneklerinin kaldırılması için iade. Tutar hesabına zaten eklendi.',
+  v4_mig_card_desc: 'Güncellemede kaldırılan ya da değişen seçeneklerin iadesi. Tutar hesabına zaten eklendi.',
   v4_mig_pp_fmt: '{n} prestij puanı',
   v4_mig_total_fmt: 'Toplam: {amount}',
   v4_mig_ack: 'Tamam',
