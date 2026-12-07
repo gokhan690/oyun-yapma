@@ -54,9 +54,12 @@ const referenced = new Set([...indexSrc.matchAll(/"((?:[^"\\]|\\.)*\.(?:png|webp
 const all = walk(ROOT).map((p) => path.relative(ROOT, p).split(path.sep).join('/'))
 const bases = all.filter((f) => !f.endsWith('.s.webp'))
 const unused = bases.filter((f) => !referenced.has(f))
-if (unused.length) {
-  console.log(`indekste anılmayan ${unused.length} dosya`)
-  if (prune) for (const f of unused) fs.unlinkSync(path.join(ROOT, f))
+const baseSet = new Set(bases.filter((f) => referenced.has(f)))
+// Büyük dosyası olmayan (ya da silinecek) küçük varyantlar da artıktır.
+const staleSmall = all.filter((f) => f.endsWith('.s.webp') && ![f.replace(/\.s\.webp$/, '.png'), f.replace(/\.s\.webp$/, '.webp')].some((b) => baseSet.has(b)))
+if (unused.length || staleSmall.length) {
+  console.log(`indekste anılmayan ${unused.length} dosya, artık küçük varyant ${staleSmall.length}${prune ? ' — siliniyor' : ' (silmek için --prune)'}`)
+  if (prune) for (const f of [...unused, ...staleSmall]) fs.unlinkSync(path.join(ROOT, f))
 }
 
 let made = 0

@@ -34,6 +34,7 @@ const gradeBIds = new Set(rules.gradeBIds)
 const paintedIcons = new Set(rules.paintedFirmIcons)
 const excludeGS = new Set(rules.excludeGroupStyle.map(([g, s]) => `${g}|${s}`))
 const excludeStyle = new Set(rules.excludeStyles)
+const excludeGroups = new Set(rules.excludeGroups ?? [])
 
 const rel = (p) => {
   if (!p.startsWith(PREFIX)) throw new Error('beklenmeyen yol: ' + p)
@@ -50,6 +51,7 @@ for (const it of data.items) {
   const key = `${it.group}/${it.id}`
   let q
   if (orphans.has(key)) q = 'C'
+  else if (excludeGroups.has(it.group)) q = 'C'
   else if (excludeStyle.has(it.style)) q = 'C'
   else if (excludeGS.has(`${it.group}|${it.style}`)) q = 'C'
   else if (filler.has(key)) q = 'C'
