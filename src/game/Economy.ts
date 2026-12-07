@@ -21,6 +21,8 @@ export interface ProducerDef {
   riskFinePct?: number
   /** Minimum IPO count required to unlock this producer */
   ipoRequirement?: number
+  /** Firma başına azami birim (v4). Verilmezse tier'a göre varsayılan (defaultProducerMaxUnits). */
+  maxUnits?: number
 }
 
 export interface UpgradeDef {
@@ -341,6 +343,29 @@ export function scaledBaseIncome(baseIncome: number, def?: ProducerDef): number 
     : ECONOMY_INCOME_SCALE * ECONOMY_BASE_INCOME_MULT * ECONOMY_INCOME_RATIO
   return Math.max(1, Math.floor(baseIncome * mult))
 }
+
+/**
+ * v4: tier'a göre firma başına azami birim. Erken firmalar ilk oturumda makul sürede dolar,
+ * geç firmalar çok uzun sürer. Franchise açılışı 10 birim ister (en düşük cap 24 > 10).
+ * Ölçüm: tümü-satın-al oyuncu simülasyonu (60 dk, IPO yok): ilk tier'lar ~30. dakikada dolar,
+ * son satın alım 60. dakikada da sürer — duvar (hiç alınacak şey kalmaması) yok.
+ */
+export function defaultProducerMaxUnits(tier: number): number {
+  if (tier <= 1) return 50
+  if (tier === 2) return 40
+  if (tier === 3) return 30
+  if (tier === 4) return 25
+  if (tier <= 7) return 32
+  return 30
+}
+
+/** Firma azami birim sayısı (ProducerDef.maxUnits öncelikli). */
+export function maxUnitsFor(def: ProducerDef): number {
+  return def.maxUnits ?? defaultProducerMaxUnits(def.tier)
+}
+
+/** Maksimuma ulaşan firmanın kalıcı gelir bonusu (firma başına, tüm birimlere). */
+export const FIRM_MAXED_INCOME_BONUS = 0.1
 
 export function producerCostExtraMult(def: ProducerDef): number {
   if (def.tier >= 18) return 5

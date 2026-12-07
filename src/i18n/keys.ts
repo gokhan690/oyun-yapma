@@ -4320,4 +4320,27 @@ export interface Translations {
   ref_pres_day_10_name: string
   ref_pres_day_10_desc: string
   v4_engine_anchor: string
+  v4_att_reward_mission: string
+  v4_att_reward_daily: string
+  v4_att_reward_daily_goal: string
+  v4_att_reward_weekly: string
+  v4_att_reward_campaign: string
+  v4_att_reward_season: string
+  v4_att_reward_department: string
+  v4_att_reward_chest: string
+  v4_att_rival_offer: string
+  v4_att_rival_event: string
+  v4_att_marriage_crisis: string
+  v4_att_age_milestone: string
+  v4_att_annual_summary: string
+  v4_att_child_crisis: string
+  v4_att_firm_levelup: string
+  v4_att_firm_buy: string
+  v4_att_career_job: string
+  v4_att_career_action: string
+  v4_att_department_upgrade: string
+  v4_att_city_unlock: string
+  v4_att_ipo_ready: string
+  v4_att_reward_daily_task: string
+  v4_att_reward_daily_bonus: string
 }
