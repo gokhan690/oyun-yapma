@@ -516,7 +516,7 @@
   font-size: var(--r-fs-sm); font-weight: 800; cursor: pointer; box-shadow: var(--r-elev-1);
   transition: background var(--r-dur) var(--r-ease), color var(--r-dur) var(--r-ease), filter var(--r-dur) var(--r-ease);
 }
-.ref-firms-page .ref-empire-tab > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-firms-page .ref-empire-tab > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: center; } /* uzun dil adı (Wissenschaft) kesilmez, 2 satıra iner */
 .ref-firms-page .ref-empire-tab.active { background: var(--r-fill); color: var(--r-on-dark); border-color: var(--r-fill-dk); }
 .ref-firms-page .ref-empire-tab:active { filter: var(--r-pressed); }
 .ref-firms-page .ref-empire-tab:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
