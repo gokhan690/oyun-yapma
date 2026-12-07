@@ -9,8 +9,13 @@ import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
 import {
   buildRewardRows, claimAllDetailed, claimAllToast, claimToast, collectAllTotal, countClaimables, openOneChest,
-  achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, type RewardRow,
+  achievementReachable, missionReachable, reachableAchievements, reachableDoneCount, plural, type RewardRow,
 } from './extras/opportunities'
+
+/** LS-18: halka merkezi yerel yüzdeyle (ör. "2%", "%2", "2 %"); sabit "%" yok. */
+function pctLabel(p: number): string {
+  return new Intl.NumberFormat(i18n.getLang(), { style: 'percent', maximumFractionDigits: 0 }).format(p / 100)
+}
 import type { ChestLootResult } from '../../game/ChestLoot'
 
 const A = REF_ASSETS_V2_GENERIC.achievements
@@ -133,7 +138,7 @@ export class RefAchievementsPage implements RefPage {
     summary.className = 'ref-ach-summary'
     this.ringWrap = document.createElement('div')
     this.ringWrap.className = 'ref-ach-ring'
-    this.ringWrap.innerHTML = ringSvg(pct, `%${pct}`, `${doneCount} / ${total}`, 104, 10, '#F6A609')
+    this.ringWrap.innerHTML = ringSvg(pct, pctLabel(pct), `${doneCount} / ${total}`, 104, 10, '#F6A609')
     summary.appendChild(this.ringWrap)
     const milestones = this.buildMilestones(doneCount, total)
     const mil = document.createElement('div')
@@ -184,7 +189,7 @@ export class RefAchievementsPage implements RefPage {
       this.lastDone = doneCount
       this.lastTotal = total
       this.countEl.textContent = fmt('ref_ach_completed_fmt', { done: String(doneCount), total: String(total) })
-      this.ringWrap.innerHTML = ringSvg(pct, `%${pct}`, `${doneCount} / ${total}`, 104, 10, '#F6A609')
+      this.ringWrap.innerHTML = ringSvg(pct, pctLabel(pct), `${doneCount} / ${total}`, 104, 10, '#F6A609')
     }
     this.renderHub()
     this.renderTab()
@@ -253,7 +258,7 @@ export class RefAchievementsPage implements RefPage {
     // Hazır (alınabilir) görevler yukarıdaki ödül kutusunda alınır; burada ikinci kez listelenmez.
     const rest = missions.filter(m => m.claimed || m.progress < m.target)
     const readyN = missions.length - rest.length
-    this.contentEl.innerHTML = `${readyN > 0 ? `<div class="ref-ach-cat-hint">${fmt('ref_ach_missions_in_hub_fmt', { n: String(readyN) })}</div>` : ''}${rest.length ? `<div class="ref-trow-list">${rest.map(m => this.missionRowHtml(m)).join('')}</div>` : ''}`
+    this.contentEl.innerHTML = `${readyN > 0 ? `<div class="ref-ach-cat-hint">${plural('v4_fp_mission_hub_one_fmt', 'v4_fp_mission_hub_other_fmt', readyN)}</div>` : ''}${rest.length ? `<div class="ref-trow-list">${rest.map(m => this.missionRowHtml(m)).join('')}</div>` : ''}`
   }
 
   /* ── Ödül kutusu (hub) ── */
@@ -338,7 +343,7 @@ export class RefAchievementsPage implements RefPage {
       <ul class="ref-chest-loot">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
       <div class="ref-chest-bal">${fmt('ref_chest_balance_fmt', { before: fmtMoney(before), after: fmtMoney(after) })}</div>
       ${left > 0 || (s?.luckyChestReady ?? false)
-        ? `<button type="button" class="ref-rw-claim ref-chest-again" data-chest-again="1">${i18n.t('ref_chest_open')} · ${fmt('ref_chest_tickets_fmt', { n: String(left) })}</button>` : ''}
+        ? `<button type="button" class="ref-rw-claim ref-chest-again" data-chest-again="1">${i18n.t('ref_chest_open')} · ${plural('v4_fp_chest_one_fmt', 'v4_fp_chest_other_fmt', left)}</button>` : ''}
       <button type="button" class="ref-rw-go ref-chest-done" data-chest-done="1">${i18n.t('ref_rw_close')}</button>`, true, true)
     const panel = this.detailEl?.querySelector('.ref-ach-detail')
     panel?.querySelector('[data-chest-done]')?.addEventListener('click', () => this.closeDetail())

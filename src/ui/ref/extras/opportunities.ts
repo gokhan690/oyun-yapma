@@ -554,7 +554,7 @@ function fmtClock(ms: number): string {
 const BOOST_MULT: Record<string, string> = { income_2x: '2', income_3x: '3', shop_1_5x: '1.5' }
 
 /** REW-15: sayıya göre tekil/çoğul anahtar seçer (Intl.PluralRules, dil koduna göre). */
-function plural(one: string, other: string, n: number): string {
+export function plural(one: string, other: string, n: number): string {
   const key = new Intl.PluralRules(i18n.getLang()).select(n) === 'one' ? one : other
   return fmt(key as Parameters<typeof fmt>[0], { n: String(n) })
 }
