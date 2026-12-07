@@ -4034,4 +4034,13 @@ export const tr: Translations = {
   v4_att_ipo_ready: 'Halka arz (IPO) hazır',
   v4_att_reward_daily_task: 'Günlük görev ödülü hazır',
   v4_att_reward_daily_bonus: 'Günlük tamamlama bonusu hazır',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'Yapılacaklar',
+  v4_att_git: 'Git',
+  v4_att_more: '+{n} daha',
+  v4_att_less: 'Daralt',
+  v4_att_suggest: 'Öneri',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} yapılacak',
+  v4_att_news_aria: 'Bildirimler, okunmamış {n}',
 }

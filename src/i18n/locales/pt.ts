@@ -3987,4 +3987,13 @@ export const pt: Translations = {
   v4_att_ipo_ready: 'IPO pronto',
   v4_att_reward_daily_task: 'Recompensa de tarefa diária pronta',
   v4_att_reward_daily_bonus: 'Bônus de conclusão diária pronto',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'A fazer',
+  v4_att_git: 'Ir',
+  v4_att_more: '+{n} mais',
+  v4_att_less: 'Menos',
+  v4_att_suggest: 'Sugestão',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} a fazer',
+  v4_att_news_aria: 'Notificações, {n} não lidas',
 }

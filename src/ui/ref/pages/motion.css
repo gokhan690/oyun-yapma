@@ -1,0 +1,34 @@
+/* motion — v4 ortak hareket sınıfları. Sözleşme: her animasyon tek seferlik, ≤ 400 ms, sonsuz döngü YOK.
+   Azaltılmış hareket (işletim sistemi VEYA oyun içi html.reduced-motion) açıkken hepsi kapanır.
+   Kullanım: .v4-pop (satın alma), .v4-rise (yeni içerik), .v4-flash (şerit "Git" hedefi), .v4-bar (dolum). */
+
+@keyframes v4Pop {
+  from { transform: scale(0.96); opacity: 0.6; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+@keyframes v4Rise {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: none;            opacity: 1; }
+}
+@keyframes v4Flash {
+  0%   { background-color: color-mix(in srgb, var(--r-gold) 42%, transparent); }
+  100% { background-color: transparent; }
+}
+
+.v4-pop   { animation: v4Pop 220ms var(--r-ease) both; }
+.v4-rise  { animation: v4Rise 240ms var(--r-ease) both; }
+.v4-flash { animation: v4Flash 400ms var(--r-ease) both; border-radius: var(--r-md); }
+/* Dolum çubuğu: genişlik geçişi; sayfa kendi width değerini set eder. */
+.v4-bar   { transition: width 320ms var(--r-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .v4-pop, .v4-rise, .v4-flash { animation: none !important; }
+  .v4-bar { transition: none !important; }
+  /* Hareketsiz vurgu: "Git" ile gidilen öğe yine de görünür kalsın. */
+  .v4-flash { outline: 2px solid var(--r-gold); outline-offset: 2px; }
+}
+html.reduced-motion .v4-pop,
+html.reduced-motion .v4-rise,
+html.reduced-motion .v4-flash { animation: none !important; }
+html.reduced-motion .v4-bar { transition: none !important; }
+html.reduced-motion .v4-flash { outline: 2px solid var(--r-gold); outline-offset: 2px; }

@@ -3988,4 +3988,13 @@ export const ja: Translations = {
   v4_att_ipo_ready: 'IPO の準備完了',
   v4_att_reward_daily_task: 'デイリータスク報酬を受け取れます',
   v4_att_reward_daily_bonus: 'デイリー完了ボーナスを受け取れます',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'やること',
+  v4_att_git: '開く',
+  v4_att_more: '+{n} 件',
+  v4_att_less: '閉じる',
+  v4_att_suggest: 'ヒント',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: 未処理 {n} 件',
+  v4_att_news_aria: '通知、未読 {n} 件',
 }

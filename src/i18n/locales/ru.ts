@@ -3987,4 +3987,13 @@ export const ru: Translations = {
   v4_att_ipo_ready: 'IPO готово',
   v4_att_reward_daily_task: 'Награда за ежедневное задание готова',
   v4_att_reward_daily_bonus: 'Бонус за выполнение дня готов',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'Дела',
+  v4_att_git: 'Открыть',
+  v4_att_more: 'ещё {n}',
+  v4_att_less: 'Свернуть',
+  v4_att_suggest: 'Совет',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: дел — {n}',
+  v4_att_news_aria: 'Уведомления, непрочитано: {n}',
 }

@@ -3987,4 +3987,13 @@ export const zh: Translations = {
   v4_att_ipo_ready: 'IPO 已就绪',
   v4_att_reward_daily_task: '每日任务奖励可领取',
   v4_att_reward_daily_bonus: '每日完成奖励可领取',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: '待办',
+  v4_att_git: '前往',
+  v4_att_more: '还有 {n} 项',
+  v4_att_less: '收起',
+  v4_att_suggest: '建议',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}：{n} 项待办',
+  v4_att_news_aria: '通知，{n} 条未读',
 }

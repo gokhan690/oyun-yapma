@@ -4008,4 +4008,13 @@ export const en: Translations = {
   v4_att_ipo_ready: 'IPO ready',
   v4_att_reward_daily_task: 'Daily task reward ready',
   v4_att_reward_daily_bonus: 'Daily completion bonus ready',
+  v4_shell_anchor: 'v4',
+  v4_att_strip_heading: 'To do',
+  v4_att_git: 'Go',
+  v4_att_more: '+{n} more',
+  v4_att_less: 'Show less',
+  v4_att_suggest: 'Tip',
+  v4_att_n: '×{n}',
+  v4_att_nav_aria: '{tab}: {n} to do',
+  v4_att_news_aria: 'Notifications, {n} unread',
 }

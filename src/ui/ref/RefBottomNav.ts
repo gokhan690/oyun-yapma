@@ -1,10 +1,5 @@
-import { i18n } from '../../i18n'
-import type { GameState } from '../../game/GameState'
-import { PRODUCERS, isProducerUnlocked } from '../../game/Economy'
-import { BINDABLE_CAREER_ACTION_IDS } from '../../game/Career'
-import { EXPANSION_CITIES, canUnlockCity } from '../../game/ExpansionMap'
-import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL } from '../../game/EmpireDepartments'
-import { FIRM_MAX_LEVEL } from '../../game/FirmLevels'
+import { i18n, fmt } from '../../i18n'
+import type { AttCountClass } from './refAttention'
 
 export type RefNavTab = 'home' | 'career' | 'market' | 'firms' | 'empire' | 'life'
 
@@ -25,79 +20,19 @@ const TABS: TabDef[] = [
 
 export const REF_NAV_TABS: readonly RefNavTab[] = TABS.map((t) => t.id)
 
-/** Firmalar rozeti için en uzun kabul edilen geri dönüş süresi (oyun günü; 1 gün = 12 sn). */
-export const FIRMS_BADGE_MAX_PAYBACK_DAYS = 30
-/** ...ve günlük gelire en az bu oranda katkı yapmalı (orta oyunda ucuz bir birim "yapılacak iş" sayılmaz). */
-export const FIRMS_BADGE_MIN_INCOME_GAIN = 0.02
-
 export function isRefNavTab(v: unknown): v is RefNavTab {
   return typeof v === 'string' && (REF_NAV_TABS as readonly string[]).includes(v)
 }
 
-/**
- * Sekme rozetleri: "burada yapılacak bir şey var" sinyali. Tamamen state'ten hesaplanır
- * (kalıcı alan yok) → koşul kalkınca rozet kendiliğinden söner.
- *  - career: iş seçilmemiş VEYA bugün kullanılmamış günlük aksiyon var
- *  - firms : satın alma açık VE alınabilir bir alım/geliştirme geri dönüşü ≤ 30 gün VE günlük geliri ≥ %2 artırıyor
- *  - empire: bekleyen rakip olayı/teklifi VEYA alınabilir departman/şehir (harcama ≤ ~30 günlük gelir)
- */
-export function computeNavBadges(s: GameState): Partial<Record<RefNavTab, boolean>> {
-  const out: Partial<Record<RefNavTab, boolean>> = {}
+/** Rozet metni: 1–9 olduğu gibi, 10 ve üstü "9+". */
+export function navBadgeText(n: number): string {
+  return n > 9 ? '9+' : String(n)
+}
 
-  // Kariyer
-  const c = s.career
-  if (c.jobId == null && !c.isEntrepreneur) {
-    out.career = true
-  } else if (c.jobId != null) {
-    out.career = BINDABLE_CAREER_ACTION_IDS.some((id) => !c.actionsUsedToday.includes(id))
-  }
-
-  // Firmalar: "alınabilir" yetmez; geri dönüşü makul (≤ FIRMS_BADGE_MAX_PAYBACK_DAYS gün) bir hamle olmalı.
-  if (s.firmsPurchaseUnlocked()) {
-    let any = false
-    const perDay = Math.max(1, s.incomePerDay())
-    const worthIt = (gain: number, cost: number): boolean =>
-      gain > 0 && cost / gain <= FIRMS_BADGE_MAX_PAYBACK_DAYS && gain / perDay >= FIRMS_BADGE_MIN_INCOME_GAIN
-    for (const def of PRODUCERS) {
-      if (def.illegal) continue
-      const owned = s.producers[def.id] ?? 0
-      if (owned > 0 && s.producerLevel(def.id) < FIRM_MAX_LEVEL) {
-        const cost = s.firmLevelUpCostFor(def)
-        if (s.money >= cost) {
-          const lv = s.firmLevelUpStatus(def)
-          const gain = lv.nextIncome - lv.currentIncome
-          if (worthIt(gain, cost)) { any = true; break }
-        }
-      }
-      if (isProducerUnlocked(def, s.totalEarned, s.forcedUnlocks, s.ipoCount)) {
-        const cost = s.producerCostFor(def, owned, 1)
-        if (s.money >= cost) {
-          const gain = s.producerIncomeBuyDelta(def, 1)
-          if (worthIt(gain, cost)) { any = true; break }
-        }
-      }
-    }
-    out.firms = any
-  }
-
-  // İmparatorluk
-  // Rakip olayı her zaman aksiyon ister; departman/şehir için "makul harcama" (≤ ~30 günlük gelir) şartı.
-  const empireCap = Math.max(50_000, s.incomePerDay() * 30)
-  let empire = (s.activeRivalEvents?.length ?? 0) > 0 || !!s.pendingRivalOffer
-  if (!empire) {
-    empire = DEPARTMENTS.some((d) => {
-      const lvl = s.departments[d.id] ?? 0
-      if (lvl >= DEPARTMENT_MAX_LEVEL) return false
-      const cost = s.departmentUpgradeCostFor(d.id)
-      return s.money >= cost && cost <= empireCap
-    })
-  }
-  if (!empire) {
-    empire = EXPANSION_CITIES.some((city) => city.unlockCost <= empireCap && canUnlockCity(city.id, s.cities, s.money, s.reputation, s.ipoCount).ok)
-  }
-  out.empire = empire
-
-  return out
+/** Nav tek sekmenin rozet verisi: toplam (sayılan öğeler) ve rengi belirleyen en yüksek sınıf. */
+export interface NavTabCount {
+  total: number
+  cls: AttCountClass | null
 }
 
 export class RefBottomNav {
@@ -135,14 +70,31 @@ export class RefBottomNav {
     })
   }
 
-  /** Sekme üstündeki "yapılacak iş var" noktasını aç/kapat (aynı değerde DOM'a dokunmaz). */
-  setBadges(badges: Partial<Record<RefNavTab, boolean>>): void {
+  /**
+   * Sekme rozetleri: sayılan öğe sayısı (1–9, sonra "9+"). Renk: DECIDE varsa kırmızı; yoksa CLAIM/MILESTONE altın;
+   * yalnız TODAY varsa nötr. Sayı 0 ise rozet gizlenir. Yeni görünen rozet bir kez 300 ms büyür (v4-badge-in).
+   * Erişilebilir ad: "Kariyer: 4 yapılacak".
+   */
+  setCounts(counts: Partial<Record<RefNavTab, NavTabCount>>): void {
     this.btns.forEach((btn, id) => {
-      const on = !!badges[id]
-      const dot = btn.querySelector<HTMLElement>('.ref-nav-btn__badge')
-      if (!dot || dot.hidden === !on) return
-      dot.hidden = !on
-      btn.classList.toggle('has-badge', on)
+      const badge = btn.querySelector<HTMLElement>('.ref-nav-btn__badge')
+      if (!badge) return
+      const c = counts[id]
+      const label = i18n.t(TABS.find((t) => t.id === id)!.key)
+      if (!c || c.total <= 0 || !c.cls) {
+        if (!badge.hidden) { badge.hidden = true; badge.textContent = '' }
+        btn.removeAttribute('aria-label')
+        return
+      }
+      const wasHidden = badge.hidden
+      badge.hidden = false
+      badge.className = `ref-nav-btn__badge is-${c.cls}`
+      badge.textContent = navBadgeText(c.total)
+      btn.setAttribute('aria-label', fmt('v4_att_nav_aria', { tab: label, n: c.total }))
+      if (wasHidden) {
+        badge.classList.add('v4-badge-in')
+        badge.addEventListener('animationend', () => badge.classList.remove('v4-badge-in'), { once: true })
+      }
     })
   }
 

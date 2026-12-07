@@ -1,0 +1,91 @@
+/* attention — v4 dikkat şeridi ve nav rozet sınıfları. Tokenlar ref-ui.css :root'tan; sabit renk yok.
+   Renk anlamı tek: kırmızı = karar (DECIDE), altın = toplanacak/dönüm noktası (CLAIM, MILESTONE), nötr = günlük (TODAY). */
+
+/* ───────── Dikkat şeridi (sayfa gövdesinin en üstü) ───────── */
+.v4-att {
+  margin: var(--r-sp-2) var(--r-page-x) var(--r-sp-2);
+  padding: var(--r-sp-2) var(--r-card-pad);
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--r-card-soft);
+  border: 1px solid var(--r-border-lt);
+  border-left: 4px solid var(--r-gold);
+  border-radius: var(--r-lg);
+  box-shadow: var(--r-elev-1), var(--r-card-inset);
+  color: var(--r-text);
+}
+.v4-att[hidden] { display: none; }
+.v4-att[data-top="decide"] { border-left-color: var(--r-danger); }
+.v4-att[data-top="today"] { border-left-color: var(--r-muted); }
+.v4-att[data-top="suggest"] { border-left-color: var(--r-border); }
+
+.v4-att__head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-2);
+  min-height: 28px;
+}
+.v4-att__title { font-size: var(--r-fs-sm); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase; color: var(--r-text2); }
+.v4-att__total {
+  min-width: 24px; height: 22px; padding: 0 var(--r-sp-2);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--r-fs-xs); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--r-on-dark); background: var(--r-fill-ink); border-radius: var(--r-pill);
+}
+.v4-att__total[hidden] { display: none; }
+
+.v4-att__list { display: flex; flex-direction: column; }
+.v4-att__row {
+  display: flex; align-items: center; gap: var(--r-sp-2);
+  min-height: 52px; padding: var(--r-sp-1) 0;
+  border-top: 1px solid var(--r-border-lt);
+}
+.v4-att__row:first-child { border-top: none; }
+.v4-att__ico { flex: 0 0 auto; width: 28px; font-size: var(--r-fs-xl); line-height: 1; text-align: center; }
+.v4-att__txt {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px;
+  font-size: var(--r-fs-md); font-weight: 700; line-height: 1.25; color: var(--r-text);
+  overflow-wrap: anywhere;
+}
+.v4-att__n { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--r-text2); }
+.v4-att__tag {
+  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase;
+  color: var(--r-muted);
+}
+.v4-att__row--suggest .v4-att__label { font-weight: 600; color: var(--r-text2); }
+
+.v4-att__go {
+  flex: 0 0 auto; min-width: 64px; min-height: 44px; padding: 0 var(--r-sp-3);
+  font: inherit; font-size: var(--r-fs-sm); font-weight: 800; line-height: 1;
+  border-radius: var(--r-md); cursor: pointer;
+  color: var(--r-text); background: var(--r-surface); border: 1px solid var(--r-border);
+  transition: filter var(--r-dur) var(--r-ease);
+}
+.v4-att__row--decide .v4-att__go { color: var(--r-on-dark); background: var(--r-fill-danger); border-color: transparent; }
+.v4-att__row--claim .v4-att__go,
+.v4-att__row--milestone .v4-att__go { color: var(--r-on-light-fill); background: var(--r-gold); border-color: transparent; }
+.v4-att__row--today .v4-att__go { color: var(--r-on-dark); background: var(--r-fill-ink); border-color: transparent; }
+.v4-att__go:active { filter: var(--r-pressed); }
+.v4-att__go:focus-visible,
+.v4-att__more:focus-visible { box-shadow: var(--r-focus-ring); outline: none; }
+
+.v4-att__more {
+  align-self: flex-start; min-height: 44px; padding: 0 var(--r-sp-2);
+  font: inherit; font-size: var(--r-fs-sm); font-weight: 800;
+  color: var(--r-blue-text); background: transparent; border: none; cursor: pointer;
+}
+
+/* ───────── Nav rozeti sınıfları (taban: chrome.css .ref-nav-btn__badge) ───────── */
+.ref-nav-btn__badge.is-decide { color: var(--r-on-dark); background: var(--r-fill-danger); }
+.ref-nav-btn__badge.is-claim,
+.ref-nav-btn__badge.is-milestone { color: var(--r-on-light-fill); background: var(--r-gold); }
+.ref-nav-btn__badge.is-today { color: var(--r-on-dark); background: var(--r-fill-ink); }
+.ref-nav-btn.active .ref-nav-btn__badge { border-color: var(--r-fill); }
+
+/* Bir kerelik giriş: rozet ilk kez görününce 300 ms büyür; sonsuz nabız yok. */
+@keyframes v4BadgeIn {
+  0%   { transform: scale(0.4); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.ref-nav-btn__badge.v4-badge-in { animation: v4BadgeIn 300ms var(--r-ease) 1 both; }
+@media (prefers-reduced-motion: reduce) { .ref-nav-btn__badge.v4-badge-in { animation: none; } }
+html.reduced-motion .ref-nav-btn__badge.v4-badge-in { animation: none; }
