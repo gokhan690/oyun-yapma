@@ -575,7 +575,7 @@ export function computeNextActions(s: GameState): NextAction[] {
   const cityStep = ownedFirms.length > 0 ? s.cityNextStep() : null
   if (cityStep && cityStep.kind === 'branches') {
     out.push(make({
-      id: 'city_step', priority: 62, emoji: '🗺️',
+      id: 'city_step', priority: 47, emoji: '🗺️',
       titleKey: 'city2_nba_step_t', descKey: 'city2_nba_step_d', ctaKey: 'ref_dash_nba_cta_open',
       params: { city: cityLabel(cityStep.cityId), n: cityStep.n, pct: cityStep.pct, target: cityStep.targetPct },
       target: tab('empire', `city:${cityStep.cityId}`), ready: true,

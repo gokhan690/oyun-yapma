@@ -49,7 +49,7 @@ export function shareBarHtml(info: ShareInfo, opts: { compact?: boolean; ticks?:
   let ri = 0
   const segs = info.rows.filter((r) => r.pct > 0).map((r) => {
     const cls = r.id === 'player' ? 'cc-seg cc-seg--p' : r.id === 'others' ? 'cc-seg cc-seg--o' : `cc-seg cc-seg--r${ri++ % 3}`
-    const label = r.pct >= 12 && !opts.compact ? `<span class="cc-seg__t">${r.pct}%</span>` : ''
+    const label = r.id === 'player' && r.pct >= 12 && !opts.compact ? `<span class="cc-seg__t">${r.pct}%</span>` : ''
     return `<i class="${cls}" style="flex:${r.pct} 1 0" data-id="${escapeHtml(r.id)}">${label}</i>`
   }).join('')
   const ticks = opts.ticks === false ? '' : TIER_PCT.map((p) => `<b class="cc-tick" style="inset-inline-start:${p}%" aria-hidden="true"></b>`).join('')

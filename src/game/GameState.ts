@@ -504,6 +504,7 @@ import {
   BRANCH_QUOTE_TOLERANCE,
   BRANCH_LEVEL_WEIGHT,
   COUNTER_BUMP,
+  COOP_PRESENCE_DROP,
   CITY_LOG_MAX,
   LOBBY_PRESENCE_DROP,
   PRESENCE_MAX,
@@ -5818,6 +5819,7 @@ export class GameState {
     this.debitMoney(cost, { source: 'expense', metadata: { kind: 'rival_cooperate' } })
     const before = this.sharesOfRivalCities(rivalId)
     cooperateWithRival(rival)
+    for (const meta of this.citiesWithRival(rivalId)) this.setPresence(meta.id, rivalId, presenceMod(this.cities, meta.id, rivalId) - COOP_PRESENCE_DROP)
     this.bumpCityVer()
     this.logRivalEffect('coop', rivalId, before)
     this.addReputation(reputationFromLobby() * 2)
@@ -8495,7 +8497,7 @@ export class GameState {
       const from = computeShare(this.cityRt(), meta).pct
       let opt: ShareOptions
       if (action === 'lobby') opt = { mods: { [rivalId]: presenceMod(this.cities, meta.id, rivalId) - this.rivalLobbyPresenceDrop() } }
-      else if (action === 'coop') opt = { relations: { [rivalId]: rival.attitude + 15 > 40 ? 'allied' : rival.relation } }
+      else if (action === 'coop') opt = { mods: { [rivalId]: presenceMod(this.cities, meta.id, rivalId) - COOP_PRESENCE_DROP }, relations: { [rivalId]: rival.attitude + 15 > 40 ? 'allied' : rival.relation } }
       else opt = { relations: { [rivalId]: 'merged' } }
       const to = computeShare(this.cityRt(), meta, opt).pct
       out.push({ cityId: meta.id, from, to })

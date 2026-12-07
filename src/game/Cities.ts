@@ -81,6 +81,8 @@ export const PRESENCE_MAX = 1.5
 export const PRESENCE_RELAX_PER_DAY = 0.025
 export const COUNTER_BUMP = 0.3
 export const LOBBY_PRESENCE_DROP = 0.15
+/** İşbirliği: rakip o şehirlerde bir süre geri çekilir (müttefik olunca ayrıca kalıcı ×0,75). */
+export const COOP_PRESENCE_DROP = 0.1
 export const TAKEOVER_COST_FACTOR = 0.3
 export const LOCAL_SHARE_OF_MASS = 0.35
 export const CITY_LOG_MAX = 60
