@@ -1,4 +1,5 @@
 import { i18n, fmt } from '../../i18n'
+import { artImg } from './refArt'
 import type { GameState } from '../../game/GameState'
 import { PRODUCERS, producerName, type ProducerDef } from '../../game/Economy'
 import {
@@ -90,7 +91,7 @@ export function openManagersSheet(opts: ManagersSheetOpts): void {
       <button class="ref-trade-close" type="button" data-close aria-label="${i18n.t('firmx_confirm_cancel')}">✕</button>
     </div>`
 
-  const avatar = (m: NamedManagerDef): string => `<span class="mgr2-avatar" data-mgr-art="${m.id}" aria-hidden="true">${m.emoji}</span>`
+  const avatar = (m: NamedManagerDef): string => `<span class="mgr2-avatar" data-mgr-art="${m.id}" aria-hidden="true">${artImg({ group: 'yoneticiler', id: m.id, kind: 'portrait', size: 44, round: true, fallback: m.emoji })}</span>`
   const idCell = (m: NamedManagerDef): string => `
     <div class="mgr2-card__id">
       <div class="mgr2-card__name">${mname(m)}${m.tier ? ` <span class="mgr2-tier" data-tier="${m.tier}">${i18n.t(TIER_KEY[m.tier] as Parameters<typeof i18n.t>[0])}</span>` : ''}</div>

@@ -431,3 +431,9 @@
 }
 html.reduced-motion .ref-dash-page *,
 html.reduced-motion .ref-dash-sheet * { animation: none !important; transition: none !important; }
+
+/* Görsel paketi: firma ikonu (öneri kutusu + akış satırı). Kutu sabit; ikon contain → kayma yok. */
+.ref-dash-page .ref-dash-today__ico .art-icon { width: 40px; height: 40px; }
+.ref-dash-page .ref-dash-today__ico .art-fb { width: 40px; height: 40px; font-size: var(--r-fs-2xl); }
+.ref-dash-page .ref-feed-ico.has-art .art-icon { width: 32px; height: 32px; }
+.ref-dash-page .ref-feed-ico.has-art .art-fb { width: 32px; height: 32px; font-size: var(--r-fs-lg); }

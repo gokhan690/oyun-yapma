@@ -197,7 +197,7 @@
   border-color: var(--r-success-brd); background: color-mix(in srgb, var(--r-success) 10%, var(--r-card-soft));
 }
 .ref-firms-page .ref-best-buy__main { display: flex; align-items: center; gap: var(--r-sp-3); }
-.ref-firms-page .ref-best-buy__emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; }
+.ref-firms-page .ref-best-buy__emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; display: inline-flex; }
 .ref-firms-page .ref-best-buy__txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ref-firms-page .ref-best-buy__title {
   font-size: max(12px, var(--r-fs-xs)); font-weight: 800; text-transform: uppercase;
@@ -305,6 +305,19 @@
 }
 .ref-firms-page .ref-prod-card__head:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-firms-page .ref-prod-emoji { flex: 0 0 auto; font-size: var(--r-fs-2xl); line-height: 1; width: 30px; text-align: center; }
+/* Görsel paketi: firma ikonu (44 px kare, contain). Yer ayrılmış → kayma yok. */
+.ref-firms-page .ref-prod-emoji.has-art { position: relative; width: 44px; height: 44px; display: block; }
+.ref-firms-page .ref-prod-emoji.has-art .art-img { width: 44px; height: 44px; }
+.ref-firms-page .ref-prod-emoji .art-fb { width: 44px; height: 44px; font-size: 27px; }
+/* Kilitli: soluk + gri + kilit rozeti (sahip/alınabilir ile karışmaz). */
+.ref-firms-page .ref-prod-card[data-bucket="locked"] .ref-prod-emoji.has-art .art-img { filter: grayscale(1) opacity(0.55); }
+.ref-firms-page .ref-prod-card[data-bucket="locked"] .ref-prod-emoji.has-art::after {
+  content: '🔒'; position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1;
+  background: var(--r-surface); border: 1px solid var(--r-border);
+}
+/* Maksimum: altın halka */
+.ref-firms-page .ref-prod-card[data-mode="maxed"] .ref-prod-emoji.has-art .art-img { filter: drop-shadow(0 0 3px var(--r-gold-brd)); }
 .ref-firms-page .ref-prod-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .ref-firms-page .ref-prod-name { display: flex; align-items: flex-start; gap: var(--r-sp-1); min-width: 0; }
 .ref-firms-page .ref-prod-name__txt {
