@@ -218,6 +218,8 @@ export interface MentorEnemyState {
   enemyId: EnemyId | null
   enemyActiveDay: number
   enemyResolved: boolean
+  /** H1-09: düşman ancak rakip kapısı (>=4 işletme ve günlük gelir eşiği) açıkken gelir; bir kez geldiyse kalır. */
+  enemyArmed?: boolean
 }
 
 export function createMentorEnemyState(): MentorEnemyState {
@@ -232,6 +234,7 @@ export function createMentorEnemyState(): MentorEnemyState {
     enemyId: null,
     enemyActiveDay: 0,
     enemyResolved: false,
+    enemyArmed: false,
   }
 }
 

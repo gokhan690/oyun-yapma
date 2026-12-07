@@ -5445,7 +5445,7 @@ export class GameState {
         this.rivalWasAhead.delete(rival.id)
       }
     }
-    if (allianceOffer && !this.pendingRivalOffer) {
+    if (allianceOffer && !this.pendingRivalOffer && this.rivalEventsUnlocked()) {
       this.pendingRivalOffer = allianceOffer
       this.emit({ type: 'rival_alliance_offer', offer: allianceOffer })
     }
@@ -6144,11 +6144,22 @@ export class GameState {
       this.mentorEnemy.mentorId = assignRandomMentor()
       this.mentorEnemy.mentorUnlockedDay = day
     }
-    // Assign enemy at totalEarned >= 10K if not yet assigned
-    if (!this.mentorEnemy.enemyId && this.totalEarned >= 10_000) {
-      this.mentorEnemy.enemyId = assignRandomEnemy()
-      this.mentorEnemy.enemyActiveDay = day
+    // H1-09: düşman, sayfada ilan edilen rakip kapısıyla (>=4 işletme ve günlük gelir eşiği) AYNI kapıdan geçer.
+    // Kapı açılmadan atanmış (eski kayıt) ve henüz "silahlanmamış" düşman geri çekilir: 1–2 firmalı oyuncuya
+    // "rakipler seni rahatsız etmez" denirken gelir cezası uygulanmaz.
+    const gateOpen = this.rivalEventsUnlocked()
+    const me = this.mentorEnemy
+    if (me.enemyId && !me.enemyResolved && !me.enemyArmed && !gateOpen) {
+      me.enemyId = null
+      me.enemyActiveDay = 0
+    }
+    if (!me.enemyId && this.totalEarned >= 10_000 && gateOpen) {
+      me.enemyId = assignRandomEnemy()
+      me.enemyActiveDay = day
+      me.enemyArmed = true
       this.emitEnemyAppeared()
+    } else if (me.enemyId && !me.enemyArmed && gateOpen) {
+      me.enemyArmed = true
     }
     // Check mentor quests
     const completable = checkMentorQuests(this.mentorEnemy, {
@@ -6277,19 +6288,32 @@ export class GameState {
    * aşmaz ve günlük gelirle ölçeklenir (₺500/gün'lük oyuncuya ₺100K–₺500K sorulmaz).
    * `active` = çözülmemiş bir düşman var.
    */
-  enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean }[] } {
+  enemyResolveOptions(): { active: boolean; enemyId: string | null; incomePenaltyPct: number; lossPerDay: number; options: { method: string; cost: number; reputationDelta: number; affordable: boolean; days: number }[] } {
     // TEK KAYNAK (ENG2-01): her düşmanın kendi çözüm tablosu (MentorEnemy.ts) — UI'nın gösterdiği ile
     // resolveEnemy'nin tahsil ettiği aynı sayıdır. Bedel günlük gelirle ölçeklenir, tanım bedelini aşmaz.
-    const ipd = this.incomePerDay()
     const id = this.mentorEnemy.enemyId
     const active = !!id && !this.mentorEnemy.enemyResolved
+    const lossPerDay = active ? this.enemyDailyLoss() : 0
     const methods = id ? enemyDef(id).resolveMethods : []
     const options = methods.map((o) => {
-      const f = o.moneyCost
-      const cost = Math.max(500, Math.min(f, Math.floor(ipd * (f / 100_000) * 8)))
-      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost }
+      // H1-09: bedel, düşmanın verdiği zararın N günlüğü (N yöntemin ağırlığına göre 6–48 gün) — ₺10/gün'lük
+      // zarar için ₺3K değil; tanım tavanını aşmaz. UI "≈ N günde kendini öder" satırını days'den yazar.
+      const days = Math.max(6, Math.min(48, Math.round(o.moneyCost / 12_500)))
+      const cost = Math.max(100, Math.min(o.moneyCost, Math.ceil(lossPerDay * days)))
+      return { method: o.method, cost, reputationDelta: o.reputationDelta, affordable: this.money >= cost, days }
     })
-    return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, options }
+    return { active, enemyId: id ?? null, incomePenaltyPct: Math.round((1 - enemyIncomePenalty(this.mentorEnemy)) * 1000) / 10, lossPerDay, options }
+  }
+
+  /** Düşmanın şu an günlük gelirden aldığı pay (₺/gün): cezayı geçici kaldırıp motordan ölçülür. */
+  enemyDailyLoss(): number {
+    const m = this.mentorEnemy
+    if (!m.enemyId || m.enemyResolved) return 0
+    const i0 = this.incomePerDay()
+    m.enemyResolved = true
+    let i1 = i0
+    try { i1 = this.incomePerDay() } finally { m.enemyResolved = false }
+    return Math.max(0, i1 - i0)
   }
 
   resolveEnemy(method: string): boolean {
