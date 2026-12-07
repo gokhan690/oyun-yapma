@@ -1541,7 +1541,8 @@ export class RefFirmsPage implements RefPage {
   private etaText(missing: number, perDay: number): string {
     if (missing <= 0) return i18n.t('firms_eta_lt_day')
     if (!(perDay > 0)) return i18n.t('firms_eta_no_income')
-    const d = missing / perDay
+    // "Kaç günde yeter": başlıktaki günlük NET gelirle (motorun daysToAfford'u ile aynı bölme).
+    const d = this.state ? (this.state.daysToAfford(this.state.money + missing) ?? missing / perDay) : missing / perDay
     if (d < 1) return i18n.t('firms_eta_lt_day')
     if (d >= 730) {
       const y = d / 365

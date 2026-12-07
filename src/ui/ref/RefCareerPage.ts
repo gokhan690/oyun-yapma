@@ -628,13 +628,12 @@ export class RefCareerPage implements RefPage {
 
   /** Maaş biterse günlük gelir: şimdi → sonra (yalnız kariyer maaşı gider; firmalar ve profil bonusu kalır). */
   private wageLossLine(s: GameState): { html: string; worse: boolean } | null {
-    const b = s.dailySettlementBreakdown()
-    const wage = Math.round(b.careerWage)
+    const c = s.bossModeIncomeChange()
+    const wage = Math.round(c.wage)
     if (wage <= 0) return null
-    const now = Math.round(b.total)
     return {
-      html: fmt('hfix_wage_loss_fmt', { now: fmtMoney(now), after: fmtMoney(now - wage), wage: fmtMoney(wage) }),
-      worse: wage > 0,
+      html: fmt('hfix_wage_loss_fmt', { now: fmtMoney(Math.round(c.before)), after: fmtMoney(Math.round(c.after)), wage: fmtMoney(wage) }),
+      worse: c.delta < 0,
     }
   }
 
@@ -1150,8 +1149,8 @@ export class RefCareerPage implements RefPage {
     const rankIdx = PLAYER_RANKS.indexOf(rankProgress(state.totalEarned).current)
     if (this.lastRankIdx >= 0 && rankIdx > this.lastRankIdx) {
       const r = PLAYER_RANKS[rankIdx]!
-      this.showFlash(fmt('ref_career_rankup_fmt', { rank: `${r.emoji} ${rankName(r)}` }))
-      refToast(fmt('ref_career_rankup_fmt', { rank: `${r.emoji} ${rankName(r)}` }), 'ok')
+      this.showFlash(fmt('ref_career_rankup_fmt', { rank: state.playerRank().label }))
+      void r
     }
     this.lastRankIdx = rankIdx
 

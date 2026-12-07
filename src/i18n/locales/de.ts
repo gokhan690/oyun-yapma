@@ -4764,4 +4764,8 @@ export const de: Translations = {
   city2_gz_leader: "{name} wurde Marktführer in {city} ({pct} % des Marktes)",
   city2_gz_takeover: "{name} übernahm {rival} in {city}",
   city2_gz_counter: "{rival} schlug in {city} zurück",
+  hfix_periodic_title: 'Periodische Posten (auf Tage umgerechnet)',
+  hfix_periodic_note: 'Diese Posten sind nicht in der Tagessumme enthalten; sie werden in ihrer eigenen Periode gezahlt.',
+  hfix_notice_life_expired: 'Ein unbeantwortetes Ereignis wurde beendet: {title}. Gewählt: {choice}.',
+  hfix_notice_bill_skipped: 'Monatsrechnung nicht bezahlt: {due}. Zu wenig Bargeld, diesen Monat übersprungen.',
 }

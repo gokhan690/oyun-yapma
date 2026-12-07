@@ -5119,4 +5119,8 @@ export interface Translations {
   city2_gz_leader: string
   city2_gz_takeover: string
   city2_gz_counter: string
+  hfix_periodic_title: string
+  hfix_periodic_note: string
+  hfix_notice_life_expired: string
+  hfix_notice_bill_skipped: string
 }

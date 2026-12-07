@@ -4764,4 +4764,8 @@ export const pt: Translations = {
   city2_gz_leader: "{name} tornou-se líder de {city} ({pct}% do mercado)",
   city2_gz_takeover: "{name} assumiu a operação de {rival} em {city}",
   city2_gz_counter: "{rival} contra-atacou em {city}",
+  hfix_periodic_title: 'Itens periódicos (convertidos por dia)',
+  hfix_periodic_note: 'Estes itens não entram no total diário; são pagos no próprio período.',
+  hfix_notice_life_expired: 'Um evento sem resposta foi encerrado: {title}. Escolhido: {choice}.',
+  hfix_notice_bill_skipped: 'Conta mensal não paga: {due}. Sem dinheiro, pulada neste mês.',
 }

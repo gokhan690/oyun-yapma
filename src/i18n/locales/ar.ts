@@ -4772,4 +4772,8 @@ export const ar: Translations = {
   city2_gz_leader: "{name} أصبح رائد سوق {city} ({pct}% من السوق)",
   city2_gz_takeover: "{name} استحوذ على أعمال {rival} في {city}",
   city2_gz_counter: "{rival} ردّ بهجوم مضاد في {city}",
+  hfix_periodic_title: 'بنود دورية (محوّلة لليوم)',
+  hfix_periodic_note: 'هذه البنود ليست ضمن الإجمالي اليومي؛ تُدفع في فترتها الخاصة.',
+  hfix_notice_life_expired: 'أُغلق حدث بلا رد: {title}. المختار: {choice}.',
+  hfix_notice_bill_skipped: 'لم تُدفع الفاتورة الشهرية: {due}. النقد غير كافٍ، تم التخطي.',
 }

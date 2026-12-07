@@ -4765,4 +4765,8 @@ export const ja: Translations = {
   city2_gz_leader: "{name}が{city}の市場リーダーに（シェア{pct}%）",
   city2_gz_takeover: "{name}が{city}で{rival}の事業を買収",
   city2_gz_counter: "{rival}が{city}で反撃に出た",
+  hfix_periodic_title: '定期項目（1日換算）',
+  hfix_periodic_note: 'これらは日次合計に含まれず、それぞれの周期で支払われる。',
+  hfix_notice_life_expired: '未回答のイベントが終了：{title}。選択：{choice}。',
+  hfix_notice_bill_skipped: '月額費用を支払えず：{due}。現金不足で今月はスキップ。',
 }

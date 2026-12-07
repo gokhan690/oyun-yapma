@@ -268,7 +268,7 @@ const MILESTONES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 
  * üst başlık aynı adı kullanır. (Eski: net servetten türeyen ayrı bir merdiven → başlık "Esnaf", bildirim "İşletmeci".)
  */
 function playerTitle(state: GameState): string {
-  return rankName(rankProgress(state.totalEarned).current)
+  return state.playerRank().label
 }
 
 /** Hafif: yalnızca header player alanını hesaplar (firma/kariyer build'i yok). */
@@ -399,7 +399,7 @@ export function buildRefViewModel(state: GameState): RefViewModel {
     stress: Math.round(state.career.stress),
     xpPct: Math.round(rp.pct),
     xpText: `${fmtMoneyTrim(Math.round(state.totalEarned))} / ${rp.next ? fmtMoneyTrim(rp.next.minEarned) : i18n.t('ref_rank_at_apex')}`,
-    nextRank: rp.next ? `${rp.next.emoji} ${rankName(rp.next)}` : i18n.t('ref_rank_at_apex'),
+    nextRank: state.playerRank().next?.label ?? i18n.t('ref_rank_at_apex'),
     seniorityYears: Math.max(0, age - 18),
     health,
     healthLabel,

@@ -1,6 +1,5 @@
 import './pages/dashboard.css'
 import { fmtMoney, fmtMoneyTrim, refToast, refToastGain, netWorthOf, dailyNetIncomeOf, areaChartSvg, donutSvg, escapeHtml, registerSheetDismiss, ownedFirmCounts } from './refShared'
-import { portfolioValue } from '../../game/StockMarket'
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import type { RefDashboardVM } from './refAppDataAdapter'
@@ -1137,25 +1136,20 @@ export class RefDashboardPage implements RefPage {
   private netWorthBody(s: GameState): HTMLElement {
     const wrap = document.createElement('div')
     const rep = Math.round(s.reputation)
-    const nw = netWorthOf(s)
-    const cash = Math.round(s.money)
-    // empireNetWorth() = nakit + mevduat + tahvil + hisse + emtia − borç + firma/yükseltme değeri. Her bileşen ayrı satır;
-    // yuvarlama artığı firma satırına yazılır → satırların toplamı üstteki toplama TAM eşittir.
-    const deposit = Math.round(s.bank?.deposit ?? 0)
-    const bonds = Math.round(s.bank?.bonds ?? 0)
-    const loan = Math.round(s.bank?.loan ?? 0)
-    const stocks = Math.round(portfolioValue(s.stock))
-    const liquid = s.liquidNetWorth()
-    const commodities = Math.round(liquid - (s.money + portfolioValue(s.stock) + (s.bank?.deposit ?? 0) + (s.bank?.bonds ?? 0) - (s.bank?.loan ?? 0)))
-    const firmsValue = nw - cash - deposit - bonds - stocks - commodities + loan
+    const bd = s.netWorthBreakdown()
+    const nw = Math.round(bd.total)
+    const cash = Math.round(bd.cash)
+    // Satırlar motorun netWorthBreakdown()'ından; toplamları üstteki toplama eşittir (yuvarlama artığı firma satırında).
+    const rounded = { cash, deposit: Math.round(bd.deposit), bonds: Math.round(bd.bonds), stocks: Math.round(bd.stocks), commodities: Math.round(bd.commodities), debt: Math.round(bd.debt) }
+    const firmsValue = nw - rounded.cash - rounded.deposit - rounded.bonds - rounded.stocks - rounded.commodities + rounded.debt
     const comp: { k: string; v: number }[] = [
-      { k: 'v4_home_nw_cash', v: cash },
-      { k: 'hfix_nw_deposit', v: deposit },
-      { k: 'hfix_nw_bonds', v: bonds },
-      { k: 'hfix_nw_stocks', v: stocks },
-      { k: 'hfix_nw_commodities', v: commodities },
+      { k: 'v4_home_nw_cash', v: rounded.cash },
+      { k: 'hfix_nw_deposit', v: rounded.deposit },
+      { k: 'hfix_nw_bonds', v: rounded.bonds },
+      { k: 'hfix_nw_stocks', v: rounded.stocks },
+      { k: 'hfix_nw_commodities', v: rounded.commodities },
       { k: 'hfix_nw_firms', v: firmsValue },
-      { k: 'hfix_nw_loan', v: -loan },
+      { k: 'hfix_nw_loan', v: -rounded.debt },
     ].filter((c) => c.v !== 0 || c.k === 'v4_home_nw_cash' || c.k === 'hfix_nw_firms')
     const compHtml = comp.map((c) => `<div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t(c.k as Key))}</span><b class="${c.v < 0 ? 'is-neg' : ''}">${c.v < 0 ? '−' : ''}${fmtMoney(Math.abs(c.v))}</b></div>`).join('')
     // Gerçek geçmiş: motorun kaydettiği net servet örnekleri (uydurma eğri yok). Yeterli kayıt yoksa grafik yerine açıklama.
@@ -1239,6 +1233,13 @@ export class RefDashboardPage implements RefPage {
       ? `<div class="ref-dash-sheet__total-lbl">${escapeHtml(i18n.t('v4_tm_title'))}</div>`
         + timed.map((t) => `<div class="ref-dash-sheet__row"><span>${escapeHtml(i18n.t(`v4_tm_${t.id}` as Key))} ×${Number(t.factor.toFixed(2))}</span><b class="is-pos">${fmtRemain(t.remainingMs)}</b></div>`).join('')
       : ''
+    // Dönemsel kalemler (aylık gider, kira, faiz…): günlüğe ÇEVRİLMİŞ karşılığıyla ayrı bölüm; toplama dahil DEĞİL.
+    const periodic = b.periodic.filter((x) => Math.round(x.value) !== 0)
+    const periodicHtml = periodic.length
+      ? `<div class="ref-dash-sheet__total-lbl">${escapeHtml(i18n.t('hfix_periodic_title'))}</div>`
+        + periodic.map((x) => `<div class="ref-dash-sheet__row"><span>${escapeHtml(labelOf(x.labelKey))}</span><b class="${x.value > 0 ? 'is-pos' : 'is-neg'}">${signed(x.value)} <small>(≈ ${signed(x.perDay)}${unit})</small></b></div>`).join('')
+        + `<p class="ref-dash-sheet__note">${escapeHtml(i18n.t('hfix_periodic_note'))}</p>`
+      : ''
     // Üstteki toplam = ana sayfadaki sayının aynısı; kalemler bu toplama eşittir (dailySettlementBreakdown).
     wrap.innerHTML = `
       <div class="ref-dash-sheet__total">
@@ -1246,6 +1247,7 @@ export class RefDashboardPage implements RefPage {
         <span class="ref-dash-sheet__total-val ${total > 0 ? 'is-pos' : total < 0 ? 'is-neg' : ''}">${signed(total)}${unit}</span>
       </div>
       ${lines.length ? `${donut}<div class="ref-dash-sheet__rows">${rows}</div>` : `<p class="ref-dash-sheet__empty">${escapeHtml(i18n.t('v4_home_inc_empty'))}</p>`}
+      ${periodicHtml}
       ${timedHtml}
       <p class="ref-dash-sheet__note">${escapeHtml(i18n.t('v4_home_inc_note'))}</p>`
     return wrap

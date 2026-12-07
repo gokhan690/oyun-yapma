@@ -4764,4 +4764,8 @@ export const zh: Translations = {
   city2_gz_leader: "{name} 成为{city}的市场领袖（占{pct}%）",
   city2_gz_takeover: "{name} 在{city}收购了{rival}的业务",
   city2_gz_counter: "{rival} 在{city}发起了反击",
+  hfix_periodic_title: '周期性项目（折算为每日）',
+  hfix_periodic_note: '这些项目不计入每日总额，按各自周期支付。',
+  hfix_notice_life_expired: '未回应的事件已结束：{title}。已选：{choice}。',
+  hfix_notice_bill_skipped: '月度费用未支付：{due}。现金不足，本月跳过。',
 }

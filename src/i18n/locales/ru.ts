@@ -4764,4 +4764,8 @@ export const ru: Translations = {
   city2_gz_leader: "{name} стал лидером города {city} ({pct}% рынка)",
   city2_gz_takeover: "{name} поглотил позиции {rival} в городе {city}",
   city2_gz_counter: "{rival} нанёс ответный удар в городе {city}",
+  hfix_periodic_title: 'Периодические статьи (в пересчёте на день)',
+  hfix_periodic_note: 'Эти статьи не входят в дневной итог; они оплачиваются в свой период.',
+  hfix_notice_life_expired: 'Неотвеченное событие закрыто: {title}. Выбрано: {choice}.',
+  hfix_notice_bill_skipped: 'Месячный платёж не оплачен: {due}. Не хватило денег, пропущен.',
 }

@@ -4810,4 +4810,8 @@ export const tr: Translations = {
   city2_gz_leader: "{name} {city} şehrinin lideri oldu (pazarın %{pct}'i)",
   city2_gz_takeover: "{name} {city} şehrinde {rival} rakibini devraldı",
   city2_gz_counter: "{rival} {city} şehrinde karşı hamle yaptı",
+  hfix_periodic_title: 'Dönemsel kalemler (günlüğe çevrilmiş)',
+  hfix_periodic_note: 'Bu kalemler toplam günlük net gelire dahil değil; kendi dönemlerinde ödenir.',
+  hfix_notice_life_expired: 'Cevapsız kalan olay kapandı: {title}. Seçilen: {choice}.',
+  hfix_notice_bill_skipped: 'Aylık gider ödenemedi: {due}. Nakit yetmedi, bu ay atlandı.',
 }

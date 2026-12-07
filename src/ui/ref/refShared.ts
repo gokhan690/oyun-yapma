@@ -2,7 +2,6 @@ import { assetUrl } from '../../utils/assetUrl'
 import { i18n, fmt } from '../../i18n'
 import type { GameState } from '../../game/GameState'
 import { achievementName, type AchievementDef } from '../../game/Achievements'
-import { PRODUCERS } from '../../game/Economy'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
 export function ua(p: string): string {
@@ -85,12 +84,8 @@ export function dailyNetIncomeOf(state: GameState): number {
  * ve toplam birim. Ana Sayfa, Firmalar özeti ve Profil bunu kullanır.
  */
 export function ownedFirmCounts(state: GameState): { firms: number; units: number } {
-  let firms = 0, units = 0
-  for (const p of PRODUCERS) {
-    const n = state.producers[p.id] ?? 0
-    if (n > 0) { firms++; units += n }
-  }
-  return { firms, units }
+  const o = state.ownedFirmStats()
+  return { firms: o.firms, units: o.units }
 }
 
 /** Gösterilen oran/yüzde/stres/sağlık değerleri için TEK yuvarlayıcı (kayan nokta artığı asla görünmez). */
