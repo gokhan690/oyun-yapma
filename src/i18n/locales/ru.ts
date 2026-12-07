@@ -2270,7 +2270,7 @@ export const ru: Translations = {
   ref_empire_investments_title: 'Инвестиции империи',
   ref_empire_investments_subtitle: 'Стратегические активы и портфель',
   ref_empire_assets_label: 'Активы',
-  ref_empire_per_day_suffix: '/ день',
+  ref_empire_per_day_suffix: '/день',
   ref_empire_no_investments: 'Инвестиций пока нет',
   ref_empire_departments_title: 'Отделы',
   ref_empire_dept_max_level_button: 'Макс. уровень',
@@ -4530,4 +4530,5 @@ export const ru: Translations = {
   hp_empire_goal_moves_desc: 'Отделы, НИОКР и улучшения умножают доход фирм. Фирмы открываются после карьерных ходов или накопления карьерного дохода.',
   hp_empire_goal_firms_desc: 'Отделы, НИОКР и улучшения умножают доход фирм, так что сначала нужна фирма.',
   hp_empire_pick_title: 'Лучший ход на этой вкладке',
+  hp_offline_basis_fmt: 'Вас не было {time}. Засчитывается не более {max}; сумма считается из ≈ {rate} за игровой день ваших фирм.',
 }

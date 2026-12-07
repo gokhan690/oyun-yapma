@@ -2270,7 +2270,7 @@ export const fr: Translations = {
   ref_empire_investments_title: 'Investissements empire',
   ref_empire_investments_subtitle: 'Actifs stratégiques et portefeuille',
   ref_empire_assets_label: 'Actifs',
-  ref_empire_per_day_suffix: '/ jour',
+  ref_empire_per_day_suffix: '/jour',
   ref_empire_no_investments: 'Aucun investissement pour l\'instant',
   ref_empire_departments_title: 'Départements',
   ref_empire_dept_max_level_button: 'Niveau max',
@@ -4538,4 +4538,5 @@ export const fr: Translations = {
   hp_empire_goal_moves_desc: 'Départements, R&D et améliorations multiplient les revenus des entreprises. Elles s\'ouvrent après des actions de carrière ou des revenus de carrière accumulés.',
   hp_empire_goal_firms_desc: 'Départements, R&D et améliorations multiplient les revenus des entreprises ; il te faut d\'abord une entreprise.',
   hp_empire_pick_title: 'Meilleur choix de cet onglet',
+  hp_offline_basis_fmt: 'Tu étais absent {time}. Au maximum {max} comptent ; le montant correspond à ≈ {rate} par jour de jeu de tes entreprises.',
 }

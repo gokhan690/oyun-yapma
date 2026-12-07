@@ -2283,7 +2283,7 @@ export const en: Translations = {
   ref_empire_investments_title: 'Empire Investments',
   ref_empire_investments_subtitle: 'Strategic assets and portfolio',
   ref_empire_assets_label: 'Assets',
-  ref_empire_per_day_suffix: '/ day',
+  ref_empire_per_day_suffix: '/day',
   ref_empire_no_investments: 'No investments yet',
   ref_empire_departments_title: 'Departments',
   ref_empire_dept_max_level_button: 'Max Level',
@@ -4551,4 +4551,5 @@ export const en: Translations = {
   hp_empire_goal_moves_desc: 'Departments, R&D and upgrades multiply firm income. Firms open once you make career moves or build up career income.',
   hp_empire_goal_firms_desc: 'Departments, R&D and upgrades multiply firm income, so you need a firm first.',
   hp_empire_pick_title: 'Best move on this tab',
+  hp_offline_basis_fmt: 'You were away {time}. At most {max} counts; the amount is what your businesses make at ≈ {rate} per game day over that time.',
 }

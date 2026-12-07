@@ -2270,7 +2270,7 @@ export const ar: Translations = {
   ref_empire_investments_title: 'استثمارات الإمبراطورية',
   ref_empire_investments_subtitle: 'الأصول الاستراتيجية والمحفظة',
   ref_empire_assets_label: 'الأصول',
-  ref_empire_per_day_suffix: '/ يوم',
+  ref_empire_per_day_suffix: '/يوم',
   ref_empire_no_investments: 'لا توجد استثمارات بعد',
   ref_empire_departments_title: 'الأقسام',
   ref_empire_dept_max_level_button: 'أقصى مستوى',
@@ -4538,4 +4538,5 @@ export const ar: Translations = {
   hp_empire_goal_moves_desc: 'الأقسام والبحث والتطوير والترقيات تضاعف دخل الشركات. تُفتح الشركات بعد خطوات وظيفية أو تراكم دخل وظيفي.',
   hp_empire_goal_firms_desc: 'الأقسام والبحث والتطوير والترقيات تضاعف دخل الشركات، لذا تحتاج شركة أولًا.',
   hp_empire_pick_title: 'أفضل خيار في هذا التبويب',
+  hp_offline_basis_fmt: 'غبت {time}. يُحتسب {max} كحدٍّ أقصى؛ والمبلغ هو ما تنتجه أعمالك بمعدل ≈ {rate} لكل يوم لعب.',
 }

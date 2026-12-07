@@ -2270,7 +2270,7 @@ export const ja: Translations = {
   ref_empire_investments_title: '帝国投資',
   ref_empire_investments_subtitle: '戦略的資産とポートフォリオ',
   ref_empire_assets_label: '資産',
-  ref_empire_per_day_suffix: '/ 日',
+  ref_empire_per_day_suffix: '/日',
   ref_empire_no_investments: 'まだ投資はありません',
   ref_empire_departments_title: '部門',
   ref_empire_dept_max_level_button: '最大レベル',
@@ -4531,4 +4531,5 @@ export const ja: Translations = {
   hp_empire_goal_moves_desc: '部門・研究・アップグレードは事業収入を増やします。事業は、キャリア行動を重ねるかキャリア収入がたまると解放されます。',
   hp_empire_goal_firms_desc: '部門・研究・アップグレードは事業収入を増やします。まず事業を持ちましょう。',
   hp_empire_pick_title: 'このタブのおすすめ',
+  hp_offline_basis_fmt: '不在時間：{time}。最大{max}まで計算され、事業が1ゲーム日あたり約{rate}を生む前提で算出されます。',
 }

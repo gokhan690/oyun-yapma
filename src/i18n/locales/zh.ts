@@ -2270,7 +2270,7 @@ export const zh: Translations = {
   ref_empire_investments_title: '帝国投资',
   ref_empire_investments_subtitle: '战略资产和投资组合',
   ref_empire_assets_label: '资产',
-  ref_empire_per_day_suffix: '/ 天',
+  ref_empire_per_day_suffix: '/天',
   ref_empire_no_investments: '暂无投资',
   ref_empire_departments_title: '部门',
   ref_empire_dept_max_level_button: '最高等级',
@@ -4530,4 +4530,5 @@ export const zh: Translations = {
   hp_empire_goal_moves_desc: '部门、研发和升级会成倍提高企业收入。完成职业行动或累积足够职业收入后，企业会解锁。',
   hp_empire_goal_firms_desc: '部门、研发和升级会成倍提高企业收入，所以你得先有一家企业。',
   hp_empire_pick_title: '本页最佳选择',
+  hp_offline_basis_fmt: '你离开了 {time}。最多计入 {max}；金额按你的企业每游戏日约 {rate} 的产出计算。',
 }

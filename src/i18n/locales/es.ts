@@ -2270,7 +2270,7 @@ export const es: Translations = {
   ref_empire_investments_title: 'Inversiones del imperio',
   ref_empire_investments_subtitle: 'Activos estratégicos y cartera',
   ref_empire_assets_label: 'Activos',
-  ref_empire_per_day_suffix: '/ día',
+  ref_empire_per_day_suffix: '/día',
   ref_empire_no_investments: 'Aún no hay inversiones',
   ref_empire_departments_title: 'Departamentos',
   ref_empire_dept_max_level_button: 'Nivel máximo',
@@ -4530,4 +4530,5 @@ export const es: Translations = {
   hp_empire_goal_moves_desc: 'Departamentos, I+D y mejoras multiplican los ingresos de las empresas. Se abren al hacer movimientos de carrera o acumular ingresos de carrera.',
   hp_empire_goal_firms_desc: 'Departamentos, I+D y mejoras multiplican los ingresos de las empresas; primero necesitas una.',
   hp_empire_pick_title: 'Mejor opción de esta pestaña',
+  hp_offline_basis_fmt: 'Estuviste fuera {time}. Cuenta como máximo {max}; el importe es lo que producen tus negocios a ≈ {rate} por día de juego.',
 }

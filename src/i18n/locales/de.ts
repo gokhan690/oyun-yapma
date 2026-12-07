@@ -2270,7 +2270,7 @@ export const de: Translations = {
   ref_empire_investments_title: 'Imperiumsinvestitionen',
   ref_empire_investments_subtitle: 'Strategische Vermögenswerte und Portfolio',
   ref_empire_assets_label: 'Vermögen',
-  ref_empire_per_day_suffix: '/ Tag',
+  ref_empire_per_day_suffix: '/Tag',
   ref_empire_no_investments: 'Noch keine Investitionen',
   ref_empire_departments_title: 'Abteilungen',
   ref_empire_dept_max_level_button: 'Max. Stufe',
@@ -4530,4 +4530,5 @@ export const de: Translations = {
   hp_empire_goal_moves_desc: 'Abteilungen, F&E und Upgrades vervielfachen das Firmeneinkommen. Firmen öffnen sich nach Karrierezügen oder genug Karriereeinkommen.',
   hp_empire_goal_firms_desc: 'Abteilungen, F&E und Upgrades vervielfachen das Firmeneinkommen – du brauchst zuerst eine Firma.',
   hp_empire_pick_title: 'Beste Option in diesem Tab',
+  hp_offline_basis_fmt: 'Du warst {time} weg. Höchstens {max} zählen; der Betrag ergibt sich aus ≈ {rate} pro Spieltag deiner Firmen.',
 }

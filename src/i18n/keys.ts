@@ -4885,4 +4885,5 @@ export interface Translations {
   hp_empire_goal_moves_desc: string
   hp_empire_goal_firms_desc: string
   hp_empire_pick_title: string
+  hp_offline_basis_fmt: string
 }

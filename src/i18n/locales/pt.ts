@@ -2270,7 +2270,7 @@ export const pt: Translations = {
   ref_empire_investments_title: 'Investimentos do império',
   ref_empire_investments_subtitle: 'Ativos estratégicos e portfólio',
   ref_empire_assets_label: 'Ativos',
-  ref_empire_per_day_suffix: '/ dia',
+  ref_empire_per_day_suffix: '/dia',
   ref_empire_no_investments: 'Nenhum investimento ainda',
   ref_empire_departments_title: 'Departamentos',
   ref_empire_dept_max_level_button: 'Nível máximo',
@@ -4530,4 +4530,5 @@ export const pt: Translations = {
   hp_empire_goal_moves_desc: 'Departamentos, P&D e melhorias multiplicam a renda das empresas. Elas abrem após jogadas de carreira ou renda de carreira acumulada.',
   hp_empire_goal_firms_desc: 'Departamentos, P&D e melhorias multiplicam a renda das empresas; primeiro você precisa de uma.',
   hp_empire_pick_title: 'Melhor opção desta aba',
+  hp_offline_basis_fmt: 'Você ficou fora {time}. No máximo {max} contam; o valor é o que seus negócios rendem a ≈ {rate} por dia de jogo.',
 }

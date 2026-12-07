@@ -1298,7 +1298,7 @@ export const tr: Translations = {
   gz_will_prepared: '📜 Vasiyet hazırlandı — miras kaybı azalacak',
   gz_foundation: '🏛️ Aile vakfı kuruldu — servet koruması arttı',
   gz_constitution: '📋 Aile anayasası yazıldı — kardeş kavgası azalacak',
-  gz_mentor_quest_done: '✅ {name} görevi tamamlandı — bedava seviye + itibar',
+  gz_mentor_quest_done: '✅ {name} görevi tamamlandı — ücretsiz seviye + itibar',
   gz_child_education: '📚 {child} eğitim yolunu seçti: {path}',
   gz_research_done: '{name} {path} yolunu tamamladı — {title}',
   gz_rival_overtook: '⚠️ {rival} sizi geçti — net servet: {worth}',
@@ -2324,7 +2324,7 @@ export const tr: Translations = {
   ref_empire_investments_title: 'İmparatorluk Yatırımları',
   ref_empire_investments_subtitle: 'Stratejik varlıklar ve portföy',
   ref_empire_assets_label: 'Varlık',
-  ref_empire_per_day_suffix: '/ gün',
+  ref_empire_per_day_suffix: '/gün',
   ref_empire_no_investments: 'Henüz yatırım yok',
   ref_empire_departments_title: 'Departmanlar',
   ref_empire_dept_max_level_button: 'Maks Seviye',
@@ -4576,4 +4576,5 @@ export const tr: Translations = {
   hp_empire_goal_moves_desc: 'Departman, Ar-Ge ve yükseltmeler firma gelirini katlar. Firmalar, kariyer hamleleri yapınca ya da kariyer geliri birikince açılır.',
   hp_empire_goal_firms_desc: 'Departman, Ar-Ge ve yükseltmeler firma gelirini katlar; önce bir firman olmalı.',
   hp_empire_pick_title: 'Yönet\'teki en iyi hamle',
+  hp_offline_basis_fmt: 'Yokluğun: {time}. Bu süre en fazla {max} sayılır; kazanç, işletmelerinin o sürede günde ≈ {rate} üretmesiyle hesaplanır.',
 }
