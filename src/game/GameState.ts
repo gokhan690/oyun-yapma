@@ -550,6 +550,34 @@ export const DAY_GATE_KEYS = [
 ] as const
 export type DayGateKey = typeof DAY_GATE_KEYS[number]
 
+/** ENG3-04: IPO tavsiyesinin gerekçe anahtarı (UI i18n anahtarı: v4_ipo_reason_<key>). */
+export type IpoReasonKey = 'not_ready' | 'growth_stalled' | 'small_gain' | 'growing'
+
+/**
+ * ENG3-04: IPO tavsiyesi. `recommended` yalnız şu iki koşul birlikte sağlandığında true:
+ * gelir büyümesi durmuş (son 10 oyun gününde < %15) ve kalıcı artış en az ×1.10. Büyüyen koşuda
+ * sıfırlama, kalıcı çarpan ne kadar büyük olursa olsun, kazandırmaz (sim). `nextBetterAt`: bir sonraki
+ * puan eşiğinin toplam kazanç değeri (tavsiye verilmediğinde).
+ */
+export interface IpoAdvice {
+  ready: boolean
+  pointsToEarn: number
+  multiplierNow: number
+  multiplierAfter: number
+  gainPct: number
+  growthPct: number | null
+  recommended: boolean
+  reasonKey: IpoReasonKey
+  nextBetterAt?: number
+}
+
+/** IPO sonrası kalıcı gelir çarpanı (ipoCount başına). */
+export const IPO_PERMANENT_INCOME_FACTOR = 1.15
+const IPO_STALL_MIN_GAIN = 1.10
+const IPO_STALL_GROWTH = 1.15
+const IPO_GROWTH_WINDOW_DAYS = 10
+const IPO_HISTORY_DAYS = 12
+
 /** ENG3-01: gelir çarpanını etkileyen süreli bonus (activeTimedMultipliers). */
 export interface TimedMultiplier {
   id: 'ad_boost' | 'shop_boost' | 'golden_event' | 'crisis_income' | 'crisis_hold' | 'market_news' | 'weekly_event' | 'weekly_synergy' | 'calendar_event'
@@ -737,6 +765,8 @@ export interface SerializableState {
   vipPassActive?: boolean
   dynastyPassiveIncome?: number
   peakIncomePerDay?: number
+  /** ENG3-04: son gün gelir örnekleri (IPO tavsiyesi büyüme ölçüsü). */
+  ipoIncomeHistory?: number[]
   prestigeShopPurchased?: string[]
   eventChoiceHistory?: EventChoiceRecord[]
   characterAlignment?: { temiz: number; acımasız: number; gölge: number }
@@ -1174,6 +1204,8 @@ export class GameState {
   lastDisasterGameDay = 0
   dynastyPassiveIncome = 0
   peakIncomePerDay = 0
+  /** ENG3-04: her oyun günü başındaki günlük gelir (son IPO_HISTORY_DAYS gün). */
+  ipoIncomeHistory: number[] = []
   prestigeShopPurchased: string[] = []
   private lastCalendarEmitDay = ''
   private lastCommodityTick = Date.now()
@@ -1372,6 +1404,8 @@ export class GameState {
           }
           const currentIpd = PRODUCERS.reduce((sum, p) => sum + this.producerIncome(p), 0)
           if (currentIpd > this.peakIncomePerDay) this.peakIncomePerDay = currentIpd
+          this.ipoIncomeHistory.push(currentIpd)
+          if (this.ipoIncomeHistory.length > IPO_HISTORY_DAYS) this.ipoIncomeHistory.splice(0, this.ipoIncomeHistory.length - IPO_HISTORY_DAYS)
           // Tek kaynak: günlük settlement kırılımı (UI ile birebir aynı).
           const settlement = this.dailySettlementBreakdown()
           // İş geliri her geçen gün için ödenir (çok günlü yakalama doğru).
@@ -2096,7 +2130,7 @@ export class GameState {
     // PRES-01: çarpan toplam KAZANILAN puana bağlı (lifetimePrestige). Harcama (dükkan, ağaç, araştırma)
     // kalıcı geliri düşürmez; harcanabilir bakiye yalnızca satın alma için kullanılır.
     let mult = this.prestigeIncomeMultiplier() * (1 + prestigeMultBonus(this.prestigeTree))
-    mult *= Math.pow(1.15, this.ipoCount)
+    mult *= Math.pow(IPO_PERMANENT_INCOME_FACTOR, this.ipoCount)
     for (const id of this.purchasedUpgrades) {
       const u = UPGRADE_BY_ID.get(id)
       if (u?.effect === 'global_mult') mult *= u.value
@@ -2821,7 +2855,7 @@ export class GameState {
     for (const e of this.lifeEvents) if ((lastLifeChoice.get(e.eventId) ?? -1) < e.seenAtGameDay) pendingLifeEvents.add(e.eventId)
     for (const eventId of pendingLifeEvents) add(`life:${eventId}`, 'life', 'life_event')
     for (const c of this.dynasty.children) if (this.childCrisisInfo(c.id).active) add(`child:${c.id}`, 'life', 'child_crisis', { sub: c.id })
-    if (this.ipoProgress().ready) add('ipo', 'market', 'ipo_ready')
+    if (this.ipoAdvice().recommended) add('ipo', 'market', 'ipo_ready')
 
     // Firmalar: yalnız geri dönüşü makul (≤ 30 gün) ve gerçekten yapılabilir hamleler
     if (this.firmsPurchaseUnlocked()) {
@@ -3549,6 +3583,43 @@ export class GameState {
     )
   }
 
+  /**
+   * ENG3-04 (salt okunur): IPO'nun kalıcı kazancı ile sıfırlama maliyetinin karşılaştırması.
+   * Tavsiye yalnız `recommended` true iken dikkat listesine girer (attentionItems 'ipo_ready').
+   */
+  ipoAdvice(): IpoAdvice {
+    const ready = this.ipoProgress().ready
+    const pointsToEarn = ready ? this.pendingPrestigePoints() : 0
+    const permanent = (lifetime: number, ipos: number) => prestigeMultiplier(lifetime) * Math.pow(IPO_PERMANENT_INCOME_FACTOR, ipos)
+    const multiplierNow = permanent(this.lifetimePrestige, this.ipoCount)
+    const multiplierAfter = permanent(this.lifetimePrestige + pointsToEarn, this.ipoCount + 1)
+    const ratio = multiplierAfter / multiplierNow
+    const h = this.ipoIncomeHistory
+    const back = h.length > IPO_GROWTH_WINDOW_DAYS ? h[h.length - 1 - IPO_GROWTH_WINDOW_DAYS] : undefined
+    const growthRatio = back !== undefined && back > 0 ? h[h.length - 1]! / back : null
+    const stalled = growthRatio !== null && growthRatio < IPO_STALL_GROWTH
+    // Büyüyen bir koşu, kalıcı çarpan ne kadar büyük olursa olsun, sıfırlamaya değmez (sim: ×1.25'lik
+    // kazanç bile 10 dakikada bileşik büyümeyi geri alamadı). Tavsiye yalnız gelir durduğunda verilir.
+    const recommended = ready && stalled && ratio >= IPO_STALL_MIN_GAIN
+    const reasonKey: IpoReasonKey = !ready
+      ? 'not_ready'
+      : recommended
+        ? 'growth_stalled'
+        : ratio < IPO_STALL_MIN_GAIN ? 'small_gain' : 'growing'
+    const out: IpoAdvice = {
+      ready,
+      pointsToEarn,
+      multiplierNow,
+      multiplierAfter,
+      gainPct: Math.round((ratio - 1) * 1000) / 10,
+      growthPct: growthRatio === null ? null : Math.round((growthRatio - 1) * 1000) / 10,
+      recommended,
+      reasonKey,
+    }
+    if (!recommended) out.nextBetterAt = ipoThreshold(this.ipoCount) * Math.pow(pointsToEarn + 1, 2)
+    return out
+  }
+
   ipoPreview(): IpoPreviewData {
     const pointsToEarn = this.pendingPrestigePoints()
     const portfolio = portfolioValue(this.stock)
@@ -3605,6 +3676,8 @@ export class GameState {
     this.totalClicks = 0
     this.sessionEarned = 0
     this.firstBusinessPlayTimeMs = null
+    // ENG3-04: yeni koşunun gelir geçmişi sıfırdan başlar (eski koşunun düşüşü "durgunluk" sayılmasın).
+    this.ipoIncomeHistory = []
     this.producers = {}
     this.firmMaxedSeen = {}
     for (const p of PRODUCERS) this.producers[p.id] = 0
@@ -8579,6 +8652,7 @@ export class GameState {
       lastDisasterGameDay: this.lastDisasterGameDay,
       dynastyPassiveIncome: this.dynastyPassiveIncome,
       peakIncomePerDay: this.peakIncomePerDay,
+      ipoIncomeHistory: [...this.ipoIncomeHistory],
       prestigeShopPurchased: [...this.prestigeShopPurchased],
       dailyPlan: this.dailyPlan ?? null,
       pendingDecisions: this.pendingDecisions.length > 0 ? [...this.pendingDecisions] : undefined,
@@ -9082,6 +9156,9 @@ export class GameState {
     this.lastDisasterGameDay = data.lastDisasterGameDay ?? 0
     this.dynastyPassiveIncome = data.dynastyPassiveIncome ?? 0
     this.peakIncomePerDay = data.peakIncomePerDay ?? 0
+    this.ipoIncomeHistory = Array.isArray(data.ipoIncomeHistory)
+      ? data.ipoIncomeHistory.filter((v) => Number.isFinite(v)).slice(-IPO_HISTORY_DAYS)
+      : []
     this.prestigeShopPurchased = data.prestigeShopPurchased ?? []
     this.lastSaveTime = data.lastSaveTime
     this.offlineSettledUntil = Number.isFinite(data.offlineSettledUntil) ? Number(data.offlineSettledUntil) : 0
