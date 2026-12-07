@@ -1,6 +1,6 @@
 import { RefKpiStrip }  from './RefKpiStrip'
 import { RefCard, type FirmData } from './RefCard'
-import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast } from './refShared'
+import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast, buyNeedsConfirm } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
@@ -1318,18 +1318,16 @@ export class RefFirmsPage implements RefPage {
     return true
   }
 
-  /** Çoklu alım (10×/100×/Max) nakdin anlamlı bir payını harcıyorsa toplamı göstererek onay ister. */
-  private static readonly CONFIRM_CASH_SHARE = 0.25
-
   /** Satın al (qty adet) veya seviye yükselt — satır, en iyi hamle ve iç düğmeler tek yoldan çalışır. */
   private act(def: ProducerDef, kind: 'buy' | 'level', qty = 1): void {
     const s = this.state
     if (!s) return
     if (!this.gate(`${kind}:${def.id}`)) return
-    if (kind === 'buy' && qty > 1) {
+    if (kind === 'buy') {
+      // UI-FIX 3: 1× dahil her alım için tek kural (buyNeedsConfirm): toplam nakdin ≥%25'iyse onay sheet'i.
       const owned = s.producers[def.id] ?? 0
-      const cost = s.producerCostFor(def, owned, qty)
-      if (s.money > 0 && cost >= s.money * RefFirmsPage.CONFIRM_CASH_SHARE) {
+      const cost = s.producerCostFor(def, owned, Math.max(1, qty))
+      if (buyNeedsConfirm(cost, s.money)) {
         const gain = Math.round(s.producerIncomeBuyDelta(def, qty))
         this.gates.delete(`${kind}:${def.id}`)
         openConfirmSheet({

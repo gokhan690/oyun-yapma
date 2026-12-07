@@ -1,6 +1,6 @@
 import './ref-ui.css'
 import { type FirmData, type FirmStatus, firmHeroSrc } from './RefCard'
-import { areaChartSvg, gaugeSvg, donutSvg, refToast, registerSheetDismiss, formatSignedMoneyPerDay, fmtMoney, fmtMoneyTrim } from './refShared'
+import { areaChartSvg, gaugeSvg, donutSvg, refToast, registerSheetDismiss, formatSignedMoneyPerDay, fmtMoney, fmtMoneyTrim, buyNeedsConfirm } from './refShared'
 import { i18n } from '../../i18n'
 import type { GameState } from '../../game/GameState'
 import { FIRM_MAXED_INCOME_BONUS, PRODUCERS, producerName, type ProducerDef } from '../../game/Economy'
@@ -183,8 +183,6 @@ function modernizedIncome(s: GameState, def: ProducerDef): number {
 }
 
 export class RefFirmDetailPage {
-  /** Çoklu alım nakdin bu payını harcıyorsa toplamı göstererek onay ister (liste sayfasıyla aynı kural). */
-  static readonly CONFIRM_CASH_SHARE = 0.25
   readonly el: HTMLElement
   private firm: FirmData | null = null
   /** Gerçek veriye bağlıysa (canlı oyun) — aksiyon butonları işlevsel olur. */
@@ -524,7 +522,8 @@ export class RefFirmDetailPage {
     if (n <= 0) { refToast(i18n.t('ref_detail_buy_maxed_toast'), 'err'); return }
     const cost = s.producerCostFor(def, owned, n)
     if (!s.canAfford(cost)) { refToast(i18n.t('firms_insufficient'), 'err'); return }
-    if (n > 1 && s.money > 0 && cost >= s.money * RefFirmDetailPage.CONFIRM_CASH_SHARE) {
+    // UI-FIX 3: firma listesiyle aynı tek kural (1× dahil).
+    if (buyNeedsConfirm(cost, s.money)) {
       const gain = Math.round(s.producerIncomeBuyDelta(def, n))
       this.gates.delete('buy')
       openConfirmSheet({
