@@ -4232,4 +4232,12 @@ export const ar: Translations = {
   v4_tm_weekly_event: 'حدث أسبوعي',
   v4_tm_weekly_synergy: 'تآزر أسبوعي',
   v4_tm_calendar_event: 'حدث التقويم',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'شركاتك مفتوحة. انتقل إلى تبويب الشركات للشركات الجديدة والترقيات.',
+  v4_emp_rec_ipo_title: 'وقت الاكتتاب العام',
+  v4_emp_rec_ipo_fx_fmt: 'يرفع الاكتتاب العام مضاعف دخلك الدائم بنحو {pct}%.',
+  v4_emp_rec_ipo_btn: 'الذهاب إلى الاكتتاب',
+  v4_emp_rec_done_title: 'لا شيء آخر للشراء هنا',
+  v4_emp_rec_done_fx: 'تم شراء كل الترقيات والأبحاث أو هي مقفلة. نمِّ دخلك عبر شركاتك.',
+  v4_emp_rec_done_btn: 'الذهاب إلى الشركات',
 }

@@ -4270,4 +4270,12 @@ export const tr: Translations = {
   v4_tm_weekly_event: 'Haftalık etkinlik',
   v4_tm_weekly_synergy: 'Haftalık sinerji',
   v4_tm_calendar_event: 'Takvim etkinliği',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Firmaların açık. Yeni firma ve yükseltmeler için Firmalar sekmesine git.',
+  v4_emp_rec_ipo_title: 'Halka arz zamanı',
+  v4_emp_rec_ipo_fx_fmt: 'Halka arz yaparsan kalıcı gelir çarpanın yaklaşık {pct} artar.',
+  v4_emp_rec_ipo_btn: 'Halka arza git',
+  v4_emp_rec_done_title: 'Bu sekmede alınacak bir şey kalmadı',
+  v4_emp_rec_done_fx: 'Tüm yükseltmeler ve Ar-Ge alındı ya da kilitli. Gelirini büyütmek için firmalarına bak.',
+  v4_emp_rec_done_btn: 'Firmalara git',
 }

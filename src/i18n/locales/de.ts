@@ -4224,4 +4224,12 @@ export const de: Translations = {
   v4_tm_weekly_event: 'Wochenereignis',
   v4_tm_weekly_synergy: 'Wochen-Synergie',
   v4_tm_calendar_event: 'Kalenderereignis',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Deine Firmen sind freigeschaltet. Neue Firmen und Upgrades findest du im Tab Firmen.',
+  v4_emp_rec_ipo_title: 'Zeit für den Börsengang',
+  v4_emp_rec_ipo_fx_fmt: 'Ein Börsengang erhöht deinen dauerhaften Einkommensmultiplikator um etwa {pct} %.',
+  v4_emp_rec_ipo_btn: 'Zum Börsengang',
+  v4_emp_rec_done_title: 'Hier gibt es nichts mehr zu kaufen',
+  v4_emp_rec_done_fx: 'Alle Upgrades und Forschungen sind gekauft oder gesperrt. Vergrößere dein Einkommen über deine Firmen.',
+  v4_emp_rec_done_btn: 'Zu den Firmen',
 }

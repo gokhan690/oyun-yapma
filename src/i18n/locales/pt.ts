@@ -4224,4 +4224,12 @@ export const pt: Translations = {
   v4_tm_weekly_event: 'Evento semanal',
   v4_tm_weekly_synergy: 'Sinergia semanal',
   v4_tm_calendar_event: 'Evento do calendário',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Suas empresas estão abertas. Vá à aba Empresas para novas empresas e melhorias.',
+  v4_emp_rec_ipo_title: 'Hora da abertura de capital',
+  v4_emp_rec_ipo_fx_fmt: 'A abertura de capital aumenta seu multiplicador de renda permanente em cerca de {pct}%.',
+  v4_emp_rec_ipo_btn: 'Ir para a abertura de capital',
+  v4_emp_rec_done_title: 'Nada mais a comprar aqui',
+  v4_emp_rec_done_fx: 'Todas as melhorias e pesquisas foram compradas ou estão bloqueadas. Aumente sua renda com suas empresas.',
+  v4_emp_rec_done_btn: 'Ir para as empresas',
 }

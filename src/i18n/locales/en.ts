@@ -4245,4 +4245,12 @@ export const en: Translations = {
   v4_tm_weekly_event: 'Weekly event',
   v4_tm_weekly_synergy: 'Weekly synergy',
   v4_tm_calendar_event: 'Calendar event',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Your firms are open. Go to the Firms tab for new firms and upgrades.',
+  v4_emp_rec_ipo_title: 'Time for an IPO',
+  v4_emp_rec_ipo_fx_fmt: 'An IPO raises your permanent income multiplier by about {pct}%.',
+  v4_emp_rec_ipo_btn: 'Go to IPO',
+  v4_emp_rec_done_title: 'Nothing left to buy here',
+  v4_emp_rec_done_fx: 'All upgrades and research are bought or locked. Grow your income through your firms.',
+  v4_emp_rec_done_btn: 'Go to firms',
 }

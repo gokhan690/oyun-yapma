@@ -4232,4 +4232,12 @@ export const fr: Translations = {
   v4_tm_weekly_event: 'Événement hebdomadaire',
   v4_tm_weekly_synergy: 'Synergie hebdomadaire',
   v4_tm_calendar_event: 'Événement du calendrier',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Vos entreprises sont ouvertes. Allez à l’onglet Entreprises pour les nouvelles entreprises et améliorations.',
+  v4_emp_rec_ipo_title: 'Le moment de l’introduction en bourse',
+  v4_emp_rec_ipo_fx_fmt: 'Une introduction en bourse augmente votre multiplicateur de revenu permanent d’environ {pct} %.',
+  v4_emp_rec_ipo_btn: 'Aller à l’introduction',
+  v4_emp_rec_done_title: 'Rien d’autre à acheter ici',
+  v4_emp_rec_done_fx: 'Toutes les améliorations et recherches sont achetées ou verrouillées. Développez vos revenus avec vos entreprises.',
+  v4_emp_rec_done_btn: 'Aller aux entreprises',
 }

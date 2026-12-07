@@ -4224,4 +4224,12 @@ export const es: Translations = {
   v4_tm_weekly_event: 'Evento semanal',
   v4_tm_weekly_synergy: 'Sinergia semanal',
   v4_tm_calendar_event: 'Evento del calendario',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Tus empresas están abiertas. Ve a la pestaña Empresas para nuevas empresas y mejoras.',
+  v4_emp_rec_ipo_title: 'Momento de salir a bolsa',
+  v4_emp_rec_ipo_fx_fmt: 'Una salida a bolsa aumenta tu multiplicador de ingresos permanente en unos {pct} %.',
+  v4_emp_rec_ipo_btn: 'Ir a la salida a bolsa',
+  v4_emp_rec_done_title: 'No queda nada que comprar aquí',
+  v4_emp_rec_done_fx: 'Todas las mejoras e investigaciones están compradas o bloqueadas. Haz crecer tus ingresos con tus empresas.',
+  v4_emp_rec_done_btn: 'Ir a las empresas',
 }

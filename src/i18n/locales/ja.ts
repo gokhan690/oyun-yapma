@@ -4225,4 +4225,12 @@ export const ja: Translations = {
   v4_tm_weekly_event: '週間イベント',
   v4_tm_weekly_synergy: '週間シナジー',
   v4_tm_calendar_event: 'カレンダーイベント',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: '会社が開放されています。新しい会社や強化は会社タブで行えます。',
+  v4_emp_rec_ipo_title: '株式公開のタイミング',
+  v4_emp_rec_ipo_fx_fmt: '株式公開で永続的な収入倍率が約{pct}%上がります。',
+  v4_emp_rec_ipo_btn: '株式公開へ',
+  v4_emp_rec_done_title: 'ここで買えるものはもうありません',
+  v4_emp_rec_done_fx: 'アップグレードと研究はすべて購入済みか未解放です。会社で収入を伸ばしましょう。',
+  v4_emp_rec_done_btn: '会社へ',
 }

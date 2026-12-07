@@ -4224,4 +4224,12 @@ export const zh: Translations = {
   v4_tm_weekly_event: '每周活动',
   v4_tm_weekly_synergy: '每周协同',
   v4_tm_calendar_event: '日历活动',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: '你的公司已开放。新公司和升级请前往“公司”标签。',
+  v4_emp_rec_ipo_title: '该进行IPO了',
+  v4_emp_rec_ipo_fx_fmt: 'IPO 可使你的永久收入倍率提高约 {pct}%。',
+  v4_emp_rec_ipo_btn: '前往IPO',
+  v4_emp_rec_done_title: '这里已经没有可购买的了',
+  v4_emp_rec_done_fx: '所有升级和研究都已购买或已锁定。请通过你的公司提升收入。',
+  v4_emp_rec_done_btn: '前往公司',
 }

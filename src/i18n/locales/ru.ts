@@ -4224,4 +4224,12 @@ export const ru: Translations = {
   v4_tm_weekly_event: 'Недельное событие',
   v4_tm_weekly_synergy: 'Недельная синергия',
   v4_tm_calendar_event: 'Календарное событие',
+  v4_polish_anchor: 'polish',
+  v4_career_firms_open: 'Ваши фирмы открыты. Новые фирмы и улучшения — во вкладке «Фирмы».',
+  v4_emp_rec_ipo_title: 'Время для IPO',
+  v4_emp_rec_ipo_fx_fmt: 'IPO повысит ваш постоянный множитель дохода примерно на {pct}%.',
+  v4_emp_rec_ipo_btn: 'К IPO',
+  v4_emp_rec_done_title: 'Здесь больше нечего купить',
+  v4_emp_rec_done_fx: 'Все улучшения и исследования куплены или заблокированы. Наращивайте доход через свои фирмы.',
+  v4_emp_rec_done_btn: 'К фирмам',
 }

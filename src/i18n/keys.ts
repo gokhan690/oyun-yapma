@@ -4580,4 +4580,12 @@ export interface Translations {
   v4_tm_weekly_event: string
   v4_tm_weekly_synergy: string
   v4_tm_calendar_event: string
+  v4_polish_anchor: string
+  v4_career_firms_open: string
+  v4_emp_rec_ipo_title: string
+  v4_emp_rec_ipo_fx_fmt: string
+  v4_emp_rec_ipo_btn: string
+  v4_emp_rec_done_title: string
+  v4_emp_rec_done_fx: string
+  v4_emp_rec_done_btn: string
 }
