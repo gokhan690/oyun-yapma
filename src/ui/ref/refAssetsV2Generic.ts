@@ -2,14 +2,6 @@
 // Rule: assets are generic/category-based. Firm names must be rendered dynamically from GameState.
 
 export const REF_ASSETS_V2_GENERIC = {
-  avatars: {
-    mainBusinessman: '/assets/ref-v2/avatars/avatar_main_businessman.png',
-    maleAdult: '/assets/ref-v2/avatars/avatar_male_adult.svg',
-    femaleAdult: '/assets/ref-v2/avatars/avatar_female_adult.svg',
-    youngMale: '/assets/ref-v2/avatars/avatar_young_male.svg',
-    youngFemale: '/assets/ref-v2/avatars/avatar_young_female.svg',
-    elder: '/assets/ref-v2/avatars/avatar_elder.svg',
-  },
 
   businessIcons: {
     barber: '/assets/ref-v2/fallback-svg/business/retail_icon.svg',
@@ -43,53 +35,8 @@ export const REF_ASSETS_V2_GENERIC = {
     illegal: '/assets/ref-v2/business/heroes/illegal_hero.svg',
   },
 
-  cities: {
-    istanbul: { card: '/assets/ref-v2/cities/cards/istanbul_card.svg', icon: '/assets/ref-v2/cities/icons/istanbul_icon.svg' },
-    ankara: { card: '/assets/ref-v2/cities/cards/ankara_card.svg', icon: '/assets/ref-v2/cities/icons/ankara_icon.svg' },
-    izmir: { card: '/assets/ref-v2/cities/cards/izmir_card.svg', icon: '/assets/ref-v2/cities/icons/izmir_icon.svg' },
-    dubai: { card: '/assets/ref-v2/cities/cards/dubai_card.svg', icon: '/assets/ref-v2/cities/icons/dubai_icon.svg' },
-    london: { card: '/assets/ref-v2/cities/cards/london_card.svg', icon: '/assets/ref-v2/cities/icons/london_icon.svg' },
-  },
-
-  departments: {
-    operations: '/assets/ref-v2/departments/operations.svg',
-    finance: '/assets/ref-v2/departments/finance.svg',
-    marketing: '/assets/ref-v2/departments/marketing.svg',
-    hr: '/assets/ref-v2/departments/hr.svg',
-    legal: '/assets/ref-v2/departments/legal.svg',
-    rnd: '/assets/ref-v2/departments/rnd.svg',
-    logistics: '/assets/ref-v2/departments/logistics.svg',
-    security: '/assets/ref-v2/departments/security.svg',
-    prMedia: '/assets/ref-v2/departments/pr_media.svg',
-    familyOffice: '/assets/ref-v2/departments/family_office.svg',
-    politics: '/assets/ref-v2/departments/politics.svg',
-    globalStrategy: '/assets/ref-v2/departments/global_strategy.svg',
-  },
-
-  upgrades: {
-    quality: '/assets/ref-v2/upgrades/quality.svg',
-    marketing: '/assets/ref-v2/upgrades/marketing.svg',
-    staffTraining: '/assets/ref-v2/upgrades/staff_training.svg',
-    modernization: '/assets/ref-v2/upgrades/modernization.svg',
-    manager: '/assets/ref-v2/upgrades/manager.svg',
-    franchise: '/assets/ref-v2/upgrades/franchise.svg',
-    premiumService: '/assets/ref-v2/upgrades/premium_service.svg',
-    supplyDeal: '/assets/ref-v2/upgrades/supply_deal.svg',
-    automation: '/assets/ref-v2/upgrades/automation.svg',
-    research: '/assets/ref-v2/upgrades/research.svg',
-    security: '/assets/ref-v2/upgrades/security.svg',
-    legal: '/assets/ref-v2/upgrades/legal.svg',
-    cityExpansion: '/assets/ref-v2/upgrades/city_expansion.svg',
-    marketAnalysis: '/assets/ref-v2/upgrades/market_analysis.svg',
-    riskControl: '/assets/ref-v2/upgrades/risk_control.svg',
-  },
-
   family: {
     crest: '/assets/ref-v2/family/crest.svg',
-    heirCrown: '/assets/ref-v2/family/heir_crown.svg',
-    inheritanceShield: '/assets/ref-v2/family/inheritance_shield.svg',
-    protectionBadge: '/assets/ref-v2/family/protection_badge.svg',
-    timelineMarker: '/assets/ref-v2/family/timeline_marker.svg',
   },
 
   achievements: {
@@ -99,26 +46,9 @@ export const REF_ASSETS_V2_GENERIC = {
     cupBlue: '/assets/ref-v2/achievements/cup_blue.svg',
     cupLocked: '/assets/ref-v2/achievements/cup_locked.svg',
     badgeCompleted: '/assets/ref-v2/achievements/badge_completed.svg',
-    badgeActive: '/assets/ref-v2/achievements/badge_active.svg',
     badgeLocked: '/assets/ref-v2/achievements/badge_locked.svg',
-    rewardMoney: '/assets/ref-v2/achievements/reward_money.svg',
-    rewardReputation: '/assets/ref-v2/achievements/reward_reputation.svg',
-    rewardXp: '/assets/ref-v2/achievements/reward_xp.svg',
-    rewardRiskReduce: '/assets/ref-v2/achievements/reward_risk_reduce.svg',
-    rewardManagerDiscount: '/assets/ref-v2/achievements/reward_manager_discount.svg',
   },
 
-  ui: {
-    goldDivider: '/assets/ref-v2/ui/gold_divider.svg',
-    cloudBg: '/assets/ref-v2/ui/cloud_bg.svg',
-    skylineSoft: '/assets/ref-v2/ui/skyline_soft.svg',
-    crown: '/assets/ref-v2/ui/crown.svg',
-    message: '/assets/ref-v2/ui/message.svg',
-    bell: '/assets/ref-v2/ui/bell.svg',
-    star: '/assets/ref-v2/ui/star.svg',
-    lock: '/assets/ref-v2/ui/lock.svg',
-    arrow: '/assets/ref-v2/ui/arrow.svg',
-  },
 } as const;
 
 export type RefBusinessCategory =
