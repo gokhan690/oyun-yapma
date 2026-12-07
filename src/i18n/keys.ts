@@ -4344,7 +4344,6 @@ export interface Translations {
   v4_att_reward_daily_task: string
   v4_att_reward_daily_bonus: string
   v4_engine2_anchor: string
-  v4_att_reward_boost: string
   v4_att_enemy: string
   v4_att_life_event: string
   clock_date_fmt: string
@@ -4433,4 +4432,59 @@ export interface Translations {
   firms_lv_fmt: string
   firms_maxed_toast_fmt: string
   firms_max_btn_fmt: string
+  v4_rewards_anchor: string
+  v4_att_reward_offline: string
+  v4_att_reward_comeback: string
+  v4_att_reward_bankruptcy: string
+  v4_att_reward_boost: string
+  v4_rw_gain_burst_fmt: string
+  v4_rw_toast_more_fmt: string
+  v4_rw_unit_default: string
+  v4_rw_unit_claim: string
+  v4_rw_later: string
+  v4_rw_later_hint: string
+  v4_rw_claimed_ach_fmt: string
+  v4_rw_collect_all_fmt: string
+  v4_rw_collect_all_done_fmt: string
+  v4_rw_daily_bonus_fmt: string
+  v4_rw_investment_fmt: string
+  v4_rw_investment_payout_fmt: string
+  v4_rw_boost_chip: string
+  v4_rw_golden_claim_start: string
+  v4_rw_ach_toast_fmt: string
+  v4_rw_daily_streak_fmt: string
+  v4_rw_season_more_fmt: string
+  v4_career_anchor: string
+  ref_career_income_sum_fmt: string
+  ref_career_income_wage_part_fmt: string
+  ref_career_income_profile_part_fmt: string
+  ref_career_income_firms_part_fmt: string
+  ref_career_income_cost_part_fmt: string
+  ref_career_today_total_fmt: string
+  ref_career_downgrade_text_fmt: string
+  ref_career_downgrade_yes: string
+  ref_career_routine_spouse_fmt: string
+  ref_career_routine_child_fmt: string
+  ob_chip_career_income_fmt: string
+  ob_chip_heat_pts_fmt: string
+  ob_summary_profile_fmt: string
+  ob_summary_job_from_fmt: string
+  v4_fdetail_anchor: string
+  ref_detail_own_title: string
+  ref_detail_own_of_fmt: string
+  ref_detail_own_left_fmt: string
+  ref_detail_own_max_pill: string
+  ref_detail_own_next_franchise_fmt: string
+  ref_detail_own_next_max_fmt: string
+  ref_detail_own_maxed_fmt: string
+  ref_detail_buy_title: string
+  ref_detail_buy_qty_fmt: string
+  ref_detail_buy_max_qty_fmt: string
+  ref_detail_buy_max_title: string
+  ref_detail_buy_max_fmt: string
+  ref_detail_buy_toast_fmt: string
+  ref_detail_buy_maxed_toast: string
+  ref_detail_maxed_toast_fmt: string
+  ref_detail_modernize_ipo_reason: string
+  ref_detail_manage_title: string
 }

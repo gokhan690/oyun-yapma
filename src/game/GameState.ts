@@ -830,6 +830,8 @@ export type GameEvent =
   | { type: 'victory_mechanic_unlocked'; victoryId: VictoryId; title: string; description: string; emoji: string }
   | { type: 'rival_alliance_offer'; offer: RivalAllianceOffer }
   | { type: 'investment_offer'; offer: InvestmentOffer }
+  /** v4: kabul edilen yatırım sonuçlandı; ödeme (anapara dahil) nakde eklendi. */
+  | { type: 'investment_payout'; amount: number; cost: number }
   | { type: 'player_title'; title: PlayerTitleDef }
   | { type: 'calendar_event'; headline: string; emoji: string }
   | { type: 'skyline_building_click'; producerId: string; income: number; name: string }
@@ -2679,7 +2681,11 @@ export class GameState {
       out.push({ id, tab, kind, ...extra })
     }
 
-    // Ödüller
+    // Ödüller (v4: talep edilmemiş her ödül burada; ödül merkezinin sayısı bu CLAIM öğelerinin sayısıdır)
+    if (this.hasPendingOfflineReward()) add('offline', 'home', 'reward_offline')
+    if (this.hasPendingComeback()) add('comeback', 'home', 'reward_comeback')
+    if (this.hasPendingBankruptcyRecovery()) add('bankruptcy', 'home', 'reward_bankruptcy')
+    for (const b of this.pendingBoosts) add(`boost:${b.id}`, 'home', 'reward_boost', { sub: b.id })
     for (const m of this.missions ?? []) if (!m.claimed && m.progress >= m.target) add(`mission:${m.id}`, 'home', 'reward_mission')
     // Günlük ödül: UI yalnız kanca koşulu (kariyer/işletme + oynama süresi) sağlanınca gösterir; aynı koşul.
     if (this.canShowDailyRewardPrompt() && this.canClaimDaily()) add('daily', 'home', 'reward_daily')
@@ -2689,10 +2695,9 @@ export class GameState {
     if (this.hasClaimableCampaignReward()) add('campaign', 'home', 'reward_campaign')
     if (this.hasClaimableSeasonReward()) add('season', 'home', 'reward_season')
     for (const d of DEPARTMENTS) if (this.departmentTaskReady(d.id)) add(`dept:${d.id}`, 'empire', 'reward_department', { sub: d.id })
-    const chests = this.chestTickets + (this.luckyChestReady ? 1 : 0)
-    if (chests > 0) add('chest', 'home', 'reward_chest', { count: chests })
-    // Bekleyen bonuslar (DOT-07): etkinleştirilmeyi bekleyen süreli çarpanlar. Sayı = bekleyen bonus adedi.
-    if (this.pendingBoosts.length > 0) add('boosts', 'home', 'reward_boost', { count: this.pendingBoosts.length })
+    // Her sandık bileti ayrı öğe (sayaç = bilet sayısı; DOT-10)
+    for (let i = 0; i < this.chestTickets; i++) add(`chest:${i}`, 'home', 'reward_chest')
+    if (this.luckyChestReady) add('chest:lucky', 'home', 'reward_chest')
 
     // Günlük plan görevleri ve tamamlama bonusu (claimDailyTask / claimDailyCompletionBonus ile aynı koşullar)
     this.ensureDailyPlan()
@@ -4285,8 +4290,9 @@ export class GameState {
     return Number.isFinite(value) && Number(value) > 0 ? Number(value) : null
   }
 
+  /** v4: bekleyen geri dönüş bonusu talep edilene dek sunulur (sunum işareti yalnız bilgi amaçlı). */
   shouldPresentComeback(): boolean {
-    return this.hasPendingComeback() && this.comebackPresentedSettlementAt !== this.comebackSettlementAt
+    return this.hasPendingComeback()
   }
 
   markComebackPresented(): boolean {
@@ -4301,9 +4307,9 @@ export class GameState {
       && this.validRewardSettlementIdentity(this.offlineRewardSettlementAt) !== null
   }
 
+  /** v4: bekleyen çevrimdışı kazanç talep edilene dek sunulur (sunum işareti kaybı yüklemede önlenir). */
   shouldPresentOfflineReward(): boolean {
     return this.hasPendingOfflineReward()
-      && this.offlineRewardPresentedSettlementAt !== this.offlineRewardSettlementAt
   }
 
   markOfflineRewardPresented(): boolean {
@@ -4318,36 +4324,38 @@ export class GameState {
     const awayMs = now - lastSaveTime
     this.lastActiveAt = now
 
-    if (this.hasPendingOfflineReward()) {
-      return this.pendingOfflineEarnings
+    // v4: talep edilmemiş kazanç korunur; yeni bir yokluk varsa ÜSTÜNE eklenir (eskiden erken dönüp
+    // hem eski ödülü hem sonraki yokluğu kaybettiriyordu).
+    const carriedOffline = this.hasPendingOfflineReward() ? this.pendingOfflineEarnings : 0
+    if (carriedOffline <= 0) {
+      this.pendingOfflineEarnings = 0
+      this.offlineRewardSettlementAt = null
+      this.offlineRewardPresentedSettlementAt = null
     }
 
-    this.pendingOfflineEarnings = 0
-    this.offlineRewardSettlementAt = null
-    this.offlineRewardPresentedSettlementAt = null
-
-    if (!Number.isFinite(lastSaveTime) || awayMs <= 0) return 0
+    if (!Number.isFinite(lastSaveTime) || awayMs <= 0) return this.pendingOfflineEarnings
 
     // ENG-04: 12 sn'lik (1 oyun günü) yokluk her yeniden yüklemede ödül penceresi açıyordu;
     // asgari 2 dakika (10 oyun günü) yokluk gerekir.
     const elapsed = Math.min(awayMs, this.offlineCapMs())
     const offlineWindowReached = elapsed >= OFFLINE_MIN_AWAY_MS
     const shouldPersistSettlement = offlineWindowReached
-    // Bekleyen (talep edilmemiş) geri dönüş bonusu korunur; yoksa yeni yokluk değerlendirilir.
+    // v4: bekleyen geri dönüş bonusu korunur; yeni uzun yokluk varsa tutarı ÜSTÜNE eklenir.
     if (!this.hasPendingComeback()) {
       this.comebackPending = 0
       this.comebackSettlementAt = null
       this.comebackPresentedSettlementAt = null
-      if (awayMs >= COMEBACK_MIN_AWAY_MS && this.comebackClaimedDay !== todayKey()) {
-        const days = Math.min(COMEBACK_MAX_DAYS, Math.floor(awayMs / COMEBACK_MIN_AWAY_MS))
-        let perDay = 0
-        for (const p of PRODUCERS) perDay += this.producerIncome(p)
-        const bonus = Math.floor(perDay * 3 * days)
-        if (bonus > 0) {
-          this.comebackPending = bonus
-          this.comebackSettlementAt = now
-          this.emit({ type: 'comeback_ready', amount: bonus })
-        }
+    }
+    if (awayMs >= COMEBACK_MIN_AWAY_MS && this.comebackClaimedDay !== todayKey()) {
+      const days = Math.min(COMEBACK_MAX_DAYS, Math.floor(awayMs / COMEBACK_MIN_AWAY_MS))
+      let perDay = 0
+      for (const p of PRODUCERS) perDay += this.producerIncome(p)
+      const bonus = Math.floor(perDay * 3 * days)
+      if (bonus > 0) {
+        this.comebackPending = (this.hasPendingComeback() ? this.comebackPending : 0) + bonus
+        this.comebackSettlementAt = now
+        this.comebackPresentedSettlementAt = null
+        this.emit({ type: 'comeback_ready', amount: this.comebackPending })
       }
     }
 
@@ -4359,7 +4367,7 @@ export class GameState {
       }
       const pending = Math.floor(amount)
       if (pending > 0) {
-        this.pendingOfflineEarnings = pending
+        this.pendingOfflineEarnings = carriedOffline + pending
         this.offlineRewardSettlementAt = now
         this.offlineRewardPresentedSettlementAt = null
       }
@@ -6817,6 +6825,7 @@ export class GameState {
       const payout = Math.floor(inv.cost * roll)
       // ENG-12: yalnız kâr (ödeme − anapara) kazanç sayılır; anapara geri dönüşü totalEarned'i şişirmez.
       this.creditMoney(payout, { source: 'reward', countsAsEarned: false, earnedAmount: Math.max(0, payout - inv.cost), metadata: { kind: 'investment_payout' } })
+      this.emit({ type: 'investment_payout', amount: payout, cost: inv.cost })
       this.addGazette(fmt('gz_startup_payout', { name: this.playerName.trim() || 'Baron', amount: formatMoney(payout) }), 'market')
       resolved.push(inv)
     }
