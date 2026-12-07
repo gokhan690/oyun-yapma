@@ -313,7 +313,7 @@ export class RefRewardQueue {
         ${spec.warn ? `<p class="ref-reward-warn">⚠️ ${spec.warn}</p>` : ''}
         <button class="ref-reward-primary" type="button" data-reward-id="${spec.id}">${spec.primaryLabel}</button>
         ${spec.bonus ? `<button class="ref-reward-bonus" type="button">${spec.bonus.label}</button><p class="ref-reward-hint" role="status"></p>` : ''}
-        ${spec.discard ? `<button class="ref-reward-discard" type="button" data-later="discard">${spec.discard.label}</button>` : ''}
+        ${spec.discard ? `<button class="ref-reward-discard" type="button" data-discard="1">${spec.discard.label}</button>` : ''}
         <button class="ref-reward-discard" type="button" data-later="1">${i18n.t('v4_rw_later')}</button>
         <p class="ref-reward-desc">${i18n.t('v4_rw_later_hint')}</p>
       </div>
@@ -328,7 +328,7 @@ export class RefRewardQueue {
     const primary = overlay.querySelector<HTMLButtonElement>('.ref-reward-primary')!
     const closeBtn = overlay.querySelector<HTMLButtonElement>('.ref-reward-close')!
     const laterBtns = overlay.querySelectorAll<HTMLButtonElement>('[data-later="1"]')
-    const discardBtn = overlay.querySelector<HTMLButtonElement>('.ref-reward-discard:not([data-later="1"])')
+    const discardBtn = overlay.querySelector<HTMLButtonElement>('[data-discard="1"]')
     const bonusBtn = overlay.querySelector<HTMLButtonElement>('.ref-reward-bonus')
     const hintEl = overlay.querySelector<HTMLElement>('.ref-reward-hint')
 
