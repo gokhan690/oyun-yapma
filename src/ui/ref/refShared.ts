@@ -148,6 +148,8 @@ interface ToastBurst {
   kind: 'ok' | 'err'
   /** Kazanç olmayan sonuçlar (sırayla). */
   others: string[]
+  /** `others` içinde ÖNEMLİ olanlar (ör. "Firmalar açıldı"): başlıktan sonra HER ZAMAN görünür, "+N daha"ya düşmez. */
+  pri: string[]
   /** Kazanç sonuçları: toplam ve adet. */
   gains: number
   sum: number
@@ -243,7 +245,8 @@ function burstLines(b: ToastBurst): { text: string; ach?: boolean }[] {
   const distinct: string[] = []
   for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
   // Tutarı olan sonuç önce (ana sonuç), sonra diğerleri; başlık her zaman tek bir somut sonuç.
-  distinct.sort((a, c) => Number(c.includes('₺')) - Number(a.includes('₺')))
+  const rank = (m: string): number => (b.pri.includes(m) ? 2 : 0) + (m.includes('₺') ? 1 : 0)
+  distinct.sort((a, c) => rank(c) - rank(a))
   for (const m of distinct) lines.push({ text: m })
   if (b.ach) lines.push({ text: achievementText(b.ach), ach: true })
   return lines
@@ -316,7 +319,7 @@ function hideToast(): void {
 }
 
 /** Sonucu kaydeder ve HEMEN gösterir; açık bir ok patlaması varsa aynı satırda birleşir. */
-function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number; unit?: string } | null): void {
+function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number; unit?: string } | null, important = false): void {
   // Bekleyen başarılar (motor bunları bu eylemin senkron adımında açtı) bu sonuca eklenir: hiçbir ödül ayrı ve
   // hızlı değişen bir bantta kaybolmaz; tutarlar tek satırda, dokunulunca başarılar sayfası.
   const ach = kind === 'ok' ? takePendingAchievements() : null
@@ -325,7 +328,7 @@ function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number
   let b = refToastBurst
   const joinable = !!b && kind === 'ok' && b.kind === 'ok' && now - b.lastAt <= BURST_WINDOW_MS && b.count < BURST_MAX_RESULTS
   if (!joinable) {
-    b = { kind, others: [], gains: 0, sum: 0, gainLabel: null, count: 0, lastAt: now, unit: i18n.t('v4_rw_unit_default'), ach: null }
+    b = { kind, others: [], pri: [], gains: 0, sum: 0, gainLabel: null, count: 0, lastAt: now, unit: i18n.t('v4_rw_unit_default'), ach: null }
   }
   const burst = b!
   if (message || gain) burst.count++
@@ -340,6 +343,7 @@ function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number
     if (gain.unit) burst.unit = gain.unit
   } else {
     burst.others.push(message)
+    if (important && !burst.pri.includes(message)) burst.pri.push(message)
     if (burst.others.length > BURST_MAX_RESULTS) burst.others.splice(0, burst.others.length - BURST_MAX_RESULTS)
   }
   refToastBurst = burst
@@ -349,9 +353,9 @@ function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number
 /**
  * Kısa süreli bildirim (eylem sonucu). Hemen gösterilir; art arda gelirse tek satırda birleşir.
  */
-export function refToast(message: string, kind: 'ok' | 'err' = 'ok'): void {
+export function refToast(message: string, kind: 'ok' | 'err' = 'ok', important = false): void {
   if (!message) return
-  recordToast(kind, message, null)
+  recordToast(kind, message, null, important)
 }
 
 /**
