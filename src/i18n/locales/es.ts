@@ -4188,4 +4188,6 @@ export const es: Translations = {
   v4_home_chores_rewards_fmt: 'También recoge {n} recompensa(s): +{amount}.',
   v4_home_claim_total_fmt: 'Total +{amount} ({n} recompensas). El dinero de los logros desbloqueados se suma aparte.',
   v4_home_chores_desc_fmt: 'Hacer todo: {free} acciones, ≈{pay} sueldo + prima + XP. Estrés {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} logros',
 }

@@ -1,6 +1,7 @@
 import { assetUrl } from '../../utils/assetUrl'
 import { i18n, fmt } from '../../i18n'
 import type { GameState } from '../../game/GameState'
+import { achievementName, type AchievementDef } from '../../game/Achievements'
 
 /** Base-path uyumlu asset yolu (baştaki / opsiyonel). */
 export function ua(p: string): string {
@@ -49,6 +50,11 @@ export function fmtMoney(n: number): string {
 }
 
 /** Tam sayı tutarlarda gereksiz `.0` göstermez (ör. ₺1.0 → ₺1, ₺3.0K → ₺3K, ₺1.0Qa → ₺1Qa). */
+/** Tam tutar (binlik ayraçlı): "₺5.250". Başarı ödülleri ve talep satırları kısaltılmadan gösterilir. */
+export function fmtMoneyExact(n: number): string {
+  return `₺${Math.round(n).toLocaleString('tr-TR')}`
+}
+
 export function fmtMoneyTrim(n: number): string {
   return fmtMoney(n).replace(/\.0(?=(?:[KMBT]|Qa|Qi|Sx|Sp|Oc|No|Dc)?$)/, '')
 }
@@ -115,8 +121,15 @@ interface ToastBurst {
   count: number
   lastAt: number
   unit: string
+  /** Bu patlamanın açtığı başarılar (adet, toplam ödül, ilk başarı). Dokunulunca başarılar sayfası açılır. */
+  ach: AchievementBits | null
 }
 let refToastBurst: ToastBurst | null = null
+
+interface AchievementBits { count: number; amount: number; first: AchievementDef }
+/** Motorun açtığı, henüz bir toast'a yazılmamış başarılar. */
+let pendingAchievements: { def: AchievementDef; payout: number }[] = []
+let achievementFlushTimer: number | null = null
 
 /** Okuma süresi: metin uzunluğuna göre 2.4–5 sn; hata biraz daha uzun kalır. */
 function toastDuration(text: string, kind: 'ok' | 'err'): number {
@@ -130,6 +143,7 @@ function toastEl(): HTMLElement {
     refToastEl.className = 'ref-toast'
     refToastEl.setAttribute('role', 'status')
     refToastEl.setAttribute('aria-live', 'polite')
+    refToastEl.addEventListener('click', () => { if (refToastEl?.dataset.ach === '1') openAchievementsFromToast() })
     document.body.appendChild(refToastEl)
   }
   return refToastEl
@@ -145,15 +159,8 @@ const TOAST_INTERACTIVE = 'button, a[href], input, select, textarea, summary, [r
  */
 function coversProtectedControl(x: number, y: number): boolean {
   const top = document.elementsFromPoint(x, y).find((el) => !(el as HTMLElement).classList?.contains('ref-toast'))
-  const ctl = top?.closest(TOAST_INTERACTIVE) as HTMLElement | null
-  if (!ctl) return false
-  const body = ctl.closest('.ref-body')
-  if (!body) return true // dock / alt çubuk / karar-ödül katmanı / header düğmeleri
-  // Gövde içinde: yalnız position: fixed bir sheet/scrim içindeyse korunur.
-  for (let el: HTMLElement | null = ctl; el && el !== body; el = el.parentElement) {
-    if (getComputedStyle(el).position === 'fixed') return true
-  }
-  return false
+  // Her etkileşimli öğe korunur (sayfa düğmesi, dock, alt çubuk, sheet): bant hiçbir düğmenin üstüne oturmaz.
+  return !!top?.closest(TOAST_INTERACTIVE)
 }
 
 function bandIsFree(rect: DOMRect): boolean {
@@ -174,14 +181,11 @@ function placeToast(el: HTMLElement): void {
   el.classList.remove('is-top')
   el.style.removeProperty('--toast-top')
   if (bandIsFree(el.getBoundingClientRect())) return
-  const chrome = document.querySelector('.ref-timebar, .ref-header')
-  const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : 0
-  const candidates = [Math.max(chromeBottom + 8, 8), 8]
-  for (const top of candidates) {
-    el.classList.add('is-top')
-    el.style.setProperty('--toast-top', `${Math.round(top)}px`)
-    if (bandIsFree(el.getBoundingClientRect())) return
-  }
+  // Üst konum yalnız başlığın (zaman çubuğu + header) ALTINA iner: bant hiçbir zaman başlığın üstüne çıkmaz.
+  const chromeBottom = Math.max(0, ...[...document.querySelectorAll('.ref-timebar, .ref-header')].map((c) => c.getBoundingClientRect().bottom))
+  const top = Math.max(chromeBottom + 8, 8)
+  el.classList.add('is-top')
+  el.style.setProperty('--toast-top', `${Math.round(top)}px`)
 }
 
 function burstText(b: ToastBurst): string {
@@ -192,21 +196,40 @@ function burstText(b: ToastBurst): string {
       : fmt('v4_rw_gain_burst_fmt', { amount: fmtMoney(b.sum), n: String(b.gains), unit: b.unit }))
   }
   if (b.others.length > 0) {
-    // İlk (birincil, ör. talep sonucu) ve en son farklı sonuç görünür; aradakiler "N işlem daha" ile sayılır.
+    // Tutar içeren her sonuç görünür (en fazla son 3); tutarsız birincil sonuç bir kez görünür; geri kalanı "N işlem daha".
     const distinct: string[] = []
     for (const m of b.others) if (!distinct.includes(m)) distinct.push(m)
-    const shown = distinct.length >= 2 ? [distinct[0]!, distinct[distinct.length - 1]!] : [distinct[0]!]
+    const money = distinct.filter((m) => m.includes('₺')).slice(-3)
+    const primary = distinct.find((m) => !m.includes('₺'))
+    const shown = primary !== undefined ? [primary, ...money] : money.length ? money : [distinct[0]!]
     const extra = b.others.length - shown.length
     const text = shown.join(' · ')
     parts.push(extra > 0 ? `${text} · ${fmt('v4_rw_toast_more_fmt', { n: String(extra) })}` : text)
   }
+  if (b.ach) parts.push(achievementText(b.ach))
   return parts.join(' · ')
+}
+
+/** Başarı satırı: tek başarıda "🏆 💼 Girişimci · +₺200"; birden çokta "🏆 3 başarı · +₺5.250" (toplam tam tutar). */
+function achievementText(a: AchievementBits): string {
+  const label = a.count === 1
+    ? `${a.first.emoji} ${achievementName(a.first)}`
+    : fmt('v4_ach_many_fmt', { n: String(a.count) })
+  return `🏆 ${label}${a.amount > 0 ? ` · +${fmtMoneyExact(a.amount)}` : ''}`
+}
+
+/** Başarı ödülü bandından başarılar sayfasını açar (toast'a dokunma). */
+function openAchievementsFromToast(): void {
+  hideToast()
+  document.querySelector('.ref-shell')?.dispatchEvent(new CustomEvent('ref-open', { detail: { page: 'achievements' }, bubbles: true }))
 }
 
 function showBurst(b: ToastBurst): void {
   const el = toastEl()
   const text = burstText(b)
   el.textContent = text
+  if (b.ach) el.dataset.ach = '1'
+  else delete el.dataset.ach
   el.setAttribute('role', b.kind === 'err' ? 'alert' : 'status')
   el.classList.remove('ok', 'err', 'show')
   void el.offsetWidth   // reflow → geçiş yeniden tetiklensin
@@ -216,7 +239,9 @@ function showBurst(b: ToastBurst): void {
   if (refToastPlaceTimer !== null) window.clearInterval(refToastPlaceTimer)
   refToastPlaceTimer = window.setInterval(() => placeToast(el), 250)
   if (refToastTimer !== null) window.clearTimeout(refToastTimer)
-  refToastTimer = window.setTimeout(hideToast, toastDuration(text, b.kind))
+  // Başarı içeren bant en az 4,2 sn: hızlı art arda eylemlerde ödül satırı okunmadan gitmez.
+  const dur = toastDuration(text, b.kind)
+  refToastTimer = window.setTimeout(hideToast, b.ach ? Math.max(dur, 4200) : dur)
 }
 
 function hideToast(): void {
@@ -228,16 +253,23 @@ function hideToast(): void {
 
 /** Sonucu kaydeder ve HEMEN gösterir; açık bir ok patlaması varsa aynı satırda birleşir. */
 function recordToast(kind: 'ok' | 'err', message: string, gain: { amount: number; unit?: string } | null): void {
+  // Bekleyen başarılar (motor bunları bu eylemin senkron adımında açtı) bu sonuca eklenir: hiçbir ödül ayrı ve
+  // hızlı değişen bir bantta kaybolmaz; tutarlar tek satırda, dokunulunca başarılar sayfası.
+  const ach = kind === 'ok' ? takePendingAchievements() : null
+  if (!message && !gain && !ach) return
   const now = Date.now()
   let b = refToastBurst
   const joinable = !!b && kind === 'ok' && b.kind === 'ok' && now - b.lastAt <= BURST_WINDOW_MS && b.count < BURST_MAX_RESULTS
   if (!joinable) {
-    b = { kind, others: [], gains: 0, sum: 0, gainLabel: null, count: 0, lastAt: now, unit: i18n.t('v4_rw_unit_default') }
+    b = { kind, others: [], gains: 0, sum: 0, gainLabel: null, count: 0, lastAt: now, unit: i18n.t('v4_rw_unit_default'), ach: null }
   }
   const burst = b!
-  burst.count++
+  if (message || gain) burst.count++
   burst.lastAt = now
-  if (gain && gain.amount > 0 && Number.isFinite(gain.amount)) {
+  if (ach) burst.ach = burst.ach ? { count: burst.ach.count + ach.count, amount: burst.ach.amount + ach.amount, first: burst.ach.first } : ach
+  if (!message && !gain) {
+    // yalnız başarı: satır yalnızca başarı bölümünden oluşur
+  } else if (gain && gain.amount > 0 && Number.isFinite(gain.amount)) {
     burst.gains++
     burst.sum += gain.amount
     burst.gainLabel = message
@@ -271,18 +303,31 @@ export function refToastGain(amount: number, message: string, unit?: string): vo
  * Talep sırasında açılan başarılar: oyun olay köprüsü bunları ayrıca "🏆 ad" diye göstermesin (tutar zaten
  * talep sonucu satırında). Kısa ömürlü (talep senkron biter; köprü bir sonraki zamanlayıcıda okur).
  */
-const announcedAchievements = new Map<string, number>()
-export function announceAchievement(id: string): void {
-  const now = Date.now()
-  for (const [k, until] of announcedAchievements) if (until <= now) announcedAchievements.delete(k)
-  announcedAchievements.set(id, now + 5_000)
+/**
+ * Oyun olay köprüsü bir başarı açtığında çağırır. Başarı, aynı senkron adımda çalışan eylem sonucuna eklenir;
+ * eylem sonucu yoksa kısa bir zamanlayıcıyla kendi bildirimiyle gösterilir (tik ile açılanlar dahil).
+ */
+export function notePendingAchievement(def: AchievementDef, payout: number): void {
+  if (pendingAchievements.some((a) => a.def.id === def.id)) return
+  pendingAchievements.push({ def, payout })
+  if (achievementFlushTimer === null) achievementFlushTimer = window.setTimeout(flushPendingAchievements, 0)
 }
-/** Bu başarı talep sonucunda zaten duyurulduysa true (ve kaydı tüketir). */
-export function takeAchievementAnnouncement(id: string): boolean {
-  const until = announcedAchievements.get(id)
-  if (until === undefined) return false
-  announcedAchievements.delete(id)
-  return until > Date.now()
+/**
+ * Talep (ödül akışı) sırasında açılan başarılar: talebin kendi satırı tutarlarını zaten gösterir; bu başarılar
+ * bekleyen listeden düşer (çift gösterim olmaz).
+ */
+export function announceAchievement(id: string): void {
+  pendingAchievements = pendingAchievements.filter((a) => a.def.id !== id)
+}
+function takePendingAchievements(): AchievementBits | null {
+  if (pendingAchievements.length === 0) return null
+  const list = pendingAchievements
+  pendingAchievements = []
+  return { count: list.length, amount: list.reduce((n, a) => n + Math.max(0, a.payout), 0), first: list[0]!.def }
+}
+function flushPendingAchievements(): void {
+  achievementFlushTimer = null
+  recordToast('ok', '', null)
 }
 
 /**

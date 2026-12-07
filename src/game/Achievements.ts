@@ -118,6 +118,18 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'biz_50', name: 'Çeşitlilik Ustası', description: '50 farklı işletme türüne sahip ol', emoji: '🗂️', reward: 500_000, check: (c) => Object.values(c.producers).filter((n) => n >= 1).length >= 50 },
 ]
 
+/**
+ * Başarı ödülünün ÖDENEN tutarı (v4 ölçeklendirme): tek bir başarı, açıldığı andaki günlük net gelirin en fazla
+ * ACH_PAYOUT_CAP_DAYS katı kadar ödenir; yine de en az ACH_PAYOUT_FLOOR. Sabit ödül, gelire göre küçük bir oyuncuya
+ * (yeni/erken) ve zengin oyuncuya aynı "gün" ölçeğinde görünür. Tanımdaki `reward` üst değerdir.
+ */
+export const ACH_PAYOUT_CAP_DAYS = 1
+export const ACH_PAYOUT_FLOOR = 200
+export function achievementPayout(reward: number, dailyIncome: number): number {
+  if (reward <= 0) return 0
+  return Math.min(reward, Math.max(ACH_PAYOUT_FLOOR, Math.round(Math.max(0, dailyIncome) * ACH_PAYOUT_CAP_DAYS)))
+}
+
 export function checkNewAchievements(ctx: AchievementContext): AchievementDef[] {
   return ACHIEVEMENTS.filter((a) => !ctx.achievements.has(a.id) && a.check(ctx))
 }

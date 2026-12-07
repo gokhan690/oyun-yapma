@@ -353,6 +353,8 @@
   white-space: normal; overflow-wrap: anywhere;
   color: var(--r-on-dark);
 }
+/* Başarı ödülü bandı dokunulabilir: başarılar sayfasını açar. */
+.ref-toast[data-ach="1"] { cursor: pointer; pointer-events: auto; }
 .ref-toast.ok  { background: var(--r-fill-success, var(--r-success)); }
 .ref-toast.err { background: var(--r-fill-danger, var(--r-danger)); }
 /* Nav'ın gizlendiği yardımcı ekranlarda (Profil/Ayarlar/…) bant nav yüksekliğini boşa harcamaz. */

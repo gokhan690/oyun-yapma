@@ -4188,4 +4188,6 @@ export const ru: Translations = {
   v4_home_chores_rewards_fmt: 'Также заберёт наград: {n}, +{amount}.',
   v4_home_claim_total_fmt: 'Итого +{amount} ({n} наград). Деньги за открытые достижения добавляются отдельно.',
   v4_home_chores_desc_fmt: 'Сделать всё: {free} ходов, ≈{pay} зарплата + премия + XP. Стресс {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} достижений',
 }

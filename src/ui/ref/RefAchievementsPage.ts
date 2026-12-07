@@ -4,7 +4,7 @@ import type { Translations } from '../../i18n/keys'
 import { REF_ASSETS_V2_GENERIC } from './refAssetsV2Generic'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
-import { ACHIEVEMENTS, achievementName, achievementDesc, achievementRewardLabel, type AchievementDef } from '../../game/Achievements'
+import { ACHIEVEMENTS, achievementName, achievementDesc, achievementRewardLabel, achievementPayout, type AchievementDef } from '../../game/Achievements'
 import { BADGES, badgeName, badgeDesc, type BadgeDef } from '../../game/Badges'
 import { missionProgressLabel, type MissionProgress } from '../../game/Missions'
 import {
@@ -49,9 +49,12 @@ function catLabel(id: string): string {
   return i18n.t(CAT_LABEL_KEYS[achCategory(id)])
 }
 
-/** Başarı ödülü metni: para yoksa (itibar/XP) motorun etiketi. */
-function achRewardText(a: AchievementDef): string {
-  if (a.reward > 0) return fmtMoney(a.reward)
+/**
+ * Başarı ödülü metni: bu oyuncuya o an ödenecek tutar (gelire göre sınırlı, achievementPayout); para yoksa
+ * (itibar/XP) motorun etiketi. `day` = günlük net gelir (sayfa çizimi başına bir kez okunur).
+ */
+function achRewardText(a: AchievementDef, day: number): string {
+  if (a.reward > 0) return fmtMoney(achievementPayout(a.reward, day))
   return achievementRewardLabel(a) ?? '—'
 }
 
@@ -478,6 +481,7 @@ export class RefAchievementsPage implements RefPage {
       this.contentEl.innerHTML = ''
       return
     }
+    const day = s.dailySettlementBreakdown().total
     const locked = ACHIEVEMENTS.filter(a => !s.achievements.has(a.id) && achievementReachable(a.id)).sort((a, b) => a.reward - b.reward).slice(0, 8)
     if (locked.length === 0) {
       this.contentEl.innerHTML = this.emptyHtml('🏆', i18n.t('ref_ach_all_done_title'), i18n.t('ref_ach_all_done_desc'))
@@ -491,7 +495,7 @@ export class RefAchievementsPage implements RefPage {
           <div class="ref-trow__main">
             <div class="ref-trow__head"><span class="ref-trow__name">${achievementName(a)}</span><span class="ref-tstatus locked">${i18n.t('ref_ach_goal_badge')}</span></div>
             <div class="ref-trow__desc">${achievementDesc(a)}</div>
-            <div class="ref-trow__foot"><span class="ref-trow__prog">${catLabel(a.id)}</span><span class="ref-trow__reward">🎁 ${achRewardText(a)}</span></div>
+            <div class="ref-trow__foot"><span class="ref-trow__prog">${catLabel(a.id)}</span><span class="ref-trow__reward">🎁 ${achRewardText(a, day)}</span></div>
           </div>
         </div>`).join('')}</div>`
     this.wireAchClicks()
@@ -500,6 +504,7 @@ export class RefAchievementsPage implements RefPage {
   /* ── Başarılar: kategori filtreli, kilit/açık, tıkla-detay ── */
   private renderBasarilar(): void {
     const s = this.state
+    const day = s ? s.dailySettlementBreakdown().total : 0
     const done = s ? s.achievements : new Set<string>()
     const list = this.activeCat === 'tumu'
       ? ACHIEVEMENTS
@@ -531,8 +536,8 @@ export class RefAchievementsPage implements RefPage {
             <div class="ref-ach-emoji-badge">${a.emoji}</div>
             <div class="ref-ach-name">${achievementName(a)}</div>
             <div class="ref-ach-desc">${achievementDesc(a)}</div>
-            <div class="ref-ach-flag ${isDone ? 'done' : 'locked'}">${isDone ? fmt('ref_ach_flag_open_fmt', { reward: achRewardText(a) }) : unavail ? i18n.t('ref_ach_unavail') : i18n.t('ref_ach_flag_locked')}</div>
-            ${isDone ? '' : `<div class="ref-ach-reward">🎁 ${achRewardText(a)}</div>`}
+            <div class="ref-ach-flag ${isDone ? 'done' : 'locked'}">${isDone ? fmt('ref_ach_flag_open_fmt', { reward: achRewardText(a, day) }) : unavail ? i18n.t('ref_ach_unavail') : i18n.t('ref_ach_flag_locked')}</div>
+            ${isDone ? '' : `<div class="ref-ach-reward">🎁 ${achRewardText(a, day)}</div>`}
           </div>`
       }).join('')}</div>`
 
@@ -598,7 +603,7 @@ export class RefAchievementsPage implements RefPage {
       </div>
       <div class="ref-ach-detail__desc">${achievementDesc(def)}</div>
       <div class="ref-ach-detail__rows">
-        <div class="ref-ach-detail__row ref-ach-detail__row--reward"><span>${i18n.t('ref_ach_detail_reward_label')}</span><b>${achRewardText(def)}</b></div>
+        <div class="ref-ach-detail__row ref-ach-detail__row--reward"><span>${i18n.t('ref_ach_detail_reward_label')}</span><b>${achRewardText(def, this.state ? this.state.dailySettlementBreakdown().total : 0)}</b></div>
         <div class="ref-ach-detail__row"><span>${i18n.t('ref_ach_detail_status_label')}</span><b class="${isDone ? 'ok' : 'lock'}">${isDone ? i18n.t('ref_ach_detail_status_open') : !achievementReachable(def.id) ? i18n.t('ref_ach_unavail') : i18n.t('ref_ach_detail_status_locked')}</b></div>
       </div>
       ${!isDone && !achievementReachable(def.id) ? `<div class="ref-ach-detail__desc">${i18n.t('ref_ach_unavail_hint')}</div>` : ''}`, isDone)

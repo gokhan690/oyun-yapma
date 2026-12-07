@@ -4188,4 +4188,6 @@ export const de: Translations = {
   v4_home_chores_rewards_fmt: 'Außerdem werden {n} Belohnung(en) abgeholt: +{amount}.',
   v4_home_claim_total_fmt: 'Gesamt +{amount} ({n} Belohnungen). Geld aus dabei freigeschalteten Erfolgen kommt extra dazu.',
   v4_home_chores_desc_fmt: 'Alles tun: {free} Züge, ≈{pay} Gehalt + Prämie + XP. Stress {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} Erfolge',
 }

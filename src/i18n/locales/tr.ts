@@ -4234,4 +4234,6 @@ export const tr: Translations = {
   v4_home_chores_rewards_fmt: 'Ayrıca {n} ödül alınır: +{amount}.',
   v4_home_claim_total_fmt: 'Toplam +{amount} ({n} ödül). Açılan başarıların parası ayrıca eklenir.',
   v4_home_chores_desc_fmt: 'Hepsini yap: {free} hamle, ≈{pay} maaş + prim + XP. Stres {stressFrom}% → {stressTo}%.{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} başarı',
 }

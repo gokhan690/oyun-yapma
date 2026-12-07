@@ -4188,4 +4188,6 @@ export const zh: Translations = {
   v4_home_chores_rewards_fmt: '同时领取 {n} 项奖励：+{amount}。',
   v4_home_claim_total_fmt: '合计 +{amount}（{n} 项）。由此解锁的成就奖金另外计入。',
   v4_home_chores_desc_fmt: '全部执行：{free} 步，约 {pay} 薪资 + 奖金 + XP。压力 {stressFrom}% → {stressTo}%。{warn}',
+  v4_last_anchor: 'last',
+  v4_ach_many_fmt: '{n} 项成就',
 }

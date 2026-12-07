@@ -98,6 +98,12 @@ export class RefRewardQueue {
     this.onOpenChange = onOpenChange
     // İflas OYUN SIRASINDA da oyuncuya anında söylenmeli.
     this.unsubscribe = state.subscribe((ev) => {
+      // Günlük ödül Ana Sayfa'dan alındıysa açık günlük kart HEMEN kapanır (4 sn'lik yoklamayı beklemez; ikinci
+      // dokunuş 0 kredilerdi). Ertelenir: kart kendi talebini bitirirken yeniden çizilmesin.
+      if (ev.type === 'daily_reward') {
+        setTimeout(() => { if (!this.destroyed && this.overlayId === 'daily') this.recheck() }, 0)
+        return
+      }
       if (ev.type !== 'bankruptcy') return
       this.bankruptcyInfo = { loss: ev.loss, reason: ev.reason }
       this.reofferedBankruptcy = false

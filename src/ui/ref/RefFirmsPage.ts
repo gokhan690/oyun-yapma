@@ -1,6 +1,6 @@
 import { RefKpiStrip }  from './RefKpiStrip'
 import { RefCard, type FirmData } from './RefCard'
-import { fmtMoney, fmtMoneyTrim, refToast } from './refShared'
+import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
@@ -1368,7 +1368,7 @@ export class RefFirmsPage implements RefPage {
       const maxed = this.maxedMsgs.splice(0)
       if (bought) {
         const paid = units === want ? costPlanned : s.producerCostFor(def, ownedBefore, units)
-        const line = `${def.emoji} ${fmt('firms_toast_bought_paid_fmt', { name: producerName(def), qty: String(units), amount: fmtMoney(paid) })}`
+        const line = `${def.emoji} ${fmt('firms_toast_bought_paid_fmt', { name: producerName(def), qty: String(units), amount: fmtMoneyExact(paid) })}`
         // Maksimum kutlaması aynı satırda: burst birleşiminde ayrı mesaj gizlenebiliyordu.
         refToast(maxed.length ? `${line} · ${maxed[maxed.length - 1]}` : line, 'ok')
       } else {
