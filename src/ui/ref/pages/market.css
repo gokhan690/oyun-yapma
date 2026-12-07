@@ -548,3 +548,43 @@
 .ref-market-page .mk-com__id { display: flex; flex-direction: column; min-width: 0; font-size: var(--r-fs-md); color: var(--r-text); }
 .ref-market-page .mk-com__id small { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); }
 .ref-market-page .mk-com__row .mk-chip { min-height: 44px; }
+
+/* ── v4: prestij durum etiketi (alındı / alınabilir / kilitli), sıralama ve sayım ── */
+.ref-market-page .mk-pres__head { align-items: center; }
+.ref-market-page .mk-pres__tag {
+  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase;
+  border-radius: var(--r-pill); padding: var(--r-sp-1) var(--r-sp-2); white-space: nowrap; flex-shrink: 0;
+  background: var(--r-border-lt); color: var(--r-text2); border: 1px solid var(--r-border);
+}
+.ref-market-page .mk-pres__tag.buy { background: var(--r-accent-lt); color: var(--r-teal-text); border-color: var(--r-accent); }
+.ref-market-page .mk-pres__tag.owned { background: var(--r-success-bg); color: var(--r-text); border-color: var(--r-success-brd); }
+.ref-market-page .mk-pres__row.locked { border-style: dashed; border-color: var(--r-border); }
+.ref-market-page .mk-pres__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-3); min-height: 44px; }
+.ref-market-page .mk-pres__group .mk-pres__toggle small { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text2); margin-left: var(--r-sp-2); }
+
+/* ── v4: halka arz bloğu (dikkat kancası) ve sekme rozeti ── */
+.ref-market-page .mk-ipo-block { display: flex; flex-direction: column; }
+.ref-market-page .mk-ipo-block[data-att="ipo_ready"] .mk-ipo { border-color: var(--r-gold-dk); }
+.ref-market-page .ref-mk-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: var(--r-sp-1);
+  padding: 0 var(--r-sp-1); border-radius: var(--r-pill); background: var(--r-gold); color: var(--r-on-light-fill);
+  font-size: var(--r-fs-sm); font-weight: 800; line-height: 1;
+}
+
+/* ── v4: emtia kilitli kartı (sessizce kaybolmaz) ── */
+.ref-market-page .mk-com__locked {
+  display: flex; flex-direction: column; gap: var(--r-sp-1); padding: var(--r-card-pad); border-radius: var(--r-lg);
+  background: var(--r-card-soft); border: 1px dashed var(--r-border); color: var(--r-text2);
+}
+.ref-market-page .mk-com__locked b { font-size: var(--r-fs-md); color: var(--r-text); font-weight: 800; }
+.ref-market-page .mk-com__locked span { font-size: var(--r-fs-sm); font-weight: 600; line-height: 1.4; }
+
+/* ── v4: "işlem yap" ile açılan hisse satırı kısa vurgulanır ── */
+.ref-market-page .mk-row.mk-focus { outline: 2px solid var(--r-accent); outline-offset: 2px; }
+
+/* ── v4: yeni alınan prestij satırı bir kez hafifçe büyür (≤ 400 ms) ── */
+@keyframes mk-pop { from { transform: scale(0.97); } to { transform: scale(1); } }
+.ref-market-page .mk-pres__row.is-pop { animation: mk-pop 220ms var(--r-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .ref-market-page .mk-pres__row.is-pop, .ref-market-page .mk-row.mk-focus { animation: none; }
+}
