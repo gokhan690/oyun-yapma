@@ -10,6 +10,10 @@ export type AttStripMode = { kind: 'home' } | { kind: 'tab'; tab: AttentionTab }
 const MAX_VISIBLE = 3
 
 const ICON: Readonly<Record<string, string>> = {
+  reward_offline: '💰',
+  reward_comeback: '🎁',
+  reward_bankruptcy: '🧾',
+  reward_boost: '🔋',
   reward_mission: '🎯',
   reward_daily: '🎁',
   reward_daily_goal: '🎯',
@@ -22,10 +26,12 @@ const ICON: Readonly<Record<string, string>> = {
   reward_daily_bonus: '🎁',
   rival_offer: '🤝',
   rival_event: '⚔️',
+  enemy: '🗡️',
   marriage_crisis: '💍',
   child_crisis: '👶',
   age_milestone: '🎂',
   annual_summary: '📜',
+  life_event: '🎭',
   career_job: '💼',
   career_action: '⚡',
   ipo_ready: '🚀',

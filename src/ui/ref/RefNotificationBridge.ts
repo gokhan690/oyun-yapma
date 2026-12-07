@@ -548,6 +548,18 @@ export class RefNotificationBridge {
     })
   }
 
+  /**
+   * Şerit "Git" (life_event): bekleyen yaşam olayının seçim modalını hemen yeniden açar (ertelenmiş olsa da).
+   * Olay artık bekleyen değilse (seçim yapılmış) false döner.
+   */
+  reopenLifeEvent(eventId: string): boolean {
+    const def = LIFE_EVENTS.find((e) => e.id === eventId)
+    if (!def || !this.isLatestLifeEventUnresolved(def.id)) return false
+    const ev: GameEvent = { type: 'life_event_triggered', eventDef: def }
+    this.reopenNow(ev, getEventPacingMeta(ev))
+    return true
+  }
+
   /** Ertelenmiş bir kararı hemen (pacing'siz) yeniden açar. */
   private reopenNow(ev: GameEvent, meta: EventPacingMeta): void {
     const key = meta.dedupeKey

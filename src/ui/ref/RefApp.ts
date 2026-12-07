@@ -286,7 +286,7 @@ export class RefApp {
     this.el = document.createElement('div')
     this.el.className = 'ref-shell'
 
-    // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open / ref-claimables ──
+    // ── CustomEvent sözleşmeleri (ajanlar arası): ref-nav / ref-open ──
     this.el.addEventListener('ref-nav', (e) => {
       const d = (e as CustomEvent<{ tab?: unknown; sub?: unknown }>).detail
       if (isRefNavTab(d?.tab)) this.navigate(d.tab, typeof d.sub === 'string' ? d.sub : undefined)
@@ -298,7 +298,6 @@ export class RefApp {
       else if (page === 'notifs') this.showNotifs()
       else if (page === 'settings') this.showSettings()
     })
-    // ref-claimables artık yok sayılır: 🏆 sayacı attentionSummary().claimTotal ile tek kaynaktan gelir (v4).
 
     // ── Shared header (gerçek veri varsa oyuncudan) ──
     const vm = this.vm
@@ -471,24 +470,37 @@ export class RefApp {
   }
 
   /**
-   * Şerit "Git": hedef sekmeye/alt sekmeye gider, sonra öğeyi bulup ortalar ve kısa süre vurgular.
-   * Öğe yoksa (sayfa henüz data-att koymadıysa) yalnız sekme açılır.
+   * Şerit "Git": hedef sekmeye/alt sekmeye gider (ödüller: ödül kutusu), sonra öğeyi bulup ortalar ve kısa süre
+   * vurgular. Öğe yoksa yalnız sekme/katman açılır. Yaşam olayı: sekme + bekleyen seçim modalı.
    */
   private goAttention(row: AttRow): void {
-    this.navigate(row.target.tab, row.target.sub)
-    requestAnimationFrame(() => {
-      const kind = CSS.escape(row.kind)
-      const exact = row.dataSub
-        ? this.content.querySelector<HTMLElement>(`[data-att="${kind}"][data-att-sub="${CSS.escape(row.dataSub)}"]`)
-        : null
-      const el = exact ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
-      if (!el) return
-      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-      el.classList.remove('v4-flash')
-      void el.offsetWidth
-      el.classList.add('v4-flash')
-      window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
-    })
+    if (row.kind === 'life_event') {
+      this.navigate(row.target.tab)
+      this.notifBridge?.reopenLifeEvent(row.id.replace(/^life:/, ''))
+      return
+    }
+    if (row.target.layer === 'achievements') {
+      this.show(row.target.tab)
+      this.showAchievements()
+    } else {
+      this.navigate(row.target.tab, row.target.sub)
+    }
+    requestAnimationFrame(() => this.flashAttention(row))
+  }
+
+  /** `data-att` öğesini (önce alt kimlikle, sonra yalnız türle) bulur, ortalar ve 1,2 sn vurgular. */
+  private flashAttention(row: AttRow): void {
+    const kind = CSS.escape(row.kind)
+    const exact = row.dataSub
+      ? this.content.querySelector<HTMLElement>(`[data-att="${kind}"][data-att-sub="${CSS.escape(row.dataSub)}"]`)
+      : null
+    const el = exact ?? this.content.querySelector<HTMLElement>(`[data-att="${kind}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    el.classList.remove('v4-flash')
+    void el.offsetWidth
+    el.classList.add('v4-flash')
+    window.setTimeout(() => el.classList.remove('v4-flash'), 1200)
   }
 
   /**
