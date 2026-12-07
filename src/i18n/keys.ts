@@ -4940,4 +4940,7 @@ export interface Translations {
   hfix_comeback_title_fmt: string
   hfix_undo_done_fmt: string
   hfix_firms_nocash_unit_fmt: string
+  hfix_hint_firms_locked: string
+  hfix_hint_need_firm: string
+  hfix_feed_only_daily: string
 }

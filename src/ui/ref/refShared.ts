@@ -62,7 +62,8 @@ export function fmtMoney(n: number): string {
 /** Tam sayı tutarlarda gereksiz `.0` göstermez (ör. ₺1.0 → ₺1, ₺3.0K → ₺3K, ₺1.0Qa → ₺1Qa). */
 /** Tam tutar (binlik ayraçlı): "₺5.250". Başarı ödülleri ve talep satırları kısaltılmadan gösterilir. */
 export function fmtMoneyExact(n: number): string {
-  return `₺${Math.round(n).toLocaleString('tr-TR')}`
+  const lang = document.documentElement.getAttribute('lang') || 'tr'
+  return `₺${Math.round(n).toLocaleString(lang)}`
 }
 
 export function fmtMoneyTrim(n: number): string {

@@ -1013,7 +1013,10 @@ export class RefDashboardPage implements RefPage {
       const blockedNote = uiState === 'blocked_by_previous'
         ? `<div class="ref-daily-task-blocked">${i18n.t('ref_daily_blocked_prefix')} ${prereqDef ? escapeHtml(taskLabel(prereqDef)) : ''}</div>`
         : ''
-      const hintKey = uiState === 'in_progress' ? DAILY_TASK_HINTS[taskId] : undefined
+      // İpucu cümlesi GERÇEK duruma göre: firma gerektiren görevler firma yokken/kilitliyken doğru nedeni söyler.
+      let hintKey: Key | undefined = uiState === 'in_progress' ? DAILY_TASK_HINTS[taskId] : undefined
+      if (hintKey && (taskId === 'buy_firm') && !s.firmsPurchaseUnlocked()) hintKey = 'hfix_hint_firms_locked'
+      else if (hintKey && (taskId === 'upgrade_firm' || taskId === 'hire_manager') && !s.anyProducerOwned()) hintKey = 'hfix_hint_need_firm'
       const hint = hintKey ? `<div class="ref-daily-task-hint">${escapeHtml(i18n.t(hintKey))}</div>` : ''
       return `
         <div class="ref-daily-task-row ref-daily-task-row--${uiState}"${uiState === 'ready_to_claim' ? ` data-att="reward_daily_task" data-att-sub="${taskId}"` : ''}>
@@ -1078,7 +1081,9 @@ export class RefDashboardPage implements RefPage {
   private renderFeed(): void {
     const rows = buildFeed(this.state)
     if (rows.length === 0) {
-      setHtml(this.feedEl, `<div class="ref-feed-empty"><span class="ref-feed-empty__ico" aria-hidden="true">🧾</span><span>${escapeHtml(i18n.t('ref_dash_no_activity'))}</span></div>`)
+      // Günlük gelir/maaş zaten yatıyorsa "para hareketi yok" yanlış olur: gerçek durumu söyle.
+      const paid = (this.state?.moneyTransactions?.length ?? 0) > 0
+      setHtml(this.feedEl, `<div class="ref-feed-empty"><span class="ref-feed-empty__ico" aria-hidden="true">🧾</span><span>${escapeHtml(i18n.t(paid ? 'hfix_feed_only_daily' : 'ref_dash_no_activity'))}</span></div>`)
       return
     }
     setHtml(this.feedEl, rows.map(f => `

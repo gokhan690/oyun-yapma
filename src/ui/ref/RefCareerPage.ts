@@ -310,7 +310,7 @@ export class RefCareerPage implements RefPage {
     return `
       <div class="ref-career-profile__title">${i18n.t('ref_career_profile_section_title')}</div>
       <div class="ref-career-profile__chips">
-        <span class="ref-member-chip">${job.emoji} ${profileJobLabel(p.jobId)}${job.incomeDailyBonus > 0 ? ` · +${fmtMoney(job.incomeDailyBonus)}/g` : ''}</span>
+        <span class="ref-member-chip">${job.emoji} ${profileJobLabel(p.jobId)}${job.incomeDailyBonus > 0 ? ` · +${this.perDay(job.incomeDailyBonus)}` : ''}</span>
         <span class="ref-member-chip">${edu.emoji} ${educationLabel(p.educationLevel)}</span>
         <span class="ref-member-chip">${life.emoji} ${lifestyleLabel(p.lifestyleType)} ${i18n.t('ref_career_lifestyle_suffix')}</span>
         ${bgChip}
@@ -1019,8 +1019,8 @@ export class RefCareerPage implements RefPage {
         ? fmt('ref_career_well_active_fmt', { days: String(ws.daysLeft) })
         : fmt('ref_career_well_duration_fmt', { days: String(act.durationDays) })
       const hint = ws.reason === 'cost'
-        ? `<div class="ref-treat-hint">${fmt('ref_career_need_more_fmt', { amount: fmtMoney(Math.ceil(ws.cost - s.money)) })}</div>`
-        : ws.reason === 'no_stress' ? `<div class="ref-treat-hint">${i18n.t('ref_career_well_stress_zero')}</div>` : ''
+        ? `<div class="ref-treat-hint" data-well-hint="1">${fmt('ref_career_need_more_fmt', { amount: fmtMoney(Math.ceil(ws.cost - s.money)) })}</div>`
+        : ws.reason === 'no_stress' ? `<div class="ref-treat-hint" data-well-hint="1">${i18n.t('ref_career_well_stress_zero')}</div>` : ''
       return `
         <div class="ref-wellbeing-row">
           <span class="ref-routine-btn__ico">${artImg({ group: 'saglik-aktiviteleri', id: id, kind: 'icon', size: 40, fallback: act.emoji, cls: 'ref-art-ico' })}</span>
