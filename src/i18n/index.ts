@@ -123,9 +123,37 @@ export function requiredDomainText(key: string): string {
  * Replaces all occurrences (regex-based).
  */
 export function fmt(key: keyof Translations, params: Record<string, string | number>): string {
-  return i18n.t(key).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) =>
+  return resolvePlurals(i18n.t(key), params).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) =>
     Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
   )
+}
+
+const pluralRulesCache = new Map<string, Intl.PluralRules>()
+
+/**
+ * Çoğul kalıbı: `{n#one=branch|other=branches}` — sayı parametresine göre etkin dilin Intl.PluralRules kategorisi
+ * (zero/one/two/few/many/other) seçilir; kategori yoksa `other`, o da yoksa son biçim. Kalıp yoksa metin aynen döner.
+ */
+export function resolvePlurals(text: string, params: Record<string, string | number>): string {
+  if (text.indexOf('#') < 0) return text
+  return text.replace(/\{([a-zA-Z0-9_]+)#((?:[^{}]|\{[a-zA-Z0-9_]+\})+)\}/g, (match, name: string, body: string) => {
+    if (!Object.prototype.hasOwnProperty.call(params, name)) return match
+    const n = Number(params[name])
+    if (!Number.isFinite(n)) return match
+    const lang = i18n.getLang()
+    let rules = pluralRulesCache.get(lang)
+    if (!rules) {
+      try { rules = new Intl.PluralRules(lang) } catch { rules = new Intl.PluralRules('en') }
+      pluralRulesCache.set(lang, rules)
+    }
+    const forms = new Map<string, string>()
+    for (const part of body.split('|')) {
+      const eq = part.indexOf('=')
+      if (eq > 0) forms.set(part.slice(0, eq).trim(), part.slice(eq + 1))
+    }
+    const cat = rules.select(Math.abs(n))
+    return forms.get(cat) ?? forms.get('other') ?? [...forms.values()].pop() ?? ''
+  })
 }
 
 /** All 10 languages available in the production UI. */
