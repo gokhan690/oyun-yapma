@@ -15,7 +15,6 @@ import { buildRewardRows, collectAllTotal, claimAllToast, type ClaimAllResult, t
 import { WELLBEING_ACTIVITIES, wellbeingName, type WellbeingActivityId } from '../../game/Lifestyle'
 import { DISEASES, diseaseName } from '../../game/Diseases'
 import { artImg } from './refArt'
-import { STREAK_MILESTONES, streakMilestoneBonus } from '../../game/DailyGoal'
 import {
   TASK_DEFS, TASK_SEQUENTIAL_DEPS,
   type DailyPlanState, type DailyTaskId,
@@ -832,26 +831,11 @@ export class RefDashboardPage implements RefPage {
       this.loginEl.hidden = true
       return
     }
-    this.setLoginMode('claim')
-    this.loginEl.hidden = false
-    const streak = s.nextDailyStreak()
-    const amount = s.dailyLoginRewardPreview()
-    const claimed = s.streakMilestonesClaimed
-    const broken = s.dailyLastClaim !== null && streak === 1 && s.dailyStreak >= 2
-    const msToday = (STREAK_MILESTONES as readonly number[]).find((m) => m === streak && !claimed.includes(m))
-    const msNext = (STREAK_MILESTONES as readonly number[]).find((m) => m > streak && !claimed.includes(m))
-    // Word joiner (U+2060): "+" ile tutarın arasında satır kırılmasın ("+" tek başına kalmasın).
-    const wj = (v: number) => `⁠${fmtMoney(v)}`
-    let note = ''
-    if (broken) note = i18n.t('v4_home_login_broken')
-    else if (msToday !== undefined) note = fmt('v4_home_login_ms_today_fmt', { ms: msToday, bonus: wj(streakMilestoneBonus(msToday)) })
-    else if (msNext !== undefined) note = fmt('v4_home_login_ms_next_fmt', { days: msNext - streak, ms: msNext, bonus: wj(streakMilestoneBonus(msNext)) })
-    const kicker = this.loginEl.querySelector<HTMLElement>('[data-f="kicker"]')
-    const amt = this.loginEl.querySelector<HTMLElement>('[data-f="amt"]')
-    const noteEl = this.loginEl.querySelector<HTMLElement>('[data-f="note"]')
-    if (kicker) setText(kicker, fmt('v4_home_login_kicker_fmt', { n: streak }))
-    if (amt) setText(amt, `+${fmtMoney(amount)}`)
-    if (noteEl) setText(noteEl, note)
+    // Günlük ödül Ana Sayfa'da TEK yerde görünür: "Yapılacaklar" şeridindeki satır (yerinde Al). Kart yalnız alındıktan sonra
+    // (makbuz) görünür; aksi halde aynı ödül üç yerde (şerit, kart, "Sonra" satırı) tekrar ediyordu.
+    this.setLoginMode('hidden')
+    this.loginEl.hidden = true
+    return
   }
 
   private setLoginMode(mode: 'hidden' | 'claim' | 'got'): void {

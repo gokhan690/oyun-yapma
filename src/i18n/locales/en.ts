@@ -4159,7 +4159,7 @@ export const en: Translations = {
   v4_fp_notif_todo: 'To do',
   v4_fp_notif_todo_none: 'Nothing to do right now.',
   v4_fp_notif_log: 'Day log',
-  v4_fp_notif_mine: 'Your moves',
+  v4_fp_notif_mine: 'Your activity',
   v4_fp_notif_world: 'World news',
   v4_fp_notif_repeat_fmt: '×{n}',
   v4_fp_notif_go: 'Go',
@@ -4789,4 +4789,5 @@ export const en: Translations = {
   hfix_periodic_note: 'These are not part of the daily total; they are paid in their own period.',
   hfix_notice_life_expired: 'An unanswered event closed: {title}. Chosen: {choice}.',
   hfix_notice_bill_skipped: 'Monthly bill not paid: {due}. Not enough cash, skipped this month.',
+  hfix_autobuy_reserve_fmt: 'Auto-buy never touches {amount} of your cash ({pct}% of cash, at least one day of costs).',
 }

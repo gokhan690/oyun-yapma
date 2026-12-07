@@ -4769,4 +4769,5 @@ export const ja: Translations = {
   hfix_periodic_note: 'これらは日次合計に含まれず、それぞれの周期で支払われる。',
   hfix_notice_life_expired: '未回答のイベントが終了：{title}。選択：{choice}。',
   hfix_notice_bill_skipped: '月額費用を支払えず：{due}。現金不足で今月はスキップ。',
+  hfix_autobuy_reserve_fmt: '自動購入は現金{amount}には手を付けない（現金の{pct}%、最低1日分の支出）。',
 }

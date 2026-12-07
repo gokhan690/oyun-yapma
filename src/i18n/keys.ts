@@ -5123,4 +5123,5 @@ export interface Translations {
   hfix_periodic_note: string
   hfix_notice_life_expired: string
   hfix_notice_bill_skipped: string
+  hfix_autobuy_reserve_fmt: string
 }

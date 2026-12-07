@@ -4814,4 +4814,5 @@ export const tr: Translations = {
   hfix_periodic_note: 'Bu kalemler toplam günlük net gelire dahil değil; kendi dönemlerinde ödenir.',
   hfix_notice_life_expired: 'Cevapsız kalan olay kapandı: {title}. Seçilen: {choice}.',
   hfix_notice_bill_skipped: 'Aylık gider ödenemedi: {due}. Nakit yetmedi, bu ay atlandı.',
+  hfix_autobuy_reserve_fmt: 'Otomatik alım şu kadar nakde dokunmaz: {amount} (nakdin %{pct}\'i, en az 1 günlük gider).',
 }

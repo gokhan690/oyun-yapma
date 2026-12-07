@@ -700,6 +700,9 @@ export class RefFirmDetailPage {
       <div class="ref-detail-section-title">${i18n.t('firmx_autobuy_title')}</div>
       <div class="ref-detail-card ref-autobuy" data-autobuy-section>
         <div class="ref-detail-card__txt">${txt}</div>
+        ${engineOk ? `<div class="ref-detail-card__txt">${fmt('hfix_autobuy_reserve_fmt', { amount: fmtMoney(Math.round(s.autoBuyReserve())), pct: String(s.autoBuyReservePct ?? 10) })}
+          <button class="ref-btn manager sm" type="button" data-act="reserve-dec" aria-label="−5%">−</button>
+          <button class="ref-btn manager sm" type="button" data-act="reserve-inc" aria-label="+5%">+</button></div>` : ''}
         <button class="ref-btn manager" type="button" data-act="autobuy" aria-pressed="${on}" ${engineOk ? '' : 'disabled'}>${on ? i18n.t('firmx_autobuy_turn_off') : i18n.t('firmx_autobuy_turn_on')}</button>
       </div>`
   }
@@ -796,6 +799,10 @@ export class RefFirmDetailPage {
       openManagersSheet({ state: s, onPersist: () => ctx.onPersist?.(), openFirm: (id) => this.navigateToFirm(id) })
     } else if (act === 'sell') {
       this.openSalePanel(s, def)
+    } else if (act === 'reserve-dec' || act === 'reserve-inc') {
+      s.setAutoBuyReservePct((s.autoBuyReservePct ?? 10) + (act === 'reserve-inc' ? 5 : -5))
+      this.paint(true)
+      ctx.onPersist?.()
     } else if (act === 'autobuy') {
       if (!this.gate('autobuy')) return
       const before = !!s.managerAutoBuy[def.id]

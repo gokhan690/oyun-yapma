@@ -4776,4 +4776,5 @@ export const ar: Translations = {
   hfix_periodic_note: 'هذه البنود ليست ضمن الإجمالي اليومي؛ تُدفع في فترتها الخاصة.',
   hfix_notice_life_expired: 'أُغلق حدث بلا رد: {title}. المختار: {choice}.',
   hfix_notice_bill_skipped: 'لم تُدفع الفاتورة الشهرية: {due}. النقد غير كافٍ، تم التخطي.',
+  hfix_autobuy_reserve_fmt: 'لن يمسّ الشراء التلقائي {amount} من نقدك ({pct}% من النقد، يومًا من التكاليف على الأقل).',
 }

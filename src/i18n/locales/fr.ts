@@ -4776,4 +4776,5 @@ export const fr: Translations = {
   hfix_periodic_note: 'Ces éléments ne sont pas dans le total quotidien ; ils sont payés à leur propre période.',
   hfix_notice_life_expired: 'Un événement sans réponse s\'est clos : {title}. Choix : {choice}.',
   hfix_notice_bill_skipped: 'Facture mensuelle impayée : {due}. Pas assez de cash, ignorée ce mois-ci.',
+  hfix_autobuy_reserve_fmt: 'L\'achat auto ne touche pas à {amount} de ton cash ({pct} % du cash, au moins un jour de frais).',
 }

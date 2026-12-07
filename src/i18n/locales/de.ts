@@ -4768,4 +4768,5 @@ export const de: Translations = {
   hfix_periodic_note: 'Diese Posten sind nicht in der Tagessumme enthalten; sie werden in ihrer eigenen Periode gezahlt.',
   hfix_notice_life_expired: 'Ein unbeantwortetes Ereignis wurde beendet: {title}. Gewählt: {choice}.',
   hfix_notice_bill_skipped: 'Monatsrechnung nicht bezahlt: {due}. Zu wenig Bargeld, diesen Monat übersprungen.',
+  hfix_autobuy_reserve_fmt: 'Auto-Kauf rührt {amount} Bargeld nicht an ({pct} % des Bargelds, mindestens ein Tag Kosten).',
 }

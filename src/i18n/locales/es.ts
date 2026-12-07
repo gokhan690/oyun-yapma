@@ -4768,4 +4768,5 @@ export const es: Translations = {
   hfix_periodic_note: 'Estas partidas no entran en el total diario; se pagan en su propio periodo.',
   hfix_notice_life_expired: 'Se cerró un evento sin respuesta: {title}. Elegido: {choice}.',
   hfix_notice_bill_skipped: 'Gasto mensual sin pagar: {due}. Falta efectivo, se omitió este mes.',
+  hfix_autobuy_reserve_fmt: 'La compra automática no toca {amount} de tu efectivo ({pct}% del efectivo, al menos un día de gastos).',
 }
