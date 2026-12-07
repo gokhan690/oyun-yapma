@@ -20,7 +20,7 @@ import './pages/decision.css'
  * transient olduğundan claim sonrası para kaydedilir ve lastSaveTime ilerler →
  * yeniden hesaplanıp çift verilmez.
  */
-export type RewardId = 'offline' | 'daily' | 'bankruptcy'
+export type RewardId = 'offline' | 'comeback' | 'daily' | 'bankruptcy'
 
 /** Reklam bonusu çarpanı: reklam yalnız ÜSTÜNE ekler, taban tutar her zaman ücretsiz verilir. */
 const AD_BONUS_MULTIPLIER = 2
@@ -110,7 +110,7 @@ export class RefRewardQueue {
   /** Bootstrap sonrası bir kez çağrılır. Pending ödülleri sıraya alır. */
   start(): void {
     if (this.destroyed) return
-    const order: RewardId[] = ['offline', 'daily', 'bankruptcy']
+    const order: RewardId[] = ['offline', 'comeback', 'daily', 'bankruptcy']
     for (const id of order) {
       if (this.isPending(id) && !this.queue.includes(id)) this.queue.push(id)
     }
@@ -120,6 +120,7 @@ export class RefRewardQueue {
   private isPending(id: RewardId): boolean {
     switch (id) {
       case 'offline':    return this.state.shouldPresentOfflineReward()
+      case 'comeback':   return this.state.shouldPresentComeback()
       case 'daily':      return this.state.canClaimDaily() && this.state.canShowDailyRewardPrompt()
       case 'bankruptcy': return this.state.hasPendingBankruptcyRecovery()
     }
@@ -193,6 +194,30 @@ export class RefRewardQueue {
             : undefined,
         }
       }
+      case 'comeback': {
+        const base = Math.floor(s.comebackPending)
+        const total = Math.floor(base * AD_BONUS_MULTIPLIER)
+        return {
+          id, emoji: '🎁', title: i18n.t('ref_reward_comeback_title'),
+          amount: base,
+          settlementAt: s.comebackSettlementAt ?? 0,
+          desc: i18n.t('ref_reward_comeback_desc'),
+          primaryLabel: F('ref_offline_claim', { amount: fmtMoney(base) }),
+          bonus: {
+            type: 'comeback_bonus',
+            multiplier: AD_BONUS_MULTIPLIER,
+            label: F('ref_offline_claim_ad', { amount: fmtMoney(total), bonus: fmtMoney(total - base) }),
+          },
+          claim: (_settlementAt, multiplier) => s.claimComebackBonus(multiplier),
+          // ✕ parayı çöpe atmaz: taban tutar verilir (çevrimdışı ödülüyle aynı kural).
+          closeMode: 'collect',
+          onShown: autoPresent
+            ? () => {
+                if (s.markComebackPresented()) this.onClaimed()
+              }
+            : undefined,
+        }
+      }
       case 'daily': {
         const warn = s.peekDailyStreakReset() ? i18n.t('ref_reward_daily_streak_reset') : undefined
         return {
@@ -211,8 +236,8 @@ export class RefRewardQueue {
         const total = s.bankruptcyRecoveryPreview(AD_BONUS_MULTIPLIER)
         const parts: string[] = []
         if (info) {
-          // Motor nedenleri yalnız Türkçe üretir: başka dilde genel bir cümle göster.
-          const reason = document.documentElement.lang === 'tr' && info.reason
+          // Motor nedeni oyuncunun diliyle üretir (bankruptcy_reason_*); boşsa genel cümle.
+          const reason = info.reason
             ? F('ref_bank_reason', { reason: escHtml(info.reason) })
             : T('ref_bank_reason_generic')
           parts.push(`<p class="ref-reward-detail">${reason}</p>`)

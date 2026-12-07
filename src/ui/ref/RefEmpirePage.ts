@@ -10,6 +10,9 @@ import {
 } from '../../game/Empire'
 import { enemyDef, enemyName, enemyTitle, enemyBackstory, enemyResolveLabel, enemyResolveDesc, type EnemyDef } from '../../game/MentorEnemy'
 import { UNDERGROUND_TREE_NODES } from '../../game/UndergroundTree'
+import { UNDERGROUND_MARKET, type UndergroundMarketAction } from '../../game/UndergroundMarket'
+import { HEAT_SHIELD_DURATION_MS } from '../../game/Underground'
+import { HEAT_SHIELD_COOLDOWN_MS } from '../../game/GameState'
 import { tRaw } from '../../i18n'
 import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId, type CityDef } from '../../game/ExpansionMap'
 import { TORPIL_CONTACTS, torpilName, torpilRole, torpilDesc, type TorpilId } from '../../game/TorpilNetwork'
@@ -300,11 +303,13 @@ export class RefEmpirePage implements RefPage {
     }).join(',')
     const cooldowns = (['lawyer', 'bribe'] as const).map(a => Math.ceil(s.undergroundCooldownRemaining(a) / 60_000)).join('')
     const can = (['bribe', 'lawyer'] as const).map(a => (s.canUseUnderground(a).ok ? 1 : 0)).join('')
-    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
+    const hs = s.heatShieldStatus()
+    const um = s.undergroundMarketActive.join(',')
+    return `${s.illegalIncomePerDay() > 0 ? 1 : 0}${can}|${hs.reason ?? '-'}:${Math.ceil(hs.remainingMs / 1000 / 10)}:${Math.ceil(hs.cooldownMs / 1000 / 10)}|${um}|${cityRep}|${s.cities.activeCity}|${torpil}|${Math.round(s.illegalHeat)}|${cooldowns}|${Math.floor(s.money / 10_000)}`
   }
 
   private rivalsSig(s: GameState): string {
-    const nw = s.financeNetWorth()
+    const nw = s.empireNetWorth()
     const coop = this.coopCost(s)
     const rivals = s.rivals.filter(r => isRivalUnlocked(r.id, s.totalEarned)).map(r => {
       const lobby = this.lobbyCost(s, r.id)
@@ -577,6 +582,17 @@ export class RefEmpirePage implements RefPage {
       case 'bribe': {
         const ok = s.useUndergroundAction('bribe')
         refToast(ok ? i18n.t('ref_empire_bribe_success') : i18n.t('ref_empire_bribe_failed'), ok ? 'ok' : 'err')
+        break
+      }
+      case 'heat_shield': {
+        const ok = s.activateHeatShield()
+        refToast(ok ? i18n.t('ref_empire_hs_ok') : i18n.t('ref_action_failed'), ok ? 'ok' : 'err')
+        break
+      }
+      case 'um_toggle': {
+        const wasOn = s.undergroundMarketActive.includes(id as UndergroundMarketAction)
+        const ok = s.toggleUndergroundMarket(id as UndergroundMarketAction)
+        refToast(ok ? i18n.t(wasOn ? 'ref_empire_um_off_toast' : 'ref_empire_um_on_toast') : i18n.t('ref_action_failed'), ok ? 'ok' : 'err')
         break
       }
       case 'lawyer': {
@@ -1331,10 +1347,9 @@ export class RefEmpirePage implements RefPage {
 
     // ── Rüşvet & Koruma ──
     const heat = Math.round(s.illegalHeat)
-    // Maliyet: motor bir maliyet işlevi sunarsa o (ENGINE bu dalgada ekleyebilir), yoksa kural metni (rüşvet nakdin %5'i, avukat günlük gelirin yarısı).
-    const costFn = (s as unknown as { undergroundActionCost?: (id: string) => number }).undergroundActionCost
-    const bribeCost = typeof costFn === 'function' ? Math.floor(costFn.call(s, 'bribe')) : Math.floor(s.money * 0.05)
-    const lawyerCost = typeof costFn === 'function' ? Math.round(costFn.call(s, 'lawyer')) : Math.round(s.incomePerDay() * 0.5)
+    // Bedeller motorun undergroundActionCost'undan (tahsil edilenle aynı sayı).
+    const bribeCost = Math.floor(s.undergroundActionCost('bribe'))
+    const lawyerCost = Math.round(s.undergroundActionCost('lawyer'))
     // Nedenler motorun canUseUnderground'undan gelir (bekleme / ısı yok / yasa dışı iş yok / para yetmiyor).
     const why = (id: 'bribe' | 'lawyer', cost: number): string => {
       const c = s.canUseUnderground(id)
@@ -1361,9 +1376,49 @@ export class RefEmpirePage implements RefPage {
           </div>
         </div>
         <div class="ref-rushvet-note">${i18n.t('ref_empire_bribe_note')}</div>
+        ${this.heatShieldHtml(s)}
+        ${this.undergroundMarketHtml(s)}
       </div>`
     wrap.appendChild(this.section('bribe', i18n.t('ref_empire_bribe_section_title'), `${heat}%`, rushvet, false))
     this.applyArmed()
+  }
+
+  /** Isı kalkanı: motorun heatShieldStatus()'u (bedel, kalan süre, bekleme, neden). */
+  private heatShieldHtml(s: GameState): string {
+    const st = s.heatShieldStatus()
+    const why = st.reason === 'active' ? fmt('ref_empire_hs_active_fmt', { time: this.countdownText(st.remainingMs) })
+      : st.reason === 'cooldown' ? fmt('ref_empire_cooldown_left_fmt', { time: this.countdownText(st.cooldownMs) })
+      : st.reason === 'no_illegal' ? i18n.t('ref_empire_hs_no_illegal')
+      : st.reason === 'insufficient' ? this.missing(s, st.cost) : ''
+    const label = fmt('ref_empire_hs_btn_fmt', { cost: fmtMoney(st.cost) })
+    return `
+      <div class="ref-rushvet-act ref-hs">
+        <div class="ref-emp-rec__tag">🛡️ ${i18n.t('ref_empire_hs_title')}</div>
+        <div class="ref-rushvet-note">${fmt('ref_empire_hs_desc_fmt', { min: String(Math.round(HEAT_SHIELD_DURATION_MS / 60_000)), cool: String(Math.round(HEAT_SHIELD_COOLDOWN_MS / 60_000)) })}</div>
+        ${this.confirmBtn('ref-world-btn', 'heat_shield', label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !st.canActivate)}
+        ${why ? `<div class="ref-emp-act__txt" data-hs-why>${why}</div>` : ''}
+      </div>`
+  }
+
+  /** Yeraltı pazarı: yalnız motorda gerçek etkisi olan (gelir çarpanı) eylemler; günlük bedel ve ısı artışı açıkça yazılır. */
+  private undergroundMarketHtml(s: GameState): string {
+    const rows = UNDERGROUND_MARKET.filter(d => d.incomeMult).map(d => {
+      const st = s.undergroundMarketStatus(d.id)
+      const name = i18n.t(`ref_empire_um_${d.id}` as never)
+      const eff = `${fmt('ref_empire_um_income_fmt', { pct: String(Math.round((d.incomeMult ?? 0) * 100)) })} · ${fmt('ref_empire_um_cost_fmt', { cost: fmtMoney(st.dailyCost), heat: String(st.heatGain) })}`
+      const btn = st.active
+        ? `<button class="ref-world-btn" type="button" data-action="um_toggle:${d.id}">${i18n.t('ref_empire_um_turn_off')}</button>`
+        : this.confirmBtn('ref-world-btn', `um_toggle:${d.id}`, i18n.t('ref_empire_um_turn_on'), `✔ ${i18n.t('ref_empire_confirm_btn')} · ${fmtMoney(st.dailyCost)}`, !st.canToggleOn)
+      const why = st.reason === 'insufficient' ? this.missing(s, st.dailyCost) : ''
+      return `<div class="ref-rushvet-act ref-um${st.active ? ' on' : ''}">
+          <div class="ref-um__head"><b>${d.emoji} ${name}</b>${st.active ? ` <span class="ref-um__on">${i18n.t('ref_empire_um_active')}</span>` : ''}</div>
+          <div class="ref-emp-act__txt">${eff}</div>
+          ${btn}
+          ${why ? `<div class="ref-emp-act__txt">${why}</div>` : ''}
+        </div>`
+    }).join('')
+    if (!rows) return ''
+    return `<div class="ref-um-wrap"><div class="ref-emp-rec__tag">🕶️ ${i18n.t('ref_empire_um_title')}</div><div class="ref-rushvet-note">${i18n.t('ref_empire_um_note')}</div>${rows}</div>`
   }
 
   /** canUseUnderground nedenini (motor Türkçe metin ya da kod verebilir) oyuncunun dilindeki cümleye çevirir. */
@@ -1618,7 +1673,7 @@ export class RefEmpirePage implements RefPage {
     }
     const list = document.createElement('div')
     list.className = 'ref-rival-list'
-    const playerNW = s.financeNetWorth()
+    const playerNW = s.empireNetWorth()
     const lobby = this.lobbyCost(s)
     const coop = this.coopCost(s)
     const sorted = [...activeRivals].sort((a, b) => {

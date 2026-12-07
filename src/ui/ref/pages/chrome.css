@@ -27,8 +27,9 @@
   text-shadow: 0 1px 3px color-mix(in srgb, var(--r-text) 60%, transparent);
 }
 .ref-header__title {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--r-fs-xs); font-weight: 700; line-height: 1.25; color: var(--r-gold-lt);
+  /* Unvan kesilmez: en çok 2 satır (dar ekranda "Conglomerate Owner" gibi uzun unvanlar ellipsis'e düşmesin) */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  font-size: var(--r-fs-xs); font-weight: 700; line-height: 1.15; color: var(--r-gold-lt);
   text-shadow: none; margin-top: 0;
 }
 .ref-header__left--clickable {
@@ -56,7 +57,7 @@
 }
 .ref-hdr-cash__inc {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-dark-muted);
+  font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-on-dark);
   font-variant-numeric: tabular-nums;
 }
 .ref-hdr-cash__inc.is-neg { color: color-mix(in srgb, var(--r-danger) 55%, var(--r-on-dark)); }

@@ -71,7 +71,7 @@ const CAREER_PATH_LABEL_KEY: Record<string, string> = {
 
 /** Tek kariyer aksiyonu: motor çağrısı + gerçek sonuç (önizleme farkından prim). */
 export function runCareerAction(s: GameState, id: CareerActionId): { ok: boolean; money: number; bonus: number; xp: number; stress: number; levelUp: boolean } {
-  const pre = careerActionPreview(s.career, id)
+  const pre = careerActionPreview(s.career, id, s.incomePerDay())
   const r = s.doCareerAction(id)
   const ok = r.money > 0 || r.xp > 0
   return { ok, money: r.money, bonus: Math.max(0, r.money - pre.pay), xp: r.xp, stress: r.stressDelta, levelUp: r.levelUp }
@@ -112,23 +112,16 @@ export function buyWellbeingWithToast(s: GameState, id: WellbeingActivityId): bo
   return ok
 }
 
-/**
- * Rutin önizlemesi: motor bir önizleme sunuyorsa (özellik denetimi) gerçek sayıları gösterir; yoksa null →
- * sayısız dürüst metin kalır. Beklenen biçim: { stress?, health?, money? } işaretli değişim (stres −1 = rahatlama).
- */
+/** Rutin önizlemesi: sayılar motorun dailyRoutinePreview'inden (doDailyRoutine tam bunu uygular). */
 function routinePreviewText(s: GameState, id: RoutineId): string | null {
-  const g = s as unknown as Record<string, unknown>
-  const fn = (g.dailyRoutinePreview ?? g.routinePreview ?? g.previewDailyRoutine) as ((id: string) => unknown) | undefined
-  if (typeof fn !== 'function') return null
-  try {
-    const r = fn.call(s, id) as { stress?: number; health?: number; money?: number } | null
-    if (!r || typeof r !== 'object') return null
-    const bits: string[] = []
-    if (typeof r.stress === 'number' && Math.round(r.stress) !== 0) bits.push(r.stress < 0 ? fmt('ref_career_delta_stress_fmt', { n: String(Math.round(Math.abs(r.stress))) }) : `😤 +${Math.round(r.stress)}`)
-    if (typeof r.health === 'number' && Math.round(r.health) > 0) bits.push(fmt('ref_career_delta_health_fmt', { n: String(Math.round(r.health)) }))
-    if (typeof r.money === 'number' && Math.round(r.money) > 0) bits.push(`+${fmtMoney(Math.round(r.money))}`)
-    return bits.length > 0 ? bits.join(' · ') : null
-  } catch { return null }
+  const r = s.dailyRoutinePreview(id)
+  const bits: string[] = []
+  const stress = Math.round(r.stressActual)
+  if (stress < 0) bits.push(fmt('ref_career_delta_stress_fmt', { n: String(Math.abs(stress)) }))
+  if (Math.round(r.health) > 0) bits.push(fmt('ref_career_delta_health_fmt', { n: String(Math.round(r.health)) }))
+  if (Math.round(r.money) > 0) bits.push(`+${fmtMoney(Math.round(r.money))}`)
+  if (r.incomeBoostPct > 0) bits.push(fmt('ref_career_routine_boost_fmt', { pct: String(r.incomeBoostPct) }))
+  return bits.length > 0 ? bits.join(' · ') : null
 }
 
 function buildMockCareer(): RefCareerVM {
@@ -437,7 +430,7 @@ export class RefCareerPage implements RefPage {
     const career = s.career
     const meta = buildCareerActionMeta()[actId]!
     const used = career.actionsUsedToday.includes(actId)
-    const preview = careerActionPreview(career, actId)
+    const preview = careerActionPreview(career, actId, s.incomePerDay())
     const stressChip = (n: number) => n > 0 ? `😤 +${n}` : n < 0 ? `😌 −${Math.abs(n)}` : ''
     let sub: string
     if (used) {
@@ -552,7 +545,7 @@ export class RefCareerPage implements RefPage {
   /** Patron moduna geç: yalnız gerçekten çalışabiliyorsa düğme; değilse eksik tutar. */
   private entrepreneurBlockHtml(s: GameState): string {
     if (this.confirm === 'entre') return this.confirmHtml('entre')
-    const missing = Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth())
+    const missing = Math.ceil(FIRST_GOAL_TARGET - s.empireNetWorth())
     if (missing > 0) {
       return `<div class="ref-entre-note" data-career-entre-missing>${fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(missing) })}</div>`
     }
@@ -605,7 +598,7 @@ export class RefCareerPage implements RefPage {
     if (!s) return ''
     const firmCount = s.ownedBusinessTiers()
     const dailyIncome = Math.round(s.incomePerDay())
-    const netWorth = Math.round(s.financeNetWorth())
+    const netWorth = Math.round(s.empireNetWorth())
     const cash = Math.round(s.money)
 
     let best: { name: string; emoji: string; income: number } | null = null
@@ -990,12 +983,12 @@ export class RefCareerPage implements RefPage {
     // Girişimci panelinde nakit/net değer canlı; yalnız o modda imzaya ekle
     // (çalışan modda gereksiz rebuild olmasın).
     const entrePart = career?.isEntrepreneur
-      ? `|${Math.round(this.state?.money ?? 0)}|${Math.round(this.state?.financeNetWorth() ?? 0)}`
+      ? `|${Math.round(this.state?.money ?? 0)}|${Math.round(this.state?.empireNetWorth() ?? 0)}`
       : ''
     // TUR15-C1 — İlk Firma Hedefi bloğu bu değerlere bağlı; bayat kalmasın.
     const lock = this.state?.firmsPurchaseLockStatus()
     const lockPart = lock ? `|${lock.locked}|${lock.actions}|${lock.income}` : ''
-    const nwPart = career && !career.isEntrepreneur ? `|${Math.max(0, Math.ceil(FIRST_GOAL_TARGET - (this.state?.financeNetWorth() ?? 0)))}` : ''
+    const nwPart = career && !career.isEntrepreneur ? `|${Math.max(0, Math.ceil(FIRST_GOAL_TARGET - (this.state?.empireNetWorth() ?? 0)))}` : ''
     const flashPart = `|${this.confirm ?? ''}${nwPart}|${this.flash && this.flash.until > Date.now() ? this.flash.id : 0}|${this.justDone ?? ''}`
     return `${c.jobTitle}|${c.level}|${Math.round(c.salaryDaily)}|${c.stress}|${c.xpPct}|${c.nextRank}|${career?.jobId ?? '-'}|${career?.level ?? 0}|${career?.xp ?? 0}|${career?.isEntrepreneur ?? false}|${acts}${entrePart}${lockPart}${flashPart}`
   }
@@ -1193,7 +1186,7 @@ export class RefCareerPage implements RefPage {
         const ok = s.career.isEntrepreneur
         this.rerender()
         if (ok) this.onPersist?.()
-        refToast(ok ? i18n.t('ref_career_entre_done') : fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(FIRST_GOAL_TARGET - s.financeNetWorth()))) }), ok ? 'ok' : 'err')
+        refToast(ok ? i18n.t('ref_career_entre_done') : fmt('ref_career_entre_missing_fmt', { amount: fmtMoney(Math.max(0, Math.ceil(FIRST_GOAL_TARGET - s.empireNetWorth()))) }), ok ? 'ok' : 'err')
       }
       return
     }

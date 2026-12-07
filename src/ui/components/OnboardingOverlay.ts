@@ -39,6 +39,10 @@ export function applyOnboardingToState(state: GameState, country: CountryId, pro
   if (state.career.jobId == null && !state.career.isEntrepreneur) {
     state.setCareerJob(ONBOARDING_JOB_TO_CAREER[profile.jobId] ?? 'kurye')
   }
+  // Başlangıç işi kurulumda seçildi: ilk günün planı iş seçilmeden önce üretilmişti ve "İş seç" görevi hazır sayılıyordu.
+  // Planı gerçek duruma göre yeniden üret (iş var → "meslek eylemi" görevi), böylece yapılmamış bir iş için ₺100 çıkmaz.
+  state.dailyPlan = null
+  state.ensureDailyPlan()
 }
 
 /**

@@ -446,7 +446,7 @@ export class RefApp {
     const st  = this.gameState
     switch (tab) {
       case 'home': {
-        const dashboard = new RefDashboardPage(vm?.dashboard, st)
+        const dashboard = new RefDashboardPage(vm?.dashboard, st, this.onPersist)
         dashboard.onOpenAchievements = () => this.showAchievements()
         dashboard.onNavigate = (tab) => this.show(tab)
         dashboard.onQuickNewFirm = () => {

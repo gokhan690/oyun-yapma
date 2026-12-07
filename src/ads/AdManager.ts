@@ -1,6 +1,7 @@
 export type RewardedAdType =
   | 'double_income'
   | 'offline_bonus'
+  | 'comeback_bonus'
   | 'lucky_chest'
   | 'restore_event'
   | 'mission_double'

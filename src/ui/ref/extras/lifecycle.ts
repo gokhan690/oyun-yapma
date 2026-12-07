@@ -285,6 +285,30 @@ function handle(state: GameState, ev: GameEvent): void {
       })
       return
     }
+    case 'lucky_chest_ready':
+      // ENG2-08: şans sandığının canlı tetikleyicisi — sessizce birikmesin.
+      showNotice({
+        key: 'lucky-chest',
+        emoji: '🎁',
+        title: T('ref_notice_chest_title'),
+        body: T('ref_notice_chest_body'),
+        tone: 'good',
+        action: { label: T('ref_notice_open_achievements'), open: 'achievements' },
+      })
+      return
+    case 'underground_market_lapsed': {
+      // ENG2-07: günlük bedeli ödenemeyen yeraltı eylemi kapandı — oyuncu gelir çarpanının gittiğini bilmeli.
+      const names = ev.actions.map((a) => T(`ref_empire_um_${a}`)).join(', ')
+      showNotice({
+        key: 'um-lapsed',
+        emoji: '🕶️',
+        title: T('ref_notice_um_lapsed_title'),
+        body: F('ref_notice_um_lapsed_body', { names }),
+        tone: 'warn',
+        action: { label: T('ref_notice_open_empire'), nav: { tab: 'empire', sub: 'world' } },
+      })
+      return
+    }
     case 'victory_unlocked':
       showNotice({
         key: `victory:${ev.victoryId}`,

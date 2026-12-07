@@ -415,7 +415,6 @@
 }
 .ref-life-page .life-chip__lab {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); line-height: 1.3;
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow-wrap: anywhere; letter-spacing: -0.01em;
 }
 .ref-life-page .life-next {

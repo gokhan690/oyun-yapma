@@ -1,4 +1,5 @@
-import { tRaw } from '../i18n'
+import { tRaw, i18n } from '../i18n'
+import { PRODUCER_DESC_EN } from './ProducerDescEn'
 
 export type ProducerCategory = 'sport' | 'politics' | 'dark' | 'luxury' | 'finance' | 'science'
 
@@ -451,7 +452,10 @@ export function producerName(p: ProducerDef): string {
 }
 
 export function producerDesc(p: ProducerDef): string {
-  return tRaw('biz_' + p.id + '_desc') ?? p.description
+  const loc = tRaw('biz_' + p.id + '_desc')
+  if (loc) return loc
+  // Çeviri anahtarı yoksa: Türkçe dilinde tanım metni; diğer dillerde İngilizce yedek (Türkçe metin hiçbir yabancı dilde görünmez).
+  return i18n.getLang() === 'tr' ? p.description : (PRODUCER_DESC_EN[p.id] ?? '')
 }
 
 export function upgradeName(u: UpgradeDef): string {

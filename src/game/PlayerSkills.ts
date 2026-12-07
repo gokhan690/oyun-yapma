@@ -1,3 +1,4 @@
+import { requiredDomainText } from '../i18n'
 export type PlayerSkillId =
   | 'businessman'
   | 'entrepreneur_spirit'
@@ -75,6 +76,14 @@ export const PLAYER_SKILLS: PlayerSkillDef[] = [
 
 export function createPlayerSkillsState(): PlayerSkillsState {
   return { unlocked: [], lifeEventsResolved: 0 }
+}
+
+export function skillName(def: PlayerSkillDef): string {
+  return requiredDomainText(`skill_${def.id}_name`)
+}
+
+export function skillDesc(def: PlayerSkillDef): string {
+  return requiredDomainText(`skill_${def.id}_desc`)
 }
 
 export function skillDef(id: PlayerSkillId): PlayerSkillDef | undefined {

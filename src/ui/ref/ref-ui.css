@@ -106,7 +106,7 @@
   --r-success-text:  var(--r-success);
   --r-danger-text:   var(--r-danger);
   --r-gold-text:     var(--r-gold-dk);
-  --r-blue-text:     var(--r-blue);
+  --r-blue-text:     color-mix(in srgb, var(--r-blue) 82%, black);
 
   /* Gökyüzü ÜSTÜNDE yazı: shell zemini üstte koyu mavi, altta neredeyse beyaz.
      Üst bantta (header) beyaz; onun altındaki her şeyde lacivert kullan. */

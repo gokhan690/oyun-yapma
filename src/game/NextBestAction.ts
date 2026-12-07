@@ -130,7 +130,7 @@ export function careerChorePreview(s: GameState): {
   let xp = 0
   const ids = remainingCareerActions(s)
   for (const id of ids) {
-    const p = careerActionPreview(career, id)
+    const p = careerActionPreview(career, id, s.incomePerDay())
     pay += p.pay
     xp += p.xp
     stress = Math.max(0, Math.min(100, stress + p.stress))

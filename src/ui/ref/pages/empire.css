@@ -507,3 +507,10 @@
 
 /* Yan yana/alt alta dokunma hedefleri arasında ≥ 8px */
 .ref-empire-page .ref-emp-gloss-btn { margin-top: var(--r-sp-2); }
+
+/* Isı kalkanı + yeraltı pazarı (rüşvet bölümünün altında): her blok kendi başlığıyla ayrılır */
+.ref-empire-page .ref-hs,
+.ref-empire-page .ref-um-wrap { margin-top: var(--r-sp-4); padding-top: var(--r-sp-4); border-top: 1px solid var(--r-border); }
+.ref-empire-page .ref-um-wrap > .ref-rushvet-act { margin-top: var(--r-sp-3); padding: var(--r-sp-3); border: 1px solid var(--r-border-lt); border-radius: var(--r-md); }
+.ref-empire-page .ref-um.on { border-color: var(--r-success); }
+.ref-empire-page .ref-um__on { color: var(--r-success-text); font-size: var(--r-fs-xs); font-weight: 800; text-transform: uppercase; }

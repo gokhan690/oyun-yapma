@@ -198,7 +198,7 @@ export class RefNotificationBridge {
     if (ev.choiceId === 'timeout') return // süre dolumu staleNotice ile anlatılır
     const def = crisisDef(ev.crisisId)
     const choice = def.choices.find((c) => c.id === ev.choiceId)
-    const body = document.documentElement.lang === 'tr' && ev.summary
+    const body = ev.summary
       ? ev.summary
       : choice ? F('ref_crisis_done_body', { choice: crisisChoiceLabel(def.id, choice), effect: crisisChoiceDesc(def.id, choice) }) : ''
     showNotice({
@@ -518,12 +518,9 @@ export class RefNotificationBridge {
     }
   }
 
-  /** Motor kriz seçenek bedelini açığa çıkarıyorsa (özellik kontrolü) bedel olarak göster. */
+  /** Kriz seçeneğinin bedeli: motorun crisisChoiceCost'u (resolveCrisis aynı değeri tahsil eder). */
   private crisisCost(crisisId: string, choiceId: string): Pick<DecisionOption, 'price' | 'blocked'> {
-    // Motorun bu hafta eklediği yardımcı: imza (crisisId, choiceId) ya da yalnız (choiceId) olabilir → özellik + imza kontrolü.
-    const fn = (this.state as unknown as { crisisChoiceCost?: (...a: string[]) => number }).crisisChoiceCost
-    if (typeof fn !== 'function') return {}
-    const cost = fn.length <= 1 ? fn.call(this.state, choiceId) : fn.call(this.state, crisisId, choiceId)
+    const cost = this.state.crisisChoiceCost(crisisId, choiceId)
     return Number.isFinite(cost) && cost > 0 ? this.priced(cost) : {}
   }
 

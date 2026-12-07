@@ -3,7 +3,6 @@ import type { GameState } from '../../../game/GameState'
 import { i18n, fmt } from '../../../i18n'
 import { fmtMoney, refToast } from '../refShared'
 import { missionProgressLabel } from '../../../game/Missions'
-import { PRODUCERS } from '../../../game/Economy'
 import { DEPARTMENTS, departmentName } from '../../../game/EmpireDepartments'
 import { ACHIEVEMENTS } from '../../../game/Achievements'
 import { currentTier, tierProgress, rewardForTier, xpForTier, type SeasonTrack } from '../../../game/SeasonPass'
@@ -23,7 +22,7 @@ import type { ChestLootResult } from '../../../game/ChestLoot'
      prestige_tree→ Piyasa › Sigorta & IPO › Prestij ağacı (buyPrestigeTreeNode)
      underground  → İmparatorluk › Şehir › Rüşvet & Avukat (useUndergroundAction)
      chests       → Ödül merkezi sandık açma
-     comeback     → `comebackClaimed` motorda hiçbir yerde true yapılmıyor (geri dönüş bonusu kapalı)
+     comeback     → ≥24 sa yokluktan sonra ödül kuyruğundaki "Seni Özledik" kartı (claimComebackBonus → comebackClaimed)
      advisor_shop → incrementAdvisorBuy() yalnız ölü HUD.ts'te çağrılıyor
    ═════════════════════════════════════════════════════════════════════ */
 export type HubAction = 'hire_manager' | 'auto_buy' | 'prestige_tree' | 'comeback' | 'advisor_shop' | 'underground' | 'chests'
@@ -31,7 +30,7 @@ export const ACTION_LIVE: Record<HubAction, boolean> = {
   hire_manager: true,
   auto_buy: true,
   prestige_tree: true,
-  comeback: false,
+  comeback: true,
   advisor_shop: false,
   underground: true,
   chests: true,
@@ -67,24 +66,10 @@ export function reachableDoneCount(s: GameState): number {
 /* ═════════════════════════════════════════════════════════════════════
    TEK AD, TEK DEĞER — "Net servet" ve "Günlük net gelir" bütün sayfalarda aynı kaynaktan.
    ═════════════════════════════════════════════════════════════════════ */
-/** "Net servet" = motorun net değeri (nakit + yatırımlar + firmalar − borç). Motor `empireNetWorth()` sunarsa o. */
-export function netWorthOf(s: GameState): number {
-  const eng = (s as unknown as { empireNetWorth?: () => number }).empireNetWorth
-  if (typeof eng === 'function') return Math.round(eng.call(s))
-  let firms = 0
-  for (const p of PRODUCERS) {
-    const owned = s.producers[p.id] ?? 0
-    if (owned > 0) firms += s.producerCostFor(p, 0, owned)
-  }
-  return Math.round(s.financeNetWorth() + firms)
-}
+export { netWorthOf, dailyNetIncomeOf } from '../refShared'
 /** "Günlük net gelir" adı (ref_hdr_income_day'in parantez öncesi kısa hâli; her dilde aynı anahtardan). */
 export function incomeName(): string {
   return i18n.t('ref_hdr_income_day').replace(/\s*[(（].*$/, '')
-}
-/** "Günlük net gelir" = motorun her gün hesaba yatırdığı tutar (dailySettlementBreakdown().total). */
-export function dailyNetIncomeOf(s: GameState): number {
-  return Math.round(s.dailySettlementBreakdown().total)
 }
 
 /* ═════════════════════════════════════════════════════════════════════
