@@ -14,11 +14,11 @@
   justify-content: flex-end; gap: var(--r-sp-2);
 }
 .ref-opps__stack:empty { display: none; }
-/* Çok hap varsa (olay + teklif + bekleyen + sandık + etkin) sola taşıp ekran dışında kalmasın: satır içinde yatay kayar. */
-.ref-opps__stack { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; scrollbar-width: none; overscroll-behavior-x: contain; }
-.ref-opps__stack::-webkit-scrollbar { display: none; }
-.ref-opps__stack > .ref-opps__chip { flex: 0 0 auto; }
-.ref-opps__stack > .ref-opps__chip:first-child { margin-inline-start: auto; }
+/* LS-26 (v4): en fazla iki hap + "+N" hap'ı. Yatay kaydırma yok: gizli hap kalmaz, fazlası "+N" ile ödül merkezinde. */
+.ref-opps__stack { overflow: hidden; justify-content: flex-end; }
+.ref-opps__stack > .ref-opps__chip { flex: 0 1 auto; min-width: 0; }
+.ref-opps__chip .ref-opps__lbl { font-size: var(--r-fs-xs, 12px); font-weight: 700; white-space: nowrap; }
+.ref-opps__chip--more { background: var(--r-surface); border-color: var(--r-border-strong, var(--r-border)); color: var(--r-text); }
 /* Toast bandı artık kabuk tarafından dock'un üstüne taşındı: dock yukarı kalkmaz. */
 
 /* Dock açıkken kaydırma alanı dock'un ÜSTÜNDE biter: hiçbir kontrol hiçbir kaydırma konumunda hap'ların altında kalmaz

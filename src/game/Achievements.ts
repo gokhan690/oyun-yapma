@@ -70,7 +70,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'robot_5', name: 'E-ticaret Dehası', description: '5 e-ticaret sitesi', emoji: '🛒', reward: 2000, check: (c) => (c.producers.robot ?? 0) >= 5 },
   { id: 'fabrika_3', name: 'Lojistik Baronu', description: '3 lojistik merkezi', emoji: '🚚', reward: 15_000, check: (c) => (c.producers.fabrika ?? 0) >= 3 },
   { id: 'earn_10m', name: 'On Milyon Kulübü', description: '10M toplam kazanç', emoji: '💎', reward: 500_000, check: (c) => c.totalEarned >= 10_000_000 },
-  { id: 'stock_10', name: '10 Hisse Puanı', description: '10 prestij hisse puanı', emoji: '📊', reward: 25_000, check: (c) => c.prestigePoints >= 10 },
+  { id: 'stock_10', name: '10 Hisse Puanı', description: '10 prestij hisse puanı', emoji: '📊', reward: 25_000, check: (c) => c.lifetimePrestige >= 10 },
   { id: 'manager_1', name: 'İlk CEO', description: '1 yönetici işe al', emoji: '👔', reward: 5000, check: (c) => Object.values(c.managers).some(Boolean) },
   { id: 'stock_trader', name: 'Borsa Oyuncusu', description: '10 hisse al', emoji: '📉', reward: 8000, check: (c) => c.stockShares >= 10 },
   { id: 'weekly_1', name: 'Haftalık Kahraman', description: 'Haftalık etkinlik tamamla', emoji: '🗓️', reward: 3000, check: (c) => c.weeklyClaimed },

@@ -14,6 +14,7 @@ import { UNDERGROUND_MARKET, type UndergroundMarketAction } from '../../game/Und
 import { HEAT_SHIELD_DURATION_MS } from '../../game/Underground'
 import { HEAT_SHIELD_COOLDOWN_MS } from '../../game/GameState'
 import { tRaw } from '../../i18n'
+import { plural } from './extras/opportunities'
 import { EXPANSION_CITIES, canUnlockCity, cityProducerBonus, cityLabel, type CityId, type CityDef } from '../../game/ExpansionMap'
 import { TORPIL_CONTACTS, torpilName, torpilRole, torpilDesc, type TorpilId } from '../../game/TorpilNetwork'
 import { RESEARCH_NODES, researchCost, researchIsUnlocked, researchPrereqName, researchNodeName, researchNodeDesc } from '../../game/Research'
@@ -80,6 +81,13 @@ export class RefEmpirePage implements RefPage {
   private state?: GameState
   private tabs: RefSubTabs
   private lastManageSig = ''
+  /** EMP-02: etki önizlemeleri (motorda ~2 gelir hesabı/satır) ekonomi durumu değişmedikçe yeniden hesaplanmaz. */
+  private previewCache: {
+    key: string
+    dept: Map<string, number>
+    res: Map<string, number>
+    upg: Map<string, { deltaPerDay: number; hasEffect: boolean }>
+  } | null = null
   private lastWorldSig = ''
   private lastRivalsSig = ''
   /** Kullanıcının bölüm aç/kapa tercihi (sayfa ömrü boyunca). */
@@ -775,6 +783,20 @@ export class RefEmpirePage implements RefPage {
   /* ── 🏗️ YÖNET ─────────────────────────────────────────────────────── */
 
   private collectRows(s: GameState): { depts: Row[]; res: Row[]; upg: Row[] } {
+    // Önizleme anahtarı: satın alma/seviye/şehir/itibar ve gelirin kaba kovası (manageSig ile aynı hassasiyet).
+    const pkey = [
+      Object.entries(s.producers).filter(([, c]) => c > 0).map(([id, c]) => `${id}:${c}`).join(','),
+      [...s.purchasedUpgrades].join(','),
+      Object.entries(s.research).map(([k, v]) => `${k}${v}`).join(','),
+      DEPARTMENTS.map((d) => s.departments[d.id] ?? 0).join(','),
+      s.cities.unlocked.length, s.empire.politics.level, Math.round(s.illegalHeat),
+      s.prestigeIncomeMultiplier().toFixed(3),
+      Math.round(Math.log2(s.incomePerDay() + 1) * 16),
+    ].join('|')
+    const cache = this.previewCache && this.previewCache.key === pkey
+      ? this.previewCache
+      : { key: pkey, dept: new Map<string, number>(), res: new Map<string, number>(), upg: new Map<string, { deltaPerDay: number; hasEffect: boolean }>() }
+    this.previewCache = cache
     const depts: Row[] = DEPARTMENTS.map((d) => {
       const level = s.departments[d.id] ?? 0
       const maxed = level >= DEPARTMENT_MAX_LEVEL
@@ -786,11 +808,16 @@ export class RefEmpirePage implements RefPage {
         task: { label: departmentTask(d), ready: s.departmentTaskReady(d.id), claimed: s.departmentTasksClaimed.includes(d.id) },
       }
       if (!maxed) {
-        row.delta = this.measure(s, () => {
-          const prev = s.departments[d.id]
-          s.departments[d.id] = (prev ?? 0) + 1
-          return () => { s.departments[d.id] = prev as number }
-        })
+        let dd = cache.dept.get(d.id)
+        if (dd === undefined) {
+          dd = this.measure(s, () => {
+            const prev = s.departments[d.id]
+            s.departments[d.id] = (prev ?? 0) + 1
+            return () => { s.departments[d.id] = prev as number }
+          })
+          cache.dept.set(d.id, dd)
+        }
+        row.delta = dd
         row.fx = this.fxText(row.fx, row.delta)
       }
       return row
@@ -813,8 +840,13 @@ export class RefEmpirePage implements RefPage {
       if (!unlocked && !maxed) row.block = fmt('ref_empire_req_prereq_fmt', { name: researchPrereqName(n.id) ?? '?' })
       if (!maxed && unlocked) {
         // Prestij düğümünde kazanç (₺/gün) ve bedel (⭐) ayrı gösterilir; kazanç yalnız seviye etkisini ölçer.
-        const rp = s.researchEffectPreview(n.id)
-        row.delta = rp ? rp.gainPerDay : 0
+        let g = cache.res.get(n.id)
+        if (g === undefined) {
+          const rp = s.researchEffectPreview(n.id)
+          g = rp ? rp.gainPerDay : 0
+          cache.res.set(n.id, g)
+        }
+        row.delta = g
         if (!prestige) row.fx = this.fxText(row.fx, row.delta)
       }
       return row
@@ -848,7 +880,12 @@ export class RefEmpirePage implements RefPage {
         }
       }
       if (!owned && avail) {
-        const pv = s.upgradeEffectPreview(u.id)
+        let pv = cache.upg.get(u.id)
+        if (!pv) {
+          const raw = s.upgradeEffectPreview(u.id)
+          pv = { deltaPerDay: raw.deltaPerDay, hasEffect: raw.hasEffect }
+          cache.upg.set(u.id, pv)
+        }
         row.delta = pv.deltaPerDay
         if (u.effect === 'raid_mult') {
           // Baskın riski yükseltmesi: gelire dokunmaz (₺0 değil); etkisi riskte gösterilir.
@@ -1012,7 +1049,7 @@ export class RefEmpirePage implements RefPage {
     if (readyTasks.length > 0) {
       const tc = document.createElement('div')
       tc.className = 'ref-emp-tasks'
-      tc.innerHTML = `<div class="ref-emp-rec__tag">🎁 ${fmt('ref_empire_tasks_ready_fmt', { n: readyTasks.length })}</div>${readyTasks.map(d => `
+      tc.innerHTML = `<div class="ref-emp-rec__tag">🎁 ${plural('v4_fp_dept_ready_one_fmt', 'v4_fp_dept_ready_other_fmt', readyTasks.length)}</div>${readyTasks.map(d => `
         <div class="ref-emp-task" data-att="reward_department" data-att-sub="${d.id}">
           <span class="ref-emp-task__txt"><b>${d.emoji} ${departmentName(d)}</b><small>${i18n.t('ref_empire_task_reward')}</small></span>
           <button type="button" class="ref-emp-buy" data-claim-dept="${d.id}">${i18n.t('ref_empire_task_claim')}</button>
@@ -1090,7 +1127,8 @@ export class RefEmpirePage implements RefPage {
         ? `<span class="ref-emp-tag max">${i18n.t('ref_empire_dept_badge_max')}</span>`
         : `<button type="button" class="ref-emp-buy" data-tier-eff="${st.tier}" data-quote="${st.cost}" ${can ? '' : 'disabled'}>${can ? '' : '🔒 '}${fmtMoney(st.cost)}</button>`
       return this.lineRow({
-        key: `te:${st.tier}`, cls: can ? 'is-buy' : st.reason === 'maxed' ? 'is-max' : 'is-wait', icon: '🏭', name, lvl,
+        // Kademe verimliliği asla "en iyi hamle" gibi vurgulanmaz (is-buy vurgusu yok); alım düğmesi yeter.
+        key: `te:${st.tier}`, cls: st.reason === 'maxed' ? 'is-max' : 'is-tier', icon: '🏭', name, lvl,
         sub, act, more: `<div class="ref-emp-row__fx">${i18n.t('v4_emp_tier_hint')}</div>`,
       })
     }).join('')

@@ -4512,4 +4512,32 @@ export interface Translations {
   ref_detail_maxed_toast_fmt: string
   ref_detail_modernize_ipo_reason: string
   ref_detail_manage_title: string
+  v4_fpages_anchor: string
+  v4_fp_chip_event: string
+  v4_fp_chip_invest: string
+  v4_fp_chip_chest: string
+  v4_fp_dock_hint: string
+  v4_fp_missed_named_fmt: string
+  v4_fp_chest_one_fmt: string
+  v4_fp_chest_other_fmt: string
+  v4_fp_boost_one_fmt: string
+  v4_fp_boost_other_fmt: string
+  v4_fp_mission_hub_one_fmt: string
+  v4_fp_mission_hub_other_fmt: string
+  v4_fp_dept_ready_one_fmt: string
+  v4_fp_dept_ready_other_fmt: string
+  v4_fp_more_fmt: string
+  v4_fp_dept_task_fmt: string
+  v4_fp_loan_max_fmt: string
+  v4_fp_loan_rule_short_fmt: string
+  v4_fp_loan_nw_short_fmt: string
+  v4_fp_ipo_gain_min_fmt: string
+  v4_fp_notif_todo: string
+  v4_fp_notif_todo_none: string
+  v4_fp_notif_log: string
+  v4_fp_notif_mine: string
+  v4_fp_notif_world: string
+  v4_fp_notif_repeat_fmt: string
+  v4_fp_notif_go: string
+  v4_fp_offline_basis_fmt: string
 }
