@@ -20,7 +20,7 @@
 .ref-opps__chip .ref-opps__lbl { font-size: var(--r-fs-xs, 12px); font-weight: 700; white-space: nowrap; }
 .ref-opps__chip--more { background: var(--r-surface); border-color: var(--r-border-strong, var(--r-border)); color: var(--r-text); }
 /* UI-FIX 5: "+N" hap'ı en az 44 px (dokunma hedefi; eskiden 41 px genişti). */
-.ref-opps__chip--more { min-width: 44px; min-height: 44px; flex: 0 0 auto; justify-content: center; }
+.ref-opps__stack > .ref-opps__chip--more, .ref-opps__chip--more { min-width: 44px; min-height: 44px; flex: 0 0 auto; justify-content: center; }
 /* Toast bandı artık kabuk tarafından dock'un üstüne taşındı: dock yukarı kalkmaz. */
 
 /* Dock açıkken kaydırma alanı dock'un ÜSTÜNDE biter: hiçbir kontrol hiçbir kaydırma konumunda hap'ların altında kalmaz
