@@ -270,22 +270,41 @@ export class SaveManager {
     return btoa(JSON.stringify(envelope))
   }
 
+  /**
+   * Kayıt kodunu içe aktar. Her başarısızlıkta MEVCUT oyun değişmeden kalır (uygulama yarıda kalırsa önceki
+   * hali geri yüklenir). `reason` sabit bir koddur: empty | invalid | corrupt | unverified | unreadable | newer | apply.
+   * Eski sürüm kodları yüklemedeki aynı göç/onarım zincirinden geçer; DAHA YENİ sürüm kodu reddedilir.
+   */
   importLegacyCode(state: GameState, code: string): { ok: boolean; reason?: string } {
+    const trimmed = code.trim()
+    if (!trimmed) return { ok: false, reason: 'empty' }
+    let data: SerializableState
     try {
-      const trimmed = code.trim()
-      if (!trimmed) return { ok: false, reason: 'Kod boş' }
       const envelope = JSON.parse(atob(trimmed)) as SaveEnvelope
-      if (!envelope.payload || !envelope.checksum) return { ok: false, reason: 'Geçersiz kod' }
+      if (!envelope || typeof envelope !== 'object' || typeof envelope.payload !== 'string' || typeof envelope.checksum !== 'string') {
+        return { ok: false, reason: 'invalid' }
+      }
+      if (typeof envelope.version === 'number' && envelope.version > CURRENT_VERSION) return { ok: false, reason: 'newer' }
       const json = deobfuscate(envelope.payload)
-      if (computeChecksum(json) !== envelope.checksum) return { ok: false, reason: 'Kod bozuk' }
-      const data = JSON.parse(json) as SerializableState
-      if (!validateState(data)) return { ok: false, reason: 'Kayıt doğrulanamadı' }
-      state.loadFrom({ ...data, lastSaveTime: Date.now() })
-      this.save(state)
-      return { ok: true }
+      if (json.length > MAX_SAVE_BYTES) return { ok: false, reason: 'unreadable' }
+      if (computeChecksum(json) !== envelope.checksum) return { ok: false, reason: 'corrupt' }
+      const parsed = JSON.parse(json) as SerializableState
+      trimStockHistoryInPlace(parsed.stock)
+      data = repairState(applyV9Defaults(applyV5Defaults(parsed)))
+      if (!validateState(data)) return { ok: false, reason: 'unverified' }
     } catch {
-      return { ok: false, reason: 'Kod okunamadı' }
+      return { ok: false, reason: 'unreadable' }
     }
+    const previous = state.toJSON()
+    try {
+      state.loadFrom({ ...data, lastSaveTime: Date.now() })
+    } catch (err) {
+      console.warn('İçe aktarma uygulanamadı, önceki oyun geri yükleniyor:', err)
+      try { state.loadFrom(previous) } catch (e2) { console.warn('Geri yükleme de başarısız:', e2) }
+      return { ok: false, reason: 'apply' }
+    }
+    this.save(state)
+    return { ok: true }
   }
 
   private tryLoadEnvelope(

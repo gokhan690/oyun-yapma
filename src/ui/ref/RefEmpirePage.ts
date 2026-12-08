@@ -1772,7 +1772,19 @@ export class RefEmpirePage implements RefPage {
         : o.moneyDamage > 0 || o.reputationDamage > 0 ? i18n.t('ref_empire_ev_still_hit') : ''
       const ce = s.rivalEventCityEffect(ev.id, r.id)
       const cityTxt = ce ? `<br>${fmt('city2_ev_city', { city: cityLabel(ce.cityId), from: ce.from, to: ce.to })}` : ''
-      const txt = `<b>${fmt('ref_empire_ev_total_fmt', { total: this.evSummary(o) })}</b>${note ? `<br>${note}` : ''}${cityTxt}${can ? '' : `<br>${this.missing(s, r.cost)}`}`
+      // Cevabın rakibe yan etkisi (motorun resolveRivalEvent'iyle aynı kural): tutum değişimi / satın alma.
+      const rv = s.rivals.find(x => x.id === ev.rivalId)
+      let fx = ''
+      if (rv) {
+        if (r.id === 'buy_out') fx = i18n.t('fl2_rv_ev_fx_merge')
+        else {
+          const to = r.id === 'price_war' || r.id === 'legal' ? Math.max(-100, Math.min(0, rv.attitude - 20))
+            : r.id === 'alliance' ? Math.min(100, rv.attitude + 30) : rv.attitude
+          const d = to - rv.attitude
+          if (d !== 0) fx = fmt('fl2_rv_ev_fx_att_fmt', { n: `${d > 0 ? '+' : '−'}${Math.abs(d)}` })
+        }
+      }
+      const txt = `<b>${fmt('ref_empire_ev_total_fmt', { total: this.evSummary(o) })}</b>${note ? `<br>${note}` : ''}${fx ? `<br>${fx}` : ''}${cityTxt}${can ? '' : `<br>${this.missing(s, r.cost)}`}`
       const label = `${r.emoji} ${r.label}`
       const btn = r.cost > 0
         ? this.confirmBtn('ref-world-btn', `rival_event:${ev.id}@${r.id}`, label, `✔ ${i18n.t('ref_empire_confirm_btn')}`, !can)
@@ -1802,7 +1814,7 @@ export class RefEmpirePage implements RefPage {
     const def = enemyDef(id)
     return s.enemyResolveOptions().options.map(e => {
       const o = def.resolveMethods.find(x => x.method === e.method)
-      return { method: e.method, label: o ? enemyResolveLabel(id, o) : e.method, desc: o ? enemyResolveDesc(id, o) : '', cost: e.cost, rep: e.reputationDelta }
+      return { method: e.method, label: o ? enemyResolveLabel(id, o) : e.method, desc: o ? enemyResolveDesc(id, o) : '', cost: e.cost, rep: Math.round(s.reputationGainPreview(e.reputationDelta)) }
     })
   }
 
@@ -1943,6 +1955,7 @@ export class RefEmpirePage implements RefPage {
         <div class="ref-rival-offer-banner__head">🤝 ${offer.rivalName} — ${i18n.t('rival_offer_title')}</div>
         <div class="ref-emp-cd" data-exp-at="${offer.expiresAt}" data-fmt="offer"></div>
         <div class="ref-rival-offer-banner__msg">${offer.message}</div>
+        <div class="ref-emp-meta">${(() => { const rv = s.rivals.find(x => x.id === offer.rivalId); return rv ? fmt('fl2_rv_offer_effect_fmt', { att: attitudeLabel(Math.min(100, rv.attitude + 25)) }) : '' })()}</div>
         <div class="ref-rival-offer-banner__actions">
           <button class="ref-world-btn" type="button" data-action="offer_accept">${i18n.t('rival_offer_accept')}</button>
           <button class="ref-world-btn danger" type="button" data-action="offer_decline">${i18n.t('rival_offer_decline')}</button>

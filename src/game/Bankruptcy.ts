@@ -16,6 +16,35 @@ export interface SeizedBusiness {
   emoji: string
   units: number
   value: number
+  /** Firma tamamen haczedildiyse: o andaki görev ilişkileri (geri alınınca aynen döner). */
+  assignedManager?: string
+  genericManager?: boolean
+  autoBuy?: boolean
+}
+
+/** İflas sonrası ekranın gösterdiği GERÇEK sayılar (kayda yazılır; sayfa yenilenince de aynı kart çıkar). */
+export interface BankruptcyReport {
+  reason: string
+  /** Gerçek varlık kaybı: haczedilen işletmeler + mevduat + tahvil + portföy satış kaybı (borç silinmesi DEĞİL). */
+  loss: number
+  businessLoss: number
+  depositLoss: number
+  bondLoss: number
+  portfolioSold: number
+  portfolioLoss: number
+  loanBefore: number
+  loanAfter: number
+  creditBefore: number
+  creditAfter: number
+}
+
+/** Geri alma oranı: reklamsız %35, reklamlı %50 (sayı = max(1, taban(birim × oran))). */
+export function bankruptcyRestoreFraction(multiplier: number): number {
+  return multiplier >= 2 ? 0.5 : 0.35
+}
+
+export function restoredUnitsOf(item: SeizedBusiness, fraction: number): number {
+  return Math.max(1, Math.floor(item.units * fraction))
 }
 
 export function estimateProducerFireSaleValue(def: ProducerDef, units: number, ownedBefore: number): number {
@@ -86,7 +115,7 @@ export function restoreSeizedBusinesses(
 ): Record<string, number> {
   const updated = { ...producers }
   for (const item of seized) {
-    const restore = Math.max(1, Math.floor(item.units * fraction))
+    const restore = restoredUnitsOf(item, fraction)
     updated[item.id] = (updated[item.id] ?? 0) + restore
   }
   return updated

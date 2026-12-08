@@ -16,7 +16,6 @@ import { fmtMoney, refToast, notePendingAchievement } from './refShared'
 import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
 import { diseaseDef, diseaseName } from '../../game/Diseases'
-import { SUCCESSION_START_AGE } from '../../game/Dynasty'
 import type { Translations } from '../../i18n/keys'
 import { showNotice } from './extras/lifecycle'
 import { artImg, artCover, hasArt } from './refArt'
@@ -720,7 +719,18 @@ export class RefNotificationBridge {
     const health = eff ? eff.healthDelta : (c.healthDelta ?? 0)
     if (health) parts.push(`${i18n.t('ref_preview_health')} ${health > 0 ? '+' : '−'}${Math.abs(health)}`)
     if (eff?.moneyCapped) parts.push(`⚠ ${T('ref_dec_capped_note')}`)
-    return { sub: parts.join(' · '), cash }
+    // Zarlı seçenek: şans ve iki olası sonuç da kartta yazılır (eskiden yalnız sabit kısım yazıyordu).
+    let riskLine = ''
+    if (eff?.risk) {
+      const side = (money: number, repD: number): string => {
+        const bits: string[] = []
+        if (money) bits.push(`${money > 0 ? '+' : '−'}${fmtMoney(Math.abs(money))}`)
+        if (repD) bits.push(`${i18n.t('ref_preview_rep')} ${repD > 0 ? '+' : '−'}${Math.abs(repD)}`)
+        return bits.length ? bits.join(' · ') : T('fl2_dec_risk_nothing')
+      }
+      riskLine = `<br>${F('fl2_dec_risk_fmt', { chance: Math.round(eff.risk.chance * 100), win: side(eff.risk.winMoney, eff.risk.winRep), lose: side(eff.risk.lossMoney, eff.risk.lossRep) })}`
+    }
+    return { sub: parts.join(' · ') + riskLine, cash }
   }
 
   private focusOptions(decision: FocusDecisionIdentity): DecisionOption[] {
@@ -818,8 +828,8 @@ export class RefNotificationBridge {
       : ''
     const legacy = `<p class="ref-death-legacy">${F('ref_death_legacy', { points: Math.round(s.legacyScore) })}</p>`
     const next = sum.canSucceed
-      ? F('ref_death_next_heir', { firms, cash: fmtMoney(s.money), gen, next: gen + 1, age: SUCCESSION_START_AGE })
-      : F('ref_death_next_noheir', { penalty: fmtMoney(penalty) })
+      ? F('ref_death_next_heir', { firms, cash: fmtMoney(s.money), gen, next: gen + 1, age: sum.restartAge })
+      : F('ref_death_next_noheir_age', { penalty: fmtMoney(penalty), age: sum.restartAge })
     const ins = sum.canSucceed ? '' : ` ${T(sum.insured ? 'ref_death_ins_on' : 'ref_death_ins_off')}`
     const options: DecisionOption[] = sum.canSucceed
       ? kids.map((c) => ({
@@ -835,7 +845,7 @@ export class RefNotificationBridge {
         }))
       : [{
           label: T('ref_death_noheir_label'),
-          sub: F('ref_death_noheir_sub', { penalty: fmtMoney(penalty) }),
+          sub: F('ref_death_noheir_sub_age', { penalty: fmtMoney(penalty), age: sum.restartAge }),
           resolve: () => {
             const p = s.deathSummary().heirlessPenalty
             if (!s.resolveDeathWithoutHeir()) return false

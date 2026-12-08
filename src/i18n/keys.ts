@@ -5301,4 +5301,37 @@ export interface Translations {
   bal_nba_pick_job_again_t: string
   bal_nba_pick_job_again_d: string
   bal_goal_pick_job_again: string
+  fl2_anchor: string
+  ref_life_heir_choose_at_death: string
+  ref_death_next_noheir_age: string
+  ref_death_noheir_sub_age: string
+  fl2_rv_offer_effect_fmt: string
+  fl2_rv_ev_fx_att_fmt: string
+  fl2_rv_ev_fx_merge: string
+  fl2_fd_hidden_fmt: string
+  fl2_dec_risk_fmt: string
+  fl2_dec_risk_nothing: string
+  fl1_anchor: string
+  fl1_sell_warn_mgr_fmt: string
+  fl1_sell_warn_generic_mgr: string
+  fl1_sell_warn_keep: string
+  fl1_imp_invalid: string
+  fl1_imp_corrupt: string
+  fl1_imp_unverified: string
+  fl1_imp_unreadable: string
+  fl1_imp_newer: string
+  fl1_imp_apply: string
+  fl1_bank_back_cap: string
+  fl1_bank_seized_fmt: string
+  fl1_bank_savings_fmt: string
+  fl1_bank_deposit_part_fmt: string
+  fl1_bank_bonds_part_fmt: string
+  fl1_bank_portfolio_fmt: string
+  fl1_bank_loan_fmt: string
+  fl1_bank_credit_fmt: string
+  fl1_bank_kept_fmt: string
+  fl1_bank_mgr_idle: string
+  fl1_bank_restore_fmt: string
+  fl1_bank_claim_ad_cash: string
+  fl1_buy_gain_multi_fmt: string
 }

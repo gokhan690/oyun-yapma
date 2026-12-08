@@ -403,7 +403,7 @@ export class RefFirmsPage implements RefPage {
       income: fmtMoney(Math.round(income)),
       incomeSub: `/${i18n.t('time_day')}`,
       // Sahip olunan firmalardan kaçı birim limitinde (payda = sahip olunan firma sayısı; "/138" tüm oyun firmasıydı, okunmuyordu).
-      maxed: `${maxed} / ${types}`,
+      maxed: types > 0 ? `${maxed} / ${types}` : '—',
     }
     const v = this.summaryVals
     for (const k of Object.keys(want) as (keyof typeof want)[]) {
@@ -825,7 +825,10 @@ export class RefFirmsPage implements RefPage {
 
     // Sahip olunmayan, kilidi açık firma
     v.mode = 'available'
-    v.inc = `+${this.perDayText(unitIncome)}`
+    // Çoklu alımda (10×/100×/Maks) gelir ve geri dönüş, düğmenin gerçekten alacağı adede göre (tek birim değil).
+    const gq = Math.max(1, qty)
+    const gainQ = gq > 1 ? Math.round(s.producerIncomeBuyDelta(def, gq)) : unitIncome
+    v.inc = `+${this.perDayText(gainQ)}`
     v.incTone = 'gain'
     if (purchaseLocked) {
       v.mode = 'career'
@@ -848,11 +851,14 @@ export class RefFirmsPage implements RefPage {
     } else {
       v.mode = 'cash'
       v.buyKind = 'nocash'
-      v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
+      // Çoklu alım modunda düğme NE kadar birim için eksik olduğunu söyler (tek birimde yalnız "X eksik").
+      v.buyTop = gq > 1
+        ? fmt('hfix_firms_nocash_unit_fmt', { n: String(gq), amount: fmtMoney(Math.max(0, cost - s.money)) })
+        : fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
       v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
     }
     if (canBuy) {
-      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, unitIncome, true) })
+      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, gainQ, true) })
       v.meterTone = 'muted'
     } else {
       const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100
@@ -1187,7 +1193,7 @@ export class RefFirmsPage implements RefPage {
          <span class="ref-prod-stat"><small>${i18n.t('firms_stat_cost')}</small><b>${fmtMoney(s.producerCostFor(def, owned, 1))}</b></span>`
     const econ = unlocked ? this.economyLineHtml(owned, breakdown) : ''
     const labels = unlocked ? this.labelsHtml(breakdown) : ''
-    const gain = unlocked && !purchaseLocked && owned > 0
+    const gain = unlocked && !purchaseLocked && owned > 0 && !s.isProducerMaxed(def.id)
       ? `<div class="ref-prod-buy-gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(buyDelta) })}${this.buyMode !== 1 && qty > 1 ? ` (${qty}×)` : ''}</div>`
       : ''
     const lvHint = owned > 0 && !lv.atMax

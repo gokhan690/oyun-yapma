@@ -477,8 +477,15 @@ export class RefFirmDetailPage {
     const buttons = btn(1, c1, '1', fmt('ref_detail_buy_qty_fmt', { qty: '1' }))
       + (showTen ? btn(10, c10, '10', fmt('ref_detail_buy_qty_fmt', { qty: '10' })) : '')
       + (showMax ? btn(nMax, cMax, 'max', fmt('ref_detail_buy_max_qty_fmt', { qty: String(nMax) })) : '')
+    // Birden çok düğme varken tek bir "+₺X" hangi adedin geliri olduğunu söylemezdi: her açık düğmenin kazancı yazılır.
+    const gains: { q: number; label: string }[] = [{ q: 1, label: fmt('ref_detail_buy_qty_fmt', { qty: '1' }) }]
+    if (showTen && c10 <= s.money) gains.push({ q: 10, label: fmt('ref_detail_buy_qty_fmt', { qty: '10' }) })
+    if (showMax && cMax <= s.money) gains.push({ q: nMax, label: fmt('ref_detail_buy_max_qty_fmt', { qty: String(nMax) }) })
+    const gainLine = gains.length > 1
+      ? fmt('fl1_buy_gain_multi_fmt', { list: gains.map((g) => `${g.label} +${fmtMoney(Math.round(s.producerIncomeBuyDelta(def, g.q)))}`).join(' · ') })
+      : fmt('firms_buy_gain_fmt', { amount: fmtMoney(Math.round(s.producerIncomeBuyDelta(def, 1))) })
     const foot = afford1
-      ? `<div class="ref-detail-buy__gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(Math.round(s.producerIncomeBuyDelta(def, 1))) })}</div>`
+      ? `<div class="ref-detail-buy__gain">${gainLine}</div>`
       : `<div class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${c1}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, c1 - s.money)) })}</span></div>`
     return `
       <div class="ref-detail-section-title ref-detail-section-title--row"><span>${i18n.t('ref_detail_buy_title')}</span><span>${fmt('ref_detail_own_left_fmt', { left: String(left) })}</span></div>
@@ -721,7 +728,10 @@ export class RefFirmDetailPage {
     const rows = path.filter((c) => openIds.has(c.id)).map((meta) => ({ meta, pv: s.branchPreview(def.id, meta.id, incMap, curTotal) }))
     const mine = rows.filter((r) => r.pv.level > 0)
     const rest = rows.filter((r) => r.pv.level === 0).sort((a, b) => (a.pv.status === 'open' ? 0 : 1) - (b.pv.status === 'open' ? 0 : 1) || a.pv.payback - b.pv.payback)
-    const shown = [...mine, ...rest].slice(0, 8)
+    // Bu firmanın TÜM şubeleri görünür (eskiden ilk 8 satır kesilince 9. şehirdeki şube kayboluyordu); kalan yer açık şehirlerle dolar.
+    const restShown = rest.slice(0, Math.max(0, 8 - mine.length))
+    const shown = [...mine, ...restShown]
+    const hiddenOpen = rest.length - restShown.length
     const lockedLeft = path.length - rows.length
     const html = shown.map(({ meta, pv }) => {
       const name = `${meta.emoji} ${cityLabel(meta.id)}`
@@ -742,7 +752,8 @@ export class RefFirmDetailPage {
     }).join('')
     const legacy = s.legacyFranchiseBonus()
     const legacyLine = legacy > 0 ? `<div class="ref-detail-card__txt"><b>${fmt('city2_legacy', { pct: String(Math.round(legacy * 100)) })}</b></div>` : ''
-    const more = lockedLeft > 0 ? `<div class="ref-detail-card__txt">${fmt('city2_fd_more', { n: String(lockedLeft) })}</div>` : ''
+    const more = (hiddenOpen > 0 ? `<div class="ref-detail-card__txt">${fmt('fl2_fd_hidden_fmt', { n: String(hiddenOpen) })}</div>` : '')
+      + (lockedLeft > 0 ? `<div class="ref-detail-card__txt">${fmt('city2_fd_more', { n: String(lockedLeft) })}</div>` : '')
     return `
       <div class="ref-detail-section-title" data-franchise-section>${i18n.t('city2_fd_title')}${mine.length ? ` · ${fmt('city2_fd_count', { n: String(mine.length) })}` : ''}</div>
       <div class="ref-detail-card ref-franchise">
@@ -955,8 +966,20 @@ export class RefFirmDetailPage {
         ${this.saleRow(i18n.t('ref_detail_sell_income_drop'), `−${fmtMoney(pv.incomeDrop)}/${i18n.t('time_day')}`)}
         ${this.saleRow(i18n.t('ref_detail_sell_remaining'), String(pv.remaining))}
       </div>
-      ${confirmingLast ? `<div class="ref-sale-warn">⚠️ ${i18n.t('ref_detail_sell_last_warn')}</div>` : ''}
+      ${confirmingLast ? `<div class="ref-sale-warn">⚠️ ${i18n.t('ref_detail_sell_last_warn')}${this.lastSaleConsequences(s, def)}</div>` : ''}
       <button class="ref-trade-confirm sell" type="button" data-sale-confirm ${pv.count <= 0 ? 'disabled' : ''}>${confirmLabel}</button>`
+  }
+
+  /** Son birim satılırken oyuncunun bilmesi gerekenler: menajer boşa çıkar; seviye/geliştirme/şube saklanır. */
+  private lastSaleConsequences(s: GameState, def: ProducerDef): string {
+    const parts: string[] = []
+    const mid = s.firmAssignedManager(def.id)
+    const md = mid ? namedManagerDef(mid) : undefined
+    if (md) parts.push(fmt('fl1_sell_warn_mgr_fmt', { name: managerDisplayName(md) }))
+    else if (hasManager(s.managers, def.id)) parts.push(i18n.t('fl1_sell_warn_generic_mgr'))
+    const keeps = s.producerLevel(def.id) > 1 || s.firmUpgradesPurchased(def.id).length > 0 || (s.cities.branches ?? []).some((b) => b.producerId === def.id)
+    if (keeps) parts.push(i18n.t('fl1_sell_warn_keep'))
+    return parts.length ? `<br>${parts.join(' ')}` : ''
   }
 
   private saleRow(label: string, value: string, mod = ''): string {
