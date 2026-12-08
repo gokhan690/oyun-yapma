@@ -1062,7 +1062,7 @@ export const ru: Translations = {
   ref_nav_life: 'Жизнь',
   ref_time_running: 'Работает',
   ref_time_paused: 'Пауза',
-  ref_time_stopped: 'Время остановлено',
+  ref_time_stopped: 'Остановлено',
   ref_time_next_day: '{sec}с до следующего дня',
   ref_time_resume: 'Продолжить',
   ref_time_pause: 'Пауза',

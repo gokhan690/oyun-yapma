@@ -3543,8 +3543,8 @@ export const fr: Translations = {
   enemy_hostile_regulator_resolve_diplomacy_desc: "Proposez des engagements formels pour apaiser ses inquiétudes.",
   mentor_section_title: 'Mes Mentors',
   enemy_section_title: 'Mes Ennemis',
-  mentor_quest_progress: 'Missions accomplies : {completed}/{total}',
-  enemy_daily_penalty: 'Pénalité quotidienne : −{penalty} % revenus',
+  mentor_quest_progress: 'Missions accomplies : {count}/{total}',
+  enemy_daily_penalty: '⚠️ Revenu quotidien −{pct} %',
   enemy_resolve_methods_title: 'Méthodes de neutralisation :',
   enemy_defeated: '✅ Ennemi neutralisé.',
 
