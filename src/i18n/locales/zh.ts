@@ -4936,4 +4936,8 @@ export const zh: Translations = {
   chk_fin_boosts_on_fmt: "已启用 {n} 个加成",
   chk_fin_chests_open_fmt: "已开启 {n} 个宝箱：+{amount}",
   fin_goal_city_next_fmt: "下一座城市：{city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "你的经理（{name}）将被撤下岗位，但仍保持雇用（闲置）。",
+  fl1_sell_warn_generic_mgr: "公司的经理将被撤下岗位。",
+  fl1_sell_warn_keep: "等级、升级和分店会被保留；重新购买该公司后即可恢复。",
 }

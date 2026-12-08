@@ -4937,4 +4937,8 @@ export const ja: Translations = {
   chk_fin_boosts_on_fmt: "ブースト{n}件を有効化しました",
   chk_fin_chests_open_fmt: "宝箱{n}個を開封: +{amount}",
   fin_goal_city_next_fmt: "次の都市: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "マネージャー（{name}）は配置から外れますが、雇用は続きます（待機）。",
+  fl1_sell_warn_generic_mgr: "会社のマネージャーは配置から外れます。",
+  fl1_sell_warn_keep: "レベル、強化、支店は保持され、会社を買い直すと元に戻ります。",
 }

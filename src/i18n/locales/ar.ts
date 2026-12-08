@@ -4944,4 +4944,8 @@ export const ar: Translations = {
   chk_fin_boosts_on_fmt: "{n#zero=تم تفعيل {n} معززات|one=تم تفعيل معزز واحد|two=تم تفعيل معززين|few=تم تفعيل {n} معززات|many=تم تفعيل {n} معززًا|other=تم تفعيل {n} معزز}",
   chk_fin_chests_open_fmt: "{n#zero=تم فتح {n} صناديق|one=تم فتح صندوق واحد|two=تم فتح صندوقين|few=تم فتح {n} صناديق|many=تم فتح {n} صندوقًا|other=تم فتح {n} صندوق}: +{amount}",
   fin_goal_city_next_fmt: "المدينة التالية: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "يُعفى مديرك ({name}) من منصبه ويبقى موظفًا (بلا مهمة).",
+  fl1_sell_warn_generic_mgr: "يُعفى مدير الشركة من منصبه.",
+  fl1_sell_warn_keep: "يُحتفظ بالمستوى والتحسينات والفروع، وتعود إذا اشتريت الشركة مرة أخرى.",
 }

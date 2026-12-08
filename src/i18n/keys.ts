@@ -5291,4 +5291,8 @@ export interface Translations {
   chk_fin_boosts_on_fmt: string
   chk_fin_chests_open_fmt: string
   fin_goal_city_next_fmt: string
+  fl1_anchor: string
+  fl1_sell_warn_mgr_fmt: string
+  fl1_sell_warn_generic_mgr: string
+  fl1_sell_warn_keep: string
 }

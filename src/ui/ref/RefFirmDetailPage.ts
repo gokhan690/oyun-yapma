@@ -955,8 +955,20 @@ export class RefFirmDetailPage {
         ${this.saleRow(i18n.t('ref_detail_sell_income_drop'), `−${fmtMoney(pv.incomeDrop)}/${i18n.t('time_day')}`)}
         ${this.saleRow(i18n.t('ref_detail_sell_remaining'), String(pv.remaining))}
       </div>
-      ${confirmingLast ? `<div class="ref-sale-warn">⚠️ ${i18n.t('ref_detail_sell_last_warn')}</div>` : ''}
+      ${confirmingLast ? `<div class="ref-sale-warn">⚠️ ${i18n.t('ref_detail_sell_last_warn')}${this.lastSaleConsequences(s, def)}</div>` : ''}
       <button class="ref-trade-confirm sell" type="button" data-sale-confirm ${pv.count <= 0 ? 'disabled' : ''}>${confirmLabel}</button>`
+  }
+
+  /** Son birim satılırken oyuncunun bilmesi gerekenler: menajer boşa çıkar; seviye/geliştirme/şube saklanır. */
+  private lastSaleConsequences(s: GameState, def: ProducerDef): string {
+    const parts: string[] = []
+    const mid = s.firmAssignedManager(def.id)
+    const md = mid ? namedManagerDef(mid) : undefined
+    if (md) parts.push(fmt('fl1_sell_warn_mgr_fmt', { name: managerDisplayName(md) }))
+    else if (hasManager(s.managers, def.id)) parts.push(i18n.t('fl1_sell_warn_generic_mgr'))
+    const keeps = s.producerLevel(def.id) > 1 || s.firmUpgradesPurchased(def.id).length > 0 || (s.cities.branches ?? []).some((b) => b.producerId === def.id)
+    if (keeps) parts.push(i18n.t('fl1_sell_warn_keep'))
+    return parts.length ? `<br>${parts.join(' ')}` : ''
   }
 
   private saleRow(label: string, value: string, mod = ''): string {

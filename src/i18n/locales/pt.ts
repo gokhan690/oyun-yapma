@@ -4936,4 +4936,8 @@ export const pt: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 bônus ativado|other={n} bônus ativados}",
   chk_fin_chests_open_fmt: "{n#one=1 baú aberto|other={n} baús abertos}: +{amount}",
   fin_goal_city_next_fmt: "Próxima cidade: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Seu gerente ({name}) sai do cargo e continua contratado (livre).",
+  fl1_sell_warn_generic_mgr: "O gerente da empresa sai do cargo.",
+  fl1_sell_warn_keep: "Nível, melhorias e filiais são mantidos; voltam se você comprar a empresa de novo.",
 }

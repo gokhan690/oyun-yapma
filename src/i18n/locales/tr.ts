@@ -4982,4 +4982,8 @@ export const tr: Translations = {
   chk_fin_boosts_on_fmt: "{n} güçlendirme etkinleştirildi",
   chk_fin_chests_open_fmt: "{n} sandık açıldı: +{amount}",
   fin_goal_city_next_fmt: "Sıradaki şehir: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Menajerin ({name}) görevden alınır, işe alınmış kalır (boşta).",
+  fl1_sell_warn_generic_mgr: "Firmanın müdürü görevden alınır.",
+  fl1_sell_warn_keep: "Seviye, geliştirmeler ve şubeler saklanır; firmayı yeniden alırsan geri gelir.",
 }

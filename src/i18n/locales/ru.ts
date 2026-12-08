@@ -4936,4 +4936,8 @@ export const ru: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=Активирован {n} буст|few=Активированы {n} буста|many=Активировано {n} бустов|other=Активировано {n} буста}",
   chk_fin_chests_open_fmt: "{n#one=Открыт {n} сундук|few=Открыто {n} сундука|many=Открыто {n} сундуков|other=Открыто {n} сундука}: +{amount}",
   fin_goal_city_next_fmt: "Следующий город: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Менеджер ({name}) снимается с должности, но остаётся нанятым (свободен).",
+  fl1_sell_warn_generic_mgr: "Менеджер фирмы снимается с должности.",
+  fl1_sell_warn_keep: "Уровень, улучшения и филиалы сохраняются; они вернутся, если купишь фирму снова.",
 }

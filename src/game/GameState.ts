@@ -584,6 +584,10 @@ export interface PendingUndo {
   namedManagerId?: NamedManagerId
   soldCount?: number
   soldCost?: number
+  /** Firma tamamen satıldıysa: satış anındaki görev ilişkileri (geri alınca aynen döner). */
+  soldAssignedManager?: NamedManagerId
+  soldGenericManager?: boolean
+  soldAutoBuy?: boolean
 }
 
 /**
@@ -8481,11 +8485,19 @@ export class GameState {
     if (!def) return false
     const refund = Math.floor(this.producerCostFor(def, owned - count, count) * 0.55)
     this.producers[id] = owned - count
+    // Tamamen kapanan firmada görev ilişkileri geri alma için saklanır (geri alma "aynen geri" olsun).
+    let soldAssignedManager: NamedManagerId | undefined
+    let soldGenericManager = false
+    let soldAutoBuy = false
     if ((this.producers[id] ?? 0) <= 0) {
       // Firma tamamen kapandı: generic müdür + atanmış isimli menajer boşa çıkar.
       // İsimli menajer işe alınmış kalır (boşta), maaşı ertesi günden kesilir.
-      if (hasManager(this.managers, id)) this.managers[id] = false
-      if (this.firmManagerAssignments[id]) delete this.firmManagerAssignments[id]
+      soldGenericManager = hasManager(this.managers, id)
+      soldAssignedManager = this.firmManagerAssignments[id]
+      soldAutoBuy = !!this.managerAutoBuy[id]
+      if (soldGenericManager) this.managers[id] = false
+      if (soldAssignedManager) delete this.firmManagerAssignments[id]
+      this.managerAutoBuy[id] = false // menajersiz/kapalı firmada otomatik alım kalmaz
     }
     syncEmpireFromProducers(this.empire, this.producers)
     this.creditMoney(refund, { source: 'firm_sell', countsAsEarned: false, metadata: { firm: id, count } }) // satış ana parası — kazanç DEĞİL
@@ -8499,6 +8511,9 @@ export class GameState {
       producerId: id,
       soldCount: count,
       soldCost: refund,
+      soldAssignedManager,
+      soldGenericManager,
+      soldAutoBuy,
     }
     this.emit({ type: 'undo_available', label: this.pendingUndo.label, cost: this.pendingUndo.cost, undoId: this.pendingUndo.id })
     this.emit({ type: 'purchase' })
@@ -8519,6 +8534,15 @@ export class GameState {
     } else if (u.kind === 'sell_producer' && u.producerId && u.soldCount) {
       this.producers[u.producerId] = (this.producers[u.producerId] ?? 0) + u.soldCount
       if (u.soldCost) this.debitMoney(u.soldCost, { source: 'expense', metadata: { kind: 'undo_sale' } })
+      // Firma tamamen satılmışsa menajeri ve otomatik alım ayarı satıştan önceki haline döner
+      // (menajer hâlâ işe alınmış, başka firmada değil ve bu firmada boş görev varsa).
+      const pid = u.producerId
+      if (u.soldGenericManager) this.managers[pid] = true
+      const mid = u.soldAssignedManager
+      if (mid && !this.firmManagerAssignments[pid] && this.isNamedManagerHired(mid) && !this.namedManagerAssignedFirm(mid)) {
+        this.firmManagerAssignments[pid] = mid
+      }
+      if (u.soldAutoBuy && this.canAutoBuyFirm(pid)) this.managerAutoBuy[pid] = true
       syncEmpireFromProducers(this.empire, this.producers)
     }
     this.pendingUndo = null

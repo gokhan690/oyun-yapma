@@ -825,7 +825,10 @@ export class RefFirmsPage implements RefPage {
 
     // Sahip olunmayan, kilidi açık firma
     v.mode = 'available'
-    v.inc = `+${this.perDayText(unitIncome)}`
+    // Çoklu alımda (10×/100×/Maks) gelir ve geri dönüş, düğmenin gerçekten alacağı adede göre (tek birim değil).
+    const gq = Math.max(1, qty)
+    const gainQ = gq > 1 ? Math.round(s.producerIncomeBuyDelta(def, gq)) : unitIncome
+    v.inc = `+${this.perDayText(gainQ)}`
     v.incTone = 'gain'
     if (purchaseLocked) {
       v.mode = 'career'
@@ -848,11 +851,14 @@ export class RefFirmsPage implements RefPage {
     } else {
       v.mode = 'cash'
       v.buyKind = 'nocash'
-      v.buyTop = fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
+      // Çoklu alım modunda düğme NE kadar birim için eksik olduğunu söyler (tek birimde yalnız "X eksik").
+      v.buyTop = gq > 1
+        ? fmt('hfix_firms_nocash_unit_fmt', { n: String(gq), amount: fmtMoney(Math.max(0, cost - s.money)) })
+        : fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, cost - s.money)) })
       v.buyPrice = ''   // yetersiz nakitte fiyat tekrarlanmaz: 'X eksik' yeter
     }
     if (canBuy) {
-      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, unitIncome, true) })
+      v.meter = fmt('firms_payback_fmt', { eta: this.etaText(cost, gainQ, true) })
       v.meterTone = 'muted'
     } else {
       const pct = cost > 0 ? Math.max(0, Math.min(100, Math.floor((s.money / cost) * 100))) : 100

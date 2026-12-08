@@ -4936,4 +4936,8 @@ export const de: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 Boost|other={n} Boosts} aktiviert",
   chk_fin_chests_open_fmt: "{n#one=1 Truhe|other={n} Truhen} geöffnet: +{amount}",
   fin_goal_city_next_fmt: "Nächste Stadt: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Dein Manager ({name}) wird abgezogen und bleibt angestellt (ohne Aufgabe).",
+  fl1_sell_warn_generic_mgr: "Der Manager der Firma wird abgezogen.",
+  fl1_sell_warn_keep: "Stufe, Upgrades und Filialen bleiben erhalten; sie kommen zurück, wenn du die Firma neu kaufst.",
 }

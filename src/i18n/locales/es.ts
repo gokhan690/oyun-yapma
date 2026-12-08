@@ -4936,4 +4936,8 @@ export const es: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 potenciador activado|other={n} potenciadores activados}",
   chk_fin_chests_open_fmt: "{n#one=1 cofre abierto|other={n} cofres abiertos}: +{amount}",
   fin_goal_city_next_fmt: "Próxima ciudad: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Tu gerente ({name}) deja el puesto y sigue contratado (libre).",
+  fl1_sell_warn_generic_mgr: "El gerente de la empresa deja el puesto.",
+  fl1_sell_warn_keep: "El nivel, las mejoras y las sucursales se conservan; vuelven si compras la empresa de nuevo.",
 }

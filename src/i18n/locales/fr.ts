@@ -4944,4 +4944,8 @@ export const fr: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 boost activé|other={n} boosts activés}",
   chk_fin_chests_open_fmt: "{n#one=1 coffre ouvert|other={n} coffres ouverts} : +{amount}",
   fin_goal_city_next_fmt: "Prochaine ville : {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Ton manager ({name}) quitte son poste et reste embauché (disponible).",
+  fl1_sell_warn_generic_mgr: "Le manager de l'entreprise quitte son poste.",
+  fl1_sell_warn_keep: "Le niveau, les améliorations et les succursales sont conservés ; ils reviennent si tu rachètes l'entreprise.",
 }

@@ -4957,4 +4957,8 @@ export const en: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 boost|other={n} boosts} activated",
   chk_fin_chests_open_fmt: "{n#one=1 chest|other={n} chests} opened: +{amount}",
   fin_goal_city_next_fmt: "Next city: {city}",
+  fl1_anchor: "·",
+  fl1_sell_warn_mgr_fmt: "Your manager ({name}) is taken off the post and stays hired (idle).",
+  fl1_sell_warn_generic_mgr: "The firm's manager is removed from the post.",
+  fl1_sell_warn_keep: "Level, upgrades and branches are kept; they return if you buy the firm again.",
 }
