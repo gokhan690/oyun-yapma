@@ -9291,14 +9291,16 @@ export class GameState {
     try {
       const inc = this.noBranchIncomes([...pids, ...this.branchesByProducer().keys()])
       const curTotal = this.branchCalc(inc).total
-      let best: { cost: number; gain: number } | null = null
+      // Açılışın potansiyeli: o şehirde AÇILABİLEN tüm ilk şubelerin toplamı (bir parti hamlesi olarak tek dokunuşta yapılabilir).
+      let cost = 0
+      let gain = 0
       for (const pid of pids) {
         const pv = this.branchPreview(pid, next.id, inc, curTotal)
         if (pv.status !== 'open' || !(pv.gain > 0)) continue
-        if (!best || pv.cost / pv.gain < best.cost / best.gain) best = { cost: pv.cost, gain: pv.gain }
+        cost += pv.cost; gain += pv.gain
       }
-      if (!best) return null
-      return { cityId: next.id, unlockCost: st.cost, branchCost: best.cost, gain: best.gain, payback: (st.cost + best.cost) / best.gain }
+      if (!(gain > 0)) return null
+      return { cityId: next.id, unlockCost: st.cost, branchCost: cost, gain, payback: (st.cost + cost) / gain }
     } finally {
       this.cities.unlocked.pop()
       this.bumpCityVer()

@@ -5008,4 +5008,11 @@ export const zh: Translations = {
   i18n_vicu_dynasty_desc: '孩子学习速度翻倍——危机风险更易察觉。',
   i18n_vicu_shadow_title: '暗影网络',
   i18n_vicu_shadow_desc: '黑市已扩展——解锁情报走私与逃税。',
+  bal_nba_buy_batch_t: "购买 {name} ×{n}",
+  bal_nba_buy_batch_d: "共 {cost} 购入 {n} 个：每日 +{income}，约 {days} 天回本。",
+  bal_nba_cta_buy_batch: "全部购买",
+  bal_nba_branch_batch_t: "{city}：开设/升级 {n} 家分店",
+  bal_nba_branch_batch_d: "共 {cost}：每日至少 +{income}，约 {days} 天回本。",
+  bal_nba_cta_branch_batch: "全部执行",
+  bal_toast_branch_batch: "{city}：{n} 家分店 · −{cost} · +{gain}/天",
 }

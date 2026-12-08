@@ -5054,4 +5054,11 @@ export const tr: Translations = {
   i18n_vicu_dynasty_desc: 'Çocuk eğitimi 2x hızlı — kriz riski daha görünür.',
   i18n_vicu_shadow_title: 'Gölge Ağı',
   i18n_vicu_shadow_desc: 'Kara Borsa genişletildi — bilgi kaçakçılığı ve vergi kaçakçılığı açık.',
+  bal_nba_buy_batch_t: "{name} ×{n} satın al",
+  bal_nba_buy_batch_d: "Toplam {cost} karşılığında {n} birim: günde +{income}; ~{days} günde geri döner.",
+  bal_nba_cta_buy_batch: "Hepsini satın al",
+  bal_nba_branch_batch_t: "{city}: {n} şube aç / yükselt",
+  bal_nba_branch_batch_d: "Toplam {cost} karşılığında günde en az +{income}; ~{days} günde geri döner.",
+  bal_nba_cta_branch_batch: "Hepsini yap",
+  bal_toast_branch_batch: "{city}: {n} şube · −{cost} · +{gain}/gün",
 }

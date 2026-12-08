@@ -5008,4 +5008,11 @@ export const ru: Translations = {
   i18n_vicu_dynasty_desc: 'Дети учатся вдвое быстрее — риск кризиса виден лучше.',
   i18n_vicu_shadow_title: 'Теневая сеть',
   i18n_vicu_shadow_desc: 'Чёрный рынок расширен — открыты контрабанда информации и уклонение от налогов.',
+  bal_nba_buy_batch_t: "Купить {name} ×{n}",
+  bal_nba_buy_batch_d: "{n} шт. за {cost} в сумме: +{income}/день; окупится за ~{days} дн.",
+  bal_nba_cta_buy_batch: "Купить всё",
+  bal_nba_branch_batch_t: "{city}: открыть / улучшить филиалы ({n})",
+  bal_nba_branch_batch_d: "За {cost} в сумме: не менее +{income}/день; окупится за ~{days} дн.",
+  bal_nba_cta_branch_batch: "Сделать всё",
+  bal_toast_branch_batch: "{city}: филиалов {n} · −{cost} · +{gain}/день",
 }

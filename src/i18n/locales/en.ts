@@ -5029,4 +5029,11 @@ export const en: Translations = {
   i18n_vicu_dynasty_desc: 'Children learn 2x faster — crisis risk is easier to see.',
   i18n_vicu_shadow_title: 'Shadow Network',
   i18n_vicu_shadow_desc: 'The black market expanded — info smuggling and tax evasion are open.',
+  bal_nba_buy_batch_t: "Buy {name} ×{n}",
+  bal_nba_buy_batch_d: "{n} units for {cost} in total: +{income}/day; pays back in ~{days} days.",
+  bal_nba_cta_buy_batch: "Buy all",
+  bal_nba_branch_batch_t: "{city}: open / upgrade {n} branches",
+  bal_nba_branch_batch_d: "For {cost} in total: at least +{income}/day; pays back in ~{days} days.",
+  bal_nba_cta_branch_batch: "Do all",
+  bal_toast_branch_batch: "{city}: {n} branches · −{cost} · +{gain}/day",
 }

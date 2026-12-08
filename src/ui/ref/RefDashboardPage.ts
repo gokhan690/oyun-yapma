@@ -546,7 +546,8 @@ export class RefDashboardPage implements RefPage {
       // Aşağıdakiler sayfa değiştirmeden YERİNDE yapılır (aynı motor çağrıları).
       case 'careerAll': this.doChores(); break
       case 'claimAll': this.doClaimAll(); break
-      case 'buy': this.doBuy(t.producerId); break
+      case 'buy': this.doBuy(t.producerId, t.count ?? 1); break
+      case 'branchBatch': this.doBranchBatch(t.cityId, t.moves); break
       case 'level': this.doLevel(t.producerId); break
       case 'upgrade': this.doUpgrade(t.upgradeId); break
       case 'unlockCity': this.doUnlockCity(t.cityId, t.quote); break
@@ -665,15 +666,33 @@ export class RefDashboardPage implements RefPage {
   }
 
   /** En iyi hamle: 1 adet satın al (tek adet → Firmalar sayfasındaki gibi onay yok; çoklu alım orada onaylı kalır). */
-  private doBuy(producerId: string): void {
+  private doBuy(producerId: string, count = 1): void {
     const s = this.state
     const def = PRODUCERS.find((p) => p.id === producerId)
     if (!s || !def) return
     this.busyUntil = Date.now() + 600
-    if (s.buyProducer(def.id, 1)) {
-      refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: '1' })}`, 'ok')
+    if (s.buyProducer(def.id, count)) {
+      refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: String(count) })}`, 'ok')
       this.onPersist?.()
     } else refToast(i18n.t('firms_toast_buy_failed'), 'err')
+  }
+
+  /** Aynı şehirde kartta söylenen tüm şube hamlelerini sırayla yapar (her biri gösterilen bedelle); bitince toplam özet. */
+  private doBranchBatch(cityId: CityId, moves: { producerId: string; upgrade: boolean; quote: number }[]): void {
+    const s = this.state
+    if (!s) return
+    this.busyUntil = Date.now() + 600
+    const i0 = s.incomePerDay()
+    const m0 = s.money
+    let n = 0
+    for (const mv of moves) {
+      const ok = mv.upgrade ? s.upgradeBranch(mv.producerId, cityId, mv.quote) : s.openBranch(mv.producerId, cityId, mv.quote)
+      if (ok) n++
+    }
+    if (n > 0) {
+      refToast(fmt('bal_toast_branch_batch', { n, city: cityLabel(cityId), cost: fmtMoney(m0 - s.money), gain: fmtMoney(Math.round(s.incomePerDay() - i0)) }), 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t('firms_insufficient'), 'err')
   }
 
   /** Şube açar/yükseltir (Empire › Şehir ile aynı motor çağrıları; gösterilen bedel `quote` tahsil edilir). */

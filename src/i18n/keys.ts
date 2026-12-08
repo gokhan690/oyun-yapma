@@ -5363,4 +5363,11 @@ export interface Translations {
   i18n_vicu_dynasty_desc: string
   i18n_vicu_shadow_title: string
   i18n_vicu_shadow_desc: string
+  bal_nba_buy_batch_t: string
+  bal_nba_buy_batch_d: string
+  bal_nba_cta_buy_batch: string
+  bal_nba_branch_batch_t: string
+  bal_nba_branch_batch_d: string
+  bal_nba_cta_branch_batch: string
+  bal_toast_branch_batch: string
 }

@@ -44,7 +44,8 @@ export type NbaTarget =
   | { kind: 'unlockCity'; cityId: CityId; quote: number }
   | { kind: 'careerAll' }
   | { kind: 'claimAll' }
-  | { kind: 'buy'; producerId: string }
+  | { kind: 'buy'; producerId: string; count?: number }
+  | { kind: 'branchBatch'; cityId: CityId; moves: { producerId: string; upgrade: boolean; quote: number }[] }
   | { kind: 'level'; producerId: string }
   | { kind: 'upgrade'; upgradeId: string }
   | { kind: 'branch'; producerId: string; cityId: string; quote: number; upgrade: boolean }
@@ -281,6 +282,31 @@ const WAIT_MIN_PAYBACK_DAYS = 12
 const WAIT_BETTER_RATIO = 0.75
 const WAIT_MAX_ETA_DAYS = 6
 
+/**
+ * Dokunuş başına en çok gelir getiren hamle seçilirken geri ödeme sınırı: en iyi alınabilir hamlenin geri ödemesinin bu
+ * katından kötü olanlar elenir. İnsan hızındaki ölçüm (3 tohum): yalnız geri ödemeyle sıralamak dokunuşların %25'ini
+ * dokunuş başına %0,1-0,3 gelir getiren küçük şube hamlelerine harcatıyordu (firma alımı %0,6-2,3); dk 90 net servet 20-600× düştü.
+ */
+const PAYBACK_BAND = 3
+
+/**
+ * Nakit biriktirmiş (tüm gün geliri kadar günlük nakdi olan) oyuncuda en iyi hamle çoğu zaman bir kuruşluk ucuz birimdir; asıl
+ * sınır nakit değil dokunuştur. Bu yüzden geri ödeme sınırı en az "eldeki nakdin kaç günlük gelir ettiği × CASH_HORIZON_SHARE"
+ * kadardır: nakdin kısa sürede erişemeyeceği kadar uzun geri ödemeli büyük hamleler de uygun sayılır.
+ */
+const CASH_HORIZON_SHARE = 0.25
+function cashHorizonDays(s: GameState): number {
+  const perDay = Math.max(0, s.incomePerDay())
+  return perDay > 0 ? (Math.max(0, s.money) / perDay) * CASH_HORIZON_SHARE : 0
+}
+/** Bir parti tek dokunuşta günlük geliri en çok bu oranda artırır (devasa tek dokunuşluk sıçramalar parçalanır). */
+const BATCH_GAIN_SHARE = 0.5
+
+/** Tek dokunuşta alınacak en çok birim (parti): arayüz tek dokunuşta bu kadarını gösterip tam bunu tahsil eder. */
+const BATCH_MAX_UNITS = 20
+/** Parti hesabı yalnız geri ödemesi en iyi bu kadar firma alımı adayı için yapılır (hesap maliyeti). */
+const BATCH_FIRM_CANDIDATES = 4
+
 /** Yükseltme/şube hedefleri en çok bu kadar gün uzaktaysa ("yakında alınabilir") değerlendirilir; uzak hedef kartı oyalamaz. */
 const SOON_AFFORDABLE_DAYS = WAIT_MAX_ETA_DAYS
 
@@ -293,10 +319,15 @@ function moveEta(missing: number, perDay: number): number | null {
  * sıralanır. Alınabilir aday varsa en kısa geri dönüş; "bekle" kuralı yukarıda. Alınamıyorsa hedef = bekleme + geri dönüş
  * toplamı en küçük aday. Hem yalnız-firma hem karma liste için kullanılır; salt-okunur.
  */
-function pickBestMove<T extends MoveBase>(cands: T[]): T | null {
+function pickBestMove<T extends MoveBase>(cands: T[], horizonDays = 0): T | null {
   if (cands.length === 0) return null
   const byPayback = (a: T, b: T) => a.payback - b.payback
-  let bestAff: T | undefined = cands.filter((c) => c.affordable).sort(byPayback)[0]
+  // Şimdi alınabilenler: oyuncunun sınırı dokunuş sayısıdır (nakit birikir) → bir dokunuşta en çok gelir getiren hamle;
+  // geri ödeme yalnız sağlık sınırı: en iyi geri ödemenin PAYBACK_BAND katından kötü hamleler elenir.
+  const aff = cands.filter((c) => c.affordable)
+  const pBest = aff.length > 0 ? Math.min(...aff.map((c) => c.payback)) : Infinity
+  const bound = Math.max(pBest * PAYBACK_BAND, horizonDays)
+  let bestAff: T | undefined = aff.filter((c) => c.payback <= bound).sort((a, b) => b.gain - a.gain || a.payback - b.payback)[0]
   const bestTarget = [...cands].sort(byPayback)[0]!
   if (bestAff && bestTarget !== bestAff
     && bestAff.payback > WAIT_MIN_PAYBACK_DAYS && bestTarget.payback < bestAff.payback * WAIT_BETTER_RATIO
@@ -342,7 +373,7 @@ function firmMoveCands(s: GameState, reserve: number): BestMove[] {
  */
 export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s)): BestMove | null {
   if (!s.firmsPurchaseUnlocked()) return null
-  return pickBestMove(firmMoveCands(s, reserve))
+  return pickBestMove(firmMoveCands(s, reserve), cashHorizonDays(s))
 }
 
 export type GrowthKind = 'buy' | 'level' | 'upgrade' | 'branch' | 'manager' | 'city'
@@ -358,6 +389,10 @@ export interface GrowthMove extends MoveBase {
   branchUpgrade?: boolean
   managerId?: NamedManagerId
   managerCost?: number
+  /** kind==='buy': tek dokunuşta alınacak birim sayısı (≥ 1); cost/gain toplamdır. */
+  units?: number
+  /** kind==='branch': tek dokunuşta yapılacak şube hamleleri (≥ 2 ise parti); cost/gain toplamdır. */
+  batch?: { producerId: string; upgrade: boolean; quote: number }[]
 }
 
 /** Genel yükseltme adayları: yalnız şimdi veya yakında alınabilenler (gerçek etki motor önizlemesinden). */
@@ -448,13 +483,86 @@ function managerMoveCands(s: GameState, reserve: number): GrowthMove[] {
 /** Karma havuz: tüm büyüme hamleleri (firma alım/seviye, yükseltme, şube, yönetici). Koç yalnız bunu okur. */
 export function growthMoveCands(s: GameState, reserve: number): GrowthMove[] {
   const unlocked = s.firmsPurchaseUnlocked()
-  const firms: GrowthMove[] = unlocked ? firmMoveCands(s, reserve) : []
-  return [...firms, ...upgradeMoveCands(s, reserve), ...(unlocked ? branchMoveCands(s, reserve) : []), ...(unlocked ? cityMoveCands(s, reserve) : []), ...managerMoveCands(s, reserve)]
+  const firms: GrowthMove[] = unlocked ? firmMoveCands(s, reserve).map((c) => ({ ...c, units: c.kind === 'buy' ? 1 : undefined })) : []
+  const single: GrowthMove[] = [...firms, ...upgradeMoveCands(s, reserve), ...(unlocked ? branchMoveCands(s, reserve) : []), ...(unlocked ? cityMoveCands(s, reserve) : []), ...managerMoveCands(s, reserve)]
+  // Dokunuş sınırlı oyuncu için PARTİ hamleleri: aynı firmadan çok birim / aynı şehirde çok şube tek dokunuşta.
+  const aff = single.filter((c) => c.affordable)
+  if (aff.length === 0) return single
+  const bound = Math.max(Math.min(...aff.map((c) => c.payback)) * PAYBACK_BAND, cashHorizonDays(s))
+  const out: GrowthMove[] = []
+  let firmBatches = 0
+  const buys = single.filter((c) => c.kind === 'buy' && c.affordable && c.payback <= bound).sort((a, b) => a.payback - b.payback).slice(0, BATCH_FIRM_CANDIDATES)
+  for (const c of single) {
+    if (buys.includes(c)) {
+      const def = PRODUCERS.find((p) => p.id === c.producerId)
+      const b = def ? firmBatch(s, def, reserve, bound) : null
+      if (b && b.n > 1) { firmBatches++; out.push({ ...c, units: b.n, cost: b.cost, gain: b.gain, payback: b.cost / b.gain }); continue }
+    }
+    out.push(c)
+  }
+  void firmBatches
+  if (unlocked) {
+    const bb = branchBatch(s, reserve, bound)
+    if (bb) out.push(bb)
+  }
+  return out
+}
+
+/** Aynı firmadan tek dokunuşta alınacak en iyi parti: nakitle ve rezervle sınırlı; sınır birimin KENDİ (marjinal) geri ödemesi. */
+function firmBatch(s: GameState, def: ProducerDef, reserve: number, bound: number): { n: number; cost: number; gain: number } | null {
+  const owned = s.producers[def.id] ?? 0
+  const budget = s.money - reserve
+  const left = Math.min(BATCH_MAX_UNITS, s.producerUnitsLeft(def.id))
+  if (left < 1 || s.producerCostFor(def, owned, 1) > budget) return null
+  let lo = 1
+  let hi = left
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (s.producerCostFor(def, owned, mid) <= budget) lo = mid; else hi = mid - 1 }
+  const nAfford = lo
+  if (nAfford < 2) return null
+  const marginal = (n: number): number => {
+    const dg = s.producerIncomeBuyDelta(def, n) - s.producerIncomeBuyDelta(def, n - 1)
+    const dc = s.producerCostFor(def, owned, n) - s.producerCostFor(def, owned, n - 1)
+    return dg > 0 ? dc / dg : Infinity
+  }
+  lo = 1
+  hi = nAfford
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (marginal(mid) <= bound) lo = mid; else hi = mid - 1 }
+  const cap = BATCH_GAIN_SHARE * Math.max(1, s.incomePerDay())
+  while (lo > 1 && s.producerIncomeBuyDelta(def, lo) > cap) lo--
+  const gain = s.producerIncomeBuyDelta(def, lo)
+  if (!(gain > 0)) return null
+  return { n: lo, cost: s.producerCostFor(def, owned, lo), gain }
+}
+
+/** Aynı şehirde şimdi alınabilen, geri ödemesi sınır içindeki şube hamleleri tek dokunuşta (≥ 2 hamle ise parti). */
+function branchBatch(s: GameState, reserve: number, bound: number): GrowthMove | null {
+  const best = s.bestBranchMove(Infinity, true, 0)
+  if (!best) return null
+  const budget = s.money - reserve
+  const list: { producerId: string; upgrade: boolean; cost: number; gain: number; payback: number }[] = []
+  for (const pid of Object.keys(s.producers)) {
+    const pv = s.branchPreview(pid, best.cityId)
+    if ((pv.status !== 'open' && pv.status !== 'upgrade') || !(pv.gain > 0) || pv.payback > bound) continue
+    list.push({ producerId: pid, upgrade: pv.status === 'upgrade', cost: pv.cost, gain: pv.gain, payback: pv.payback })
+  }
+  list.sort((a, b) => a.payback - b.payback)
+  const pick: typeof list = []
+  let cost = 0
+  let gain = 0
+  for (const m of list) {
+    if (cost + m.cost > budget) continue
+    pick.push(m); cost += m.cost; gain += m.gain
+  }
+  if (pick.length < 2) return null
+  return {
+    kind: 'branch', producerId: pick[0]!.producerId, cityId: best.cityId, level: 0, cost, gain, payback: cost / gain, affordable: true, etaDays: 0,
+    batch: pick.map((m) => ({ producerId: m.producerId, upgrade: m.upgrade, quote: m.cost })),
+  }
 }
 
 /** Karma havuzun tek en iyisi (Firmalar kartındaki `bestPurchaseMove` ile AYNI seçici). */
 export function bestGrowthMove(s: GameState, reserve: number = urgentReserve(s)): GrowthMove | null {
-  return pickBestMove(growthMoveCands(s, reserve))
+  return pickBestMove(growthMoveCands(s, reserve), cashHorizonDays(s))
 }
 
 /**
@@ -570,7 +678,7 @@ export function computeNextActions(s: GameState): NextAction[] {
   //      (`growthMoveCands` + `pickBestMove`; Firmalar sayfasındaki "en iyi hamle" kartıyla aynı seçici). Sabit sıra yok:
   //      kartların sırası her türün en iyi hamlesinin geri dönüşüne göre belirlenir.
   const pool = growthMoveCands(s, reserve)
-  const winner = pickBestMove(pool)
+  const winner = pickBestMove(pool, cashHorizonDays(s))
   const firstFirm = ownedFirms.length === 0
 
   const growthCard = (m: GrowthMove, priority: number): NextAction => {
@@ -608,6 +716,14 @@ export function computeNextActions(s: GameState): NextAction[] {
         target: { kind: 'unlockCity', cityId: cid, quote: m.cost }, ready: true, inPlace: true,
       })
     }
+    if (m.kind === 'branch' && m.batch && m.batch.length >= 2) {
+      return make({
+        id: 'branch', priority, emoji: '🏙️',
+        titleKey: 'bal_nba_branch_batch_t', descKey: 'bal_nba_branch_batch_d', ctaKey: 'bal_nba_cta_branch_batch',
+        params: { city: cityLabel(m.cityId as CityId), n: m.batch.length, days }, money: amounts,
+        target: { kind: 'branchBatch', cityId: m.cityId as CityId, moves: m.batch }, ready: true, inPlace: true,
+      })
+    }
     if (m.kind === 'branch') {
       return make({
         id: 'branch', priority, emoji: '🏙️',
@@ -625,6 +741,13 @@ export function computeNextActions(s: GameState): NextAction[] {
         id: 'first_firm', priority: 35, emoji,
         titleKey: 'ref_dash_nba_first_firm_t', descKey: 'ref_dash_nba_first_firm_d', ctaKey: 'ref_dash_nba_cta_buy_now',
         params: { name }, money: amounts, target: { kind: 'buy', producerId: m.producerId }, ready: true, inPlace: true,
+      })
+    }
+    if (m.kind === 'buy' && (m.units ?? 1) > 1) {
+      return make({
+        id: 'buy_firm', priority, emoji,
+        titleKey: 'bal_nba_buy_batch_t', descKey: 'bal_nba_buy_batch_d', ctaKey: 'bal_nba_cta_buy_batch',
+        params: { name, n: m.units as number, days }, money: amounts, target: { kind: 'buy', producerId: m.producerId, count: m.units as number }, ready: true, inPlace: true,
       })
     }
     if (m.kind === 'buy') {
@@ -648,7 +771,7 @@ export function computeNextActions(s: GameState): NextAction[] {
       if (!c.affordable) continue
       const k = c.kind === 'buy' || c.kind === 'level' ? 'firm' : c.kind
       const cur = bestOfKind.get(k)
-      if (!cur || c.payback < cur.payback) bestOfKind.set(k, c)
+      if (c === winner || (cur !== winner && (!cur || c.payback < cur.payback))) bestOfKind.set(k, c)
     }
     const ranked = [...bestOfKind.values()].sort((a, b) => (a === winner ? -1 : b === winner ? 1 : a.payback - b.payback))
     ranked.forEach((m, i) => out.push(growthCard(m, GROWTH_PRIORITY_BASE + i)))

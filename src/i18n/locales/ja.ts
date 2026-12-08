@@ -5009,4 +5009,11 @@ export const ja: Translations = {
   i18n_vicu_dynasty_desc: '子どもの教育が2倍速に — 危機のリスクも見えやすくなります。',
   i18n_vicu_shadow_title: '影のネットワーク',
   i18n_vicu_shadow_desc: '闇市場が拡大 — 情報の密輸と脱税が解禁されました。',
+  bal_nba_buy_batch_t: "{name} ×{n} を購入",
+  bal_nba_buy_batch_d: "合計 {cost} で {n} 件：1日 +{income}、約{days}日で回収。",
+  bal_nba_cta_buy_batch: "まとめて購入",
+  bal_nba_branch_batch_t: "{city}：支店を {n} 件 開設／強化",
+  bal_nba_branch_batch_d: "合計 {cost}：1日 少なくとも +{income}、約{days}日で回収。",
+  bal_nba_cta_branch_batch: "まとめて実行",
+  bal_toast_branch_batch: "{city}：支店 {n} 件 · −{cost} · +{gain}/日",
 }

@@ -5016,4 +5016,11 @@ export const ar: Translations = {
   i18n_vicu_dynasty_desc: 'يتعلم الأطفال أسرع بمرتين — وخطر الأزمات أوضح.',
   i18n_vicu_shadow_title: 'شبكة الظل',
   i18n_vicu_shadow_desc: 'توسّعت السوق السوداء — صار تهريب المعلومات والتهرب الضريبي متاحين.',
+  bal_nba_buy_batch_t: "اشترِ {name} ×{n}",
+  bal_nba_buy_batch_d: "{n} وحدات مقابل {cost} إجمالًا: +{income}/يوم؛ تُسترد في ~{days} يوم.",
+  bal_nba_cta_buy_batch: "اشترِ الكل",
+  bal_nba_branch_batch_t: "{city}: افتح / طوّر {n} فروع",
+  bal_nba_branch_batch_d: "مقابل {cost} إجمالًا: على الأقل +{income}/يوم؛ يُسترد في ~{days} يوم.",
+  bal_nba_cta_branch_batch: "نفّذ الكل",
+  bal_toast_branch_batch: "{city}: {n} فروع · −{cost} · +{gain}/يوم",
 }
