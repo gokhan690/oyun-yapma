@@ -236,11 +236,11 @@ export class RefEmpirePage implements RefPage {
 
   /** Gelir üzerindeki gerçek etkiyi, durumu geçici değiştirip motordan ölçerek bulur (sonra geri alır). */
   private measure(s: GameState, apply: () => () => void): number {
-    const i0 = s.incomePerDay()
+    const i0 = s.baselineIncomePerDay()
     const undo = apply()
     let i1 = i0
     try {
-      i1 = s.incomePerDay()
+      i1 = s.baselineIncomePerDay()
     } finally {
       undo()
     }
@@ -491,7 +491,7 @@ export class RefEmpirePage implements RefPage {
   private confirmPurchase(name: string, cost: number, i0: number, icon: string, costText?: string): void {
     const s = this.state
     if (!s) return
-    const dI = s.incomePerDay() - i0
+    const dI = s.baselineIncomePerDay() - i0
     const c = costText ?? fmtMoney(cost)
     const text = dI > 0.5
       ? fmt('ref_empire_bought_income_fmt', { name, cost: c, amount: fmtMoney(Math.round(dI)) })
@@ -595,7 +595,7 @@ export class RefEmpirePage implements RefPage {
       const id = deptBtn.dataset.upgradeDept as DepartmentId
       const def = DEPARTMENTS.find(d => d.id === id)
       const cost = s.departmentUpgradeCostFor(id)
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       if (s.upgradeDepartment(id)) {
         this.markPop(`dept:${id}`)
         this.confirmPurchase(`${def ? departmentName(def) : id} ${fmt('ref_empire_research_level_fmt', { level: s.departments[id], max: DEPARTMENT_MAX_LEVEL })}`, cost, i0, def?.emoji ?? '🏛️')
@@ -612,7 +612,7 @@ export class RefEmpirePage implements RefPage {
       const node = RESEARCH_NODES.find(n => n.id === id)
       const lvl0 = s.research[id] ?? 0
       const cost = node ? s.researchCostWithWeekly(researchCost(node, lvl0)) : 0
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       if (s.buyResearch(id)) {
         this.markPop(`res:${id}`)
         const pp = node?.currency === 'prestige'
@@ -629,7 +629,7 @@ export class RefEmpirePage implements RefPage {
       const id = upgBtn.dataset.buyUpgrade!
       const def = UPGRADES.find(u => u.id === id)
       const cost = def ? s.upgradeCostFor(def) : 0
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       if (s.buyUpgrade(id)) {
         this.markPop(`upg:${id}`)
         this.confirmPurchase(def ? upgradeName(def) : id, cost, i0, '⬆️')
@@ -645,7 +645,7 @@ export class RefEmpirePage implements RefPage {
       if (this.isDoubleTap('tier:' + tierBtn.dataset.tierEff)) return
       const tier = Number(tierBtn.dataset.tierEff)
       const st0 = s.tierEfficiencyStatus(tier)
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       if (s.buyTierEfficiency(tier)) {
         this.markPop(`te:${tier}`)
         this.confirmPurchase(fmt('v4_emp_tier_fmt', { n: tier }) + ` ${st0.level + 1}/${st0.max}`, st0.cost, i0, '🏭')
@@ -725,14 +725,14 @@ export class RefEmpirePage implements RefPage {
       case 'enemy_resolve': {
         const m0 = s.money
         const r0 = s.reputation
-        const i0 = s.incomePerDay()
+        const i0 = s.baselineIncomePerDay()
         const ok = s.resolveEnemy(id)
         if (ok) {
           const dr = Math.round((s.reputation - r0) * 10) / 10
           refToast(fmt('ref_empire_enemy_resolved_toast_fmt', {
             cost: fmtMoney(Math.max(0, Math.round(m0 - s.money))),
             rep: `${dr >= 0 ? '+' : '−'}${Math.abs(dr)}`,
-            gain: fmtMoney(Math.max(0, Math.round(s.incomePerDay() - i0))),
+            gain: fmtMoney(Math.max(0, Math.round(s.baselineIncomePerDay() - i0))),
           }), 'ok')
         } else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
         break
@@ -742,7 +742,7 @@ export class RefEmpirePage implements RefPage {
         const club = s.empire.football.find(c => c.clubId === id)
         const def = footballClubDef(id)
         const cost = club ? (kind === 'fb_stadium' ? stadiumUpgradeCost(club.stadiumLevel) : leagueUpgradeCost(club.leagueLevel)) : 0
-        const i0 = s.incomePerDay()
+        const i0 = s.baselineIncomePerDay()
         const ok = kind === 'fb_stadium' ? s.upgradeFootballStadium(id) : s.upgradeFootballLeague(id)
         if (ok) this.confirmPurchase(`${def ? producerName(def) : id} · ${kind === 'fb_stadium' ? i18n.t('ref_empire_fb_stadium_name') : club ? leagueName(club.leagueLevel) : ''}`, cost, i0, '⚽')
         else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
@@ -751,7 +751,7 @@ export class RefEmpirePage implements RefPage {
       case 'ug_tree': {
         const node = UNDERGROUND_TREE_NODES.find(n => n.id === id)
         const cost = s.undergroundTreeNodeCost(id) ?? 0
-        const i0 = s.incomePerDay()
+        const i0 = s.baselineIncomePerDay()
         const ok = s.buyUndergroundTreeNode(id)
         if (ok && node) this.confirmPurchase(tRaw(`ref_empire_ugn_${id}`) ?? node.name, cost, i0, node.emoji)
         else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
@@ -1822,10 +1822,10 @@ export class RefEmpirePage implements RefPage {
   private enemyLoss(s: GameState): number {
     const m = s.mentorEnemy
     if (!m?.enemyId || m.enemyResolved) return 0
-    const i0 = s.incomePerDay()
+    const i0 = s.baselineIncomePerDay()
     m.enemyResolved = true
     let i1 = i0
-    try { i1 = s.incomePerDay() } finally { m.enemyResolved = false }
+    try { i1 = s.baselineIncomePerDay() } finally { m.enemyResolved = false }
     return Math.max(0, i1 - i0)
   }
 

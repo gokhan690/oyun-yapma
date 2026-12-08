@@ -830,11 +830,11 @@ export class RefFirmDetailPage {
       if (!this.gate(`branch:${city}`, 600)) return
       const quote = Number(btn.dataset.quote)
       const q = Number.isFinite(quote) ? quote : undefined
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       const isUp = btn.dataset.branchAct === 'upgrade'
       const ok = isUp ? s.upgradeBranch(def.id, city, q) : s.openBranch(def.id, city, q)
       if (ok) {
-        const gain = s.incomePerDay() - i0
+        const gain = s.baselineIncomePerDay() - i0
         const lvl = s.branchOf(def.id, city)?.level ?? 1
         refToast(isUp
           ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(city), level: lvl, gain: fmtMoneyTrim(gain) })

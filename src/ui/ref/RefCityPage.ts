@@ -337,11 +337,11 @@ export function openCitySheet(opts: CitySheetOpts): void {
     if (a === 'open' || a === 'upgrade') {
       const def = defOf(pid ?? '')
       if (!def) return
-      const i0 = s.incomePerDay()
+      const i0 = s.baselineIncomePerDay()
       const pv0 = s.branchPreview(def.id, cityId)
       const ok = a === 'open' ? s.openBranch(def.id, cityId, q) : s.upgradeBranch(def.id, cityId, q)
       if (ok) {
-        const gain = s.incomePerDay() - i0
+        const gain = s.baselineIncomePerDay() - i0
         const lvl = s.branchOf(def.id, cityId)?.level ?? 1
         refToast(a === 'open'
           ? fmt('city2_t_branch', { firm: producerName(def), city: cityLabel(cityId), gain: fmtMoneyTrim(gain) })

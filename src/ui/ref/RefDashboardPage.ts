@@ -682,7 +682,7 @@ export class RefDashboardPage implements RefPage {
     const s = this.state
     if (!s) return
     this.busyUntil = Date.now() + 600
-    const i0 = s.incomePerDay()
+    const i0 = s.baselineIncomePerDay()
     const m0 = s.money
     let n = 0
     for (const mv of moves) {
@@ -690,7 +690,7 @@ export class RefDashboardPage implements RefPage {
       if (ok) n++
     }
     if (n > 0) {
-      refToast(fmt('bal_toast_branch_batch', { n, city: cityLabel(cityId), cost: fmtMoney(m0 - s.money), gain: fmtMoney(Math.round(s.incomePerDay() - i0)) }), 'ok')
+      refToast(fmt('bal_toast_branch_batch', { n, city: cityLabel(cityId), cost: fmtMoney(m0 - s.money), gain: fmtMoney(Math.round(s.baselineIncomePerDay() - i0)) }), 'ok')
       this.onPersist?.()
     } else refToast(i18n.t('firms_insufficient'), 'err')
   }
@@ -701,10 +701,10 @@ export class RefDashboardPage implements RefPage {
     const def = PRODUCERS.find((p) => p.id === producerId)
     if (!s || !def) return
     this.busyUntil = Date.now() + 600
-    const i0 = s.incomePerDay()
+    const i0 = s.baselineIncomePerDay()
     const ok = upgrade ? s.upgradeBranch(producerId, cityId, quote) : s.openBranch(producerId, cityId, quote)
     if (ok) {
-      const gain = fmtMoneyTrim(s.incomePerDay() - i0)
+      const gain = fmtMoneyTrim(s.baselineIncomePerDay() - i0)
       refToast(upgrade
         ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(cityId), level: s.branchOf(producerId, cityId)?.level ?? 1, gain })
         : fmt('city2_t_branch', { firm: producerName(def), city: cityLabel(cityId), gain }), 'ok')
@@ -734,10 +734,10 @@ export class RefDashboardPage implements RefPage {
     const def = UPGRADES.find((u) => u.id === upgradeId)
     if (!s || !def) return
     this.busyUntil = Date.now() + 600
-    const i0 = s.incomePerDay()
+    const i0 = s.baselineIncomePerDay()
     const cost = s.upgradeCostFor(def)
     if (s.buyUpgrade(def.id)) {
-      const d = s.incomePerDay() - i0
+      const d = s.baselineIncomePerDay() - i0
       const text = d > 0.5
         ? fmt('ref_empire_bought_income_fmt', { name: upgradeName(def), cost: fmtMoney(cost), amount: fmtMoney(Math.round(d)) })
         : fmt('ref_empire_bought_fmt', { name: upgradeName(def), cost: fmtMoney(cost) })

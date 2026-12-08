@@ -5016,4 +5016,5 @@ export const ja: Translations = {
   bal_nba_branch_batch_d: "合計 {cost}：1日 少なくとも +{income}、約{days}日で回収。",
   bal_nba_cta_branch_batch: "まとめて実行",
   bal_toast_branch_batch: "{city}：支店 {n} 件 · −{cost} · +{gain}/日",
+  smk_moves_n: '{n} 手',
 }
