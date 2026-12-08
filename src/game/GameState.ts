@@ -69,6 +69,9 @@ import {
   BANKRUPTCY_FULL_NETWORTH_FLOOR,
   BANKRUPTCY_RECOVERY_BASE_RATE,
   restoreSeizedBusinesses,
+  bankruptcyRestoreFraction,
+  restoredUnitsOf,
+  type BankruptcyReport,
   seizeBusinesses,
   type SeizedBusiness,
 } from './Bankruptcy'
@@ -584,6 +587,10 @@ export interface PendingUndo {
   namedManagerId?: NamedManagerId
   soldCount?: number
   soldCost?: number
+  /** Firma tamamen satıldıysa: satış anındaki görev ilişkileri (geri alınca aynen döner). */
+  soldAssignedManager?: NamedManagerId
+  soldGenericManager?: boolean
+  soldAutoBuy?: boolean
 }
 
 /**
@@ -741,7 +748,7 @@ export interface SerializableState {
   launderingUntil: number
   lastActiveAt: number
   pendingOfflineEarnings?: number
-  offlineRewardBasis?: { gameDays: number; perGameDay: number } | null
+  offlineRewardBasis?: { gameDays: number; perGameDay: number; awayMs?: number } | null
   offlineRewardSettlementAt?: number | null
   offlineRewardPresentedSettlementAt?: number | null
   comebackClaimedDay: string | null
@@ -775,6 +782,7 @@ export interface SerializableState {
   bankruptcyRecoveryPool?: number
   bankruptcyRecoveryClaimed?: boolean
   bankruptcySeizedSnapshot?: SeizedBusiness[]
+  bankruptcyReport?: BankruptcyReport | null
   lastBankruptcyAt?: number
   bankruptcyCashGraceSince?: number
   reputation?: number
@@ -1304,12 +1312,13 @@ export class GameState {
   /** Yokken biriken ? sadece reklamla toplan?r */
   pendingOfflineEarnings = 0
   /** REW-11: son çevrimdışı ödülün dayanağı (yokluk oyun günü, o andaki günlük üretim). Kayda yazılır. */
-  offlineBasis: { gameDays: number; perGameDay: number } | null = null
+  offlineBasis: { gameDays: number; perGameDay: number; awayMs?: number } | null = null
   offlineRewardSettlementAt: number | null = null
   offlineRewardPresentedSettlementAt: number | null = null
   bankruptcyRecoveryPool = 0
   bankruptcyRecoveryClaimed = false
   bankruptcySeizedSnapshot: SeizedBusiness[] = []
+  bankruptcyReport: BankruptcyReport | null = null
   lastBankruptcyAt = 0
   bankruptcyCashGraceSince = 0
 
@@ -2211,9 +2220,9 @@ export class GameState {
   }
 
   /** REW-11 (salt okunur): bekleyen çevrimdışı ödülün dayanağı. Ödül yoksa ya da dayanak bilinmiyorsa null. */
-  offlineRewardBasis(): { gameDays: number; perGameDay: number } | null {
+  offlineRewardBasis(): { gameDays: number; perGameDay: number; awayMs?: number } | null {
     if (!this.hasPendingOfflineReward() || !this.offlineBasis) return null
-    return { gameDays: this.offlineBasis.gameDays, perGameDay: this.offlineBasis.perGameDay }
+    return { gameDays: this.offlineBasis.gameDays, perGameDay: this.offlineBasis.perGameDay, awayMs: this.offlineBasis.awayMs }
   }
 
   offlineCapGameDays(): number {
@@ -4013,18 +4022,30 @@ export class GameState {
     const portfolio = portfolioValue(this.stock)
     const fireSale = liquidatePortfolio(this.stock, 0.62)
     const portfolioLoss = Math.max(0, portfolio - fireSale)
-    const loanPenalty = Math.floor(this.bank.loan * 0.25)
     const depositBefore = this.bank.deposit
     const bondsBefore = this.bank.bonds
 
     const { seized, updated } = seizeBusinesses(this.producers)
     this.producers = updated
+    // Tamamen haczedilen firmada menajer/otomatik alım boşta kalmaz: görev ilişkisi anıya yazılır, firma geri
+    // alınınca aynen döner (eskiden 0 birimlik firmada "çalışıyor" görünen menajer kalıyordu).
+    for (const item of seized) {
+      if ((this.producers[item.id] ?? 0) > 0) continue
+      const mid = this.firmManagerAssignments[item.id]
+      if (mid) { item.assignedManager = mid; delete this.firmManagerAssignments[item.id] }
+      if (hasManager(this.managers, item.id)) { item.genericManager = true; this.managers[item.id] = false }
+      if (this.managerAutoBuy[item.id]) { item.autoBuy = true; this.managerAutoBuy[item.id] = false }
+    }
     syncEmpireFromProducers(this.empire, this.producers)
 
     const businessLoss = seized.reduce((sum, item) => sum + item.value, 0)
     const depositLoss = Math.floor(depositBefore * 0.3)
     const bondLoss = Math.floor(bondsBefore * 0.25)
-    const loss = portfolioLoss + loanPenalty + depositLoss + bondLoss + businessLoss
+    // Gerçek varlık kaybı. Kredi "cezası" buraya SAYILMAZ: iflas borcun %45'ini siler (kayıp değil, rahatlama);
+    // eskiden kayıp ve kurtarma havuzu bu uydurma tutarla şişiyordu.
+    const loss = portfolioLoss + depositLoss + bondLoss + businessLoss
+    const loanBefore = this.bank.loan
+    const creditBefore = this.bank.creditScore
 
     // İflas tasfiyesi: gerçek kazanç DEĞİL (ana para likidasyonu). totalEarned'i
     // artırmaz; yalnız nakit + işlem kaydı.
@@ -4040,6 +4061,11 @@ export class GameState {
     this.bankruptcyRecoveryPool = Math.max(0, Math.floor(loss * 0.85))
     this.bankruptcyRecoveryClaimed = false
     this.bankruptcySeizedSnapshot = seized.map((item) => ({ ...item }))
+    this.bankruptcyReport = {
+      reason, loss, businessLoss, depositLoss, bondLoss,
+      portfolioSold: fireSale, portfolioLoss,
+      loanBefore, loanAfter: this.bank.loan, creditBefore, creditAfter: this.bank.creditScore,
+    }
     this.stock.marketFear = Math.min(95, this.stock.marketFear + 20)
     this.stock.macroHeadline = `⚠️ İflas: ${reason}`
 
@@ -4066,33 +4092,49 @@ export class GameState {
     return Math.floor(this.bankruptcyRecoveryPool * BANKRUPTCY_RECOVERY_BASE_RATE * multiplier)
   }
 
+  /** Geri alınacak işletme birimleri (kartta söylenen = gerçekten dönen). */
+  bankruptcyRecoveryUnitsPreview(multiplier = 1): { id: string; units: number }[] {
+    const f = bankruptcyRestoreFraction(multiplier)
+    return this.bankruptcySeizedSnapshot.map((it) => ({ id: it.id, units: restoredUnitsOf(it, f) }))
+  }
+
   claimBankruptcyRecovery(multiplier = 1): number {
     if (!this.hasPendingBankruptcyRecovery()) return 0
     const cash = this.bankruptcyRecoveryPreview(multiplier)
     // ENG3-06: başarı nakdi kredi sırasında da ödenebilir; ölçüm kredinin öncesinde alınır.
-    const achBefore = this.achievementPaidTotal
     this.creditMoney(cash, { source: 'bankruptcy_liquidation', countsAsEarned: true, metadata: { kind: 'bankruptcy_recovery' } })
     if (this.bankruptcySeizedSnapshot.length > 0) {
-      this.producers = restoreSeizedBusinesses(
-        this.producers,
-        this.bankruptcySeizedSnapshot,
-        multiplier >= 2 ? 0.5 : 0.35,
-      )
+      const snap = this.bankruptcySeizedSnapshot
+      const hadNone = new Set(snap.filter((it) => (this.producers[it.id] ?? 0) <= 0).map((it) => it.id))
+      this.producers = restoreSeizedBusinesses(this.producers, snap, bankruptcyRestoreFraction(multiplier))
+      // Tamamen haczedilmiş firma geri gelince menajeri (hâlâ işe alınmış ve boşta ise) ve ayarları aynen döner.
+      for (const it of snap) {
+        if (!hadNone.has(it.id)) continue
+        const mid = it.assignedManager as NamedManagerId | undefined
+        if (mid && !this.firmManagerAssignments[it.id] && this.isNamedManagerHired(mid) && !this.namedManagerAssignedFirm(mid)) {
+          this.firmManagerAssignments[it.id] = mid
+        }
+        if (it.genericManager) this.managers[it.id] = true
+        if (it.autoBuy && this.canAutoBuyFirm(it.id)) this.managerAutoBuy[it.id] = true
+      }
       syncEmpireFromProducers(this.empire, this.producers)
     }
     this.bankruptcyRecoveryClaimed = true
     this.bankruptcyRecoveryPool = 0
     this.bankruptcySeizedSnapshot = []
-    // ENG3-06: talebin açtığı başarılar aynı anda ödenir ve dönüş değerine dahil edilir (kart gerçek tutarı gösterir).
+    this.bankruptcyReport = null
+    // ENG3-06: talebin açtığı başarılar aynı anda ödenir. Dönüş YALNIZ kurtarma nakdidir: başarı payını çağıran
+    // (measureClaim) ayrıca ölçer; ikisini toplamak toast'ta başarı ödülünü iki kez sayıyordu (+₺88K yazıp ₺85K verilirdi).
     this.checkAchievements()
     this.emit({ type: 'money_changed' })
-    return cash + (this.achievementPaidTotal - achBefore)
+    return cash
   }
 
   discardBankruptcyRecovery(): void {
     this.bankruptcyRecoveryPool = 0
     this.bankruptcyRecoveryClaimed = true
     this.bankruptcySeizedSnapshot = []
+    this.bankruptcyReport = null
   }
 
   bankDeposit(amount: number): boolean {
@@ -4852,7 +4894,7 @@ export class GameState {
       const pending = Math.floor(amount)
       if (pending > 0) {
         // REW-11: taşınan tutar varsa dayanak tek pencereyi temsil etmez; döküm yazılmaz.
-        this.offlineBasis = carriedOffline > 0 ? null : { gameDays: gameDaysAway, perGameDay }
+        this.offlineBasis = carriedOffline > 0 ? null : { gameDays: gameDaysAway, perGameDay, awayMs }
         this.pendingOfflineEarnings = carriedOffline + pending
         this.offlineRewardSettlementAt = now
         this.offlineRewardPresentedSettlementAt = null
@@ -8512,11 +8554,19 @@ export class GameState {
     if (!def) return false
     const refund = Math.floor(this.producerCostFor(def, owned - count, count) * 0.55)
     this.producers[id] = owned - count
+    // Tamamen kapanan firmada görev ilişkileri geri alma için saklanır (geri alma "aynen geri" olsun).
+    let soldAssignedManager: NamedManagerId | undefined
+    let soldGenericManager = false
+    let soldAutoBuy = false
     if ((this.producers[id] ?? 0) <= 0) {
       // Firma tamamen kapandı: generic müdür + atanmış isimli menajer boşa çıkar.
       // İsimli menajer işe alınmış kalır (boşta), maaşı ertesi günden kesilir.
-      if (hasManager(this.managers, id)) this.managers[id] = false
-      if (this.firmManagerAssignments[id]) delete this.firmManagerAssignments[id]
+      soldGenericManager = hasManager(this.managers, id)
+      soldAssignedManager = this.firmManagerAssignments[id]
+      soldAutoBuy = !!this.managerAutoBuy[id]
+      if (soldGenericManager) this.managers[id] = false
+      if (soldAssignedManager) delete this.firmManagerAssignments[id]
+      this.managerAutoBuy[id] = false // menajersiz/kapalı firmada otomatik alım kalmaz
     }
     syncEmpireFromProducers(this.empire, this.producers)
     this.creditMoney(refund, { source: 'firm_sell', countsAsEarned: false, metadata: { firm: id, count } }) // satış ana parası — kazanç DEĞİL
@@ -8530,6 +8580,9 @@ export class GameState {
       producerId: id,
       soldCount: count,
       soldCost: refund,
+      soldAssignedManager,
+      soldGenericManager,
+      soldAutoBuy,
     }
     this.emit({ type: 'undo_available', label: this.pendingUndo.label, cost: this.pendingUndo.cost, undoId: this.pendingUndo.id })
     this.emit({ type: 'purchase' })
@@ -8550,6 +8603,15 @@ export class GameState {
     } else if (u.kind === 'sell_producer' && u.producerId && u.soldCount) {
       this.producers[u.producerId] = (this.producers[u.producerId] ?? 0) + u.soldCount
       if (u.soldCost) this.debitMoney(u.soldCost, { source: 'expense', metadata: { kind: 'undo_sale' } })
+      // Firma tamamen satılmışsa menajeri ve otomatik alım ayarı satıştan önceki haline döner
+      // (menajer hâlâ işe alınmış, başka firmada değil ve bu firmada boş görev varsa).
+      const pid = u.producerId
+      if (u.soldGenericManager) this.managers[pid] = true
+      const mid = u.soldAssignedManager
+      if (mid && !this.firmManagerAssignments[pid] && this.isNamedManagerHired(mid) && !this.namedManagerAssignedFirm(mid)) {
+        this.firmManagerAssignments[pid] = mid
+      }
+      if (u.soldAutoBuy && this.canAutoBuyFirm(pid)) this.managerAutoBuy[pid] = true
       syncEmpireFromProducers(this.empire, this.producers)
     }
     this.pendingUndo = null
@@ -10073,6 +10135,7 @@ export class GameState {
       bankruptcyRecoveryPool: this.bankruptcyRecoveryPool,
       bankruptcyRecoveryClaimed: this.bankruptcyRecoveryClaimed,
       bankruptcySeizedSnapshot: this.bankruptcySeizedSnapshot.map((item) => ({ ...item })),
+      bankruptcyReport: this.bankruptcyReport ? { ...this.bankruptcyReport } : null,
       lastBankruptcyAt: this.lastBankruptcyAt,
       bankruptcyCashGraceSince: this.bankruptcyCashGraceSince,
       reputation: this.reputation,
@@ -10520,7 +10583,7 @@ export class GameState {
       : null
     const ob = data.offlineRewardBasis
     this.offlineBasis = this.pendingOfflineEarnings > 0 && ob && Number.isFinite(ob.gameDays) && Number.isFinite(ob.perGameDay)
-      ? { gameDays: ob.gameDays, perGameDay: ob.perGameDay }
+      ? { gameDays: ob.gameDays, perGameDay: ob.perGameDay, ...(Number.isFinite(ob.awayMs) ? { awayMs: ob.awayMs } : {}) }
       : null
     this.comebackClaimedDay = data.comebackClaimedDay ?? null
     // ENG2-08: talep edilmemiş geri dönüş bonusu yeniden yüklemede korunur (tanımlı bir yerleşim kimliğiyle).
@@ -10605,6 +10668,7 @@ export class GameState {
     this.bankruptcyRecoveryPool = data.bankruptcyRecoveryPool ?? 0
     this.bankruptcyRecoveryClaimed = data.bankruptcyRecoveryClaimed ?? false
     this.bankruptcySeizedSnapshot = (data.bankruptcySeizedSnapshot ?? []).map((item) => ({ ...item }))
+    this.bankruptcyReport = data.bankruptcyReport ? { ...data.bankruptcyReport } : null
     this.lastBankruptcyAt = data.lastBankruptcyAt ?? 0
     this.bankruptcyCashGraceSince = 0 // performance.now() ölçeği: oturumlar arası anlamsız
     this.reputation = data.reputation ?? REPUTATION_START

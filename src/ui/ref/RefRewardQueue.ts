@@ -282,7 +282,8 @@ export class RefRewardQueue {
         }
         const basisTxt = basis
           ? F('hp_offline_basis_fmt', {
-            time: realDur(basis.gameDays * MS_PER_GAME_DAY),
+            // Gerçek yokluk (sınırsız); ödül yalnız `max` kadarını sayar. Eskiden sınırlanmış süre 'yokluğun' diye yazılıyordu (3 sa → '58 dakika').
+            time: realDur(Math.max(basis.awayMs ?? 0, basis.gameDays * MS_PER_GAME_DAY)),
             rate: fmtMoney(Math.round(basis.perGameDay)),
             max: realDur(s.offlineCapMs()),
           })
@@ -347,35 +348,65 @@ export class RefRewardQueue {
       case 'bankruptcy': {
         if (!s.hasPendingBankruptcyRecovery()) return null
         const info = this.bankruptcyInfo
+        // Kayıtlı rapor (yeniden yükleme sonrası da var); eski kayıtta yoksa yalnız haczedilenler listelenir.
+        const rep = s.bankruptcyReport
         const base = s.bankruptcyRecoveryPreview(1)
         const total = s.bankruptcyRecoveryPreview(AD_BONUS_MULTIPLIER)
+        const unitsText = (mult: number): string => s.bankruptcyRecoveryUnitsPreview(mult)
+          .map((u) => { const d = PRODUCERS.find((p) => p.id === u.id); return `${d?.emoji ?? ''} ${d ? producerName(d) : u.id} ×${u.units}` })
+          .join(', ')
+        const baseUnits = s.bankruptcyRecoveryUnitsPreview(1).reduce((n, u) => n + u.units, 0)
+        const adUnits = s.bankruptcyRecoveryUnitsPreview(AD_BONUS_MULTIPLIER).reduce((n, u) => n + u.units, 0)
         const parts: string[] = []
-        if (info) {
-          // Motor nedeni oyuncunun diliyle üretir (bankruptcy_reason_*); boşsa genel cümle.
-          const reason = info.reason
-            ? F('ref_bank_reason', { reason: escHtml(info.reason) })
-            : T('ref_bank_reason_generic')
-          parts.push(`<p class="ref-reward-detail">${reason}</p>`)
-          parts.push(`<p class="ref-reward-detail"><b>${F('ref_bank_loss', { amount: fmtMoney(info.loss) })}</b></p>`)
-        }
+        const reasonTxt = rep?.reason ?? info?.reason
+        if (reasonTxt) parts.push(`<p class="ref-reward-detail">${F('ref_bank_reason', { reason: escHtml(reasonTxt) })}</p>`)
+        else if (info || rep) parts.push(`<p class="ref-reward-detail">${T('ref_bank_reason_generic')}</p>`)
         const seized = this.seizedList()
-        if (seized) parts.push(`<p class="ref-reward-detail">${F('ref_bank_seized', { list: escHtml(seized) })}</p>`)
-        parts.push(`<p class="ref-reward-detail">${T('ref_bank_offer')}</p>`)
+        if (rep) {
+          // KAYBEDİLENLER (gerçek sayılar: motor raporu)
+          if (seized) parts.push(`<p class="ref-reward-detail">${F('fl1_bank_seized_fmt', { list: escHtml(seized), amount: fmtMoney(rep.businessLoss) })}</p>`)
+          const sv: string[] = []
+          if (rep.depositLoss > 0) sv.push(F('fl1_bank_deposit_part_fmt', { amount: fmtMoney(rep.depositLoss) }))
+          if (rep.bondLoss > 0) sv.push(F('fl1_bank_bonds_part_fmt', { amount: fmtMoney(rep.bondLoss) }))
+          if (sv.length) parts.push(`<p class="ref-reward-detail">${F('fl1_bank_savings_fmt', { parts: sv.join(', ') })}</p>`)
+          if (rep.portfolioSold > 0 || rep.portfolioLoss > 0) {
+            parts.push(`<p class="ref-reward-detail">${F('fl1_bank_portfolio_fmt', { sold: fmtMoney(rep.portfolioSold), loss: fmtMoney(rep.portfolioLoss) })}</p>`)
+          }
+          parts.push(`<p class="ref-reward-detail"><b>${F('ref_bank_loss', { amount: fmtMoney(rep.loss) })}</b></p>`)
+          // KALANLAR / RAHATLAMA
+          if (rep.loanBefore > 0) {
+            const pct = Math.max(0, Math.round((1 - rep.loanAfter / rep.loanBefore) * 100))
+            parts.push(`<p class="ref-reward-detail">${F('fl1_bank_loan_fmt', { before: fmtMoney(rep.loanBefore), after: fmtMoney(rep.loanAfter), pct })}</p>`)
+          }
+          if (rep.creditAfter !== rep.creditBefore) parts.push(`<p class="ref-reward-detail">${F('fl1_bank_credit_fmt', { before: rep.creditBefore, after: rep.creditAfter })}</p>`)
+          parts.push(`<p class="ref-reward-detail">${T('fl1_bank_kept_fmt')}</p>`)
+          if (s.bankruptcySeizedSnapshot.some((it) => it.assignedManager)) parts.push(`<p class="ref-reward-detail">${T('fl1_bank_mgr_idle')}</p>`)
+        } else {
+          if (info) parts.push(`<p class="ref-reward-detail"><b>${F('ref_bank_loss', { amount: fmtMoney(info.loss) })}</b></p>`)
+          if (seized) parts.push(`<p class="ref-reward-detail">${F('ref_bank_seized', { list: escHtml(seized) })}</p>`)
+        }
+        if (!rep) parts.push(`<p class="ref-reward-detail">${T('ref_bank_offer')}</p>`)
+        if (baseUnits > 0) parts.push(`<p class="ref-reward-detail">${F('fl1_bank_restore_fmt', { list: escHtml(unitsText(1)) })}</p>`)
+        const live = !!(rep || info)
         return {
-          id, emoji: '⚠️', title: info ? T('ref_bank_live_title') : i18n.t('ref_reward_bankruptcy_title'),
+          id, emoji: '⚠️', title: live ? T('ref_bank_live_title') : i18n.t('ref_reward_bankruptcy_title'),
           amount: base,
-          desc: info ? '' : i18n.t('ref_reward_bankruptcy_desc'),
+          amountText: `<small class="ref-reward-amount__cap">${T('fl1_bank_back_cap')}</small>${fmtMoney(base)}`,
+          desc: live ? '' : i18n.t('ref_reward_bankruptcy_desc'),
           detailHtml: parts.join(''),
           primaryLabel: F('ref_bank_claim', { amount: fmtMoney(base) }),
           bonus: {
             type: 'bankruptcy_recovery',
             multiplier: AD_BONUS_MULTIPLIER,
-            label: F('ref_bank_claim_ad', { amount: fmtMoney(total) }),
+            // "ve daha çok işletme": yalnız reklamlı oran gerçekten daha çok birim getiriyorsa söylenir.
+            label: adUnits > baseUnits
+              ? F('ref_bank_claim_ad', { amount: fmtMoney(total) })
+              : F('fl1_bank_claim_ad_cash', { amount: fmtMoney(total) }),
           },
           claim: (multiplier) => measureClaim(s, () => { const m = s.claimBankruptcyRecovery(multiplier); return { ok: m > 0, money: m } }),
           discard: { label: i18n.t('ref_reward_discard'), confirm: T('ref_bank_decline_confirm'), run: () => s.discardBankruptcyRecovery() },
           achPreview: s.achievementPayoutIfEarned(base),
-          sig: `bankruptcy:${base}`,
+          sig: `bankruptcy:${base}:${baseUnits}:${adUnits}`,
         }
       }
     }
