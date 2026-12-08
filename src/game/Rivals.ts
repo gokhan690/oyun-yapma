@@ -1,4 +1,8 @@
-import { requiredDomainText, fmt } from '../i18n'
+import { requiredDomainText, fmt, tExactRaw } from '../i18n'
+
+/** Metni kuran satırlar rakip adını/sektörü etkin dilde yazar (durumda saklı ad Türkçe varsayılandır). */
+const rn = (r: { id: string; name: string }): string => tExactRaw(`rival_${r.id}_name`) ?? r.name
+const secText = (s: string): string => tExactRaw(`rival_sector_${s}`) ?? s
 import { PRODUCERS, type ProducerDef } from './Economy'
 
 export type BusinessSector =
@@ -293,7 +297,7 @@ export function tickRivals(
       rival.relation = 'bankrupt'
       events.push({
         rivalId: rival.id,
-        headline: fmt('rival_tick_bankruptcy', { rivalName: rival.name }),
+        headline: fmt('rival_tick_bankruptcy', { rivalName: rn(rival) }),
         attitudeDelta: 0,
         kind: 'conflict',
       })
@@ -306,7 +310,7 @@ export function tickRivals(
         rival.attitude = Math.max(-100, rival.attitude - 6)
         events.push({
           rivalId: rival.id,
-          headline: fmt('rival_tick_copy', { rivalName: rival.name, playerName: who, sector: dominant }),
+          headline: fmt('rival_tick_copy', { rivalName: rn(rival), playerName: who, sector: secText(dominant) }),
           attitudeDelta: -6,
           kind: 'copy',
         })
@@ -317,7 +321,7 @@ export function tickRivals(
       rival.attitude = Math.max(-100, rival.attitude - 10)
       events.push({
         rivalId: rival.id,
-        headline: fmt('rival_tick_shadow_weakpoint', { rivalName: rival.name, playerName: who }),
+        headline: fmt('rival_tick_shadow_weakpoint', { rivalName: rn(rival), playerName: who }),
         attitudeDelta: -10,
         kind: 'weakpoint',
       })
@@ -327,7 +331,7 @@ export function tickRivals(
       rival.attitude = Math.max(-100, rival.attitude - 5)
       events.push({
         rivalId: rival.id,
-        headline: fmt('rival_tick_media_attack', { rivalName: rival.name, playerName: who }),
+        headline: fmt('rival_tick_media_attack', { rivalName: rn(rival), playerName: who }),
         attitudeDelta: -5,
         kind: 'weakpoint',
       })
@@ -343,7 +347,7 @@ export function tickRivals(
         rival.attitude = Math.max(-100, rival.attitude - 8)
         events.push({
           rivalId: rival.id,
-          headline: fmt('rival_tick_war', { rivalName: rival.name, playerName: who, sector }),
+          headline: fmt('rival_tick_war', { rivalName: rn(rival), playerName: who, sector: secText(sector) }),
           attitudeDelta: -8,
           kind: 'conflict',
         })
@@ -351,7 +355,7 @@ export function tickRivals(
         rival.attitude = Math.max(-100, rival.attitude - 4)
         events.push({
           rivalId: rival.id,
-          headline: fmt('rival_tick_rivalry', { rivalName: rival.name, playerName: who }),
+          headline: fmt('rival_tick_rivalry', { rivalName: rn(rival), playerName: who }),
           attitudeDelta: -4,
           kind: 'conflict',
         })
@@ -369,15 +373,15 @@ export function tickRivals(
       const rivalSec = rival.sectorFocus.find((s) => s !== playerSec) ?? rival.sectorFocus[0]!
       allianceOffer = {
         rivalId: rival.id,
-        rivalName: rival.name,
+        rivalName: rn(rival),
         playerSector: playerSec,
         rivalSector: rivalSec,
-        message: `${rival.name}: "${fmt('rival_alliance_message', { playerSec: requiredDomainText(`rival_sector_${playerSec}`), rivalSec: requiredDomainText(`rival_sector_${rivalSec}`) })}"`,
+        message: `${rn(rival)}: "${fmt('rival_alliance_message', { playerSec: requiredDomainText(`rival_sector_${playerSec}`), rivalSec: requiredDomainText(`rival_sector_${rivalSec}`) })}"`,
         expiresAt: Date.now() + 120_000,
       }
       events.push({
         rivalId: rival.id,
-        headline: fmt('rival_tick_alliance_offer', { rivalName: rival.name, playerName: who }),
+        headline: fmt('rival_tick_alliance_offer', { rivalName: rn(rival), playerName: who }),
         attitudeDelta: 0,
         kind: 'alliance',
       })
@@ -387,7 +391,7 @@ export function tickRivals(
       rival.attitude = Math.max(-100, rival.attitude - 6)
       events.push({
         rivalId: rival.id,
-        headline: fmt('rival_tick_threat', { rivalName: rival.name, playerName: who }),
+        headline: fmt('rival_tick_threat', { rivalName: rn(rival), playerName: who }),
         attitudeDelta: -6,
         kind: 'threat',
       })
@@ -517,8 +521,8 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
 
   const configs: Record<RivalEventKind, { headline: string; desc: string; repDmg: number; moneyDmg: number; responses: RivalEventResponse[] }> = {
     media_scandal: {
-      headline: fmt('rival_evt_media_scandal_headline', { rivalName: rival.name }),
-      desc: fmt('rival_evt_media_scandal_desc', { rivalName: rival.name }),
+      headline: fmt('rival_evt_media_scandal_headline', { rivalName: rn(rival) }),
+      desc: fmt('rival_evt_media_scandal_desc', { rivalName: rn(rival) }),
       repDmg: 8, moneyDmg: 0,
       responses: [
         { id: 'counter_pr', label: requiredDomainText('rival_resp_counter_pr'), emoji: '📰', cost: scaled(50_000, 0.25), reputationDelta: 12 },
@@ -527,8 +531,8 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
       ],
     },
     market_manipulation: {
-      headline: fmt('rival_evt_market_manip_headline', { rivalName: rival.name }),
-      desc: fmt('rival_evt_market_manip_desc', { rivalName: rival.name }),
+      headline: fmt('rival_evt_market_manip_headline', { rivalName: rn(rival) }),
+      desc: fmt('rival_evt_market_manip_desc', { rivalName: rn(rival) }),
       repDmg: 0, moneyDmg: dmg(halfNW),
       responses: [
         { id: 'buy_dip', label: requiredDomainText('rival_resp_buy_dip'), emoji: '📈', cost: scaled(Math.round(halfNW * 0.8), 0.3), reputationDelta: 5 },
@@ -537,8 +541,8 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
       ],
     },
     business_competition: {
-      headline: fmt('rival_evt_biz_competition_headline', { rivalName: rival.name }),
-      desc: fmt('rival_evt_biz_competition_desc', { rivalName: rival.name }),
+      headline: fmt('rival_evt_biz_competition_headline', { rivalName: rn(rival) }),
+      desc: fmt('rival_evt_biz_competition_desc', { rivalName: rn(rival) }),
       repDmg: 0, moneyDmg: dmg(Math.round(halfNW * 0.6)),
       responses: [
         { id: 'price_war', label: requiredDomainText('rival_resp_price_war'), emoji: '⚔️', cost: scaled(Math.round(halfNW * 0.9), 0.4), reputationDelta: -3 },
@@ -547,8 +551,8 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
       ],
     },
     political_lobbying: {
-      headline: fmt('rival_evt_political_lobby_headline', { rivalName: rival.name }),
-      desc: fmt('rival_evt_political_lobby_desc', { rivalName: rival.name }),
+      headline: fmt('rival_evt_political_lobby_headline', { rivalName: rn(rival) }),
+      desc: fmt('rival_evt_political_lobby_desc', { rivalName: rn(rival) }),
       repDmg: 6, moneyDmg: 0,
       responses: [
         { id: 'counter_lobby', label: requiredDomainText('rival_resp_counter_lobby'), emoji: '🏛️', cost: scaled(80_000, 0.35), reputationDelta: 8 },
@@ -562,7 +566,7 @@ export function generateRivalEvent(rival: RivalFamilyState, playerNetWorth: numb
   return {
     id: `rev_${rival.id}_${gameDay}_${kind}`,
     rivalId: rival.id,
-    rivalName: rival.name,
+    rivalName: rn(rival),
     kind,
     headline: cfg.headline,
     description: cfg.desc,
