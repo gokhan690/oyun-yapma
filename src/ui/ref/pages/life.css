@@ -418,8 +418,8 @@
   overflow-wrap: break-word; hyphens: auto; letter-spacing: -0.01em;
 }
 /* Uzun kelimeli diller (Almanca): üç sütunlu çip dar kalır, simge üstte durur ki etiket tam genişliği kullansın. */
-html[lang="de"] .ref-life-page .life-chip, html[lang="ru"] .ref-life-page .life-chip { grid-template-columns: 1fr; justify-items: start; row-gap: 2px; }
-html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .life-chip__ico { grid-row: auto; }
+html[lang="de"] .ref-life-page .life-chip, html[lang="ru"] .ref-life-page .life-chip, html[lang="fr"] .ref-life-page .life-chip { grid-template-columns: 1fr; justify-items: start; row-gap: 2px; }
+html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .life-chip__ico, html[lang="fr"] .ref-life-page .life-chip__ico { grid-row: auto; }
 .ref-life-page .life-next {
   display: flex; flex-direction: column; gap: var(--r-sp-2);
   padding: var(--r-sp-2) var(--r-sp-3);
