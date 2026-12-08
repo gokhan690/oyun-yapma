@@ -1,4 +1,5 @@
 import type { VictoryId } from './VictoryConditions'
+import { tExactRaw } from '../i18n'
 
 export type VictoryMechanic =
   | 'sovereign_lending'
@@ -41,7 +42,9 @@ export const VICTORY_UNLOCK_MAP: Record<VictoryId, VictoryUnlockDef> = {
 }
 
 export function mechanicForVictory(id: VictoryId): VictoryUnlockDef {
-  return VICTORY_UNLOCK_MAP[id]
+  const d = VICTORY_UNLOCK_MAP[id]
+  // Başlık/açıklama etkin dilde (anahtar yoksa Türkçe tanım metni)
+  return { ...d, title: tExactRaw(`i18n_vicu_${id}_title`) ?? d.title, description: tExactRaw(`i18n_vicu_${id}_desc`) ?? d.description }
 }
 
 export function hasMechanic(unlocked: VictoryMechanic[], m: VictoryMechanic): boolean {
