@@ -328,8 +328,9 @@ function pickBestMove<T extends MoveBase>(cands: T[], horizonDays = 0): T | null
   const pBest = aff.length > 0 ? Math.min(...aff.map((c) => c.payback)) : Infinity
   const bound = Math.max(pBest * PAYBACK_BAND, horizonDays)
   let bestAff: T | undefined = aff.filter((c) => c.payback <= bound).sort((a, b) => b.gain - a.gain || a.payback - b.payback)[0]
-  const bestTarget = [...cands].sort(byPayback)[0]!
-  if (bestAff && bestTarget !== bestAff
+  // "Bekle" kuralı yalnız henüz alınamayan hedefler için: alınabilir daha iyi bir hamle zaten aday sıralamasında.
+  const bestTarget = cands.filter((c) => !c.affordable).sort(byPayback)[0]
+  if (bestAff && bestTarget
     && bestAff.payback > WAIT_MIN_PAYBACK_DAYS && bestTarget.payback < bestAff.payback * WAIT_BETTER_RATIO
     && bestTarget.etaDays != null && bestTarget.etaDays <= WAIT_MAX_ETA_DAYS) {
     bestAff = undefined
