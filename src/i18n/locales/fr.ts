@@ -4966,4 +4966,5 @@ export const fr: Translations = {
   fl1_bank_mgr_idle: "Le manager d'une entreprise entièrement saisie est maintenant disponible ; si l'entreprise revient, il reprend son poste.",
   fl1_bank_restore_fmt: "Si tu récupères, ces unités reviennent : {list}.",
   fl1_bank_claim_ad_cash: "📺 Regarder une pub : récupérer {amount}",
+  fl1_buy_gain_multi_fmt: "Revenu quotidien à l'achat : {list}",
 }

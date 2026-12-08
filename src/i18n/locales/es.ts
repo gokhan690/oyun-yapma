@@ -4958,4 +4958,5 @@ export const es: Translations = {
   fl1_bank_mgr_idle: "El gerente de una empresa totalmente embargada queda libre; si la empresa vuelve, retoma su puesto.",
   fl1_bank_restore_fmt: "Si lo recuperas, vuelven estas unidades: {list}.",
   fl1_bank_claim_ad_cash: "📺 Ver anuncio: recuperar {amount}",
+  fl1_buy_gain_multi_fmt: "Ingreso diario al comprar: {list}",
 }

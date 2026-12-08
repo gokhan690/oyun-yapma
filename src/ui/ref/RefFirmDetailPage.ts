@@ -477,8 +477,15 @@ export class RefFirmDetailPage {
     const buttons = btn(1, c1, '1', fmt('ref_detail_buy_qty_fmt', { qty: '1' }))
       + (showTen ? btn(10, c10, '10', fmt('ref_detail_buy_qty_fmt', { qty: '10' })) : '')
       + (showMax ? btn(nMax, cMax, 'max', fmt('ref_detail_buy_max_qty_fmt', { qty: String(nMax) })) : '')
+    // Birden çok düğme varken tek bir "+₺X" hangi adedin geliri olduğunu söylemezdi: her açık düğmenin kazancı yazılır.
+    const gains: { q: number; label: string }[] = [{ q: 1, label: fmt('ref_detail_buy_qty_fmt', { qty: '1' }) }]
+    if (showTen && c10 <= s.money) gains.push({ q: 10, label: fmt('ref_detail_buy_qty_fmt', { qty: '10' }) })
+    if (showMax && cMax <= s.money) gains.push({ q: nMax, label: fmt('ref_detail_buy_max_qty_fmt', { qty: String(nMax) }) })
+    const gainLine = gains.length > 1
+      ? fmt('fl1_buy_gain_multi_fmt', { list: gains.map((g) => `${g.label} +${fmtMoney(Math.round(s.producerIncomeBuyDelta(def, g.q)))}`).join(' · ') })
+      : fmt('firms_buy_gain_fmt', { amount: fmtMoney(Math.round(s.producerIncomeBuyDelta(def, 1))) })
     const foot = afford1
-      ? `<div class="ref-detail-buy__gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(Math.round(s.producerIncomeBuyDelta(def, 1))) })}</div>`
+      ? `<div class="ref-detail-buy__gain">${gainLine}</div>`
       : `<div class="ref-detail-develop-reason">${i18n.t('firms_insufficient')} · <span data-missing-cost="${c1}">${fmt('firms_missing_fmt', { amount: fmtMoney(Math.max(0, c1 - s.money)) })}</span></div>`
     return `
       <div class="ref-detail-section-title ref-detail-section-title--row"><span>${i18n.t('ref_detail_buy_title')}</span><span>${fmt('ref_detail_own_left_fmt', { left: String(left) })}</span></div>

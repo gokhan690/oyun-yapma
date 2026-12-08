@@ -4958,4 +4958,5 @@ export const de: Translations = {
   fl1_bank_mgr_idle: "Der Manager einer vollständig beschlagnahmten Firma ist nun ohne Aufgabe; kommt die Firma zurück, übernimmt er wieder.",
   fl1_bank_restore_fmt: "Wenn du zurückholst, kommen diese Einheiten wieder: {list}.",
   fl1_bank_claim_ad_cash: "📺 Werbung ansehen: {amount} zurückholen",
+  fl1_buy_gain_multi_fmt: "Tageseinkommen nach dem Kauf: {list}",
 }

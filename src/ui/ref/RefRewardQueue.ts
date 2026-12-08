@@ -385,7 +385,7 @@ export class RefRewardQueue {
           if (info) parts.push(`<p class="ref-reward-detail"><b>${F('ref_bank_loss', { amount: fmtMoney(info.loss) })}</b></p>`)
           if (seized) parts.push(`<p class="ref-reward-detail">${F('ref_bank_seized', { list: escHtml(seized) })}</p>`)
         }
-        parts.push(`<p class="ref-reward-detail">${T('ref_bank_offer')}</p>`)
+        if (!rep) parts.push(`<p class="ref-reward-detail">${T('ref_bank_offer')}</p>`)
         if (baseUnits > 0) parts.push(`<p class="ref-reward-detail">${F('fl1_bank_restore_fmt', { list: escHtml(unitsText(1)) })}</p>`)
         const live = !!(rep || info)
         return {

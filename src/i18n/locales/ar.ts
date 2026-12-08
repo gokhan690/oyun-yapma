@@ -4966,4 +4966,5 @@ export const ar: Translations = {
   fl1_bank_mgr_idle: "مدير الشركة المصادرة بالكامل أصبح بلا مهمة؛ إذا عادت الشركة يعود إلى منصبه.",
   fl1_bank_restore_fmt: "إذا استرددت تعود هذه الوحدات: {list}.",
   fl1_bank_claim_ad_cash: "📺 شاهد إعلانًا: استرد {amount}",
+  fl1_buy_gain_multi_fmt: "الدخل اليومي عند الشراء: {list}",
 }

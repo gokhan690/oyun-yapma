@@ -1193,7 +1193,7 @@ export class RefFirmsPage implements RefPage {
          <span class="ref-prod-stat"><small>${i18n.t('firms_stat_cost')}</small><b>${fmtMoney(s.producerCostFor(def, owned, 1))}</b></span>`
     const econ = unlocked ? this.economyLineHtml(owned, breakdown) : ''
     const labels = unlocked ? this.labelsHtml(breakdown) : ''
-    const gain = unlocked && !purchaseLocked && owned > 0
+    const gain = unlocked && !purchaseLocked && owned > 0 && !s.isProducerMaxed(def.id)
       ? `<div class="ref-prod-buy-gain">${fmt('firms_buy_gain_fmt', { amount: fmtMoney(buyDelta) })}${this.buyMode !== 1 && qty > 1 ? ` (${qty}×)` : ''}</div>`
       : ''
     const lvHint = owned > 0 && !lv.atMax

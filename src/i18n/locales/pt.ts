@@ -4958,4 +4958,5 @@ export const pt: Translations = {
   fl1_bank_mgr_idle: "O gerente de uma empresa totalmente apreendida fica livre; se a empresa voltar, ele retoma o cargo.",
   fl1_bank_restore_fmt: "Se você recuperar, estas unidades voltam: {list}.",
   fl1_bank_claim_ad_cash: "📺 Assistir anúncio: recuperar {amount}",
+  fl1_buy_gain_multi_fmt: "Renda diária ao comprar: {list}",
 }

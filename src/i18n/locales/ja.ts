@@ -4959,4 +4959,5 @@ export const ja: Translations = {
   fl1_bank_mgr_idle: "全て差し押さえられた会社のマネージャーは待機状態になります。会社が戻れば元の配置に戻ります。",
   fl1_bank_restore_fmt: "取り戻すと次のユニットが戻ります：{list}。",
   fl1_bank_claim_ad_cash: "📺 広告を見て {amount} を取り戻す",
+  fl1_buy_gain_multi_fmt: "購入時の1日収入：{list}",
 }

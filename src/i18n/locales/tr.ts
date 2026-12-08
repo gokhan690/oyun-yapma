@@ -5004,4 +5004,5 @@ export const tr: Translations = {
   fl1_bank_mgr_idle: "Tamamen haczedilen firmanın menajeri boşa çıktı; firma geri gelirse görevine döner.",
   fl1_bank_restore_fmt: "Geri alırsan işletmelerden dönenler: {list}.",
   fl1_bank_claim_ad_cash: "📺 Reklam izle: {amount} geri al",
+  fl1_buy_gain_multi_fmt: "Satın alınca günlük gelir: {list}",
 }

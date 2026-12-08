@@ -4958,4 +4958,5 @@ export const ru: Translations = {
   fl1_bank_mgr_idle: "Менеджер полностью изъятой фирмы теперь свободен; если фирма вернётся, он вернётся на должность.",
   fl1_bank_restore_fmt: "Если вернёшь, вернутся эти единицы: {list}.",
   fl1_bank_claim_ad_cash: "📺 Смотреть рекламу: вернуть {amount}",
+  fl1_buy_gain_multi_fmt: "Дневной доход после покупки: {list}",
 }

@@ -4979,4 +4979,5 @@ export const en: Translations = {
   fl1_bank_mgr_idle: "The manager of a fully seized firm is now idle; if the firm comes back, they return to their post.",
   fl1_bank_restore_fmt: "If you recover, these units come back: {list}.",
   fl1_bank_claim_ad_cash: "📺 Watch an ad: recover {amount}",
+  fl1_buy_gain_multi_fmt: "Daily income on purchase: {list}",
 }
