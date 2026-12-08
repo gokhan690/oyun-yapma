@@ -1,6 +1,17 @@
 import { PRODUCERS, producerCost, type ProducerDef } from './Economy'
 
 export const BANKRUPTCY_COOLDOWN_MS = 120_000
+/** İlk iflasta borcun bu oranı silinir (değişmedi); sonraki her iflasta silinen pay bölünür: oran / (1 + önceki iflas sayısı). */
+export const BANKRUPTCY_WRITE_OFF_RATE = 0.45
+/** Bekleme süresi her iflasta uzar (önceki iflas sayısı × bu çarpan, en çok 5 kat). */
+export const BANKRUPTCY_COOLDOWN_MAX_MULT = 5
+
+export function bankruptcyWriteOffRate(previousCount: number): number {
+  return BANKRUPTCY_WRITE_OFF_RATE / (1 + Math.max(0, Math.floor(previousCount)))
+}
+export function bankruptcyCooldownMs(previousCount: number): number {
+  return BANKRUPTCY_COOLDOWN_MS * Math.min(BANKRUPTCY_COOLDOWN_MAX_MULT, 1 + Math.max(0, Math.floor(previousCount)))
+}
 export const BANKRUPTCY_CASH_GRACE_MS = 180_000
 export const BANKRUPTCY_RECOVERY_BASE_RATE = 0.4
 /** Borçlu oyuncuda iflas: net servet < borç × bu oran (net servet = empireNetWorth). */

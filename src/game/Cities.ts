@@ -93,11 +93,18 @@ export function branchEligible(def: ProducerDef): boolean {
 }
 
 /**
- * Geri ödeme hedefi (gün): firma tier'ına göre. Ölçüm: firma alımlarının tipik geri ödemesi 7-22 gün (medyan ~13);
- * şube de aynı aralıkta (tier 1: 8 gün, tier başına +0,5, üst sınır 30). Sektör uyumlu şube /1,5 ile daha çabuk öder.
+ * Şube geri ödeme hedefi (gün): firma tier'ına göre. Koç artık firma alımı, yükseltme ve şubeyi AYNI geri ödeme ölçüsüyle
+ * karşılaştırır. İnsan hızında oynayan bir koç takipçisinin ölçümü (3 tohum, 90 dk): firma alımının en iyi geri ödemesi
+ * dk 10'da ~6 gün, dk 30'dan sonra ~2,5 gün (gelir çarpanları büyür, birim bedeli büyümez); şube bedeli ise gelirden
+ * türetildiği için ~5,3 gün'de kalıyordu → dk 20'den sonra hiç şube önerilmiyor, şehir payı %0-1'e düşüyordu.
+ * Eski değerin (tier 1: 6 gün, tier başına +0,5, üst sınır 30) yarısı: şehir payı dk 20-90 arası %10-16'da kalır, dk 0-15 aynı.
+ * Sektör uyumlu şube /1,5 ile daha çabuk öder. Şubenin etkisi (BRANCH_BASE_SHARE) değişmedi: mevcut şubeler aynı geliri verir.
  */
+export const BRANCH_PAYBACK_BASE_DAYS = 3
+export const BRANCH_PAYBACK_PER_TIER_DAYS = 0.25
+export const BRANCH_PAYBACK_MAX_DAYS = 15
 export function branchPaybackDays(tier: number): number {
-  return Math.min(30, 6 + 0.5 * (tier - 1))
+  return Math.min(BRANCH_PAYBACK_MAX_DAYS, BRANCH_PAYBACK_BASE_DAYS + BRANCH_PAYBACK_PER_TIER_DAYS * (tier - 1))
 }
 
 const SECTOR_CACHE = new Map<string, BusinessSector>()
@@ -232,6 +239,8 @@ export interface CityRuntime {
   cities: CityState
   country: CountryId
   rivals: RivalFamilyState[]
+  /** Firma birim sayıları: 0 birimli firmanın şubeleri UYKUDA sayılır (pazar payı/kademe tutmaz). Verilmezse hepsi sayılır. */
+  owned?: Readonly<Record<string, number>>
 }
 
 export interface ShareOptions {
@@ -267,9 +276,14 @@ export function rivalRelationFactor(rel: RivalRelation): number {
   return 1
 }
 
-export function cityBranchWeight(cities: CityState, cityId: CityId): number {
+/** Şube uykuda mı: firmanın hiç birimi kalmadı (satıldı/haczedildi). Şube silinmez; firma yeniden alınınca devreye girer. */
+export function branchDormant(owned: Readonly<Record<string, number>> | undefined, producerId: string): boolean {
+  return !!owned && (owned[producerId] ?? 0) <= 0
+}
+
+export function cityBranchWeight(cities: CityState, cityId: CityId, owned?: Readonly<Record<string, number>>): number {
   let w = 0
-  for (const b of cities.branches ?? []) if (b.cityId === cityId) w += BRANCH_LEVEL_WEIGHT[Math.min(BRANCH_MAX_LEVEL, Math.max(1, b.level)) - 1]!
+  for (const b of cities.branches ?? []) if (b.cityId === cityId && !branchDormant(owned, b.producerId)) w += BRANCH_LEVEL_WEIGHT[Math.min(BRANCH_MAX_LEVEL, Math.max(1, b.level)) - 1]!
   return w
 }
 
@@ -293,7 +307,7 @@ export function computeShare(rt: CityRuntime, meta: CityMeta, opt: ShareOptions 
     R += w
     rivalRows.push({ id: rv.id, weight: w, pct: 0 })
   }
-  const W = cityBranchWeight(rt.cities, meta.id) + (opt.extraWeight ?? 0)
+  const W = cityBranchWeight(rt.cities, meta.id, rt.owned) + (opt.extraWeight ?? 0)
   const total = W + R
   const playerPct = total > 0 ? Math.floor((W / total) * 100 + 1e-9) : 0
   rows.push({ id: 'player', weight: W, pct: playerPct })

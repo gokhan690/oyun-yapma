@@ -1,7 +1,7 @@
 import {
   type DailyPlanState, type DailyTaskId, type DailyEvent, type EligibilitySnapshot,
   TASK_DEFS, DAILY_TASK_SPEND_BUFFER, DAILY_BONUS_REPUTATION, dailyCompletionBonusAmount,
-  selectDailyTasks, createDailyPlanState, sanitizeDailyPlanState,
+  selectDailyTasks, createDailyPlanState, sanitizeDailyPlanState, repairPlanForBossMode,
 } from './DailyPlan'
 import { FIRM_MAXED_INCOME_BONUS, maxUnitsFor, PRODUCERS, UPGRADES, producerCost, isProducerUnlocked, earlyUnlockCost, formatMoney, formatIncomeRate, scaledBaseIncome, ECONOMY_UPGRADE_COST_SCALE, REMOVED_CLICK_UPGRADE_REFUNDS, producerName, type ProducerDef, type UpgradeDef } from './Economy'
 import { buildCompanyEconomySnapshot, type CompanyEconomySnapshot, type IncomeFactor, type ProducerIncomeFactors } from './CompanyEconomy'
@@ -63,7 +63,7 @@ import {
 } from './FinanceBank'
 import {
   BANKRUPTCY_CASH_GRACE_MS,
-  BANKRUPTCY_COOLDOWN_MS,
+  BANKRUPTCY_COOLDOWN_MS, bankruptcyWriteOffRate, bankruptcyCooldownMs,
   BANKRUPTCY_LOAN_NETWORTH_RATIO,
   BANKRUPTCY_DEBT_SERVICE_RATIO,
   BANKRUPTCY_FULL_NETWORTH_FLOOR,
@@ -4050,11 +4050,11 @@ export class GameState {
     // İflas tasfiyesi: gerçek kazanç DEĞİL (ana para likidasyonu). totalEarned'i
     // artırmaz; yalnız nakit + işlem kaydı.
     if (fireSale > 0) this.creditMoney(fireSale, { source: 'bankruptcy_liquidation', countsAsEarned: false })
-    this.bank.loan = Math.floor(this.bank.loan * 0.55)
+    this.bank.loan = Math.floor(this.bank.loan * (1 - bankruptcyWriteOffRate(this.bankruptcyCount)))
     this.bank.deposit = Math.floor(this.bank.deposit * 0.7)
     this.bank.bonds = Math.floor(this.bank.bonds * 0.75)
     this.bank.creditScore = Math.max(35, this.bank.creditScore - 18)
-    this.bank.bankruptcyCooldownUntil = now + BANKRUPTCY_COOLDOWN_MS
+    this.bank.bankruptcyCooldownUntil = now + bankruptcyCooldownMs(this.bankruptcyCount)
     this.lastBankruptcyAt = now
     this.bankruptcyCount++
     this.bankruptcyCashGraceSince = 0
@@ -4162,7 +4162,7 @@ export class GameState {
       return false
     }
     const nw = this.financeNetWorth()
-    const cap = maxLoan(this.totalEarned, nw)
+    const cap = maxLoan(this.totalEarned, nw, this.bank.creditScore)
     if (this.bank.loan + n > cap) return false
     if (this.bank.loan <= 0) this.bank.loanTakenDay = gameDay(this.gameTimeMs)
     this.bank.loan += n
@@ -4312,7 +4312,7 @@ export class GameState {
 
   maxAvailableLoan(): number {
     if (reputationLoanBlocked(this.reputation) && !torpilBypassCreditScore(this.torpil)) return 0
-    const cap = maxLoan(this.totalEarned, this.financeNetWorth())
+    const cap = maxLoan(this.totalEarned, this.financeNetWorth(), this.bank.creditScore)
     return Math.max(0, cap - this.bank.loan)
   }
 
@@ -8636,7 +8636,7 @@ export class GameState {
   private cityBonusCache: { ver: number; rel: string; bonus: Map<string, number> } | null = null
 
   private cityRt(): CityRuntime {
-    return { cities: this.cities, country: this.country, rivals: this.rivals }
+    return { cities: this.cities, country: this.country, rivals: this.rivals, owned: this.producers }
   }
 
   /** Şube/pay/varlık/kademe değişti: önbellekleri geçersiz kıl. */
@@ -8714,7 +8714,8 @@ export class GameState {
 
   /** Şehrin gelir bonusu (kademe) — önbellekli, gelir hattında kullanılır. */
   private cityBonusOf(cityId: CityId): number {
-    const rel = this.rivals.map((r) => r.relation.charAt(0)).join('')
+    // Uyku durumu (firma satıldı/geri alındı) da anahtarın parçası: birim sayısı değişince önbellek eskimez.
+    const rel = this.rivals.map((r) => r.relation.charAt(0)).join('') + '|' + (this.cities.branches ?? []).map((b) => ((this.producers[b.producerId] ?? 0) > 0 ? '1' : '0')).join('')
     let c = this.cityBonusCache
     if (!c || c.ver !== this.cityVer || c.rel !== rel) {
       c = { ver: this.cityVer, rel, bonus: new Map() }
@@ -9268,6 +9269,42 @@ export class GameState {
       if (!best || pv.payback < best.payback) best = { ...pv, producerId: c.pid, cityId: c.cityId }
     }
     return best
+  }
+
+  /**
+   * Sıradaki şehri açmanın GERÇEK geri dönüşü (koçun karşılaştırması için): açılış bedeli + o şehirdeki en iyi ilk şubenin
+   * bedeli, o şubenin günlük gelir artışına bölünür. Şehir açılmışçasına hesaplanır (geçici, geri alınır; durum değişmez).
+   * Şehir sırası/itibar/pay/halka arz koşullarından biri sağlanmıyorsa null (yalnız para eksik olabilir).
+   */
+  cityUnlockMove(): { cityId: CityId; unlockCost: number; branchCost: number; gain: number; payback: number } | null {
+    const next = this.nextCityToUnlock()
+    if (!next) return null
+    const st = this.cityUnlockStatus(next.id)
+    if (!st.reqs.every((r) => r.kind === 'money' || r.ok)) return null
+    const pids = Object.keys(this.producers).filter((pid) => {
+      const d = PRODUCER_BY_ID.get(pid)
+      return !!d && branchEligible(d) && (this.producers[pid] ?? 0) >= BRANCH_MIN_UNITS
+    })
+    if (pids.length === 0) return null
+    this.cities.unlocked.push(next.id)
+    this.bumpCityVer()
+    try {
+      const inc = this.noBranchIncomes([...pids, ...this.branchesByProducer().keys()])
+      const curTotal = this.branchCalc(inc).total
+      // Açılışın potansiyeli: o şehirde AÇILABİLEN tüm ilk şubelerin toplamı (bir parti hamlesi olarak tek dokunuşta yapılabilir).
+      let cost = 0
+      let gain = 0
+      for (const pid of pids) {
+        const pv = this.branchPreview(pid, next.id, inc, curTotal)
+        if (pv.status !== 'open' || !(pv.gain > 0)) continue
+        cost += pv.cost; gain += pv.gain
+      }
+      if (!(gain > 0)) return null
+      return { cityId: next.id, unlockCost: st.cost, branchCost: cost, gain, payback: (st.cost + cost) / gain }
+    } finally {
+      this.cities.unlocked.pop()
+      this.bumpCityVer()
+    }
   }
 
   /** Eski franchise kayıtlarını şubeye çevirir (kayıt yüklenirken bir kez). */
@@ -9917,7 +9954,14 @@ export class GameState {
 
   ensureDailyPlan(): boolean {
     const dayKey = localDayKey()
-    if (this.dailyPlan?.version === 1 && this.dailyPlan.dayKey === dayKey) return false
+    if (this.dailyPlan?.version === 1 && this.dailyPlan.dayKey === dayKey) {
+      if (this.career.isEntrepreneur && this.dailyPlan.taskIds.some((t) => t === 'career_action' || t === 'pick_job')
+        && repairPlanForBossMode(this.dailyPlan, this.buildDailyEligibilitySnapshot())) {
+        this.emit({ type: 'daily_plan_updated' })
+        return true
+      }
+      return false
+    }
     const snap = this.buildDailyEligibilitySnapshot()
     this.dailyPlan = createDailyPlanState(dayKey, selectDailyTasks(snap, dayKey))
     this.emit({ type: 'daily_plan_updated' })

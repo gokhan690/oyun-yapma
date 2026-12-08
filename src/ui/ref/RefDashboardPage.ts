@@ -7,9 +7,9 @@ import type { RefPage } from './RefApp'
 import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
-import { PRODUCERS, producerName } from '../../game/Economy'
+import { PRODUCERS, UPGRADES, producerName, upgradeName } from '../../game/Economy'
 import { cityLabel, type CityId } from '../../game/ExpansionMap'
-import { computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { hasWorkedBefore, computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
 import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
 import { buildRewardRows, collectAllTotal, claimAllToast, openOneChest, type ClaimAllResult, type RewardRow } from './extras/opportunities'
@@ -159,11 +159,17 @@ class Ticker {
 function buildGoals(state: GameState, wealth: number): Goal[] {
   const goals: Goal[] = []
   const nextMs = nextWealthMilestone(wealth)
-  {
+  if (Number.isFinite(wealth) && wealth < 0) {
+    // Net servet eksideyken "%-21027" gibi bir ilerleme anlamsız: gerçek durum söylenir (borçtasın), ilerleme %0.
+    goals.push({
+      ico: '💎', name: i18n.t('bal_goal_in_debt'), pct: 0,
+      metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(0)}`,
+    })
+  } else {
     goals.push({
       ico: '💎',
       name: fmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
-      pct: Math.min(100, Math.round((wealth / nextMs) * 100)),
+      pct: Math.max(0, Math.min(100, Math.round((wealth / nextMs) * 100) || 0)),
       metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(nextMs)}`,
     })
   }
@@ -180,7 +186,7 @@ function buildGoals(state: GameState, wealth: number): Goal[] {
     const lock = state.firmsPurchaseLockStatus()
     if (lock.locked) {
       if (!lock.jobSelected) {
-        goals.push({ ico: '💼', name: i18n.t('ref_goal_pick_job'), pct: 0, metaA: i18n.t('ref_goal_pick_job_meta') })
+        goals.push({ ico: '💼', name: i18n.t(hasWorkedBefore(state) ? 'bal_goal_pick_job_again' : 'ref_goal_pick_job'), pct: 0, metaA: i18n.t('ref_goal_pick_job_meta') })
       } else {
         const a = lock.actionsNeeded > 0 ? Math.min(100, Math.round((lock.actions / lock.actionsNeeded) * 100)) : 100
         const i = lock.incomeNeeded > 0 ? Math.min(100, Math.round((lock.income / lock.incomeNeeded) * 100)) : 100
@@ -540,8 +546,11 @@ export class RefDashboardPage implements RefPage {
       // Aşağıdakiler sayfa değiştirmeden YERİNDE yapılır (aynı motor çağrıları).
       case 'careerAll': this.doChores(); break
       case 'claimAll': this.doClaimAll(); break
-      case 'buy': this.doBuy(t.producerId); break
+      case 'buy': this.doBuy(t.producerId, t.count ?? 1); break
+      case 'branchBatch': this.doBranchBatch(t.cityId, t.moves); break
       case 'level': this.doLevel(t.producerId); break
+      case 'upgrade': this.doUpgrade(t.upgradeId); break
+      case 'unlockCity': this.doUnlockCity(t.cityId, t.quote); break
       case 'branch': this.doBranch(t.producerId, t.cityId as CityId, t.quote, t.upgrade); break
       case 'rest': this.doRest(t.activityId); break
       case 'treat': this.doTreat(t.diseaseId); break
@@ -657,15 +666,33 @@ export class RefDashboardPage implements RefPage {
   }
 
   /** En iyi hamle: 1 adet satın al (tek adet → Firmalar sayfasındaki gibi onay yok; çoklu alım orada onaylı kalır). */
-  private doBuy(producerId: string): void {
+  private doBuy(producerId: string, count = 1): void {
     const s = this.state
     const def = PRODUCERS.find((p) => p.id === producerId)
     if (!s || !def) return
     this.busyUntil = Date.now() + 600
-    if (s.buyProducer(def.id, 1)) {
-      refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: '1' })}`, 'ok')
+    if (s.buyProducer(def.id, count)) {
+      refToast(`${def.emoji} ${fmt('firms_toast_bought_fmt', { name: producerName(def), qty: String(count) })}`, 'ok')
       this.onPersist?.()
     } else refToast(i18n.t('firms_toast_buy_failed'), 'err')
+  }
+
+  /** Aynı şehirde kartta söylenen tüm şube hamlelerini sırayla yapar (her biri gösterilen bedelle); bitince toplam özet. */
+  private doBranchBatch(cityId: CityId, moves: { producerId: string; upgrade: boolean; quote: number }[]): void {
+    const s = this.state
+    if (!s) return
+    this.busyUntil = Date.now() + 600
+    const i0 = s.incomePerDay()
+    const m0 = s.money
+    let n = 0
+    for (const mv of moves) {
+      const ok = mv.upgrade ? s.upgradeBranch(mv.producerId, cityId, mv.quote) : s.openBranch(mv.producerId, cityId, mv.quote)
+      if (ok) n++
+    }
+    if (n > 0) {
+      refToast(fmt('bal_toast_branch_batch', { n, city: cityLabel(cityId), cost: fmtMoney(m0 - s.money), gain: fmtMoney(Math.round(s.incomePerDay() - i0)) }), 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t('firms_insufficient'), 'err')
   }
 
   /** Şube açar/yükseltir (Empire › Şehir ile aynı motor çağrıları; gösterilen bedel `quote` tahsil edilir). */
@@ -687,6 +714,36 @@ export class RefDashboardPage implements RefPage {
       const pv = upgrade ? 'upgrade' : 'open'
       refToast(i18n.t(s.branchPreview(producerId, cityId).status === pv ? 'v4_emp_price_changed' : 'ref_action_failed'), 'err')
     }
+  }
+
+  /** Sıradaki şehri açar (Empire › Şehir ile aynı motor çağrısı; gösterilen bedel `quote` tahsil edilir). */
+  private doUnlockCity(cityId: CityId, quote: number): void {
+    const s = this.state
+    if (!s) return
+    this.busyUntil = Date.now() + 600
+    const cost = s.cityUnlockStatus(cityId).cost
+    if (s.unlockCity(cityId, quote)) {
+      refToast(fmt('city2_unlock_done_toast', { city: cityLabel(cityId), cost: fmtMoney(quote) }), 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t(quote !== cost ? 'v4_emp_price_changed' : 'ref_empire_city_failed'), 'err')
+  }
+
+  /** Genel yükseltme (Empire › Yönetim ile aynı motor çağrısı); gerçek gelir farkı tostta gösterilir. */
+  private doUpgrade(upgradeId: string): void {
+    const s = this.state
+    const def = UPGRADES.find((u) => u.id === upgradeId)
+    if (!s || !def) return
+    this.busyUntil = Date.now() + 600
+    const i0 = s.incomePerDay()
+    const cost = s.upgradeCostFor(def)
+    if (s.buyUpgrade(def.id)) {
+      const d = s.incomePerDay() - i0
+      const text = d > 0.5
+        ? fmt('ref_empire_bought_income_fmt', { name: upgradeName(def), cost: fmtMoney(cost), amount: fmtMoney(Math.round(d)) })
+        : fmt('ref_empire_bought_fmt', { name: upgradeName(def), cost: fmtMoney(cost) })
+      refToast(`⬆️ ${text}`, 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t(s.canAfford(cost) ? 'ref_action_failed' : 'firms_insufficient'), 'err')
   }
 
   private doLevel(producerId: string): void {

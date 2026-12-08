@@ -191,11 +191,19 @@ export function openCitySheet(opts: CitySheetOpts): void {
     parts.push(...can.map((r) => firmRow(r.def, r.pv)))
     parts.push(...ups.map((r) => firmRow(r.def, r.pv)))
     parts.push(...maxed.map((r) => firmRow(r.def, r.pv)))
+    // Uykudaki şubeler: firmanın hiç birimi kalmadı → şube silinmedi ama pazar payı/kademe vermez; firma yeniden alınınca döner.
+    for (const br of s.cityBranches(cityId)) {
+      if ((s.producers[br.producerId] ?? 0) > 0) continue
+      const d = PRODUCERS.find((p) => p.id === br.producerId)
+      if (!d) continue
+      const ic = artImg({ group: 'firmalar', id: d.id, kind: 'icon', size: 40, fallback: d.emoji })
+      parts.push(`<div class="cc-brow cc-brow--need" data-pid="${d.id}"><div class="cc-brow__head"><span class="cc-brow__ico" aria-hidden="true">${ic}</span><div class="cc-brow__main"><div class="cc-brow__name">${escapeHtml(producerName(d))}</div><div class="cc-brow__meta">${fmt('city2_b_level', { level: br.level, max: BRANCH_MAX_LEVEL })} · ${i18n.t('bal_city_dormant')}</div></div></div></div>`)
+    }
     if (need.length > 0) {
       parts.push(`<button class="cc-more" type="button" data-act="toggle-need" aria-expanded="${lockedOpen}">${fmt('city2_b_locked_n', { n: need.length })} · ${lockedOpen ? i18n.t('city2_b_hide') : i18n.t('city2_b_show')}</button>`)
       if (lockedOpen) parts.push(...need.map((r) => firmRow(r.def, r.pv)))
     }
-    if (rows.length === 0 || (can.length === 0 && have.length === 0 && need.length === 0)) {
+    if (rows.length === 0 || (can.length === 0 && have.length === 0 && need.length === 0 && s.cityBranches(cityId).length === 0)) {
       parts.push(`<p class="cc-empty">${fmt('city2_b_none', { need: BRANCH_MIN_UNITS })}</p>`)
     }
     return `<section class="cc-sec"><div class="cc-sec__head"><h3>${i18n.t('city2_d_branches')}</h3></div><p class="cc-note">${i18n.t('city2_d_branches_sub')}</p><div class="cc-brows">${parts.join('')}</div></section>`
@@ -278,7 +286,7 @@ export function openCitySheet(opts: CitySheetOpts): void {
 
   const render = (force = false): void => {
     const info = s.cityShare(cityId)
-    const nBranches = s.cityBranches(cityId).length
+    const nBranches = s.cityBranches(cityId).filter((b) => (s.producers[b.producerId] ?? 0) > 0).length
     const income = s.cityBranchIncome(cityId)
     const isHq = s.cities.activeCity === cityId
     const html = `

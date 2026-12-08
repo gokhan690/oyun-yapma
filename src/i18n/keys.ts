@@ -5291,6 +5291,16 @@ export interface Translations {
   chk_fin_boosts_on_fmt: string
   chk_fin_chests_open_fmt: string
   fin_goal_city_next_fmt: string
+  bal_anchor: string
+  bal_nba_cta_open_city: string
+  bal_upg_legal_bundle: string
+  bal_upg_luxury_bundle: string
+  bal_upg_sport_bundle: string
+  bal_upg_politics_bundle: string
+  bal_upg_siyaset_x2: string
+  bal_nba_pick_job_again_t: string
+  bal_nba_pick_job_again_d: string
+  bal_goal_pick_job_again: string
   fl2_anchor: string
   ref_life_heir_choose_at_death: string
   ref_death_next_noheir_age: string
@@ -5324,6 +5334,8 @@ export interface Translations {
   fl1_bank_restore_fmt: string
   fl1_bank_claim_ad_cash: string
   fl1_buy_gain_multi_fmt: string
+  bal_goal_in_debt: string
+  bal_city_dormant: string
   i18n_anchor: string
   i18n_league_0: string
   i18n_league_1: string
@@ -5351,4 +5363,11 @@ export interface Translations {
   i18n_vicu_dynasty_desc: string
   i18n_vicu_shadow_title: string
   i18n_vicu_shadow_desc: string
+  bal_nba_buy_batch_t: string
+  bal_nba_buy_batch_d: string
+  bal_nba_cta_buy_batch: string
+  bal_nba_branch_batch_t: string
+  bal_nba_branch_batch_d: string
+  bal_nba_cta_branch_batch: string
+  bal_toast_branch_batch: string
 }
