@@ -415,7 +415,7 @@
 }
 .ref-life-page .life-chip__lab {
   font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); line-height: 1.3;
-  overflow-wrap: break-word; hyphens: auto; letter-spacing: -0.01em;
+  overflow-wrap: anywhere; hyphens: auto; letter-spacing: -0.01em; min-width: 0;
 }
 /* Uzun kelimeli diller (Almanca): üç sütunlu çip dar kalır, simge üstte durur ki etiket tam genişliği kullansın. */
 html[lang="de"] .ref-life-page .life-chip, html[lang="ru"] .ref-life-page .life-chip { grid-template-columns: 1fr; justify-items: start; row-gap: 2px; }

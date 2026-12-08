@@ -2680,7 +2680,7 @@ export class GameState {
     if (Math.random() > 0.4) return
     const child = {
       id: `c${day}_${this.dynasty.children.length}`,
-      name: pickChildName(this.dynasty.children),
+      name: pickChildName([...this.dynasty.children, ...this.siblings]), // kardeş adıyla çakışmaz (devirden sonra "kardeş Deniz + çocuk Deniz")
       trait: randomChildTrait(),
       bornGameDay: lifeGameDay(this.gameTimeMs), // H3-02: hayat-günü (ekonomi günü değil)
       educationXp: 0,
@@ -2736,11 +2736,13 @@ export class GameState {
    * Salt-okunur: ölüm ekranı özeti (ENG-05/SHELL-01). `canSucceed` = seçilebilir çocuk var;
    * `heirlessPenalty` = mirasçısız devirde kesilecek nakit (sigorta dahil); `pending` = ölüm bekliyor mu.
    */
-  deathSummary(): { pending: boolean; age: number; canSucceed: boolean; candidates: { id: string; name: string; heirRole: string | undefined }[]; heirlessPenalty: number; insured: boolean; generation: number } {
+  deathSummary(): { pending: boolean; age: number; restartAge: number; canSucceed: boolean; candidates: { id: string; name: string; heirRole: string | undefined }[]; heirlessPenalty: number; insured: boolean; generation: number } {
     const d = this.dynasty.pendingDeath
     return {
       pending: d !== null,
       age: d ? d.age : this.playerAge(),
+      // Devirden/mirasçısız devamdan sonra yöneticinin YAŞI (kart bunu vaat eder; aynı sayıyı motor uygular).
+      restartAge: this.canSuccessionNow() ? SUCCESSION_START_AGE : this.heirlessRestartAge(),
       canSucceed: this.successionCandidates().length > 0,
       candidates: this.successionCandidates().map((c) => ({ id: c.id, name: c.name, heirRole: c.heirRole })),
       heirlessPenalty: this.heirlessDeathPenalty(),
@@ -2778,6 +2780,7 @@ export class GameState {
     this.dynasty.spouseSatisfaction = 70
     this.dynasty.activeHeirId = child.id
     this.dynasty.dynastyBonusId = child.id
+    this.pendingDecisions = this.pendingDecisions.filter((d) => d.type !== 'marriage_crisis') // eş artık yok
     this.dynasty.generation++
     this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = SUCCESSION_START_AGE
@@ -2911,14 +2914,21 @@ export class GameState {
     return this.insurance.dynasty ? Math.floor(base * 0.5) : base
   }
 
+  /** Mirasçısız ölümden sonra yönetime dönülen yaş (ölüm yaşı −8, en az başlangıç yaşı). Kart ve uygulama aynı sayıyı kullanır. */
+  heirlessRestartAge(): number {
+    const death = this.dynasty.pendingDeath
+    return Math.max(PLAYER_START_AGE, (death ? death.age : this.playerAge()) - 8)
+  }
+
   resolveDeathWithoutHeir(): boolean {
     const death = this.dynasty.pendingDeath
     if (!death) return false
     const penalty = this.heirlessDeathPenalty()
+    const restartAge = this.heirlessRestartAge()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
     this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
-    this.dynasty.playerStartAge = Math.max(PLAYER_START_AGE, death.age - 8)
+    this.dynasty.playerStartAge = restartAge
     this.resetBaronLifeTracking()
     this.emit({
       type: 'story_beat',
@@ -3109,7 +3119,8 @@ export class GameState {
     // "İş seç" yalnız firma alımı hâlâ kilitliyken eylem gerektirir; firması olan (işten ayrılmış) oyuncuda iş isteğe bağlıdır.
     if (c.jobId == null && !c.isEntrepreneur) {
       if (!this.firmsPurchaseUnlocked()) add('career_job', 'career', 'career_job')
-    } else if (c.jobId != null) {
+    } else if (c.jobId != null && !c.isEntrepreneur) {
+      // Patron modunda (jobId eski meslek olarak kalır) günlük kariyer hamlesi yoktur: satır yalan olur ve "Hepsini yap" boşa düşer.
       // Aynı gün kontrolü remainingCareerActions ile birebir (gün değiştiyse bugünkü kullanım sıfırdır).
       const usedToday = c.lastActionDay === gameDay(this.gameTimeMs) ? c.actionsUsedToday : []
       const unused = BINDABLE_CAREER_ACTION_IDS.filter((id) => !usedToday.includes(id)).length
@@ -3318,6 +3329,8 @@ export class GameState {
    */
   lifeEventChoiceEffect(eventId: LifeEventId, choiceId: string): {
     moneyDelta: number; moneyCapped: boolean; reputationDelta: number; stressDelta: number; healthDelta: number; hasRisk: boolean
+    /** İkinci katman zar (örn. "Torpil yap"): şans ve iki sonucun GERÇEK etkisi (kayıp para, seçim bedeli düşüldükten sonraki nakde göre sınırlı). */
+    risk: { chance: number; winMoney: number; winRep: number; lossMoney: number; lossRep: number } | null
   } | null {
     const def = LIFE_EVENTS.find((e) => e.id === eventId)
     const choice = def?.choices.find((c) => c.id === choiceId)
@@ -3336,6 +3349,12 @@ export class GameState {
       stressDelta,
       healthDelta: choice.healthDelta ?? 0,
       hasRisk: !!choice.riskOutcome,
+      risk: choice.riskOutcome ? (() => {
+        const r = choice.riskOutcome!
+        const after = Math.max(0, this.money + moneyDelta)
+        const loss = r.lossMoneyDelta < 0 ? -Math.min(-r.lossMoneyDelta, Math.floor(after * RANDOM_LOSS_CASH_FRACTION)) : r.lossMoneyDelta
+        return { chance: r.winChance, winMoney: r.winMoneyDelta, winRep: r.winReputationDelta, lossMoney: loss, lossRep: r.lossReputationDelta }
+      })() : null,
     }
   }
 
@@ -5624,14 +5643,21 @@ export class GameState {
     return Math.floor(lifestyleExp + loanInterest + insuranceExp)
   }
 
+  /**
+   * Salt-okunur: `addReputation(delta)` bu itibar değişimini (kişilik / varis / geçmiş çarpanlarıyla) GERÇEKTE
+   * kaç puan yapar. Kartlarda gösterilen "İtibar +10" ile uygulanan aynı olsun diye UI bunu okur.
+   */
+  reputationGainPreview(delta: number): number {
+    if (delta <= 0) return delta
+    delta = delta * personalityReputationMult(this.personality)
+    delta *= 1 + this.heirReputationBonus()
+    if (backgroundDef(this.characterBackground)?.id === 'sifirdan_gelen') delta *= 1.1
+    return delta
+  }
+
   addReputation(delta: number): void {
     if (delta === 0) return
-    // Diplomat kişiliği pozitif itibar kazancını güçlendirir
-    if (delta > 0) delta = delta * personalityReputationMult(this.personality)
-    if (delta > 0) {
-      delta *= 1 + this.heirReputationBonus()
-      if (backgroundDef(this.characterBackground)?.id === 'sifirdan_gelen') delta *= 1.1
-    }
+    delta = this.reputationGainPreview(delta)
     const prev = this.reputation
     this.reputation = clampReputation(this.reputation + delta)
     if (this.reputation !== prev) {
@@ -8447,6 +8473,11 @@ export class GameState {
     this.baronLifeChildCrises = 0
     this.baronLifeFactoryRaidDamage = 0
     this.dynasty.pendingDeath = null
+    // Yeni yönetici daha genç başlar (devir 25 / mirasçısız ölüm −8 yıl): yaş dönümü kararları yeniden gelebilir ve
+    // ölen baronun yaşına ait bekleyen yaş-dönümü kartı yeni yöneticiye "50 yaş" diye kalmaz.
+    const age = this.playerAge()
+    this.ageMilestonesShown = this.ageMilestonesShown.filter((m) => m <= age)
+    this.pendingDecisions = this.pendingDecisions.filter((d) => d.type !== 'age_milestone' || d.age <= age)
   }
 
   /**
@@ -9103,7 +9134,7 @@ export class GameState {
       return f ? this.branchStepFor(f, 2) : { kind: 'done' }
     }
     const st = this.cityUnlockStatus(next.id)
-    if (st.ok) return { kind: 'unlock', cityId: next.id, cost: next.unlockCost }
+    if (st.ok) return { kind: 'unlock', cityId: next.id, cost: st.cost }
     const order = st.reqs.find((r) => r.kind === 'order' && !r.ok)
     if (order?.cityId) {
       const pm = this.cityMetaOf(order.cityId)

@@ -721,7 +721,10 @@ export class RefFirmDetailPage {
     const rows = path.filter((c) => openIds.has(c.id)).map((meta) => ({ meta, pv: s.branchPreview(def.id, meta.id, incMap, curTotal) }))
     const mine = rows.filter((r) => r.pv.level > 0)
     const rest = rows.filter((r) => r.pv.level === 0).sort((a, b) => (a.pv.status === 'open' ? 0 : 1) - (b.pv.status === 'open' ? 0 : 1) || a.pv.payback - b.pv.payback)
-    const shown = [...mine, ...rest].slice(0, 8)
+    // Bu firmanın TÜM şubeleri görünür (eskiden ilk 8 satır kesilince 9. şehirdeki şube kayboluyordu); kalan yer açık şehirlerle dolar.
+    const restShown = rest.slice(0, Math.max(0, 8 - mine.length))
+    const shown = [...mine, ...restShown]
+    const hiddenOpen = rest.length - restShown.length
     const lockedLeft = path.length - rows.length
     const html = shown.map(({ meta, pv }) => {
       const name = `${meta.emoji} ${cityLabel(meta.id)}`
@@ -742,7 +745,8 @@ export class RefFirmDetailPage {
     }).join('')
     const legacy = s.legacyFranchiseBonus()
     const legacyLine = legacy > 0 ? `<div class="ref-detail-card__txt"><b>${fmt('city2_legacy', { pct: String(Math.round(legacy * 100)) })}</b></div>` : ''
-    const more = lockedLeft > 0 ? `<div class="ref-detail-card__txt">${fmt('city2_fd_more', { n: String(lockedLeft) })}</div>` : ''
+    const more = (hiddenOpen > 0 ? `<div class="ref-detail-card__txt">${fmt('fl2_fd_hidden_fmt', { n: String(hiddenOpen) })}</div>` : '')
+      + (lockedLeft > 0 ? `<div class="ref-detail-card__txt">${fmt('city2_fd_more', { n: String(lockedLeft) })}</div>` : '')
     return `
       <div class="ref-detail-section-title" data-franchise-section>${i18n.t('city2_fd_title')}${mine.length ? ` · ${fmt('city2_fd_count', { n: String(mine.length) })}` : ''}</div>
       <div class="ref-detail-card ref-franchise">

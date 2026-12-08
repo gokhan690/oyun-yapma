@@ -5291,4 +5291,14 @@ export interface Translations {
   chk_fin_boosts_on_fmt: string
   chk_fin_chests_open_fmt: string
   fin_goal_city_next_fmt: string
+  fl2_anchor: string
+  ref_life_heir_choose_at_death: string
+  ref_death_next_noheir_age: string
+  ref_death_noheir_sub_age: string
+  fl2_rv_offer_effect_fmt: string
+  fl2_rv_ev_fx_att_fmt: string
+  fl2_rv_ev_fx_merge: string
+  fl2_fd_hidden_fmt: string
+  fl2_dec_risk_fmt: string
+  fl2_dec_risk_nothing: string
 }

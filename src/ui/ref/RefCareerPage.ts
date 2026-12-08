@@ -819,7 +819,7 @@ export class RefCareerPage implements RefPage {
         <span class="ref-career-job-card__body">
           <span class="ref-career-job-card__name">${careerJobName(job)}${isRec ? ` <em class="ref-cj-rec">⭐ ${i18n.t('ref_career_recommended')}</em>` : ''}</span>
           <span class="ref-career-job-card__facts">
-            <span>${fmtMoney(job.baseDailyWage)}${this.dayUnit()}</span>
+            <span>${fmtMoney(Math.floor(job.baseDailyWage * careerWageMultiplier(s.career.level)))}${this.dayUnit()}</span>
             <span>😤 +${+(job.stressDelta * JOB_DAILY_STRESS_SCALE).toFixed(2)} ${i18n.t('ref_career_stress_unit')}${this.dayUnit()}</span>
             ${pathChip}
           </span>

@@ -536,7 +536,7 @@ export function spouseProducerBonus(
   return mult
 }
 
-export function pickChildName(existing: ChildRecord[]): string {
+export function pickChildName(existing: ReadonlyArray<{ name: string }>): string {
   const used = new Set(existing.map((c) => c.name))
   const pool = CHILD_NAMES.filter((n) => !used.has(n))
   if (pool.length === 0) return `Varis ${existing.length + 1}`

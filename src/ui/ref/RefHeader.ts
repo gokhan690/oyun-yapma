@@ -24,11 +24,20 @@ export interface HeaderData {
 export class RefHeader {
   readonly el: HTMLElement
 
-  constructor(data: HeaderData) {
-    const avatarInner = artImg({
-      group: 'oyuncu-portreleri', id: data.avatarGender ?? 'male', kind: 'portrait', size: 40, round: true, eager: true, cls: 'ref-avatar__img',
-      fallbackHtml: `<span style="font-size:28px">${escapeHtml(data.avatarEmoji)}</span>`,
+  private avatarGender: 'male' | 'female'
+  private readonly avatarEmoji: string
+
+  private avatarHtml(gender: 'male' | 'female', emoji: string): string {
+    return artImg({
+      group: 'oyuncu-portreleri', id: gender, kind: 'portrait', size: 40, round: true, eager: true, cls: 'ref-avatar__img',
+      fallbackHtml: `<span style="font-size:28px">${escapeHtml(emoji)}</span>`,
     })
+  }
+
+  constructor(data: HeaderData) {
+    this.avatarGender = data.avatarGender ?? 'male'
+    this.avatarEmoji = data.avatarEmoji
+    const avatarInner = this.avatarHtml(this.avatarGender, data.avatarEmoji)
 
     this.el = document.createElement('div')
     this.el.className = 'ref-header'
@@ -78,7 +87,13 @@ export class RefHeader {
   }
 
   /** Header player bilgisini (isim, unvan, yaş, şehir) canlı günceller. */
-  updatePlayer(name: string, title: string, age: number, city: string): void {
+  updatePlayer(name: string, title: string, age: number, city: string, avatarGender?: 'male' | 'female'): void {
+    // Devirde yönetici değişir (cinsiyet de): portre baştaki değerde kalmasın.
+    if (avatarGender && avatarGender !== this.avatarGender) {
+      this.avatarGender = avatarGender
+      const av = this.el.querySelector<HTMLElement>('.ref-avatar')
+      if (av) av.innerHTML = this.avatarHtml(avatarGender, this.avatarEmoji)
+    }
     const nameEl = this.el.querySelector<HTMLElement>('.ref-header__name')
     const titleEl = this.el.querySelector<HTMLElement>('.ref-header__title')
     const metaItems = this.el.querySelectorAll<HTMLElement>('.ref-header__meta-item')
