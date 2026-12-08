@@ -5334,4 +5334,6 @@ export interface Translations {
   fl1_bank_restore_fmt: string
   fl1_bank_claim_ad_cash: string
   fl1_buy_gain_multi_fmt: string
+  bal_goal_in_debt: string
+  bal_city_dormant: string
 }

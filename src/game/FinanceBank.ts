@@ -78,9 +78,20 @@ export function interestTickCountdownMs(bank: BankState, now: number): number {
   return Math.max(0, INTEREST_TICK_MS - (now - bank.lastInterestTick))
 }
 
-export function maxLoan(totalEarned: number, netWorth: number): number {
+/**
+ * Kredi puanı tabanı ve tavan çarpanı: puan 78 (başlangıç) ve üstünde tavan tam; iflaslarla puan 35'e indikçe tavan
+ * küçülür (35'te ≈ %10). Dürüst oyuncunun puanı ≥ 78 olduğundan hiçbir şey değişmez; iflas edip tekrar borçlananlar
+ * artık her seferinde aynı tavanla "borç al → harca → iflas et" yapamaz.
+ */
+export const LOAN_CREDIT_FULL_SCORE = 78
+export const LOAN_CREDIT_MIN_SCORE = 30
+export function loanCreditFactor(creditScore: number): number {
+  return Math.max(0.1, Math.min(1, (creditScore - LOAN_CREDIT_MIN_SCORE) / (LOAN_CREDIT_FULL_SCORE - LOAN_CREDIT_MIN_SCORE)))
+}
+
+export function maxLoan(totalEarned: number, netWorth: number, creditScore: number = LOAN_CREDIT_FULL_SCORE): number {
   const cap = Math.max(50_000, totalEarned * MAX_LOAN_RATIO)
-  return Math.floor(Math.min(cap, netWorth * 0.6))
+  return Math.floor(Math.min(cap, netWorth * 0.6) * loanCreditFactor(creditScore))
 }
 
 export interface InterestTickResult {

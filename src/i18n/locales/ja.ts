@@ -4980,4 +4980,6 @@ export const ja: Translations = {
   fl1_bank_restore_fmt: "取り戻すと次のユニットが戻ります：{list}。",
   fl1_bank_claim_ad_cash: "📺 広告を見て {amount} を取り戻す",
   fl1_buy_gain_multi_fmt: "購入時の1日収入：{list}",
+  bal_goal_in_debt: "借金を脱出：純資産 ₺0",
+  bal_city_dormant: "休眠中：会社を再購入すると再開",
 }

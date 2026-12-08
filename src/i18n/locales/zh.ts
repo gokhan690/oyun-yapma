@@ -4979,4 +4979,6 @@ export const zh: Translations = {
   fl1_bank_restore_fmt: "追回后将恢复这些单位：{list}。",
   fl1_bank_claim_ad_cash: "📺 观看广告：追回 {amount}",
   fl1_buy_gain_multi_fmt: "购买后的每日收入：{list}",
+  bal_goal_in_debt: "摆脱负债：净资产 ₺0",
+  bal_city_dormant: "休眠：重新购买该公司后恢复",
 }

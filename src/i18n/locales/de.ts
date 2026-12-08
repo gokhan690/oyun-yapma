@@ -4979,4 +4979,6 @@ export const de: Translations = {
   fl1_bank_restore_fmt: "Wenn du zurückholst, kommen diese Einheiten wieder: {list}.",
   fl1_bank_claim_ad_cash: "📺 Werbung ansehen: {amount} zurückholen",
   fl1_buy_gain_multi_fmt: "Tageseinkommen nach dem Kauf: {list}",
+  bal_goal_in_debt: "Raus aus den Schulden: Nettovermögen ₺0",
+  bal_city_dormant: "ruht: wird aktiv, sobald du die Firma wieder kaufst",
 }

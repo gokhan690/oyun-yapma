@@ -239,6 +239,8 @@ export interface CityRuntime {
   cities: CityState
   country: CountryId
   rivals: RivalFamilyState[]
+  /** Firma birim sayıları: 0 birimli firmanın şubeleri UYKUDA sayılır (pazar payı/kademe tutmaz). Verilmezse hepsi sayılır. */
+  owned?: Readonly<Record<string, number>>
 }
 
 export interface ShareOptions {
@@ -274,9 +276,14 @@ export function rivalRelationFactor(rel: RivalRelation): number {
   return 1
 }
 
-export function cityBranchWeight(cities: CityState, cityId: CityId): number {
+/** Şube uykuda mı: firmanın hiç birimi kalmadı (satıldı/haczedildi). Şube silinmez; firma yeniden alınınca devreye girer. */
+export function branchDormant(owned: Readonly<Record<string, number>> | undefined, producerId: string): boolean {
+  return !!owned && (owned[producerId] ?? 0) <= 0
+}
+
+export function cityBranchWeight(cities: CityState, cityId: CityId, owned?: Readonly<Record<string, number>>): number {
   let w = 0
-  for (const b of cities.branches ?? []) if (b.cityId === cityId) w += BRANCH_LEVEL_WEIGHT[Math.min(BRANCH_MAX_LEVEL, Math.max(1, b.level)) - 1]!
+  for (const b of cities.branches ?? []) if (b.cityId === cityId && !branchDormant(owned, b.producerId)) w += BRANCH_LEVEL_WEIGHT[Math.min(BRANCH_MAX_LEVEL, Math.max(1, b.level)) - 1]!
   return w
 }
 
@@ -300,7 +307,7 @@ export function computeShare(rt: CityRuntime, meta: CityMeta, opt: ShareOptions 
     R += w
     rivalRows.push({ id: rv.id, weight: w, pct: 0 })
   }
-  const W = cityBranchWeight(rt.cities, meta.id) + (opt.extraWeight ?? 0)
+  const W = cityBranchWeight(rt.cities, meta.id, rt.owned) + (opt.extraWeight ?? 0)
   const total = W + R
   const playerPct = total > 0 ? Math.floor((W / total) * 100 + 1e-9) : 0
   rows.push({ id: 'player', weight: W, pct: playerPct })

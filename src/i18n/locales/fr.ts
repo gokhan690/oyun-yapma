@@ -4987,4 +4987,6 @@ export const fr: Translations = {
   fl1_bank_restore_fmt: "Si tu récupères, ces unités reviennent : {list}.",
   fl1_bank_claim_ad_cash: "📺 Regarder une pub : récupérer {amount}",
   fl1_buy_gain_multi_fmt: "Revenu quotidien à l'achat : {list}",
+  bal_goal_in_debt: "Sortir de la dette : valeur nette ₺0",
+  bal_city_dormant: "en veille : revient quand tu rachètes l'entreprise",
 }

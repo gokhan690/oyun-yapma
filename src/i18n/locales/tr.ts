@@ -5025,4 +5025,6 @@ export const tr: Translations = {
   fl1_bank_restore_fmt: "Geri alırsan işletmelerden dönenler: {list}.",
   fl1_bank_claim_ad_cash: "📺 Reklam izle: {amount} geri al",
   fl1_buy_gain_multi_fmt: "Satın alınca günlük gelir: {list}",
+  bal_goal_in_debt: "Borçtan çık: net servet ₺0",
+  bal_city_dormant: "uykuda: firma yeniden alınınca devreye girer",
 }

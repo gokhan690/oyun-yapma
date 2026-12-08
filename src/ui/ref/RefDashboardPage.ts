@@ -159,11 +159,17 @@ class Ticker {
 function buildGoals(state: GameState, wealth: number): Goal[] {
   const goals: Goal[] = []
   const nextMs = nextWealthMilestone(wealth)
-  {
+  if (Number.isFinite(wealth) && wealth < 0) {
+    // Net servet eksideyken "%-21027" gibi bir ilerleme anlamsız: gerçek durum söylenir (borçtasın), ilerleme %0.
+    goals.push({
+      ico: '💎', name: i18n.t('bal_goal_in_debt'), pct: 0,
+      metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(0)}`,
+    })
+  } else {
     goals.push({
       ico: '💎',
       name: fmt('ref_goal_wealth_fmt', { amount: fmtMoneyTrim(nextMs) }),
-      pct: Math.min(100, Math.round((wealth / nextMs) * 100)),
+      pct: Math.max(0, Math.min(100, Math.round((wealth / nextMs) * 100) || 0)),
       metaA: `${fmtMoneyTrim(wealth)} / ${fmtMoneyTrim(nextMs)}`,
     })
   }

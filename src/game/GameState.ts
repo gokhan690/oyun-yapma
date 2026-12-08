@@ -63,7 +63,7 @@ import {
 } from './FinanceBank'
 import {
   BANKRUPTCY_CASH_GRACE_MS,
-  BANKRUPTCY_COOLDOWN_MS,
+  BANKRUPTCY_COOLDOWN_MS, bankruptcyWriteOffRate, bankruptcyCooldownMs,
   BANKRUPTCY_LOAN_NETWORTH_RATIO,
   BANKRUPTCY_DEBT_SERVICE_RATIO,
   BANKRUPTCY_FULL_NETWORTH_FLOOR,
@@ -4050,11 +4050,11 @@ export class GameState {
     // İflas tasfiyesi: gerçek kazanç DEĞİL (ana para likidasyonu). totalEarned'i
     // artırmaz; yalnız nakit + işlem kaydı.
     if (fireSale > 0) this.creditMoney(fireSale, { source: 'bankruptcy_liquidation', countsAsEarned: false })
-    this.bank.loan = Math.floor(this.bank.loan * 0.55)
+    this.bank.loan = Math.floor(this.bank.loan * (1 - bankruptcyWriteOffRate(this.bankruptcyCount)))
     this.bank.deposit = Math.floor(this.bank.deposit * 0.7)
     this.bank.bonds = Math.floor(this.bank.bonds * 0.75)
     this.bank.creditScore = Math.max(35, this.bank.creditScore - 18)
-    this.bank.bankruptcyCooldownUntil = now + BANKRUPTCY_COOLDOWN_MS
+    this.bank.bankruptcyCooldownUntil = now + bankruptcyCooldownMs(this.bankruptcyCount)
     this.lastBankruptcyAt = now
     this.bankruptcyCount++
     this.bankruptcyCashGraceSince = 0
@@ -4162,7 +4162,7 @@ export class GameState {
       return false
     }
     const nw = this.financeNetWorth()
-    const cap = maxLoan(this.totalEarned, nw)
+    const cap = maxLoan(this.totalEarned, nw, this.bank.creditScore)
     if (this.bank.loan + n > cap) return false
     if (this.bank.loan <= 0) this.bank.loanTakenDay = gameDay(this.gameTimeMs)
     this.bank.loan += n
@@ -4312,7 +4312,7 @@ export class GameState {
 
   maxAvailableLoan(): number {
     if (reputationLoanBlocked(this.reputation) && !torpilBypassCreditScore(this.torpil)) return 0
-    const cap = maxLoan(this.totalEarned, this.financeNetWorth())
+    const cap = maxLoan(this.totalEarned, this.financeNetWorth(), this.bank.creditScore)
     return Math.max(0, cap - this.bank.loan)
   }
 
@@ -8636,7 +8636,7 @@ export class GameState {
   private cityBonusCache: { ver: number; rel: string; bonus: Map<string, number> } | null = null
 
   private cityRt(): CityRuntime {
-    return { cities: this.cities, country: this.country, rivals: this.rivals }
+    return { cities: this.cities, country: this.country, rivals: this.rivals, owned: this.producers }
   }
 
   /** Şube/pay/varlık/kademe değişti: önbellekleri geçersiz kıl. */
@@ -8714,7 +8714,8 @@ export class GameState {
 
   /** Şehrin gelir bonusu (kademe) — önbellekli, gelir hattında kullanılır. */
   private cityBonusOf(cityId: CityId): number {
-    const rel = this.rivals.map((r) => r.relation.charAt(0)).join('')
+    // Uyku durumu (firma satıldı/geri alındı) da anahtarın parçası: birim sayısı değişince önbellek eskimez.
+    const rel = this.rivals.map((r) => r.relation.charAt(0)).join('') + '|' + (this.cities.branches ?? []).map((b) => ((this.producers[b.producerId] ?? 0) > 0 ? '1' : '0')).join('')
     let c = this.cityBonusCache
     if (!c || c.ver !== this.cityVer || c.rel !== rel) {
       c = { ver: this.cityVer, rel, bonus: new Map() }
