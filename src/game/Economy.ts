@@ -226,7 +226,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'otel_x2', name: 'Otel Franchise', description: 'Otel zinciri geliri x2', cost: 17_500, effect: 'producer_mult', value: 2, producerId: 'otel' },
   { id: 'medya_x2', name: 'Medya İmparatorluğu', description: 'Medya holding geliri x2', cost: 110_000, effect: 'producer_mult', value: 2, producerId: 'medya' },
   { id: 'futbol_x2', name: 'Transfer Sezonu', description: 'Futbol kulüpleri geliri x2', cost: 475_000, effect: 'producer_mult', value: 2, producerId: 'futbol_superlig' },
-  { id: 'siyaset_x2', name: 'Lobi Gücü', description: 'Siyaset gelirleri x1.5', cost: 900_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 150_000_000 },
+  { id: 'siyaset_x2', name: 'Etki Ağı', description: 'Tüm gelir x1.5', cost: 900_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 150_000_000 },
   { id: 'siyah_fabrika_x2', name: 'Gizli Üretim', description: 'Siyah fabrika geliri x2', cost: 210_000, effect: 'producer_mult', value: 2, producerId: 'siyah_fabrika' },
   // — Tier 1–3 erken oyun —
   { id: 'berber_x2', name: 'Randevu Sistemi', description: 'Berber geliri x2', cost: 475, effect: 'producer_mult', value: 2, producerId: 'berber' },
@@ -244,17 +244,17 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'ilac_x2', name: 'Patent Portföyü', description: 'İlaç lab geliri x2', cost: 140_000, effect: 'producer_mult', value: 2, producerId: 'ilac', requiresTotalEarned: 200_000 },
   { id: 'sigorta_x2', name: 'Reasürans Anlaşması', description: 'Sigorta geliri x2', cost: 160_000, effect: 'producer_mult', value: 2, producerId: 'sigorta', requiresTotalEarned: 250_000 },
   { id: 'havayolu_x2', name: 'Yeni Rotalar', description: 'Havayolu geliri x2', cost: 275_000, effect: 'producer_mult', value: 2, producerId: 'havayolu', requiresTotalEarned: 800_000 },
-  { id: 'legal_bundle', name: 'Yasal Portföy', description: 'Yasal işletmeler geliri x1.25', cost: 225_000, effect: 'global_mult', value: 1.25, requiresTotalEarned: 150_000 },
+  { id: 'legal_bundle', name: 'Portföy Çeşitlendirme', description: 'Tüm gelir x1.25', cost: 225_000, effect: 'global_mult', value: 1.25, requiresTotalEarned: 150_000 },
   { id: 'finance_bundle', name: 'Finans Sinergisi', description: 'Finans kategorisi geliri x2 (banka, fon, VC)', cost: 1_100_000, effect: 'producer_mult', value: 2, producerId: 'banka_ozel', requiresTotalEarned: 5_000_000 },
   { id: 'hedge_fund_x2', name: 'Alpha Strateji', description: 'Hedge fon geliri x2', cost: 1_900_000, effect: 'producer_mult', value: 2, producerId: 'hedge_fund', requiresTotalEarned: 12_000_000 },
   { id: 'venture_capital_x2', name: 'Unicorn Avı', description: 'VC geliri x2', cost: 825_000, effect: 'producer_mult', value: 2, producerId: 'venture_capital', requiresTotalEarned: 8_000_000 },
-  { id: 'luxury_bundle', name: 'Lüks İmparatorluk', description: 'Lüks kategorisi geliri x1.5', cost: 2_600_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 20_000_000, requiresProducer: 'yacht_filo' },
+  { id: 'luxury_bundle', name: 'İmparatorluk Çarpanı', description: 'Tüm gelir x1.5', cost: 2_600_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 20_000_000, requiresProducer: 'yacht_filo' },
   { id: 'formula1_x2', name: 'Podyum Bonusu', description: 'F1 takımı geliri x2', cost: 6_000_000, effect: 'producer_mult', value: 2, producerId: 'formula1', requiresTotalEarned: 80_000_000 },
   { id: 'casino_legal_x2', name: 'VIP Salon', description: 'Casino geliri x2', cost: 3_400_000, effect: 'producer_mult', value: 2, producerId: 'casino_legal', requiresTotalEarned: 30_000_000 },
-  { id: 'sport_bundle', name: 'Spor Holding', description: 'Futbol kulüpleri geliri x1.5', cost: 625_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 3_000_000, requiresProducer: 'futbol_amateur' },
+  { id: 'sport_bundle', name: 'Holding Çarpanı', description: 'Tüm gelir x1.5', cost: 625_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 3_000_000, requiresProducer: 'futbol_amateur' },
   { id: 'futbol_amateur_x2', name: 'Altyapı Akademisi', description: 'Amatör kulüp geliri x2', cost: 90_000, effect: 'producer_mult', value: 2, producerId: 'futbol_amateur', requiresProducer: 'futbol_amateur' },
   { id: 'futbol_avrupa_x2', name: 'Şampiyonlar Ligi', description: 'Avrupa kulübü geliri x2', cost: 14_000_000, effect: 'producer_mult', value: 2, producerId: 'futbol_avrupa', requiresProducer: 'futbol_avrupa' },
-  { id: 'politics_bundle', name: 'Devlet Desteği', description: 'Siyaset gelirleri x1.35', cost: 475_000, effect: 'global_mult', value: 1.35, requiresTotalEarned: 30_000_000, requiresProducer: 'siyaset_belediye' },
+  { id: 'politics_bundle', name: 'Teşvik Paketi', description: 'Tüm gelir x1.35', cost: 475_000, effect: 'global_mult', value: 1.35, requiresTotalEarned: 30_000_000, requiresProducer: 'siyaset_belediye' },
   { id: 'siyaset_bakan_x2', name: 'Bakanlık Reformu', description: 'Bakanlık geliri x2', cost: 2_100_000, effect: 'producer_mult', value: 2, producerId: 'siyaset_bakan', requiresProducer: 'siyaset_bakan' },
   // — Tier 7+ global & illegal —
   { id: 'global_x4', name: 'Mega Holding', description: 'Tüm gelir x1.5', cost: 11_000_000, effect: 'global_mult', value: 1.5, requiresTotalEarned: 1_000_000_000, requiresUpgrade: 'global_mega' },
@@ -515,8 +515,14 @@ export function producerDesc(p: ProducerDef): string {
   return i18n.getLang() === 'tr' ? p.description : (PRODUCER_DESC_EN[p.id] ?? '')
 }
 
+/**
+ * Tüm geliri çarpan paketleri: etkileri (global_mult) HER gelire uygulanır; adları bir kategori ima etmesin diye
+ * `bal_upg_*` anahtarları kullanılır (eski `upg_*` adları "Spor Holding", "Yasal Portföy" gibi kategori çağrıştırıyordu).
+ */
+const ALL_INCOME_BUNDLE_IDS: ReadonlySet<string> = new Set(['legal_bundle', 'luxury_bundle', 'sport_bundle', 'politics_bundle', 'siyaset_x2'])
+
 export function upgradeName(u: UpgradeDef): string {
-  return tRaw('upg_' + u.id) ?? u.name
+  return (ALL_INCOME_BUNDLE_IDS.has(u.id) ? tRaw('bal_upg_' + u.id) : undefined) ?? tRaw('upg_' + u.id) ?? u.name
 }
 
 export function upgradeDesc(u: UpgradeDef): string {

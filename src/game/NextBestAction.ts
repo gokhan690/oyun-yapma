@@ -16,11 +16,11 @@
  */
 import type { GameState } from './GameState'
 import type { Translations } from '../i18n/keys'
-import { formatMoney, PRODUCERS, isProducerUnlocked, producerName, type ProducerDef } from './Economy'
+import { formatMoney, PRODUCERS, UPGRADES, isProducerUnlocked, producerName, upgradeName, type ProducerDef } from './Economy'
 import { BINDABLE_CAREER_ACTION_IDS, careerActionPreview, careerStressPenalty } from './Career'
 import { gameDay, MS_PER_GAME_DAY } from './GameClock'
 import { FIRM_MAX_LEVEL } from './FirmLevels'
-import { cityLabel } from './ExpansionMap'
+import { cityLabel, type CityId } from './ExpansionMap'
 import { DEPARTMENTS, DEPARTMENT_MAX_LEVEL, departmentName } from './EmpireDepartments'
 import { WELLBEING_ACTIVITIES, wellbeingName, stressIncomePenalty, type WellbeingActivityId } from './Lifestyle'
 import { currentTier } from './SeasonPass'
@@ -41,10 +41,12 @@ export type NbaTarget =
   | { kind: 'tab'; tab: TabId; sub?: string }
   | { kind: 'open'; page: 'achievements' }
   | { kind: 'openCity' }
+  | { kind: 'unlockCity'; cityId: CityId; quote: number }
   | { kind: 'careerAll' }
   | { kind: 'claimAll' }
   | { kind: 'buy'; producerId: string }
   | { kind: 'level'; producerId: string }
+  | { kind: 'upgrade'; upgradeId: string }
   | { kind: 'branch'; producerId: string; cityId: string; quote: number; upgrade: boolean }
   | { kind: 'rest'; activityId: WellbeingActivityId }
   | { kind: 'treat'; diseaseId: string }
@@ -76,6 +78,9 @@ export interface NextAction {
 }
 
 const MAX_LIST = 6
+
+/** Büyüme kartlarının ilk sırası: sonraki türler geri dönüş sırasına göre +1, +2… (ödül/kariyer kartları bunun arasında kalır). */
+const GROWTH_PRIORITY_BASE = 50
 
 const tab = (t: TabId, sub?: string): NbaTarget => (sub ? { kind: 'tab', tab: t, sub } : { kind: 'tab', tab: t })
 
@@ -111,6 +116,11 @@ function make(a: Omit<NextAction, 'params' | 'money'> & Partial<Pick<NextAction,
 }
 
 // ── Kariyer: günlük hamleler ────────────────────────────────────────────────
+
+/** Oyuncu daha önce çalıştı mı (iş bırakmış olabilir)? "İlk iş" metinleri yalnız hiç çalışmamış oyuncuya söylenir. */
+export function hasWorkedBefore(s: GameState): boolean {
+  return (s.career.totalWageEarned ?? 0) > 0 || (s.career.actionsTotal ?? 0) > 0
+}
 
 /** Bugün hâlâ yapılabilir bağlı kariyer aksiyonları (sıra: motorun BINDABLE listesi). */
 export function remainingCareerActions(s: GameState): typeof BINDABLE_CAREER_ACTION_IDS {
@@ -253,14 +263,55 @@ export interface BestMove {
   level: number
 }
 
+/** Her hamle türünün ortak ölçüsü: maliyet ÷ günlük gelir artışı (geri dönüş, gün). */
+interface MoveBase {
+  cost: number
+  gain: number
+  payback: number
+  affordable: boolean
+  etaDays: number | null
+}
+
 /**
- * Koç kartı VE Firmalar sayfasının "en iyi hamle" kartı bunu okur (başka hesap yok).
- * Aday = normal firmalardan (+1 alım) ve sahip olunanların seviye yükseltmesi. Alınabilir aday varsa en kısa geri dönüş;
- * eldeki alım belirgin kötüyse (12+ gün) ve çok daha iyi bir hedef ≤6 gün uzaktaysa kötü alımı önermek yerine biriktirt.
- * Alınamıyorsa hedef = bekleme + geri dönüş toplamı en küçük aday. Salt-okunur.
+ * "Daha iyi bir hedef için bekle" kuralı (yalnız sıralamayı etkiler): eldeki alım belirgin kötüyse
+ * (≥ WAIT_MIN_PAYBACK_DAYS) ve çok daha iyi bir hedef (WAIT_BETTER_RATIO'dan iyi) en çok WAIT_MAX_ETA_DAYS uzaktaysa
+ * kötü alımı önermek yerine biriktirt.
  */
-export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s)): BestMove | null {
-  if (!s.firmsPurchaseUnlocked()) return null
+const WAIT_MIN_PAYBACK_DAYS = 12
+const WAIT_BETTER_RATIO = 0.75
+const WAIT_MAX_ETA_DAYS = 6
+
+/** Yükseltme/şube hedefleri en çok bu kadar gün uzaktaysa ("yakında alınabilir") değerlendirilir; uzak hedef kartı oyalamaz. */
+const SOON_AFFORDABLE_DAYS = WAIT_MAX_ETA_DAYS
+
+function moveEta(missing: number, perDay: number): number | null {
+  return etaDays(Math.max(0, missing), perDay)
+}
+
+/**
+ * TEK karşılaştırma: firma alımı, firma seviyesi, genel yükseltme, şube ve yönetici hamleleri AYNI ölçüyle (geri dönüş)
+ * sıralanır. Alınabilir aday varsa en kısa geri dönüş; "bekle" kuralı yukarıda. Alınamıyorsa hedef = bekleme + geri dönüş
+ * toplamı en küçük aday. Hem yalnız-firma hem karma liste için kullanılır; salt-okunur.
+ */
+function pickBestMove<T extends MoveBase>(cands: T[]): T | null {
+  if (cands.length === 0) return null
+  const byPayback = (a: T, b: T) => a.payback - b.payback
+  let bestAff: T | undefined = cands.filter((c) => c.affordable).sort(byPayback)[0]
+  const bestTarget = [...cands].sort(byPayback)[0]!
+  if (bestAff && bestTarget !== bestAff
+    && bestAff.payback > WAIT_MIN_PAYBACK_DAYS && bestTarget.payback < bestAff.payback * WAIT_BETTER_RATIO
+    && bestTarget.etaDays != null && bestTarget.etaDays <= WAIT_MAX_ETA_DAYS) {
+    bestAff = undefined
+  }
+  if (bestAff) return bestAff
+  const goals = cands.filter((c) => !c.affordable)
+  const finite = goals.filter((c) => c.etaDays != null)
+  if (finite.length > 0) return [...finite].sort((a, b) => ((a.etaDays ?? 0) + a.payback) - ((b.etaDays ?? 0) + b.payback))[0]!
+  return [...goals].sort((a, b) => a.cost - b.cost)[0] ?? null
+}
+
+/** Normal firmalar için alım + seviye adayları (İmparatorluk yatırımları ayrı sekmede). */
+function firmMoveCands(s: GameState, reserve: number): BestMove[] {
   const money = s.money
   const perDay = Math.max(0, s.incomePerDay())
   const cands: BestMove[] = []
@@ -269,7 +320,7 @@ export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s
     const affordable = money >= cost && money - cost >= reserve
     cands.push({
       kind, producerId: def.id, cost, gain, payback: cost / gain, affordable,
-      etaDays: affordable ? 0 : etaDays(Math.max(0, cost + reserve - money), perDay), level,
+      etaDays: affordable ? 0 : moveEta(cost + reserve - money, perDay), level,
     })
   }
   for (const def of PRODUCERS) {
@@ -282,20 +333,128 @@ export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s
       if (!lv.atMax) consider('level', def, lv.cost, lv.nextIncome - lv.currentIncome, lv.nextLevel)
     }
   }
-  if (cands.length === 0) return null
-  const byPayback = (a: BestMove, b: BestMove) => a.payback - b.payback
-  let bestAff: BestMove | undefined = cands.filter((c) => c.affordable).sort(byPayback)[0]
-  const bestTarget = [...cands].sort(byPayback)[0]!
-  if (bestAff && (bestTarget.producerId !== bestAff.producerId || bestTarget.kind !== bestAff.kind)
-    && bestAff.payback > 12 && bestTarget.payback < bestAff.payback * 0.75
-    && bestTarget.etaDays != null && bestTarget.etaDays <= 6) {
-    bestAff = undefined
+  return cands
+}
+
+/**
+ * Firmalar sayfasının "en iyi hamle" kartı (firma alımı/seviyesi). Karma karşılaştırma (yükseltme + şube + yönetici
+ * dahil) `bestGrowthMove`; ikisi AYNI seçiciyi (`pickBestMove`) kullanır.
+ */
+export function bestPurchaseMove(s: GameState, reserve: number = urgentReserve(s)): BestMove | null {
+  if (!s.firmsPurchaseUnlocked()) return null
+  return pickBestMove(firmMoveCands(s, reserve))
+}
+
+export type GrowthKind = 'buy' | 'level' | 'upgrade' | 'branch' | 'manager' | 'city'
+
+/** Büyüme hamlesi (her tür): `producerId` firma/şube/yönetici hedefi; genel yükseltmede boş. */
+export interface GrowthMove extends MoveBase {
+  kind: GrowthKind
+  producerId: string
+  level: number
+  upgradeId?: string
+  cityId?: CityId
+  /** kind==='branch': var olan şubeyi yükseltme mi (false → yeni şube). */
+  branchUpgrade?: boolean
+  managerId?: NamedManagerId
+  managerCost?: number
+}
+
+/** Genel yükseltme adayları: yalnız şimdi veya yakında alınabilenler (gerçek etki motor önizlemesinden). */
+function upgradeMoveCands(s: GameState, reserve: number): GrowthMove[] {
+  const money = s.money
+  const perDay = Math.max(0, s.incomePerDay())
+  const out: GrowthMove[] = []
+  for (const u of s.availableUpgrades()) {
+    if (u.producerId) {
+      const d = PRODUCERS.find((p) => p.id === u.producerId)
+      if (!d || isEmpireProducer(d)) continue
+    }
+    const cost = s.upgradeCostFor(u)
+    if (!(cost > 0) || !isFinite(cost)) continue
+    if (cost + reserve > money + perDay * SOON_AFFORDABLE_DAYS) continue   // çok uzak: önizleme hesabı boşa gitmesin
+    const pv = s.upgradeEffectPreview(u.id)
+    if (!pv.hasEffect || !(pv.deltaPerDay > 0)) continue
+    const affordable = money >= cost && money - cost >= reserve
+    out.push({
+      kind: 'upgrade', producerId: u.producerId ?? '', upgradeId: u.id, cost, gain: pv.deltaPerDay, payback: cost / pv.deltaPerDay,
+      affordable, etaDays: affordable ? 0 : moveEta(cost + reserve - money, perDay), level: 0,
+    })
   }
-  if (bestAff) return bestAff
-  const goals = cands.filter((c) => !c.affordable)
-  const finite = goals.filter((c) => c.etaDays != null)
-  if (finite.length > 0) return [...finite].sort((a, b) => ((a.etaDays ?? 0) + a.payback) - ((b.etaDays ?? 0) + b.payback))[0]!
-  return [...goals].sort((a, b) => a.cost - b.cost)[0] ?? null
+  return out
+}
+
+/** Şube adayları (açma/yükseltme): şimdi alınabilen en iyisi + bütçeye bakmadan en iyisi (hedef). */
+function branchMoveCands(s: GameState, reserve: number): GrowthMove[] {
+  const money = s.money
+  const perDay = Math.max(0, s.incomePerDay())
+  const out: GrowthMove[] = []
+  const seen = new Set<string>()
+  for (const affordableOnly of [true, false]) {
+    const bm = s.bestBranchMove(Infinity, affordableOnly, 0)
+    if (!bm) continue
+    const key = `${bm.producerId}:${bm.cityId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const affordable = money >= bm.cost && money - bm.cost >= reserve
+    if (!affordable && bm.cost + reserve > money + perDay * SOON_AFFORDABLE_DAYS) continue
+    out.push({
+      kind: 'branch', producerId: bm.producerId, cityId: bm.cityId, branchUpgrade: bm.status === 'upgrade', level: bm.toLevel,
+      cost: bm.cost, gain: bm.gain, payback: bm.payback, affordable, etaDays: affordable ? 0 : moveEta(bm.cost + reserve - money, perDay),
+    })
+  }
+  return out
+}
+
+/** Yeni şehir adayı: geri dönüş = açılış + o şehirdeki en iyi ilk şube (motorun `cityUnlockMove` önizlemesi). */
+function cityMoveCands(s: GameState, reserve: number): GrowthMove[] {
+  const mv = s.cityUnlockMove()
+  if (!mv) return []
+  const money = s.money
+  const perDay = Math.max(0, s.incomePerDay())
+  const affordable = money >= mv.unlockCost && money - mv.unlockCost >= reserve
+  if (!affordable && mv.unlockCost + reserve > money + perDay * SOON_AFFORDABLE_DAYS) return []
+  return [{
+    kind: 'city', producerId: '', cityId: mv.cityId, level: 0, cost: mv.unlockCost, gain: mv.gain, payback: mv.payback,
+    affordable, etaDays: affordable ? 0 : moveEta(mv.unlockCost + reserve - money, perDay),
+  }]
+}
+
+/** Yönetici adayları (yalnız şimdi alınabilenler; atama Firma ayrıntısında onayla yapılır). */
+function managerMoveCands(s: GameState, reserve: number): GrowthMove[] {
+  const out: GrowthMove[] = []
+  if (typeof s.firmAssignedManager !== 'function' || typeof s.managerHireStatus !== 'function') return out
+  const idleHired = typeof s.managerTotals === 'function' ? s.managerTotals().idle > 0 : false
+  for (const p of PRODUCERS) {
+    if ((s.producers[p.id] ?? 0) <= 0 || s.firmAssignedManager(p.id)) continue
+    let best: GrowthMove | undefined
+    for (const m of NAMED_MANAGERS) {
+      if (m.role !== 'economic') continue
+      if (idleHired && !s.isNamedManagerHired(m.id)) continue   // H2-15: boşta menajer varken yeni ücretli menajer önerilmez
+      const st = s.managerHireStatus(p.id, m.id)
+      const outlay = st.hireCost + st.reassignFee
+      if (!st.canAssign || !(st.netDailyDelta > 0) || s.money - outlay < reserve) continue
+      const payback = outlay > 0 ? outlay / st.netDailyDelta : 0
+      if (payback > LONG_TERM_PAYBACK_DAYS) continue // çok uzun geri dönüş: önerme
+      if (!best || payback < best.payback) {
+        best = { kind: 'manager', producerId: p.id, managerId: m.id, managerCost: st.hireCost, cost: outlay, gain: st.netDailyDelta, payback, affordable: true, etaDays: 0, level: 0 }
+      }
+    }
+    if (best) out.push(best)
+  }
+  return out
+}
+
+/** Karma havuz: tüm büyüme hamleleri (firma alım/seviye, yükseltme, şube, yönetici). Koç yalnız bunu okur. */
+export function growthMoveCands(s: GameState, reserve: number): GrowthMove[] {
+  const unlocked = s.firmsPurchaseUnlocked()
+  const firms: GrowthMove[] = unlocked ? firmMoveCands(s, reserve) : []
+  return [...firms, ...upgradeMoveCands(s, reserve), ...(unlocked ? branchMoveCands(s, reserve) : []), ...(unlocked ? cityMoveCands(s, reserve) : []), ...managerMoveCands(s, reserve)]
+}
+
+/** Karma havuzun tek en iyisi (Firmalar kartındaki `bestPurchaseMove` ile AYNI seçici). */
+export function bestGrowthMove(s: GameState, reserve: number = urgentReserve(s)): GrowthMove | null {
+  return pickBestMove(growthMoveCands(s, reserve))
 }
 
 /**
@@ -326,11 +485,6 @@ function rivalEventPick(s: GameState, keepsReserve: (cost: number) => boolean): 
   return { event: ev, expiresSoon }
 }
 
-function moveName(m: BestMove): string {
-  const def = PRODUCERS.find((p) => p.id === m.producerId)
-  return def ? producerName(def) : m.producerId
-}
-
 export function computeNextActions(s: GameState): NextAction[] {
   const out: NextAction[] = []
   const money = s.money
@@ -345,9 +499,10 @@ export function computeNextActions(s: GameState): NextAction[] {
   // 1) İş seç. Firma satın alma kilidi hâlâ kapalıysa ilerlemenin anahtarı budur; kilit
   //    açıksa (ör. zengin oyuncu işten ayrıldı) yalnız düşük öncelikli bir hatırlatmadır.
   if (!lock.jobSelected) {
+    const again = hasWorkedBefore(s)
     out.push(make({
       id: 'pick_job', priority: lock.locked ? 10 : 90, emoji: '💼',
-      titleKey: 'ref_dash_nba_pick_job_t', descKey: lock.locked ? 'ref_dash_nba_pick_job_d' : 'ref_dash_nba_pick_job_late_d',
+      titleKey: again ? 'bal_nba_pick_job_again_t' : 'ref_dash_nba_pick_job_t', descKey: lock.locked ? (again ? 'bal_nba_pick_job_again_d' : 'ref_dash_nba_pick_job_d') : 'ref_dash_nba_pick_job_late_d',
       ctaKey: 'ref_dash_nba_cta_pick_job',
       target: tab('career', 'job'), ready: true,
     }))
@@ -411,86 +566,114 @@ export function computeNextActions(s: GameState): NextAction[] {
     }))
   }
 
-  // 5-6) Alım / seviye: TEK hesap (Firmalar sayfasındaki "en iyi hamle" kartıyla aynı)
-  const best = bestPurchaseMove(s, reserve)
+  // 5-6) Büyüme hamleleri: firma alımı / seviye / genel yükseltme / şube / yönetici TEK geri dönüş karşılaştırmasıyla
+  //      (`growthMoveCands` + `pickBestMove`; Firmalar sayfasındaki "en iyi hamle" kartıyla aynı seçici). Sabit sıra yok:
+  //      kartların sırası her türün en iyi hamlesinin geri dönüşüne göre belirlenir.
+  const pool = growthMoveCands(s, reserve)
+  const winner = pickBestMove(pool)
+  const firstFirm = ownedFirms.length === 0
 
-  // Yönetici: yalnız CANLI arayüzün yapabildiği şey — Firma ayrıntısı > Yönetici Seç ile ATANAN isimli yönetici.
-  // Fiyat/etki motorun managerHireStatus önizlemesinden: "yönetici yokmuş gibi" taban ile düzeltilmiş net katkı.
-  interface MgrOpt { p: ProducerDef; mgr: NamedManagerId; cost: number; net: number; payback: number }
-  let bestMgr: MgrOpt | undefined
-  if (ownedFirms.length > 0 && typeof s.firmAssignedManager === 'function' && typeof s.managerHireStatus === 'function') {
-    // H2-15: boşta (işe alınmış, görevsiz) menajer varken yeni ücretli menajer önerilmez — önce o atanır.
-    const idleHired = typeof s.managerTotals === 'function' ? s.managerTotals().idle > 0 : false
-    for (const p of ownedFirms) {
-      if (s.firmAssignedManager(p.id)) continue
-      for (const m of NAMED_MANAGERS) {
-        if (m.role !== 'economic') continue
-        if (idleHired && !s.isNamedManagerHired(m.id)) continue
-        const st = s.managerHireStatus(p.id, m.id)
-        const outlay = st.hireCost + st.reassignFee
-        if (!st.canAssign || !(st.netDailyDelta > 0) || !keepsReserve(outlay)) continue
-        const payback = outlay > 0 ? outlay / st.netDailyDelta : 0
-        if (payback > LONG_TERM_PAYBACK_DAYS) continue // çok uzun geri dönüş: önerme
-        if (!bestMgr || payback < bestMgr.payback) bestMgr = { p, mgr: m.id, cost: st.hireCost, net: st.netDailyDelta, payback }
-      }
+  const growthCard = (m: GrowthMove, priority: number): NextAction => {
+    const days = Math.max(1, Math.round(m.payback))
+    const amounts = { cost: m.cost, income: m.gain }
+    const def = PRODUCERS.find((p) => p.id === m.producerId)
+    const name = def ? producerName(def) : m.producerId
+    if (m.kind === 'manager') {
+      const nm = NAMED_MANAGERS.find((x) => x.id === m.managerId)!
+      return make({
+        id: 'hire_manager', priority, emoji: nm.emoji,
+        titleKey: 'ref_dash_nba_manager_t', descKey: 'ref_dash_nba_manager_d2', ctaKey: 'ref_dash_nba_cta_manager',
+        params: { name, manager: managerDisplayName(nm), days },
+        money: { cost: m.managerCost ?? m.cost, income: m.gain },
+        // Firma ayrıntısında yönetici paneli açılır: ücretli işe alım orada onayla yapılır.
+        target: tab('firms', `normal:manager:${m.producerId}`), ready: true,
+      })
     }
-  }
-
-  const buyDays = best?.affordable ? best.payback : Infinity
-  const mgrDays = bestMgr ? bestMgr.payback : Infinity
-  const bestDays = Math.min(buyDays, mgrDays)
-
-  if (bestMgr) {
-    const m = NAMED_MANAGERS.find((x) => x.id === bestMgr!.mgr)!
-    out.push(make({
-      id: 'hire_manager', priority: mgrDays <= bestDays ? 48 : 54, emoji: m.emoji,
-      titleKey: 'ref_dash_nba_manager_t', descKey: 'ref_dash_nba_manager_d2', ctaKey: 'ref_dash_nba_cta_manager',
-      params: { name: producerName(bestMgr.p), manager: managerDisplayName(m), days: Math.max(1, Math.round(bestMgr.payback)) },
-      money: { cost: bestMgr.cost, income: bestMgr.net },
-      // Firma ayrıntısında yönetici paneli açılır: ücretli işe alım orada onayla yapılır.
-      target: tab('firms', `normal:manager:${bestMgr.p.id}`), ready: true,
-    }))
-  }
-
-  if (best) {
-    const name = moveName(best)
-    if (ownedFirms.length === 0 && best.kind === 'buy') {
-      // İlk firma
-      out.push(make({
-        id: 'first_firm', priority: best.affordable ? 35 : 80, emoji: PRODUCERS.find((p) => p.id === best.producerId)?.emoji ?? '🏢',
-        titleKey: best.affordable ? 'ref_dash_nba_first_firm_t' : 'ref_dash_nba_save_firm_t',
-        descKey: best.affordable ? 'ref_dash_nba_first_firm_d' : 'ref_dash_nba_save_firm_d',
-        ctaKey: best.affordable ? 'ref_dash_nba_cta_buy_now' : 'ref_dash_nba_cta_open',
-        params: { name }, money: { cost: best.cost, income: best.gain },
-        target: best.affordable ? { kind: 'buy', producerId: best.producerId } : tab('firms', `normal:focus:${best.producerId}`),
-        ready: best.affordable, inPlace: best.affordable,
-        missing: best.affordable ? undefined : moneyMissing(best.cost, money, perDay),
-      }))
-    } else if (best.affordable && best.kind === 'buy') {
-      out.push(make({
-        id: 'buy_firm', priority: buyDays <= bestDays ? 50 : 53, emoji: PRODUCERS.find((p) => p.id === best.producerId)?.emoji ?? '🏢',
+    if (m.kind === 'upgrade') {
+      const u = UPGRADES.find((x) => x.id === m.upgradeId)!
+      return make({
+        id: 'buy_upgrade', priority, emoji: '⬆️',
+        titleKey: 'ref_dash_nba_buy_firm_t', descKey: 'ref_dash_nba_level_d', ctaKey: 'ref_dash_nba_cta_buy_now',
+        params: { name: upgradeName(u), days }, money: amounts,
+        target: { kind: 'upgrade', upgradeId: u.id }, ready: true, inPlace: true,
+      })
+    }
+    if (m.kind === 'city') {
+      const cid = m.cityId as CityId
+      const meta = s.cityMetaOf(cid)
+      return make({
+        id: 'city', priority, emoji: meta.emoji,
+        titleKey: 'ref_dash_nba_city_t', descKey: 'ref_dash_nba_city_d', ctaKey: 'bal_nba_cta_open_city',
+        params: { name: cityLabel(cid) }, money: { cost: m.cost },
+        target: { kind: 'unlockCity', cityId: cid, quote: m.cost }, ready: true, inPlace: true,
+      })
+    }
+    if (m.kind === 'branch') {
+      return make({
+        id: 'branch', priority, emoji: '🏙️',
+        // Hamle şube AÇMA ya da şube YÜKSELTME olabilir: metin ve düğme gerçeği söyler.
+        titleKey: m.branchUpgrade ? 'chk_a_nba_up_t' : 'city2_nba_branch_t', descKey: 'city2_nba_branch_d',
+        ctaKey: m.branchUpgrade ? 'chk_a_cta_branch_up' : 'chk_a_cta_branch',
+        params: { name, city: cityLabel(m.cityId as CityId), days, level: m.level }, money: amounts,
+        // Tek dokunuşla açar/yükseltir (gösterilen bedel tahsil edilir); sayfa açmaz.
+        target: { kind: 'branch', producerId: m.producerId, cityId: m.cityId as CityId, quote: m.cost, upgrade: !!m.branchUpgrade }, ready: true, inPlace: true,
+      })
+    }
+    const emoji = def?.emoji ?? '🏢'
+    if (firstFirm && m.kind === 'buy') {
+      return make({
+        id: 'first_firm', priority: 35, emoji,
+        titleKey: 'ref_dash_nba_first_firm_t', descKey: 'ref_dash_nba_first_firm_d', ctaKey: 'ref_dash_nba_cta_buy_now',
+        params: { name }, money: amounts, target: { kind: 'buy', producerId: m.producerId }, ready: true, inPlace: true,
+      })
+    }
+    if (m.kind === 'buy') {
+      return make({
+        id: 'buy_firm', priority, emoji,
         titleKey: 'ref_dash_nba_buy_firm_t', descKey: 'ref_dash_nba_buy_firm_d', ctaKey: 'ref_dash_nba_cta_buy_now',
-        params: { name, days: Math.max(1, Math.round(best.payback)) },
-        money: { cost: best.cost, income: best.gain },
-        target: { kind: 'buy', producerId: best.producerId }, ready: true, inPlace: true,
-      }))
-    } else if (best.affordable) {
+        params: { name, days }, money: amounts, target: { kind: 'buy', producerId: m.producerId }, ready: true, inPlace: true,
+      })
+    }
+    return make({
+      id: 'level_firm', priority, emoji: '⬆️',
+      titleKey: 'ref_dash_nba_level_t', descKey: 'ref_dash_nba_level_d', ctaKey: 'ref_dash_nba_cta_level_now',
+      params: { name, days }, money: amounts, target: { kind: 'level', producerId: m.producerId }, ready: true, inPlace: true,
+    })
+  }
+
+  if (winner && winner.affordable) {
+    // Her türün şimdi alınabilir en iyi hamlesi; geri dönüşü kısa olan önce (kazanan = ilk).
+    const bestOfKind = new Map<string, GrowthMove>()
+    for (const c of pool) {
+      if (!c.affordable) continue
+      const k = c.kind === 'buy' || c.kind === 'level' ? 'firm' : c.kind
+      const cur = bestOfKind.get(k)
+      if (!cur || c.payback < cur.payback) bestOfKind.set(k, c)
+    }
+    const ranked = [...bestOfKind.values()].sort((a, b) => (a === winner ? -1 : b === winner ? 1 : a.payback - b.payback))
+    ranked.forEach((m, i) => out.push(growthCard(m, GROWTH_PRIORITY_BASE + i)))
+  } else if (winner) {
+    // Hiçbir şey alınamıyorsa (ya da çok daha iyi bir hedef yakınsa): en iyi hedef için biriktir.
+    const def = PRODUCERS.find((p) => p.id === winner.producerId)
+    const nm = winner.kind === 'upgrade' ? upgradeName(UPGRADES.find((x) => x.id === winner.upgradeId)!) : def ? producerName(def) : winner.producerId
+    if (winner.kind === 'manager') {
+      // yönetici hedefi olmaz (yalnız alınabilirler aday)
+    } else if (firstFirm && winner.kind === 'buy') {
       out.push(make({
-        id: 'level_firm', priority: buyDays <= bestDays ? 50 : 53, emoji: '⬆️',
-        titleKey: 'ref_dash_nba_level_t', descKey: 'ref_dash_nba_level_d', ctaKey: 'ref_dash_nba_cta_level_now',
-        params: { name, days: Math.max(1, Math.round(best.payback)) },
-        money: { cost: best.cost, income: best.gain },
-        target: { kind: 'level', producerId: best.producerId }, ready: true, inPlace: true,
+        id: 'first_firm', priority: 80, emoji: def?.emoji ?? '🏢',
+        titleKey: 'ref_dash_nba_save_firm_t', descKey: 'ref_dash_nba_save_firm_d', ctaKey: 'ref_dash_nba_cta_open',
+        params: { name: nm }, money: { cost: winner.cost, income: winner.gain },
+        target: tab('firms', `normal:focus:${winner.producerId}`), ready: false,
+        missing: moneyMissing(winner.cost, money, perDay),
       }))
     } else if (ownedFirms.length > 0) {
-      // Hiçbir şey alınamıyorsa: en iyi hedef için biriktir (satıra dokununca o firmanın satırına gider)
-      const def = PRODUCERS.find((p) => p.id === best.producerId)
       out.push(make({
-        id: 'save_firm', priority: 80, emoji: def?.emoji ?? '🏢',
+        id: 'save_firm', priority: 80, emoji: winner.kind === 'upgrade' ? '⬆️' : winner.kind === 'branch' ? '🏙️' : (def?.emoji ?? '🏢'),
         titleKey: 'ref_dash_nba_save_firm_t', descKey: 'ref_dash_nba_save_firm_d', ctaKey: 'ref_dash_nba_cta_open',
-        params: { name }, money: { cost: best.cost, income: best.gain },
-        target: tab('firms', `normal:focus:${best.producerId}`), ready: false,
-        missing: moneyMissing(best.cost, money, perDay),
+        params: { name: winner.kind === 'branch' ? `${cityLabel(winner.cityId as CityId)} · ${nm}` : nm }, money: { cost: winner.cost, income: winner.gain },
+        target: winner.kind === 'upgrade' ? tab('empire', 'manage') : winner.kind === 'branch' ? tab('empire', `city:${winner.cityId}`) : tab('firms', `normal:focus:${winner.producerId}`),
+        ready: false,
+        missing: moneyMissing(winner.cost, money, perDay),
       }))
     }
   }
@@ -577,43 +760,36 @@ export function computeNextActions(s: GameState): NextAction[] {
     }
   }
 
-  // 12) Şehir haritası (v5): şube önerisi (geri ödemesi en iyi firma hamlesinden iyiyse) + yeni şehir
-  const branchMove = ownedFirms.length > 0 ? s.bestBranchMove() : null
-  if (branchMove && keepsReserve(branchMove.cost) && (!best || branchMove.payback < best.payback * 0.9)) {
-    const bdef = PRODUCERS.find((p) => p.id === branchMove.producerId)
-    out.push(make({
-      id: 'branch', priority: 49, emoji: '🏙️',
-      // Hamle şube AÇMA ya da şube YÜKSELTME olabilir: metin ve düğme gerçeği söyler.
-      titleKey: branchMove.status === 'upgrade' ? 'chk_a_nba_up_t' : 'city2_nba_branch_t', descKey: 'city2_nba_branch_d',
-      ctaKey: branchMove.status === 'upgrade' ? 'chk_a_cta_branch_up' : 'chk_a_cta_branch',
-      params: { name: bdef ? producerName(bdef) : branchMove.producerId, city: cityLabel(branchMove.cityId), days: Math.max(1, Math.round(branchMove.payback)), level: branchMove.toLevel },
-      money: { cost: branchMove.cost, income: branchMove.gain },
-      // Tek dokunuşla açar/yükseltir (gösterilen bedel tahsil edilir); sayfa açmaz.
-      target: { kind: 'branch', producerId: branchMove.producerId, cityId: branchMove.cityId, quote: branchMove.cost, upgrade: branchMove.status === 'upgrade' }, ready: true, inPlace: true,
-    }))
-  }
-  // Haritanın "sıradaki adımı" şube gerektiriyorsa tek satırda göster (hedef şehir ayrıntısı açılır).
+  // 12) Şehir haritası (v5): şube hamleleri artık karma karşılaştırmanın (5-6) parçası. Haritanın "sıradaki adımı"
+  //     şube gerektiriyorsa YALNIZ hedef şehirde şimdi alınabilen bir şube varsa önerilir ve tek dokunuşla açılır
+  //     (alınamayan adım kartı oyalamaz: eskiden "1 şube daha aç" kartı 18 dakika alınamayan bir işte takılıyordu).
   const cityStep = ownedFirms.length > 0 ? s.cityNextStep() : null
   if (cityStep && cityStep.kind === 'branches') {
-    out.push(make({
-      id: 'city_step', priority: 62, emoji: '🗺️',
-      titleKey: 'city2_nba_step_t', descKey: 'city2_nba_step_d', ctaKey: 'ref_dash_nba_cta_open',
-      params: { city: cityLabel(cityStep.cityId), n: cityStep.n, pct: cityStep.pct, target: cityStep.targetPct },
-      target: tab('empire', `city:${cityStep.cityId}`), ready: true,
-    }))
+    let pick: { pid: string; cost: number; gain: number } | null = null
+    for (const pid of Object.keys(s.producers)) {
+      const pv = s.branchPreview(pid, cityStep.cityId)
+      if (pv.status !== 'open' || !(pv.gain > 0) || money < pv.cost || !keepsReserve(pv.cost)) continue
+      if (!pick || pv.cost / pv.gain < pick.cost / pick.gain) pick = { pid, cost: pv.cost, gain: pv.gain }
+    }
+    if (pick) {
+      const bdef = PRODUCERS.find((p) => p.id === pick!.pid)
+      out.push(make({
+        id: 'city_step', priority: 62, emoji: '🗺️',
+        titleKey: 'city2_nba_step_t', descKey: 'city2_nba_step_d', ctaKey: 'chk_a_cta_branch',
+        params: { city: cityLabel(cityStep.cityId), n: cityStep.n, pct: cityStep.pct, target: cityStep.targetPct, name: bdef ? producerName(bdef) : pick.pid },
+        money: { cost: pick.cost, income: pick.gain },
+        target: { kind: 'branch', producerId: pick.pid, cityId: cityStep.cityId, quote: pick.cost, upgrade: false }, ready: true, inPlace: true,
+      }))
+    }
   }
   const nextCity = s.nextCityToUnlock()
   if (nextCity && ownedFirms.length > 0) {
     const st = s.cityUnlockStatus(nextCity.id, money)
     const cityCost = st.cost
     const gatesOk = st.reqs.every((r) => r.kind === 'money' || r.ok)
+    // Alınabilir şehir açma artık karma karşılaştırmanın (5-6) parçası; burada yalnız "biriktir" hedefi kalır.
     if (st.ok && keepsReserve(cityCost)) {
-      out.push(make({
-        id: 'city', priority: 66, emoji: nextCity.emoji,
-        titleKey: 'ref_dash_nba_city_t', descKey: 'ref_dash_nba_city_d', ctaKey: 'ref_dash_nba_cta_open',
-        params: { name: cityLabel(nextCity.id) }, money: { cost: cityCost },
-        target: { kind: 'openCity' }, ready: true,
-      }))
+      // karşılaştırmada değerlendirildi
     } else if (gatesOk && money >= cityCost * 0.25) {
       out.push(make({
         id: 'save_city', priority: 84, emoji: nextCity.emoji,

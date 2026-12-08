@@ -171,6 +171,27 @@ const COSTLY_TASK_IDS = new Set<DailyTaskId>([
   'hire_manager',
 ])
 
+/**
+ * Bugünün planında artık yapılamayacak kariyer görevi (patron moduna geçildi / iş bırakıldı) varsa, henüz alınmamış
+ * olanı bugün yapılabilir bir ziyaret görevine çevirir (aynı gün içinde "0/4 hamle" yalan söylemesin). Değişen plan döner.
+ */
+export function repairPlanForBossMode(plan: DailyPlanState, snap: EligibilitySnapshot): boolean {
+  if (!snap.isEntrepreneur) return false
+  let changed = false
+  for (let i = 0; i < plan.taskIds.length; i++) {
+    const id = plan.taskIds[i]!
+    if (id !== 'career_action' && id !== 'pick_job') continue
+    if (plan.claimed.includes(id)) continue
+    const events = new Set(plan.taskIds.map((t) => TASK_DEFS.find((d) => d.id === t)?.event))
+    const repl = buildVisitFallback(snap).find((v) => !plan.taskIds.includes(v) && !events.has(TASK_DEFS.find((d) => d.id === v)?.event))
+    if (!repl) continue
+    plan.taskIds[i] = repl
+    delete plan.progress[id]
+    changed = true
+  }
+  return changed
+}
+
 export function selectDailyTasks(snap: EligibilitySnapshot, dayKey: string): DailyTaskId[] {
   const selected: DailyTaskId[] = []
   const ids = new Set<DailyTaskId>()

@@ -7,9 +7,9 @@ import type { RefPage } from './RefApp'
 import type { RefNavTab } from './RefBottomNav'
 import type { GameState } from '../../game/GameState'
 import { moneySourceLabelKey, type MoneyTransaction, type MoneySource } from '../../game/MoneyLedger'
-import { PRODUCERS, producerName } from '../../game/Economy'
+import { PRODUCERS, UPGRADES, producerName, upgradeName } from '../../game/Economy'
 import { cityLabel, type CityId } from '../../game/ExpansionMap'
-import { computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
+import { hasWorkedBefore, computeNextActions, readyDailyTaskIds, remainingCareerActions, type NextAction, type NbaMissing } from '../../game/NextBestAction'
 import { runRemainingCareerChores, buyWellbeingWithToast, careerPayWithBg } from './RefCareerPage'
 import { openConfirmSheet } from './RefFirmDetailPage'
 import { buildRewardRows, collectAllTotal, claimAllToast, openOneChest, type ClaimAllResult, type RewardRow } from './extras/opportunities'
@@ -180,7 +180,7 @@ function buildGoals(state: GameState, wealth: number): Goal[] {
     const lock = state.firmsPurchaseLockStatus()
     if (lock.locked) {
       if (!lock.jobSelected) {
-        goals.push({ ico: '💼', name: i18n.t('ref_goal_pick_job'), pct: 0, metaA: i18n.t('ref_goal_pick_job_meta') })
+        goals.push({ ico: '💼', name: i18n.t(hasWorkedBefore(state) ? 'bal_goal_pick_job_again' : 'ref_goal_pick_job'), pct: 0, metaA: i18n.t('ref_goal_pick_job_meta') })
       } else {
         const a = lock.actionsNeeded > 0 ? Math.min(100, Math.round((lock.actions / lock.actionsNeeded) * 100)) : 100
         const i = lock.incomeNeeded > 0 ? Math.min(100, Math.round((lock.income / lock.incomeNeeded) * 100)) : 100
@@ -542,6 +542,8 @@ export class RefDashboardPage implements RefPage {
       case 'claimAll': this.doClaimAll(); break
       case 'buy': this.doBuy(t.producerId); break
       case 'level': this.doLevel(t.producerId); break
+      case 'upgrade': this.doUpgrade(t.upgradeId); break
+      case 'unlockCity': this.doUnlockCity(t.cityId, t.quote); break
       case 'branch': this.doBranch(t.producerId, t.cityId as CityId, t.quote, t.upgrade); break
       case 'rest': this.doRest(t.activityId); break
       case 'treat': this.doTreat(t.diseaseId); break
@@ -687,6 +689,36 @@ export class RefDashboardPage implements RefPage {
       const pv = upgrade ? 'upgrade' : 'open'
       refToast(i18n.t(s.branchPreview(producerId, cityId).status === pv ? 'v4_emp_price_changed' : 'ref_action_failed'), 'err')
     }
+  }
+
+  /** Sıradaki şehri açar (Empire › Şehir ile aynı motor çağrısı; gösterilen bedel `quote` tahsil edilir). */
+  private doUnlockCity(cityId: CityId, quote: number): void {
+    const s = this.state
+    if (!s) return
+    this.busyUntil = Date.now() + 600
+    const cost = s.cityUnlockStatus(cityId).cost
+    if (s.unlockCity(cityId, quote)) {
+      refToast(fmt('city2_unlock_done_toast', { city: cityLabel(cityId), cost: fmtMoney(quote) }), 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t(quote !== cost ? 'v4_emp_price_changed' : 'ref_empire_city_failed'), 'err')
+  }
+
+  /** Genel yükseltme (Empire › Yönetim ile aynı motor çağrısı); gerçek gelir farkı tostta gösterilir. */
+  private doUpgrade(upgradeId: string): void {
+    const s = this.state
+    const def = UPGRADES.find((u) => u.id === upgradeId)
+    if (!s || !def) return
+    this.busyUntil = Date.now() + 600
+    const i0 = s.incomePerDay()
+    const cost = s.upgradeCostFor(def)
+    if (s.buyUpgrade(def.id)) {
+      const d = s.incomePerDay() - i0
+      const text = d > 0.5
+        ? fmt('ref_empire_bought_income_fmt', { name: upgradeName(def), cost: fmtMoney(cost), amount: fmtMoney(Math.round(d)) })
+        : fmt('ref_empire_bought_fmt', { name: upgradeName(def), cost: fmtMoney(cost) })
+      refToast(`⬆️ ${text}`, 'ok')
+      this.onPersist?.()
+    } else refToast(i18n.t(s.canAfford(cost) ? 'ref_action_failed' : 'firms_insufficient'), 'err')
   }
 
   private doLevel(producerId: string): void {
