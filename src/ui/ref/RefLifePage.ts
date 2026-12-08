@@ -648,8 +648,10 @@ export class RefLifePage implements RefPage {
     const candidates = spouseOptionsForPlayer(s.playerGender, s.dynasty.exSpouseIds)
     const cheapest = [...candidates].sort((a, b) => a.cost - b.cost)[0]
     const selected = new Set(d.legacyItems ?? [])
-    const famStars = Math.min(5, 1 + d.generation + (married ? 1 : 0) + Math.min(2, d.children.length))
-    const members = 1 + (married ? 1 : 0) + d.children.length
+    // dynastyKids(): yöneten mirasçı kendi çocuğu sayılmaz (tek kaynak; motorun MAX_CHILDREN denetimiyle aynı liste).
+    const kids = s.dynastyKids()
+    const famStars = Math.min(5, 1 + d.generation + (married ? 1 : 0) + Math.min(2, kids.length))
+    const members = 1 + (married ? 1 : 0) + kids.length
     const sat = Math.round(d.spouseSatisfaction ?? 70)
 
     // sıradaki en faydalı adım
@@ -658,7 +660,7 @@ export class RefLifePage implements RefPage {
     if (!married && cheapest) {
       next = fmt('ref_life_next_marry_fmt', { name: cheapest.name, cost: fmtMoney(cheapest.cost), eta: this.etaOrNow(s, cheapest.cost) })
       if (s.money < cheapest.cost && dailyNetIncomeOf(s) <= 0) nextNav = { tab: 'career', label: t('ref_life_go_earn') }
-    } else if (married && d.children.length < MAX_CHILDREN) {
+    } else if (married && kids.length < MAX_CHILDREN) {
       next = t('ref_life_next_child')
     } else if (selected.size === 0) {
       next = t('ref_life_next_legacy')
@@ -666,8 +668,6 @@ export class RefLifePage implements RefPage {
       next = t('ref_life_next_all_set')
     }
 
-    const heirId = d.activeHeirId ?? d.dynastyBonusId
-    const heir = d.children.find(c => c.id === heirId)
 
     let html = `
       <div class="life-sum">
@@ -687,7 +687,7 @@ export class RefLifePage implements RefPage {
         </div>
         ${this.chips([
           ['💍', married ? escapeHtml(d.spouseName ?? '') : t('ref_life_single_status'), married ? `${t('ref_life_satisfaction_label')} ${sat}%` : t('ref_life_marriage_title')],
-          ['👶', `${d.children.length}/${MAX_CHILDREN}`, t('ref_life_children_section_title')],
+          ['👶', `${kids.length}/${MAX_CHILDREN}`, t('ref_life_children_section_title')],
           ['📜', `${selected.size}/${DYNASTY_LEGACY_ITEMS.length}`, t('ref_life_legacy_preparation_title')],
         ])}
         ${this.nextStep(next, nextNav)}
@@ -757,7 +757,8 @@ export class RefLifePage implements RefPage {
           action: `<button type="button" class="ref-world-btn life-btn ${on ? 'ghost' : ''}" data-action="legacy:${l.id}" aria-pressed="${on}">${on ? t('ref_life_legacy_turn_off') : t('ref_life_legacy_turn_on')}</button>`,
         })
       }).join('')
-      const heirLine = heir ? fmt('ref_life_heir_fmt', { name: heir.name }) : t('ref_life_heir_none')
+      // Varis ölüm anında seçilir (motorda "atanmış varis" yok): çocuk varsa "yok" denmez, yöneten kendi mirasçıysa onu varis diye yazmayız.
+      const heirLine = kids.length > 0 ? t('ref_life_heir_choose_at_death') : t('ref_life_heir_none')
       html += this.sec(t('ref_life_legacy_preparation_title'), fmt('ref_life_legacy_selected_fmt', { sel: String(selected.size), total: String(DYNASTY_LEGACY_ITEMS.length) }),
         `<div class="life-hint">${t('ref_life_legacy_hint_ipo')} ${heirLine}</div><div class="life-list">${rows}</div>`)
     }
@@ -917,7 +918,8 @@ export class RefLifePage implements RefPage {
   private childrenHtml(s: GameState, married: boolean): string {
     const d = s.dynasty
     const crises = s.childCrises ?? []
-    const succ = d.children.length > 0
+    const kids = s.dynastyKids()
+    const succ = kids.length > 0
       ? fmt('ref_life_kid_succ_with_fmt', { age: String(SUCCESSION_START_AGE) })
       : fmt('ref_life_kid_succ_none_fmt', { amount: fmtMoney(s.heirlessDeathPenalty()), note: t(s.insurance.dynasty ? 'ref_life_kid_succ_ins_on' : 'ref_life_kid_succ_ins_off') })
     // Devir önizlemesi: adaylar motorun successionCandidates()'ından; nesil bonusu devirden sonra tüm gelire eklenir.
@@ -927,26 +929,24 @@ export class RefLifePage implements RefPage {
     const genLine = cands.length > 0
       ? `<br>${fmt('ref_life_kid_succ_gen_fmt', { n: String(cands.length), gen: String(d.generation + 1), next: String(genNext), now: String(genNow) })}`
       : ''
-    let inner = `<div class="life-note">${succ}${genLine}${d.children.length > 0 ? `<br>${t('ref_life_kid_hint')}` : ''}</div>`
-    if (d.children.length > 0) {
-      inner += `<div class="life-list">${d.children.map((c: ChildRecord) => {
+    let inner = `<div class="life-note">${succ}${genLine}${kids.length > 0 ? `<br>${t('ref_life_kid_hint')}` : ''}</div>`
+    if (kids.length > 0) {
+      inner += `<div class="life-list">${kids.map((c: ChildRecord) => {
         const age = Math.floor(gameYearsElapsed(s.gameTimeMs, c.bornGameDay))
         const eduPct = Math.round((c.educationXp / CHILD_EDUCATION_MAX) * 100)
-        const ruler = c.id === d.activeHeirId
         const careerInfo = c.career ? childCareerDef(c.career) : null
         const role = careerInfo ? `${careerInfo.emoji} ${childCareerName(careerInfo)}` : (age >= 18 ? t('ref_life_career_pending') : t('ref_life_in_education'))
         const crisis = crises.find(x => x.childId === c.id)
         const ts = s.childTimeStatus(c.id)
         const can = ts.canSpend
         const tags = [
-          ruler ? `<span class="ref-heir-tag">${t('ref_life_kid_ruler_tag')}</span>` : '',
           crisis ? `<span class="life-tag warn">${t('ref_life_kid_crisis_tag')}</span>` : '',
         ].filter(Boolean).join(' ')
         return this.row({
           key: `c_${c.id}`, ico: age < 13 ? '👶' : '🧒',
           name: escapeHtml(c.name), tags,
           effect: `🎂 ${age} · ${traitLabel(c.trait)} · ${role}`,
-          state: ruler ? 'owned' : 'can',
+          state: 'can',
           action: can ? btn(`child_time:${c.id}`, `❤️ ${t('ref_life_spend_time')}`) : btn('', `❤️ ${t('ref_life_spend_time')}`, { disabled: true }),
           why: !can ? t(ts.reason === 'done_today' ? 'ref_life_kid_time_done' : 'ref_life_kid_time_full') : undefined,
           extra: crisis ? this.crisisRowHtml(s, c) : undefined,
@@ -965,7 +965,7 @@ export class RefLifePage implements RefPage {
         <div class="life-empty__title">${t('ref_life_no_children_title')}</div>
         <div class="life-empty__desc">${married ? t('ref_life_children_arrive_info') : t('ref_life_no_children_single_info')}</div></div></div>`
     }
-    return this.sec(t('ref_life_children_section_title'), fmt('ref_life_children_count_fmt', { count: `${d.children.length}/${MAX_CHILDREN}` }), inner)
+    return this.sec(t('ref_life_children_section_title'), fmt('ref_life_children_count_fmt', { count: `${kids.length}/${MAX_CHILDREN}` }), inner)
   }
 
   /* ── Arkadaşlar ──────────────────────────────────────────────────── */

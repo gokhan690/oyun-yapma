@@ -4936,4 +4936,8 @@ export const pt: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 bônus ativado|other={n} bônus ativados}",
   chk_fin_chests_open_fmt: "{n#one=1 baú aberto|other={n} baús abertos}: +{amount}",
   fin_goal_city_next_fmt: "Próxima cidade: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "Você escolhe o herdeiro entre seus filhos quando morrer.",
+  ref_death_next_noheir_age: "Você não tem herdeiro. Os advogados da família salvam o império, mas custa {penalty}. Você volta a comandar aos {age} anos.",
+  ref_death_noheir_sub_age: "Custo {penalty} · você volta a comandar aos {age} anos",
 }

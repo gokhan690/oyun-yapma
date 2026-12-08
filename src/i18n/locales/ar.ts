@@ -4944,4 +4944,8 @@ export const ar: Translations = {
   chk_fin_boosts_on_fmt: "{n#zero=تم تفعيل {n} معززات|one=تم تفعيل معزز واحد|two=تم تفعيل معززين|few=تم تفعيل {n} معززات|many=تم تفعيل {n} معززًا|other=تم تفعيل {n} معزز}",
   chk_fin_chests_open_fmt: "{n#zero=تم فتح {n} صناديق|one=تم فتح صندوق واحد|two=تم فتح صندوقين|few=تم فتح {n} صناديق|many=تم فتح {n} صندوقًا|other=تم فتح {n} صندوق}: +{amount}",
   fin_goal_city_next_fmt: "المدينة التالية: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "تختار وريثك من بين أبنائك عند وفاتك.",
+  ref_death_next_noheir_age: "ليس لديك وريث. ينقذ محامو العائلة الإمبراطورية لكن الكلفة {penalty}. تعود إلى القيادة وعمرك {age} عامًا.",
+  ref_death_noheir_sub_age: "الكلفة {penalty} · تعود إلى القيادة وعمرك {age} عامًا",
 }

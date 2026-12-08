@@ -4957,4 +4957,8 @@ export const en: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 boost|other={n} boosts} activated",
   chk_fin_chests_open_fmt: "{n#one=1 chest|other={n} chests} opened: +{amount}",
   fin_goal_city_next_fmt: "Next city: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "You pick your heir from your children when you die.",
+  ref_death_next_noheir_age: "You have no heir. The family lawyers save the empire, but it costs {penalty}. You take the reins again at age {age}.",
+  ref_death_noheir_sub_age: "Cost {penalty} · you take over again at age {age}",
 }

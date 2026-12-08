@@ -4936,4 +4936,8 @@ export const es: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 potenciador activado|other={n} potenciadores activados}",
   chk_fin_chests_open_fmt: "{n#one=1 cofre abierto|other={n} cofres abiertos}: +{amount}",
   fin_goal_city_next_fmt: "Próxima ciudad: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "Eliges a tu heredero entre tus hijos cuando mueras.",
+  ref_death_next_noheir_age: "No tienes heredero. Los abogados de la familia salvan el imperio, pero cuesta {penalty}. Vuelves a dirigir con {age} años.",
+  ref_death_noheir_sub_age: "Coste {penalty} · vuelves a dirigir con {age} años",
 }

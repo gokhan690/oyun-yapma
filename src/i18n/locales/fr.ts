@@ -4944,4 +4944,8 @@ export const fr: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 boost activé|other={n} boosts activés}",
   chk_fin_chests_open_fmt: "{n#one=1 coffre ouvert|other={n} coffres ouverts} : +{amount}",
   fin_goal_city_next_fmt: "Prochaine ville : {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "Tu choisis ton héritier parmi tes enfants à ta mort.",
+  ref_death_next_noheir_age: "Tu n'as pas d'héritier. Les avocats de la famille sauvent l'empire, mais cela coûte {penalty}. Tu reprends les rênes à {age} ans.",
+  ref_death_noheir_sub_age: "Coût {penalty} · tu reprends à {age} ans",
 }

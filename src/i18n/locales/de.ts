@@ -4936,4 +4936,8 @@ export const de: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=1 Boost|other={n} Boosts} aktiviert",
   chk_fin_chests_open_fmt: "{n#one=1 Truhe|other={n} Truhen} geöffnet: +{amount}",
   fin_goal_city_next_fmt: "Nächste Stadt: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "Deinen Erben wählst du im Todesfall unter deinen Kindern.",
+  ref_death_next_noheir_age: "Du hast keinen Erben. Die Familienanwälte retten das Imperium, aber es kostet {penalty}. Du übernimmst mit {age} Jahren wieder die Zügel.",
+  ref_death_noheir_sub_age: "Kosten {penalty} · du übernimmst mit {age} wieder",
 }

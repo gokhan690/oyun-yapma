@@ -649,7 +649,7 @@ export class RefApp {
     this.updateCash(st, true)
     this.scheduleAttention(st, false)
     const p = playerVMFromState(st)
-    this.header.updatePlayer(p.name, p.title, p.age, p.city)
+    this.header.updatePlayer(p.name, p.title, p.age, p.city, p.avatarGender)
   }
 
   /** money_changed/passive_income için ~600ms throttle (her tikte rebuild olmasın). */

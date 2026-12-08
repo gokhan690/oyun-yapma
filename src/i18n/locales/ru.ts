@@ -4936,4 +4936,8 @@ export const ru: Translations = {
   chk_fin_boosts_on_fmt: "{n#one=Активирован {n} буст|few=Активированы {n} буста|many=Активировано {n} бустов|other=Активировано {n} буста}",
   chk_fin_chests_open_fmt: "{n#one=Открыт {n} сундук|few=Открыто {n} сундука|many=Открыто {n} сундуков|other=Открыто {n} сундука}: +{amount}",
   fin_goal_city_next_fmt: "Следующий город: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "Наследника ты выбираешь среди детей в момент смерти.",
+  ref_death_next_noheir_age: "У тебя нет наследника. Семейные юристы спасают империю, но это стоит {penalty}. Ты снова берёшь управление в {age} лет.",
+  ref_death_noheir_sub_age: "Цена {penalty} · ты снова управляешь в {age} лет",
 }

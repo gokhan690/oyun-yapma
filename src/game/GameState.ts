@@ -2680,7 +2680,7 @@ export class GameState {
     if (Math.random() > 0.4) return
     const child = {
       id: `c${day}_${this.dynasty.children.length}`,
-      name: pickChildName(this.dynasty.children),
+      name: pickChildName([...this.dynasty.children, ...this.siblings]), // kardeş adıyla çakışmaz (devirden sonra "kardeş Deniz + çocuk Deniz")
       trait: randomChildTrait(),
       bornGameDay: lifeGameDay(this.gameTimeMs), // H3-02: hayat-günü (ekonomi günü değil)
       educationXp: 0,
@@ -2736,11 +2736,13 @@ export class GameState {
    * Salt-okunur: ölüm ekranı özeti (ENG-05/SHELL-01). `canSucceed` = seçilebilir çocuk var;
    * `heirlessPenalty` = mirasçısız devirde kesilecek nakit (sigorta dahil); `pending` = ölüm bekliyor mu.
    */
-  deathSummary(): { pending: boolean; age: number; canSucceed: boolean; candidates: { id: string; name: string; heirRole: string | undefined }[]; heirlessPenalty: number; insured: boolean; generation: number } {
+  deathSummary(): { pending: boolean; age: number; restartAge: number; canSucceed: boolean; candidates: { id: string; name: string; heirRole: string | undefined }[]; heirlessPenalty: number; insured: boolean; generation: number } {
     const d = this.dynasty.pendingDeath
     return {
       pending: d !== null,
       age: d ? d.age : this.playerAge(),
+      // Devirden/mirasçısız devamdan sonra yöneticinin YAŞI (kart bunu vaat eder; aynı sayıyı motor uygular).
+      restartAge: this.canSuccessionNow() ? SUCCESSION_START_AGE : this.heirlessRestartAge(),
       canSucceed: this.successionCandidates().length > 0,
       candidates: this.successionCandidates().map((c) => ({ id: c.id, name: c.name, heirRole: c.heirRole })),
       heirlessPenalty: this.heirlessDeathPenalty(),
@@ -2778,6 +2780,7 @@ export class GameState {
     this.dynasty.spouseSatisfaction = 70
     this.dynasty.activeHeirId = child.id
     this.dynasty.dynastyBonusId = child.id
+    this.pendingDecisions = this.pendingDecisions.filter((d) => d.type !== 'marriage_crisis') // eş artık yok
     this.dynasty.generation++
     this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
     this.dynasty.playerStartAge = SUCCESSION_START_AGE
@@ -2911,14 +2914,21 @@ export class GameState {
     return this.insurance.dynasty ? Math.floor(base * 0.5) : base
   }
 
+  /** Mirasçısız ölümden sonra yönetime dönülen yaş (ölüm yaşı −8, en az başlangıç yaşı). Kart ve uygulama aynı sayıyı kullanır. */
+  heirlessRestartAge(): number {
+    const death = this.dynasty.pendingDeath
+    return Math.max(PLAYER_START_AGE, (death ? death.age : this.playerAge()) - 8)
+  }
+
   resolveDeathWithoutHeir(): boolean {
     const death = this.dynasty.pendingDeath
     if (!death) return false
     const penalty = this.heirlessDeathPenalty()
+    const restartAge = this.heirlessRestartAge()
     this.debitMoney(penalty, { source: 'expense', metadata: { kind: 'death_penalty' } })
     this.dynasty.pendingDeath = null
     this.dynasty.playerBornGameDay = lifeGameDay(this.gameTimeMs) // H3-01: hayat-günü
-    this.dynasty.playerStartAge = Math.max(PLAYER_START_AGE, death.age - 8)
+    this.dynasty.playerStartAge = restartAge
     this.resetBaronLifeTracking()
     this.emit({
       type: 'story_beat',
@@ -8447,6 +8457,11 @@ export class GameState {
     this.baronLifeChildCrises = 0
     this.baronLifeFactoryRaidDamage = 0
     this.dynasty.pendingDeath = null
+    // Yeni yönetici daha genç başlar (devir 25 / mirasçısız ölüm −8 yıl): yaş dönümü kararları yeniden gelebilir ve
+    // ölen baronun yaşına ait bekleyen yaş-dönümü kartı yeni yöneticiye "50 yaş" diye kalmaz.
+    const age = this.playerAge()
+    this.ageMilestonesShown = this.ageMilestonesShown.filter((m) => m <= age)
+    this.pendingDecisions = this.pendingDecisions.filter((d) => d.type !== 'age_milestone' || d.age <= age)
   }
 
   /**

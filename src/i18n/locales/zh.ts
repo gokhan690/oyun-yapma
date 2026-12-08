@@ -4936,4 +4936,8 @@ export const zh: Translations = {
   chk_fin_boosts_on_fmt: "已启用 {n} 个加成",
   chk_fin_chests_open_fmt: "已开启 {n} 个宝箱：+{amount}",
   fin_goal_city_next_fmt: "下一座城市：{city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "你去世时,从子女中选择继承人。",
+  ref_death_next_noheir_age: "你没有继承人。家族律师会保住帝国,但要花费{penalty}。你将在{age}岁时重新掌权。",
+  ref_death_noheir_sub_age: "费用{penalty} · {age}岁时重新掌权",
 }

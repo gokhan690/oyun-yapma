@@ -4937,4 +4937,8 @@ export const ja: Translations = {
   chk_fin_boosts_on_fmt: "ブースト{n}件を有効化しました",
   chk_fin_chests_open_fmt: "宝箱{n}個を開封: +{amount}",
   fin_goal_city_next_fmt: "次の都市: {city}",
+  fl2_anchor: "·",
+  ref_life_heir_choose_at_death: "後継者は、亡くなる時に子どもたちの中から選びます。",
+  ref_death_next_noheir_age: "後継者がいません。一族の弁護士が帝国を救いますが、費用は{penalty}です。{age}歳で再び指揮を執ります。",
+  ref_death_noheir_sub_age: "費用{penalty} · {age}歳で再び指揮を執る",
 }

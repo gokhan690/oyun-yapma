@@ -16,7 +16,6 @@ import { fmtMoney, refToast, notePendingAchievement } from './refShared'
 import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
 import { diseaseDef, diseaseName } from '../../game/Diseases'
-import { SUCCESSION_START_AGE } from '../../game/Dynasty'
 import type { Translations } from '../../i18n/keys'
 import { showNotice } from './extras/lifecycle'
 import { artImg, artCover, hasArt } from './refArt'
@@ -818,8 +817,8 @@ export class RefNotificationBridge {
       : ''
     const legacy = `<p class="ref-death-legacy">${F('ref_death_legacy', { points: Math.round(s.legacyScore) })}</p>`
     const next = sum.canSucceed
-      ? F('ref_death_next_heir', { firms, cash: fmtMoney(s.money), gen, next: gen + 1, age: SUCCESSION_START_AGE })
-      : F('ref_death_next_noheir', { penalty: fmtMoney(penalty) })
+      ? F('ref_death_next_heir', { firms, cash: fmtMoney(s.money), gen, next: gen + 1, age: sum.restartAge })
+      : F('ref_death_next_noheir_age', { penalty: fmtMoney(penalty), age: sum.restartAge })
     const ins = sum.canSucceed ? '' : ` ${T(sum.insured ? 'ref_death_ins_on' : 'ref_death_ins_off')}`
     const options: DecisionOption[] = sum.canSucceed
       ? kids.map((c) => ({
@@ -835,7 +834,7 @@ export class RefNotificationBridge {
         }))
       : [{
           label: T('ref_death_noheir_label'),
-          sub: F('ref_death_noheir_sub', { penalty: fmtMoney(penalty) }),
+          sub: F('ref_death_noheir_sub_age', { penalty: fmtMoney(penalty), age: sum.restartAge }),
           resolve: () => {
             const p = s.deathSummary().heirlessPenalty
             if (!s.resolveDeathWithoutHeir()) return false
