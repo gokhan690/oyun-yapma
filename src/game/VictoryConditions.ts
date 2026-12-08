@@ -1,4 +1,5 @@
 import type { PoliticsLevel } from './Empire'
+import { tExactRaw } from '../i18n'
 
 export type VictoryId = 'economic' | 'political' | 'dynasty' | 'shadow'
 
@@ -76,7 +77,9 @@ export function checkNewVictories(ctx: VictoryContext): VictoryId[] {
 }
 
 export function victoryDef(id: VictoryId): VictoryDef {
-  return VICTORY_DEFS.find((v) => v.id === id) ?? VICTORY_DEFS[0]!
+  const d = VICTORY_DEFS.find((v) => v.id === id) ?? VICTORY_DEFS[0]!
+  // Ad/açıklama etkin dilde (anahtar yoksa Türkçe tanım metni)
+  return { ...d, name: tExactRaw(`i18n_vic_${d.id}_name`) ?? d.name, description: tExactRaw(`i18n_vic_${d.id}_desc`) ?? d.description }
 }
 
 export function victoryProgress(ctx: VictoryContext, id: VictoryId): number {

@@ -5336,4 +5336,31 @@ export interface Translations {
   fl1_buy_gain_multi_fmt: string
   bal_goal_in_debt: string
   bal_city_dormant: string
+  i18n_anchor: string
+  i18n_league_0: string
+  i18n_league_1: string
+  i18n_league_2: string
+  i18n_league_3: string
+  i18n_league_4: string
+  i18n_pol_none: string
+  i18n_pol_belediye: string
+  i18n_pol_milletvekili: string
+  i18n_pol_bakan: string
+  i18n_pol_cumhurbaskan: string
+  i18n_vic_economic_name: string
+  i18n_vic_economic_desc: string
+  i18n_vic_political_name: string
+  i18n_vic_political_desc: string
+  i18n_vic_dynasty_name: string
+  i18n_vic_dynasty_desc: string
+  i18n_vic_shadow_name: string
+  i18n_vic_shadow_desc: string
+  i18n_vicu_economic_title: string
+  i18n_vicu_economic_desc: string
+  i18n_vicu_political_title: string
+  i18n_vicu_political_desc: string
+  i18n_vicu_dynasty_title: string
+  i18n_vicu_dynasty_desc: string
+  i18n_vicu_shadow_title: string
+  i18n_vicu_shadow_desc: string
 }

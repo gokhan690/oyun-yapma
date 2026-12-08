@@ -1,5 +1,6 @@
 import { PRODUCERS, type ProducerDef } from './Economy'
 import { MS_PER_GAME_DAY } from './GameClock'
+import { tExactRaw } from '../i18n'
 
 export type PoliticsLevel = 'none' | 'belediye' | 'milletvekili' | 'bakan' | 'cumhurbaskan'
 
@@ -70,11 +71,11 @@ export function politicsLevelFromProducers(producers: Record<string, number>): P
 
 export function politicsLevelLabel(level: PoliticsLevel): string {
   switch (level) {
-    case 'belediye': return 'Belediye Meclisi'
-    case 'milletvekili': return 'Milletvekili'
-    case 'bakan': return 'Bakan'
-    case 'cumhurbaskan': return 'Cumhurbaşkanı'
-    default: return 'Sivil'
+    case 'belediye': return tExactRaw('i18n_pol_belediye') ?? 'Belediye Meclisi'
+    case 'milletvekili': return tExactRaw('i18n_pol_milletvekili') ?? 'Milletvekili'
+    case 'bakan': return tExactRaw('i18n_pol_bakan') ?? 'Bakan'
+    case 'cumhurbaskan': return tExactRaw('i18n_pol_cumhurbaskan') ?? 'Cumhurbaşkanı'
+    default: return tExactRaw('i18n_pol_none') ?? 'Sivil'
   }
 }
 
@@ -93,7 +94,8 @@ export function syncEmpireFromProducers(empire: EmpireState, producers: Record<s
 }
 
 export function leagueName(level: number): string {
-  return LEAGUE_NAMES[Math.min(level, LEAGUE_NAMES.length - 1)] ?? LEAGUE_NAMES[0]!
+  const idx = Math.max(0, Math.min(level, LEAGUE_NAMES.length - 1))
+  return tExactRaw(`i18n_league_${idx}`) ?? LEAGUE_NAMES[idx] ?? LEAGUE_NAMES[0]!
 }
 
 export function footballClubDef(clubId: string): ProducerDef | undefined {
