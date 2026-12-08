@@ -5061,4 +5061,5 @@ export const tr: Translations = {
   bal_nba_branch_batch_d: "Toplam {cost} karşılığında günde en az +{income}; ~{days} günde geri döner.",
   bal_nba_cta_branch_batch: "Hepsini yap",
   bal_toast_branch_batch: "{city}: {n} şube · −{cost} · +{gain}/gün",
+  smk_moves_n: '{n} hamle',
 }

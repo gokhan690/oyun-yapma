@@ -2488,6 +2488,11 @@ export class GameState {
     try { return fn() } finally { this.baselineProjection-- }
   }
 
+  /** Süreli artışlar (reklam/mağaza/altın olay) hariç günlük gelir: "önce/sonra" farkı koçun söylediği değerle aynı çıkar. */
+  baselineIncomePerDay(): number {
+    return this.baseline(() => this.incomePerDay())
+  }
+
   projectedProducerIncome(def: ProducerDef, addedQty: number): number {
     return this.baseline(() => this.projectedProducerIncomeRaw(def, addedQty))
   }

@@ -96,9 +96,9 @@ export function describeAtt(s: GameState, rows: readonly AttRow[]): Map<string, 
         const ids = remainingCareerActions(s)
         const pay = ids.reduce((sum, id) => sum + careerPayWithBg(s, id), 0)
         const n = ids.length
-        const unit = i18n.t('v4_rw_unit_default')
+        const cnt = fmt('smk_moves_n', { n })
         // Kariyer sayfasındaki "Hepsini yap" önizlemesiyle aynı: ≈ tutar + prim (rastgele prim sonradan eklenir).
-        out.set(row.id, { act: 'today', label: i18n.t('todo_btn_all'), effect: pay > 0 ? `≈${fmtMoney(pay)} + ${i18n.t('ref_career_bonus_suffix')} · ${n} ${unit}` : `${n} ${unit}` })
+        out.set(row.id, { act: 'today', label: i18n.t('todo_btn_all'), effect: pay > 0 ? `≈${fmtMoney(pay)} + ${i18n.t('ref_career_bonus_suffix')} · ${cnt}` : cnt })
         break
       }
       case 'career_job':
@@ -306,10 +306,10 @@ function runBuy(host: AttHost, row: AttRow): void {
       const cost = s.departmentUpgradeCostFor(id)
       if (!def || s.money < cost) return afford()
       withConfirm(host, `${def.emoji} ${departmentName(def)}`, cost, view.label, 0, () => {
-        const i0 = s.incomePerDay()
+        const i0 = s.baselineIncomePerDay()
         const o = measureClaim(s, () => ({ ok: s.upgradeDepartment(id), money: 0 }))
         if (o) {
-          const dI = s.incomePerDay() - i0
+          const dI = s.baselineIncomePerDay() - i0
           const name = `${departmentName(def)} ${fmt('ref_empire_research_level_fmt', { level: s.departments[id] ?? 0, max: DEPARTMENT_MAX_LEVEL })}`
           const text = dI > 0.5
             ? fmt('ref_empire_bought_income_fmt', { name, cost: fmtMoney(cost), amount: fmtMoney(Math.round(dI)) })
@@ -340,10 +340,10 @@ function runBuy(host: AttHost, row: AttRow): void {
       if ((pv.status !== 'open' && pv.status !== 'upgrade') || !pv.afford) return afford()
       const up = pv.status === 'upgrade'
       withConfirm(host, `${def.emoji} ${producerName(def)} · ${cityLabel(cityId as CityId)}`, pv.cost, view.label, pv.gain, () => {
-        const i0 = s.incomePerDay()
+        const i0 = s.baselineIncomePerDay()
         const o = measureClaim(s, () => ({ ok: up ? s.upgradeBranch(def.id, cityId as CityId, pv.cost) : s.openBranch(def.id, cityId as CityId, pv.cost), money: 0 }))
         if (o) {
-          const gain = fmtMoney(Math.round(s.incomePerDay() - i0))
+          const gain = fmtMoney(Math.round(s.baselineIncomePerDay() - i0))
           const lvl = s.branchOf(def.id, cityId as CityId)?.level ?? 1
           refToast(up
             ? fmt('city2_t_upgrade', { firm: producerName(def), city: cityLabel(cityId as CityId), level: lvl, gain })
@@ -430,13 +430,13 @@ function openDecisionSheet(host: AttHost, row: AttRow): void {
           run: () => {
             const m0 = s.money
             const r0 = s.reputation
-            const i0 = s.incomePerDay()
+            const i0 = s.baselineIncomePerDay()
             if (s.resolveEnemy(e.method)) {
               const dr = Math.round((s.reputation - r0) * 10) / 10
               refToast(fmt('ref_empire_enemy_resolved_toast_fmt', {
                 cost: fmtMoney(Math.max(0, Math.round(m0 - s.money))),
                 rep: `${dr >= 0 ? '+' : '−'}${Math.abs(dr)}`,
-                gain: fmtMoney(Math.max(0, Math.round(s.incomePerDay() - i0))),
+                gain: fmtMoney(Math.max(0, Math.round(s.baselineIncomePerDay() - i0))),
               }), 'ok')
             } else refToast(i18n.t('ref_empire_insufficient_funds'), 'err')
           },

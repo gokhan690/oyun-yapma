@@ -5015,4 +5015,5 @@ export const zh: Translations = {
   bal_nba_branch_batch_d: "共 {cost}：每日至少 +{income}，约 {days} 天回本。",
   bal_nba_cta_branch_batch: "全部执行",
   bal_toast_branch_batch: "{city}：{n} 家分店 · −{cost} · +{gain}/天",
+  smk_moves_n: '{n} 步',
 }

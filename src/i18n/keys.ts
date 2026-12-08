@@ -5370,4 +5370,5 @@ export interface Translations {
   bal_nba_branch_batch_d: string
   bal_nba_cta_branch_batch: string
   bal_toast_branch_batch: string
+  smk_moves_n: string
 }
