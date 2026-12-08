@@ -4943,4 +4943,7 @@ export const es: Translations = {
   fl2_rv_offer_effect_fmt: "Si aceptas: la actitud pasa a {att} y sois aliados, sin coste. Si rechazas, nada cambia.",
   fl2_rv_ev_fx_att_fmt: "Actitud del rival {n}",
   fl2_rv_ev_fx_merge: "Se adquiere al rival",
+  fl2_fd_hidden_fmt: "{n#one=1 ciudad abierta más|other={n} ciudades abiertas más}: todas en el mapa de ciudades.",
+  fl2_dec_risk_fmt: "Depende del azar: {chance}% de {win}; si no, {lose}",
+  fl2_dec_risk_nothing: "no pasa nada más",
 }

@@ -3329,6 +3329,8 @@ export class GameState {
    */
   lifeEventChoiceEffect(eventId: LifeEventId, choiceId: string): {
     moneyDelta: number; moneyCapped: boolean; reputationDelta: number; stressDelta: number; healthDelta: number; hasRisk: boolean
+    /** İkinci katman zar (örn. "Torpil yap"): şans ve iki sonucun GERÇEK etkisi (kayıp para, seçim bedeli düşüldükten sonraki nakde göre sınırlı). */
+    risk: { chance: number; winMoney: number; winRep: number; lossMoney: number; lossRep: number } | null
   } | null {
     const def = LIFE_EVENTS.find((e) => e.id === eventId)
     const choice = def?.choices.find((c) => c.id === choiceId)
@@ -3347,6 +3349,12 @@ export class GameState {
       stressDelta,
       healthDelta: choice.healthDelta ?? 0,
       hasRisk: !!choice.riskOutcome,
+      risk: choice.riskOutcome ? (() => {
+        const r = choice.riskOutcome!
+        const after = Math.max(0, this.money + moneyDelta)
+        const loss = r.lossMoneyDelta < 0 ? -Math.min(-r.lossMoneyDelta, Math.floor(after * RANDOM_LOSS_CASH_FRACTION)) : r.lossMoneyDelta
+        return { chance: r.winChance, winMoney: r.winMoneyDelta, winRep: r.winReputationDelta, lossMoney: loss, lossRep: r.lossReputationDelta }
+      })() : null,
     }
   }
 

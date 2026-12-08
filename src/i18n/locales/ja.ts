@@ -4944,4 +4944,7 @@ export const ja: Translations = {
   fl2_rv_offer_effect_fmt: "受けると、態度が{att}になり同盟を結びます(費用なし)。断っても何も変わりません。",
   fl2_rv_ev_fx_att_fmt: "ライバルの態度 {n}",
   fl2_rv_ev_fx_merge: "ライバルを買収します",
+  fl2_fd_hidden_fmt: "ほかに開放済みの都市が{n}つあります。すべて都市マップで確認できます。",
+  fl2_dec_risk_fmt: "運しだい:{chance}%で{win}、外れると{lose}",
+  fl2_dec_risk_nothing: "追加の影響なし",
 }

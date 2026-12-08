@@ -4989,4 +4989,7 @@ export const tr: Translations = {
   fl2_rv_offer_effect_fmt: "Kabul edersen: tutum {att} olur ve müttefik olursun, bedeli yok. Reddedersen hiçbir şey değişmez.",
   fl2_rv_ev_fx_att_fmt: "Rakibin tutumu {n}",
   fl2_rv_ev_fx_merge: "Rakip satın alınır",
+  fl2_fd_hidden_fmt: "{n} açık şehir daha var: hepsi Şehir haritasında.",
+  fl2_dec_risk_fmt: "Şansa bağlı: %{chance} ihtimalle {win}; olmazsa {lose}",
+  fl2_dec_risk_nothing: "ek bir şey olmaz",
 }

@@ -1133,13 +1133,13 @@ export class RefLifePage implements RefPage {
       const sellable = isHome ? count - 1 : count
       const living = ls.residence === 'kira'
       const reliefDay = this.residenceRelief(s, def.id)
-      const benefits = `😊 +${def.happinessBonus} · ⭐ +${def.reputationBonus} · 😌 −${reliefDay} ${t('ref_life_stress_per_day_unit')}`
+      const benefits = `😊 +${def.happinessBonus} · ⭐ +${def.reputationBonus}${reliefDay > 0 ? ` · 😌 −${reliefDay} ${t('ref_life_stress_per_day_unit')}` : ''}`
       const sellKey = `sell_res:${def.id}`
       const buyKey = `buy_res:${def.id}`
       const useKey = `use_res:${def.id}`
       const sellPreview = fmt('ref_life_sell_preview_fmt', { amount: fmtMoney(sell), cost: fmtMoney(def.buyCost), loss: fmtMoney(def.buyCost - sell), after: fmtMoney(s.money + sell) })
       const buyPreview = living
-        ? fmt('ref_life_buy_home_preview_fmt', { cost: fmtMoney(def.buyCost), after: fmtMoney(s.money - def.buyCost), rent: fmtMoney(homeDef?.monthlyRent ?? 0), rep: String(def.reputationBonus), stress: `−${reliefDay} ${t('ref_life_stress_per_day_unit')}` })
+        ? fmt('ref_life_buy_home_preview_fmt', { cost: fmtMoney(def.buyCost), after: fmtMoney(s.money - def.buyCost), rent: fmtMoney(homeDef?.monthlyRent ?? 0), rep: String(def.reputationBonus), stress: `${reliefDay > 0 ? '−' : ''}${reliefDay} ${t('ref_life_stress_per_day_unit')}` })
         : fmt('ref_life_buy_spare_preview_fmt', { cost: fmtMoney(def.buyCost), after: fmtMoney(s.money - def.buyCost), rent: fmtMoney(rentInc), sell: fmtMoney(sell) })
       let action = ''
       let why: string | undefined
@@ -1294,7 +1294,7 @@ export class RefLifePage implements RefPage {
       <div class="life-sum">
         ${this.chips([
           ['😰', `${stress}%`, t(stressLabelKey(stress))],
-          ['🧘', `−${relief}`, t('ref_life_stress_per_day_unit')],
+          ['🧘', relief > 0 ? `−${relief}` : '0', t('ref_life_stress_per_day_unit')],
           ['💼', `×${penalty}`, t('ref_life_income_by_stress')],
         ])}
         ${travelActive ? `<div class="life-sum__line">✨ <b>${travelName(travelActive)}</b> — ${travelBonus(travelActive)} (${fmt('ref_life_days_remaining', { days: String(s.travel.travelBonusUntilDay - day) })})</div>` : ''}

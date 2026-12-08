@@ -4943,4 +4943,7 @@ export const zh: Translations = {
   fl2_rv_offer_effect_fmt: "接受:态度变为{att},结为盟友,无需费用。拒绝:不会有任何变化。",
   fl2_rv_ev_fx_att_fmt: "对手态度 {n}",
   fl2_rv_ev_fx_merge: "收购该对手",
+  fl2_fd_hidden_fmt: "还有 {n} 座已开放城市:全部在城市地图中查看。",
+  fl2_dec_risk_fmt: "看运气:{chance}%概率 {win};否则 {lose}",
+  fl2_dec_risk_nothing: "没有额外影响",
 }

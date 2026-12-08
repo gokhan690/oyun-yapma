@@ -4943,4 +4943,7 @@ export const de: Translations = {
   fl2_rv_offer_effect_fmt: "Bei Annahme: Haltung wird {att}, ihr werdet Verbündete, keine Kosten. Bei Ablehnung ändert sich nichts.",
   fl2_rv_ev_fx_att_fmt: "Haltung des Rivalen {n}",
   fl2_rv_ev_fx_merge: "Der Rivale wird übernommen",
+  fl2_fd_hidden_fmt: "{n#one=1 weitere offene Stadt|other={n} weitere offene Städte}: alle auf der Stadtkarte.",
+  fl2_dec_risk_fmt: "Zufallsabhängig: {chance}% Chance auf {win}; sonst {lose}",
+  fl2_dec_risk_nothing: "nichts Zusätzliches passiert",
 }

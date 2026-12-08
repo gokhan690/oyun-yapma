@@ -4964,4 +4964,7 @@ export const en: Translations = {
   fl2_rv_offer_effect_fmt: "If you accept: attitude becomes {att} and you become allies, no cost. If you decline, nothing changes.",
   fl2_rv_ev_fx_att_fmt: "Rival's attitude {n}",
   fl2_rv_ev_fx_merge: "The rival is acquired",
+  fl2_fd_hidden_fmt: "{n#one=1 more open city|other={n} more open cities}: see them all on the City map.",
+  fl2_dec_risk_fmt: "Chance-based: {chance}% to get {win}; otherwise {lose}",
+  fl2_dec_risk_nothing: "nothing extra happens",
 }

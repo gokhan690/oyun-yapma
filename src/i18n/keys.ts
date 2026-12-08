@@ -5298,4 +5298,7 @@ export interface Translations {
   fl2_rv_offer_effect_fmt: string
   fl2_rv_ev_fx_att_fmt: string
   fl2_rv_ev_fx_merge: string
+  fl2_fd_hidden_fmt: string
+  fl2_dec_risk_fmt: string
+  fl2_dec_risk_nothing: string
 }

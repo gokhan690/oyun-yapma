@@ -4951,4 +4951,7 @@ export const ar: Translations = {
   fl2_rv_offer_effect_fmt: "إذا قبلت: يصبح الموقف {att} وتصبحان حليفين دون تكلفة. إذا رفضت فلن يتغير شيء.",
   fl2_rv_ev_fx_att_fmt: "موقف المنافس {n}",
   fl2_rv_ev_fx_merge: "يتم الاستحواذ على المنافس",
+  fl2_fd_hidden_fmt: "{n} مدن مفتوحة أخرى: كلها على خريطة المدن.",
+  fl2_dec_risk_fmt: "يعتمد على الحظ: بنسبة {chance}% {win}؛ وإلا {lose}",
+  fl2_dec_risk_nothing: "لا شيء إضافي يحدث",
 }

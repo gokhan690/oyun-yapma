@@ -719,7 +719,18 @@ export class RefNotificationBridge {
     const health = eff ? eff.healthDelta : (c.healthDelta ?? 0)
     if (health) parts.push(`${i18n.t('ref_preview_health')} ${health > 0 ? '+' : '−'}${Math.abs(health)}`)
     if (eff?.moneyCapped) parts.push(`⚠ ${T('ref_dec_capped_note')}`)
-    return { sub: parts.join(' · '), cash }
+    // Zarlı seçenek: şans ve iki olası sonuç da kartta yazılır (eskiden yalnız sabit kısım yazıyordu).
+    let riskLine = ''
+    if (eff?.risk) {
+      const side = (money: number, repD: number): string => {
+        const bits: string[] = []
+        if (money) bits.push(`${money > 0 ? '+' : '−'}${fmtMoney(Math.abs(money))}`)
+        if (repD) bits.push(`${i18n.t('ref_preview_rep')} ${repD > 0 ? '+' : '−'}${Math.abs(repD)}`)
+        return bits.length ? bits.join(' · ') : T('fl2_dec_risk_nothing')
+      }
+      riskLine = `<br>${F('fl2_dec_risk_fmt', { chance: Math.round(eff.risk.chance * 100), win: side(eff.risk.winMoney, eff.risk.winRep), lose: side(eff.risk.lossMoney, eff.risk.lossRep) })}`
+    }
+    return { sub: parts.join(' · ') + riskLine, cash }
   }
 
   private focusOptions(decision: FocusDecisionIdentity): DecisionOption[] {
