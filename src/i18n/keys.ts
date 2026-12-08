@@ -5301,4 +5301,16 @@ export interface Translations {
   fl1_imp_unreadable: string
   fl1_imp_newer: string
   fl1_imp_apply: string
+  fl1_bank_back_cap: string
+  fl1_bank_seized_fmt: string
+  fl1_bank_savings_fmt: string
+  fl1_bank_deposit_part_fmt: string
+  fl1_bank_bonds_part_fmt: string
+  fl1_bank_portfolio_fmt: string
+  fl1_bank_loan_fmt: string
+  fl1_bank_credit_fmt: string
+  fl1_bank_kept_fmt: string
+  fl1_bank_mgr_idle: string
+  fl1_bank_restore_fmt: string
+  fl1_bank_claim_ad_cash: string
 }
