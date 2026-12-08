@@ -4940,4 +4940,10 @@ export const pt: Translations = {
   fl1_sell_warn_mgr_fmt: "Seu gerente ({name}) sai do cargo e continua contratado (livre).",
   fl1_sell_warn_generic_mgr: "O gerente da empresa sai do cargo.",
   fl1_sell_warn_keep: "Nível, melhorias e filiais são mantidos; voltam se você comprar a empresa de novo.",
+  fl1_imp_invalid: "Isto não é um código de salvamento. Seu jogo não foi alterado.",
+  fl1_imp_corrupt: "O código está danificado (pode ter mudado ou sido cortado ao copiar). Seu jogo não foi alterado.",
+  fl1_imp_unverified: "Não foi possível verificar o conteúdo do salvamento. Seu jogo não foi alterado.",
+  fl1_imp_unreadable: "Não foi possível ler o código: ele pode estar incompleto ou cortado. Copie o código inteiro e tente de novo. Seu jogo não foi alterado.",
+  fl1_imp_newer: "Este salvamento é de uma versão mais nova do jogo e não pode ser aberto nesta. Atualize o jogo e tente de novo. Seu jogo não foi alterado.",
+  fl1_imp_apply: "Não foi possível aplicar o salvamento; seu jogo anterior continua como estava.",
 }

@@ -4961,4 +4961,10 @@ export const en: Translations = {
   fl1_sell_warn_mgr_fmt: "Your manager ({name}) is taken off the post and stays hired (idle).",
   fl1_sell_warn_generic_mgr: "The firm's manager is removed from the post.",
   fl1_sell_warn_keep: "Level, upgrades and branches are kept; they return if you buy the firm again.",
+  fl1_imp_invalid: "This is not a save code. Your game was not changed.",
+  fl1_imp_corrupt: "The code is damaged (it may have changed or been cut while copying). Your game was not changed.",
+  fl1_imp_unverified: "The save contents could not be verified. Your game was not changed.",
+  fl1_imp_unreadable: "The code could not be read: it may be incomplete or cut off. Copy the whole code and try again. Your game was not changed.",
+  fl1_imp_newer: "This save comes from a newer version of the game and cannot be opened in this one. Update the game and try again. Your game was not changed.",
+  fl1_imp_apply: "The save could not be applied; your previous game is exactly as it was.",
 }

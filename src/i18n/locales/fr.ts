@@ -4948,4 +4948,10 @@ export const fr: Translations = {
   fl1_sell_warn_mgr_fmt: "Ton manager ({name}) quitte son poste et reste embauché (disponible).",
   fl1_sell_warn_generic_mgr: "Le manager de l'entreprise quitte son poste.",
   fl1_sell_warn_keep: "Le niveau, les améliorations et les succursales sont conservés ; ils reviennent si tu rachètes l'entreprise.",
+  fl1_imp_invalid: "Ce n'est pas un code de sauvegarde. Ta partie n'a pas changé.",
+  fl1_imp_corrupt: "Le code est endommagé (il a pu être modifié ou coupé à la copie). Ta partie n'a pas changé.",
+  fl1_imp_unverified: "Le contenu de la sauvegarde n'a pas pu être vérifié. Ta partie n'a pas changé.",
+  fl1_imp_unreadable: "Le code n'a pas pu être lu : il est peut-être incomplet ou coupé. Copie le code en entier et réessaie. Ta partie n'a pas changé.",
+  fl1_imp_newer: "Cette sauvegarde vient d'une version plus récente du jeu et ne peut pas être ouverte ici. Mets le jeu à jour et réessaie. Ta partie n'a pas changé.",
+  fl1_imp_apply: "La sauvegarde n'a pas pu être appliquée ; ta partie précédente est intacte.",
 }

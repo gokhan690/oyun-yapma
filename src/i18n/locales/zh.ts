@@ -4940,4 +4940,10 @@ export const zh: Translations = {
   fl1_sell_warn_mgr_fmt: "你的经理（{name}）将被撤下岗位，但仍保持雇用（闲置）。",
   fl1_sell_warn_generic_mgr: "公司的经理将被撤下岗位。",
   fl1_sell_warn_keep: "等级、升级和分店会被保留；重新购买该公司后即可恢复。",
+  fl1_imp_invalid: "这不是存档代码。你的游戏没有改变。",
+  fl1_imp_corrupt: "代码已损坏（复制时可能被改动或截断）。你的游戏没有改变。",
+  fl1_imp_unverified: "无法验证存档内容。你的游戏没有改变。",
+  fl1_imp_unreadable: "无法读取代码：可能不完整或被截断。请复制完整代码后重试。你的游戏没有改变。",
+  fl1_imp_newer: "此存档来自游戏的更新版本，无法在当前版本打开。请更新游戏后重试。你的游戏没有改变。",
+  fl1_imp_apply: "无法应用该存档；你之前的游戏保持原样。",
 }

@@ -403,7 +403,7 @@ export class RefFirmsPage implements RefPage {
       income: fmtMoney(Math.round(income)),
       incomeSub: `/${i18n.t('time_day')}`,
       // Sahip olunan firmalardan kaçı birim limitinde (payda = sahip olunan firma sayısı; "/138" tüm oyun firmasıydı, okunmuyordu).
-      maxed: `${maxed} / ${types}`,
+      maxed: types > 0 ? `${maxed} / ${types}` : '—',
     }
     const v = this.summaryVals
     for (const k of Object.keys(want) as (keyof typeof want)[]) {

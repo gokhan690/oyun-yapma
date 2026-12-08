@@ -4940,4 +4940,10 @@ export const es: Translations = {
   fl1_sell_warn_mgr_fmt: "Tu gerente ({name}) deja el puesto y sigue contratado (libre).",
   fl1_sell_warn_generic_mgr: "El gerente de la empresa deja el puesto.",
   fl1_sell_warn_keep: "El nivel, las mejoras y las sucursales se conservan; vuelven si compras la empresa de nuevo.",
+  fl1_imp_invalid: "Esto no es un código de guardado. Tu partida no ha cambiado.",
+  fl1_imp_corrupt: "El código está dañado (puede haberse alterado o cortado al copiarlo). Tu partida no ha cambiado.",
+  fl1_imp_unverified: "No se pudo verificar el contenido del guardado. Tu partida no ha cambiado.",
+  fl1_imp_unreadable: "No se pudo leer el código: puede estar incompleto o cortado. Copia el código entero e inténtalo de nuevo. Tu partida no ha cambiado.",
+  fl1_imp_newer: "Este guardado es de una versión más nueva del juego y no se puede abrir en esta. Actualiza el juego e inténtalo de nuevo. Tu partida no ha cambiado.",
+  fl1_imp_apply: "No se pudo aplicar el guardado; tu partida anterior sigue tal como estaba.",
 }

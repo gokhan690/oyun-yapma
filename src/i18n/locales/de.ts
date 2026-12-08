@@ -4940,4 +4940,10 @@ export const de: Translations = {
   fl1_sell_warn_mgr_fmt: "Dein Manager ({name}) wird abgezogen und bleibt angestellt (ohne Aufgabe).",
   fl1_sell_warn_generic_mgr: "Der Manager der Firma wird abgezogen.",
   fl1_sell_warn_keep: "Stufe, Upgrades und Filialen bleiben erhalten; sie kommen zurück, wenn du die Firma neu kaufst.",
+  fl1_imp_invalid: "Das ist kein Spielstand-Code. Dein Spiel wurde nicht verändert.",
+  fl1_imp_corrupt: "Der Code ist beschädigt (beim Kopieren verändert oder abgeschnitten?). Dein Spiel wurde nicht verändert.",
+  fl1_imp_unverified: "Der Inhalt des Spielstands konnte nicht überprüft werden. Dein Spiel wurde nicht verändert.",
+  fl1_imp_unreadable: "Der Code konnte nicht gelesen werden: Er ist evtl. unvollständig oder abgeschnitten. Kopiere den ganzen Code und versuche es erneut. Dein Spiel wurde nicht verändert.",
+  fl1_imp_newer: "Dieser Spielstand stammt aus einer neueren Spielversion und lässt sich hier nicht öffnen. Aktualisiere das Spiel und versuche es erneut. Dein Spiel wurde nicht verändert.",
+  fl1_imp_apply: "Der Spielstand konnte nicht angewendet werden; dein bisheriges Spiel ist unverändert.",
 }

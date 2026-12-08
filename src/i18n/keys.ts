@@ -5295,4 +5295,10 @@ export interface Translations {
   fl1_sell_warn_mgr_fmt: string
   fl1_sell_warn_generic_mgr: string
   fl1_sell_warn_keep: string
+  fl1_imp_invalid: string
+  fl1_imp_corrupt: string
+  fl1_imp_unverified: string
+  fl1_imp_unreadable: string
+  fl1_imp_newer: string
+  fl1_imp_apply: string
 }

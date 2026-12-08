@@ -4986,4 +4986,10 @@ export const tr: Translations = {
   fl1_sell_warn_mgr_fmt: "Menajerin ({name}) görevden alınır, işe alınmış kalır (boşta).",
   fl1_sell_warn_generic_mgr: "Firmanın müdürü görevden alınır.",
   fl1_sell_warn_keep: "Seviye, geliştirmeler ve şubeler saklanır; firmayı yeniden alırsan geri gelir.",
+  fl1_imp_invalid: "Bu bir kayıt kodu değil. Oyunun değişmedi.",
+  fl1_imp_corrupt: "Kod bozuk (kopyalarken değişmiş ya da eksik kalmış olabilir). Oyunun değişmedi.",
+  fl1_imp_unverified: "Kayıt içeriği doğrulanamadı. Oyunun değişmedi.",
+  fl1_imp_unreadable: "Kod okunamadı: eksik ya da kesilmiş olabilir. Kodun tamamını kopyalayıp tekrar dene. Oyunun değişmedi.",
+  fl1_imp_newer: "Bu kayıt oyunun daha yeni bir sürümüne ait; bu sürümde açılamaz. Oyunu güncelleyip tekrar dene. Oyunun değişmedi.",
+  fl1_imp_apply: "Kayıt uygulanamadı; önceki oyunun olduğu gibi duruyor.",
 }
