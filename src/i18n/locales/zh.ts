@@ -1901,7 +1901,7 @@ export const zh: Translations = {
   ref_notice_won_title: '🏆 达成胜利！',
   ref_notice_won_body: '{player} 获胜：收入 {earned}，{ipo} 次上市，第 {gen} 代。',
   ref_notice_enemy: '新敌人：{name}',
-  ref_notice_enemy_body: '{title}。在你处理之前，其压力会持续压低你的收入。',
+  ref_notice_enemy_body: '{title}。处理之前会持续压低你的收入。',
   ref_notice_open_rivals: '打开对手',
   ref_notice_sibling: '{name} 去世了',
   ref_notice_sibling_body_inh: '你继承了 {amount}。',
