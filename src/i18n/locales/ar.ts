@@ -4948,4 +4948,7 @@ export const ar: Translations = {
   ref_life_heir_choose_at_death: "تختار وريثك من بين أبنائك عند وفاتك.",
   ref_death_next_noheir_age: "ليس لديك وريث. ينقذ محامو العائلة الإمبراطورية لكن الكلفة {penalty}. تعود إلى القيادة وعمرك {age} عامًا.",
   ref_death_noheir_sub_age: "الكلفة {penalty} · تعود إلى القيادة وعمرك {age} عامًا",
+  fl2_rv_offer_effect_fmt: "إذا قبلت: يصبح الموقف {att} وتصبحان حليفين دون تكلفة. إذا رفضت فلن يتغير شيء.",
+  fl2_rv_ev_fx_att_fmt: "موقف المنافس {n}",
+  fl2_rv_ev_fx_merge: "يتم الاستحواذ على المنافس",
 }

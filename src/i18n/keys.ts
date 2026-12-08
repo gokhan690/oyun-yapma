@@ -5295,4 +5295,7 @@ export interface Translations {
   ref_life_heir_choose_at_death: string
   ref_death_next_noheir_age: string
   ref_death_noheir_sub_age: string
+  fl2_rv_offer_effect_fmt: string
+  fl2_rv_ev_fx_att_fmt: string
+  fl2_rv_ev_fx_merge: string
 }

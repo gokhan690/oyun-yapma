@@ -4940,4 +4940,7 @@ export const es: Translations = {
   ref_life_heir_choose_at_death: "Eliges a tu heredero entre tus hijos cuando mueras.",
   ref_death_next_noheir_age: "No tienes heredero. Los abogados de la familia salvan el imperio, pero cuesta {penalty}. Vuelves a dirigir con {age} años.",
   ref_death_noheir_sub_age: "Coste {penalty} · vuelves a dirigir con {age} años",
+  fl2_rv_offer_effect_fmt: "Si aceptas: la actitud pasa a {att} y sois aliados, sin coste. Si rechazas, nada cambia.",
+  fl2_rv_ev_fx_att_fmt: "Actitud del rival {n}",
+  fl2_rv_ev_fx_merge: "Se adquiere al rival",
 }

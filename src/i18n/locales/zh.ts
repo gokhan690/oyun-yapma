@@ -4940,4 +4940,7 @@ export const zh: Translations = {
   ref_life_heir_choose_at_death: "你去世时,从子女中选择继承人。",
   ref_death_next_noheir_age: "你没有继承人。家族律师会保住帝国,但要花费{penalty}。你将在{age}岁时重新掌权。",
   ref_death_noheir_sub_age: "费用{penalty} · {age}岁时重新掌权",
+  fl2_rv_offer_effect_fmt: "接受:态度变为{att},结为盟友,无需费用。拒绝:不会有任何变化。",
+  fl2_rv_ev_fx_att_fmt: "对手态度 {n}",
+  fl2_rv_ev_fx_merge: "收购该对手",
 }

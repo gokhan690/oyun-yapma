@@ -4986,4 +4986,7 @@ export const tr: Translations = {
   ref_life_heir_choose_at_death: "Varisini ölüm anında çocuklarından seçersin.",
   ref_death_next_noheir_age: "Varisin yok. Aile avukatları imparatorluğu kurtarır ama bedeli {penalty}. Yönetime {age} yaşında yeniden sen geçersin.",
   ref_death_noheir_sub_age: "Bedel {penalty} · {age} yaşında yeniden yönetirsin",
+  fl2_rv_offer_effect_fmt: "Kabul edersen: tutum {att} olur ve müttefik olursun, bedeli yok. Reddedersen hiçbir şey değişmez.",
+  fl2_rv_ev_fx_att_fmt: "Rakibin tutumu {n}",
+  fl2_rv_ev_fx_merge: "Rakip satın alınır",
 }

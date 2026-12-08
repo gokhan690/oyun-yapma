@@ -4941,4 +4941,7 @@ export const ja: Translations = {
   ref_life_heir_choose_at_death: "後継者は、亡くなる時に子どもたちの中から選びます。",
   ref_death_next_noheir_age: "後継者がいません。一族の弁護士が帝国を救いますが、費用は{penalty}です。{age}歳で再び指揮を執ります。",
   ref_death_noheir_sub_age: "費用{penalty} · {age}歳で再び指揮を執る",
+  fl2_rv_offer_effect_fmt: "受けると、態度が{att}になり同盟を結びます(費用なし)。断っても何も変わりません。",
+  fl2_rv_ev_fx_att_fmt: "ライバルの態度 {n}",
+  fl2_rv_ev_fx_merge: "ライバルを買収します",
 }

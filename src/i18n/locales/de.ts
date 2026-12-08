@@ -4940,4 +4940,7 @@ export const de: Translations = {
   ref_life_heir_choose_at_death: "Deinen Erben wählst du im Todesfall unter deinen Kindern.",
   ref_death_next_noheir_age: "Du hast keinen Erben. Die Familienanwälte retten das Imperium, aber es kostet {penalty}. Du übernimmst mit {age} Jahren wieder die Zügel.",
   ref_death_noheir_sub_age: "Kosten {penalty} · du übernimmst mit {age} wieder",
+  fl2_rv_offer_effect_fmt: "Bei Annahme: Haltung wird {att}, ihr werdet Verbündete, keine Kosten. Bei Ablehnung ändert sich nichts.",
+  fl2_rv_ev_fx_att_fmt: "Haltung des Rivalen {n}",
+  fl2_rv_ev_fx_merge: "Der Rivale wird übernommen",
 }

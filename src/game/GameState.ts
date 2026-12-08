@@ -3119,7 +3119,8 @@ export class GameState {
     // "İş seç" yalnız firma alımı hâlâ kilitliyken eylem gerektirir; firması olan (işten ayrılmış) oyuncuda iş isteğe bağlıdır.
     if (c.jobId == null && !c.isEntrepreneur) {
       if (!this.firmsPurchaseUnlocked()) add('career_job', 'career', 'career_job')
-    } else if (c.jobId != null) {
+    } else if (c.jobId != null && !c.isEntrepreneur) {
+      // Patron modunda (jobId eski meslek olarak kalır) günlük kariyer hamlesi yoktur: satır yalan olur ve "Hepsini yap" boşa düşer.
       // Aynı gün kontrolü remainingCareerActions ile birebir (gün değiştiyse bugünkü kullanım sıfırdır).
       const usedToday = c.lastActionDay === gameDay(this.gameTimeMs) ? c.actionsUsedToday : []
       const unused = BINDABLE_CAREER_ACTION_IDS.filter((id) => !usedToday.includes(id)).length
@@ -5634,14 +5635,21 @@ export class GameState {
     return Math.floor(lifestyleExp + loanInterest + insuranceExp)
   }
 
+  /**
+   * Salt-okunur: `addReputation(delta)` bu itibar değişimini (kişilik / varis / geçmiş çarpanlarıyla) GERÇEKTE
+   * kaç puan yapar. Kartlarda gösterilen "İtibar +10" ile uygulanan aynı olsun diye UI bunu okur.
+   */
+  reputationGainPreview(delta: number): number {
+    if (delta <= 0) return delta
+    delta = delta * personalityReputationMult(this.personality)
+    delta *= 1 + this.heirReputationBonus()
+    if (backgroundDef(this.characterBackground)?.id === 'sifirdan_gelen') delta *= 1.1
+    return delta
+  }
+
   addReputation(delta: number): void {
     if (delta === 0) return
-    // Diplomat kişiliği pozitif itibar kazancını güçlendirir
-    if (delta > 0) delta = delta * personalityReputationMult(this.personality)
-    if (delta > 0) {
-      delta *= 1 + this.heirReputationBonus()
-      if (backgroundDef(this.characterBackground)?.id === 'sifirdan_gelen') delta *= 1.1
-    }
+    delta = this.reputationGainPreview(delta)
     const prev = this.reputation
     this.reputation = clampReputation(this.reputation + delta)
     if (this.reputation !== prev) {
@@ -9118,7 +9126,7 @@ export class GameState {
       return f ? this.branchStepFor(f, 2) : { kind: 'done' }
     }
     const st = this.cityUnlockStatus(next.id)
-    if (st.ok) return { kind: 'unlock', cityId: next.id, cost: next.unlockCost }
+    if (st.ok) return { kind: 'unlock', cityId: next.id, cost: st.cost }
     const order = st.reqs.find((r) => r.kind === 'order' && !r.ok)
     if (order?.cityId) {
       const pm = this.cityMetaOf(order.cityId)

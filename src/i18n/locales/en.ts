@@ -4961,4 +4961,7 @@ export const en: Translations = {
   ref_life_heir_choose_at_death: "You pick your heir from your children when you die.",
   ref_death_next_noheir_age: "You have no heir. The family lawyers save the empire, but it costs {penalty}. You take the reins again at age {age}.",
   ref_death_noheir_sub_age: "Cost {penalty} · you take over again at age {age}",
+  fl2_rv_offer_effect_fmt: "If you accept: attitude becomes {att} and you become allies, no cost. If you decline, nothing changes.",
+  fl2_rv_ev_fx_att_fmt: "Rival's attitude {n}",
+  fl2_rv_ev_fx_merge: "The rival is acquired",
 }
