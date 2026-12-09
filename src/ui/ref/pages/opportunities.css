@@ -47,7 +47,7 @@
 .ref-opps__chip b { font-variant-numeric: tabular-nums; }
 .ref-opps__emoji { font-size: var(--r-fs-xl); line-height: 1; }
 .ref-opps__chip--gold { background: var(--r-gold); border-color: var(--r-gold-dk); color: var(--r-on-light-fill); }
-.ref-opps__chip--gold-soft { background: var(--r-gold-lt); border-color: var(--r-gold-brd); color: var(--r-text); min-height: 44px; font-size: var(--r-fs-sm); }
+
 .ref-opps__chip--blue { background: var(--r-fill-blue); border-color: var(--r-blue); color: var(--r-on-dark); }
 .ref-opps__chip--teal { background: var(--r-fill); border-color: var(--r-accent-dk); color: var(--r-on-dark); }
 .ref-opps__chip--active { background: var(--r-surface); border-color: var(--r-success-brd); }
@@ -112,15 +112,11 @@
 .ref-opps__btn--sm { width: auto; min-height: 44px; margin-top: 0; font-size: var(--r-fs-md); }
 .ref-opps__btn:disabled { background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed; }
 
-
-
-
 /* ── Görsel paketi (V3): hap / panel ikonları ── */
 .ref-opps__ico { width: 28px; height: 28px; flex: none; }
 .ref-opps__row .ref-opps__ico { width: 32px; height: 32px; }
 .ref-opps__big .ref-opps__ico, .ref-opps__big.ref-opps__ico { width: 40px; height: 40px; }
-.ref-opps__cover { aspect-ratio: 744 / 220; margin-bottom: var(--r-sp-3); }
-.ref-opps__cover:not(:has(img)) { display: none; }
 
 /* Ödül kartı üstü: boyalı ödül ikonu (oduller grubu) ya da emoji */
 .ref-reward-overlay .ref-reward-emoji .ref-reward-art { width: 64px; height: 64px; margin: 0 auto; }
+

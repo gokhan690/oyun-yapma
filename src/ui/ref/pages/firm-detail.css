@@ -57,12 +57,6 @@
   overflow-wrap: anywhere;
   text-shadow: 0 1px 2px color-mix(in srgb, var(--r-text) 70%, transparent);
 }
-.ref-detail .ref-detail-slogan {
-  font-size: var(--r-fs-md);
-  font-weight: 600;
-  color: var(--r-on-dark);
-  text-shadow: 0 1px 2px color-mix(in srgb, var(--r-text) 80%, transparent);
-}
 
 .ref-detail .ref-detail-body {
   padding: var(--r-sp-4) var(--r-page-x) calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + var(--r-sp-6));
@@ -88,17 +82,6 @@
   font-size: var(--r-fs-md);
   font-weight: 700;
   color: var(--r-on-sky-muted);   /* doğrudan gökyüzü zemininde */
-}
-
-.ref-detail .ref-detail-risk {
-  margin-bottom: 0;
-  padding: var(--r-sp-3) var(--r-card-pad);
-  border: 1px solid var(--r-danger-brd);
-  border-radius: var(--r-lg);
-  background: var(--r-danger-bg);
-  color: var(--r-danger-text);
-  font-size: var(--r-fs-md);
-  font-weight: 800;
 }
 
 /* ───────────────────────── Net gelir şeridi (ana sayı) ───────────────────────── */
@@ -200,7 +183,7 @@
 }
 .ref-detail .ref-card-soft__title-row { margin-bottom: var(--r-sp-2); gap: var(--r-sp-2); }
 .ref-detail .ref-card-soft__title-row .ref-card-soft__title { margin-bottom: 0; }
-.ref-detail .ref-chart-up { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-success-text); }
+
 .ref-detail .ref-est-tag {
   font-size: max(12px, var(--r-fs-xs));
   font-weight: 700;
@@ -214,9 +197,7 @@
 .ref-detail .ref-detail-2col { margin-bottom: 0; gap: var(--r-sp-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .ref-detail .ref-mini-donut { flex-direction: column; align-items: stretch; gap: var(--r-sp-2); }
 .ref-detail .ref-mini-donut .ref-donut-svg { align-self: center; }
-.ref-detail .ref-legend-row { gap: var(--r-sp-1); font-size: var(--r-fs-sm); min-width: 0; }
-.ref-detail .ref-legend-lbl { color: var(--r-text2); min-width: 0; overflow-wrap: anywhere; }
-.ref-detail .ref-legend-val { color: var(--r-text); font-weight: 800; }
+
 .ref-detail .ref-area-svg { display: block; width: 100%; height: auto; }
 
 /* ───────────────────────── Bölüm başlıkları (gökyüzü zemini) ───────────────────────── */
@@ -231,17 +212,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--r-sp-2);
-}
-.ref-detail .ref-detail-mult {
-  margin-left: auto;
-  font-size: max(12px, var(--r-fs-xs));
-  font-weight: 800;
-  color: var(--r-success-text);
-  background: var(--r-success-bg);
-  border: 1px solid var(--r-success-brd);
-  border-radius: var(--r-pill);
-  padding: 0 var(--r-sp-2);
-  letter-spacing: var(--r-ls-label);
 }
 
 /* Seviye ilerleme çubukları */
@@ -273,13 +243,6 @@
 .ref-detail .ref-detail-ib-row { font-size: var(--r-fs-md); gap: var(--r-sp-3); }
 .ref-detail .ref-detail-ib-row span { color: var(--r-text2); }
 .ref-detail .ref-detail-ib-row b { color: var(--r-text); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
-.ref-detail .ref-detail-ib-row--total {
-  margin-top: var(--r-sp-1);
-  padding-top: var(--r-sp-3);
-  border-top: 1px solid var(--r-border-lt);
-}
-.ref-detail .ref-detail-ib-row--total span { color: var(--r-muted); font-weight: 700; }
-.ref-detail .ref-detail-ib-row--total b { font-size: var(--r-fs-2xl); font-weight: 800; color: var(--r-success-text); line-height: 1.1; }
 
 /* ───────────────────────── Butonlar (ortak durumlar) ───────────────────────── */
 .ref-detail .ref-btn,
@@ -338,18 +301,7 @@
   border: 1.5px solid var(--r-danger);
   box-shadow: none;
 }
-.ref-firm-sheet .ref-btn.manager.mgr-assign {
-  background: var(--r-fill-dk);
-  color: var(--r-on-dark);
-  border-color: var(--r-accent-dk);
-  margin-top: var(--r-sp-3);
-}
-.ref-firm-sheet .ref-btn.manager.mgr-dismiss {
-  background: var(--r-surface);
-  color: var(--r-danger-text);
-  border: 1.5px solid var(--r-danger);
-  box-shadow: none;
-}
+
 .ref-detail .ref-btn.manager.sm { min-height: 40px; padding: var(--r-sp-2) var(--r-sp-4); width: auto; }
 
 /* ───────────────────────── Birincil eylem alanı (yönetim başlığının hemen altında) ───────────────────────── */
@@ -420,9 +372,6 @@
 
 /* ───────────────────────── Şubeler ───────────────────────── */
 .ref-detail .ref-branch-list { gap: var(--r-sp-2); margin-bottom: 0; }
-.ref-detail .ref-branch-row { padding: var(--r-sp-3) var(--r-card-pad); gap: var(--r-sp-3); min-height: 44px; }
-.ref-detail .ref-branch-name { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); margin-bottom: var(--r-sp-1); }
-.ref-detail .ref-branch-income { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-success-text); white-space: nowrap; }
 
 /* ───────────────────────── Paneller (menajer / satış): opak sheet ───────────────────────── */
 .ref-firm-overlay {
@@ -462,77 +411,8 @@
 .ref-firm-sheet .ref-trade-close:active { filter: var(--r-pressed); }
 
 /* Menajer listesi */
-.ref-firm-sheet .ref-mgr-list { gap: var(--r-sp-3); }
-.ref-firm-sheet .ref-mgr-current-section,
-.ref-firm-sheet .ref-mgr-group { gap: var(--r-sp-3); }
-.ref-firm-sheet .ref-mgr-group-title {
-  font-size: max(12px, var(--r-fs-xs));
-  font-weight: 800;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-  margin: var(--r-sp-2) var(--r-sp-1) 0;
-}
-.ref-firm-sheet .ref-mgr-card {
-  background: var(--r-card-soft);
-  border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg);
-  padding: var(--r-card-pad);
-  box-shadow: var(--r-elev-1), var(--r-card-inset);
-}
-.ref-firm-sheet .ref-mgr-card__head { gap: var(--r-sp-3); margin-bottom: var(--r-sp-3); }
-.ref-firm-sheet .ref-mgr-card__emoji { font-size: var(--r-fs-2xl); }
+
 .ref-firm-sheet .ref-mgr-card__name { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); }
-.ref-firm-sheet .ref-mgr-card__spec { font-size: var(--r-fs-sm); color: var(--r-muted); }
-.ref-firm-sheet .ref-mgr-card__status {
-  font-size: max(12px, var(--r-fs-xs));
-  font-weight: 800;
-  letter-spacing: var(--r-ls-label);
-  text-transform: uppercase;
-  padding: var(--r-sp-1) var(--r-sp-2);
-  border: 1px solid transparent;
-}
-.ref-firm-sheet .ref-mgr-card__status.here  { background: var(--r-success-bg); color: var(--r-success-text); border-color: var(--r-success-brd); }
-.ref-firm-sheet .ref-mgr-card__status.other { background: var(--r-gold-lt);    color: var(--r-gold-text);  border-color: var(--r-border-gold); }
-.ref-firm-sheet .ref-mgr-card__status.idle  { background: var(--r-border-lt);  color: var(--r-muted);    border-color: var(--r-border); }
-.ref-firm-sheet .ref-mgr-card__status.new   { background: var(--r-blue-bg);    color: var(--r-blue-text);     border-color: var(--r-blue-brd); }
-.ref-firm-sheet .ref-mgr-card__rows { gap: var(--r-sp-2); }
-.ref-firm-sheet .ref-mgr-row { font-size: var(--r-fs-md); color: var(--r-text2); }
-.ref-firm-sheet .ref-mgr-row.firm { color: var(--r-text); }
-.ref-firm-sheet .ref-mgr-row.net {
-  padding-top: var(--r-sp-2);
-  border-top: 1px solid var(--r-border-lt);
-}
-.ref-firm-sheet .ref-mgr-row.net b { font-size: var(--r-fs-lg); font-weight: 800; }
-.ref-firm-sheet .ref-mgr-row.gross b { font-weight: 800; }
-.ref-firm-sheet .ref-mgr-appl.specific { color: var(--r-teal-text); }
-.ref-firm-sheet .ref-mgr-appl.general  { color: var(--r-blue-text); }
-.ref-firm-sheet .ref-mgr-card__reason {
-  font-size: var(--r-fs-sm);
-  font-weight: 700;
-  color: var(--r-danger-text);
-  margin-top: var(--r-sp-2);
-}
-.ref-firm-sheet .ref-mgr-card__loss {
-  font-size: var(--r-fs-sm);
-  font-weight: 700;
-  color: var(--r-danger-text);
-  background: var(--r-danger-bg);
-  border: 1px solid var(--r-danger-brd);
-  border-radius: var(--r-md);
-  padding: var(--r-sp-2) var(--r-sp-3);
-  margin-top: var(--r-sp-3);
-}
-.ref-firm-sheet .ref-mgr-toosmall {
-  font-size: var(--r-fs-md);
-  font-weight: 700;
-  color: var(--r-gold-text);
-  background: var(--r-gold-lt);
-  border: 1px solid var(--r-border-gold);
-  border-radius: var(--r-md);
-  padding: var(--r-sp-3);
-  margin: 0 0 var(--r-sp-3);
-}
-.ref-firm-sheet .ref-mgr-empty { font-size: var(--r-fs-md); color: var(--r-muted); padding: var(--r-sp-6) var(--r-sp-3); }
 
 /* Satış paneli */
 .ref-firm-sheet .ref-trade-position,
@@ -601,7 +481,7 @@
   font-size: 72px; line-height: 1; padding-bottom: var(--r-sp-6);
 }
 .ref-detail .ref-detail-id { display: flex; align-items: center; justify-content: space-between; }
-.ref-detail .ref-detail-owned { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); }
+
 .ref-detail .ref-detail-net { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--r-sp-2) var(--r-sp-3); }
 /* Net zarar: şerit kırmızı dolguya döner, değer beyaz kalır (kırmızı metin koyu teal üstünde okunmazdı) */
 .ref-detail .ref-detail-net.neg { background: linear-gradient(135deg, var(--r-fill-danger) 0%, var(--r-fill-danger-dk) 100%); border-color: var(--r-fill-danger-dk); }
@@ -614,15 +494,12 @@
 }
 .ref-detail .ref-detail-card__txt { font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; }
 .ref-detail .ref-autobuy .ref-btn { width: 100%; }
-.ref-detail .ref-franchise-row { display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-3); }
-.ref-detail .ref-franchise-row__info { display: flex; flex-direction: column; gap: var(--r-sp-1); min-width: 0; font-size: var(--r-fs-md); color: var(--r-text); }
-.ref-detail .ref-franchise-row__reason { font-size: max(12px, var(--r-fs-sm)); font-weight: 700; color: var(--r-text2); }
+
 .ref-detail .ref-btn.sm { min-height: 44px; width: auto; flex: 0 0 auto; }
 .ref-detail .ref-btn.manager.sm { min-height: 44px; }
 .ref-detail .ref-detail-danger-zone { margin-top: var(--r-sp-6); padding-top: var(--r-sp-4); border-top: 1px solid var(--r-border-lt); }
 .ref-detail .ref-detail-actions.live .ref-detail-develop-wrap + .ref-detail-develop-wrap { margin-top: var(--r-sp-2); }
 
-.ref-firm-sheet .ref-confirm-note { font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; margin-bottom: var(--r-sp-3); }
 .ref-firm-sheet .ref-confirm-actions { display: flex; gap: var(--r-sp-3); margin-top: var(--r-sp-3); }
 .ref-firm-sheet .ref-confirm-actions button {
   flex: 1 1 0; min-height: 48px; border-radius: var(--r-md); font-size: var(--r-fs-lg); font-weight: 800; cursor: pointer;
@@ -632,9 +509,6 @@
 .ref-firm-sheet .ref-confirm-ok.buy { background: var(--r-accent-dk); border-color: var(--r-accent-dk); }
 .ref-firm-sheet .ref-confirm-ok.danger { background: var(--r-danger); border-color: var(--r-danger); }
 .ref-firm-sheet .ref-confirm-ok[disabled] { opacity: var(--r-disabled-opacity); cursor: not-allowed; }
-.ref-firm-sheet .ref-mgr-dismiss-effect { font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; }
-.ref-firm-sheet .ref-mgr-dismiss-effect.strong { color: var(--r-text); font-weight: 800; }
-.ref-firm-sheet .ref-mgr-current-section .mgr-dismiss { margin-top: var(--r-sp-2); }
 
 /* ───────────────────────── v4: canlı bölümler, sahiplik, birim alımı, hareket ───────────────────────── */
 .ref-detail button,
@@ -666,11 +540,7 @@
   color: var(--r-muted);
 }
 .ref-detail .ref-detail-own__head .ref-detail-lvl { font-size: var(--r-fs-sm); }
-.ref-detail .ref-detail-own__max {
-  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
-  padding: 3px 10px; border-radius: var(--r-pill);
-  background: var(--r-fill-gold); color: var(--r-on-dark);
-}
+
 .ref-detail .ref-detail-own__count { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--r-sp-2); }
 .ref-detail .ref-detail-own__num {
   font-size: var(--r-fs-2xl); font-weight: 800; line-height: 1.1; color: var(--r-text);
@@ -724,11 +594,6 @@
 }
 .ref-detail .ref-detail-maxcard__txt { font-size: var(--r-fs-md); font-weight: 700; color: var(--r-gold-text); }
 
-.ref-detail .ref-detail-develop-hint {
-  display: block; margin-top: var(--r-sp-1);
-  font-size: var(--r-fs-sm); font-weight: 700; line-height: 1.35; color: var(--r-muted); text-align: center;
-}
-
 /* Hareket: ≤400ms, sonsuz döngü yok, azaltılmış harekette kapalı */
 @keyframes fd-pop { from { transform: scale(0.97); } to { transform: scale(1); } }
 @keyframes fd-celebrate {
@@ -759,3 +624,4 @@ html.reduced-motion .ref-detail *::after { animation: none !important; transitio
 .ref-detail .ref-mgr-current__emoji .art-portrait { width: 48px; height: 48px; }
 .ref-detail .ref-detail-upg__emoji { display: inline-flex; flex: none; line-height: 1; }
 .ref-detail .ref-detail-upg__emoji .art-fb { width: 40px; height: 40px; font-size: 24px; }
+

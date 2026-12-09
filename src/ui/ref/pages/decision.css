@@ -79,16 +79,6 @@
 /* UI-FIX 8: talepte açılacak başarıların payı ("ödül ₺A + başarı ₺B = ₺T") — talepten önce görünür. */
 .ref-reward-overlay .ref-reward-ach { margin: 4px 0 10px; font-size: var(--r-fs-md, 15px); font-weight: 700; color: var(--r-success-text); line-height: 1.4; }
 .ref-reward-overlay .ref-reward-desc { font-size: var(--r-fs-md, 14px); color: var(--r-text2); line-height: 1.45; }
-.ref-reward-overlay .ref-reward-warn {
-  margin: var(--r-sp-2, 8px) 0 0;
-  padding: var(--r-sp-2, 8px) var(--r-sp-3, 12px);
-  font-size: var(--r-fs-sm, 12.5px);
-  font-weight: 700;
-  color: var(--r-text);
-  background: var(--r-danger-bg);
-  border: 1px solid var(--r-danger-brd);
-  border-radius: var(--r-md);
-}
 
 /* ── Buttons ── */
 .ref-reward-overlay .ref-reward-primary {
@@ -119,7 +109,7 @@
 .ref-reward-overlay .ref-reward-discard:disabled { opacity: var(--r-disabled-opacity, 0.55); cursor: not-allowed; }
 
 /* ── Decision content ── */
-.ref-decision-overlay .ref-decision-emoji { font-size: 44px; margin-bottom: var(--r-sp-2, 8px); }
+
 .ref-decision-overlay .ref-decision-title {
   margin: 0 var(--r-sp-6, 28px) var(--r-sp-2, 8px);
   font-size: var(--r-fs-xl, 20px);
@@ -327,7 +317,6 @@
   border: 1px solid var(--r-border-lt);
   color: var(--r-text);
 }
-.ref-decision-overlay .ref-death-pick { margin-bottom: 0; color: var(--r-text); }
 
 /* ── Ödül modalı: iflas ayrıntısı, reklam bonusu, onaylı vazgeç ── */
 .ref-reward-overlay .ref-reward-detail { margin: 0 0 var(--r-sp-2, 8px); font-size: var(--r-fs-sm, 12px); color: var(--r-text2); line-height: 1.45; }
@@ -352,17 +341,7 @@
 
 /* ── Görsel paketi (V3): kriz kapağı + ölüm nedeni ikonu ── */
 /* Kapak kartın üst kenarına taşar; yükseklik ekrana göre kısılır (önce görsel küçülür, kart uzamaz). */
-.ref-decision-overlay .ref-decision-cover {
-  margin: calc(var(--r-sp-5, 22px) * -1) calc(var(--r-card-pad, 18px) * -1) var(--r-sp-3, 12px);
-  width: auto;
-  max-height: min(150px, 19dvh);
-  border-radius: 0;
-}
-.ref-decision-overlay .ref-decision-cover::after {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 40%;
-  background: linear-gradient(to top, var(--r-bg), transparent); pointer-events: none;
-}
-@media (max-height: 560px) { .ref-decision-overlay .ref-decision-cover { display: none; } }
-.ref-decision-overlay .ref-decision-emoji .art-img { display: inline-block; vertical-align: middle; }
+
 /* kapak kapat düğmesinin üstüne binmesin */
 .ref-decision-overlay .ref-decision-close { z-index: 3; }
+

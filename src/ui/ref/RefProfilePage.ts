@@ -1,4 +1,4 @@
-import { fmtMoney, backRow, ownedFirmCounts } from './refShared'
+import { fmtMoney, backRow, ownedFirmCounts, escapeHtml as esc } from './refShared'
 import type { RefPage } from './RefApp'
 import type { RefViewModel } from './refAppDataAdapter'
 import { playerVMFromState } from './refAppDataAdapter'
@@ -11,10 +11,6 @@ import { netWorthOf, dailyNetIncomeOf, reachableAchievements, reachableDoneCount
 import { reputationLabel } from '../../game/Reputation'
 import { i18n, fmt } from '../../i18n'
 import { MENTORS, ENEMIES, mentorName, mentorTitle, enemyName, enemyTitle } from '../../game/MentorEnemy'
-
-function esc(v: string): string {
-  return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
-}
 
 /** Başarım ilerleme yüzdesi (0-100) — yalnız ulaşılabilir başarılar sayılır. */
 function achPct(done: number): number {

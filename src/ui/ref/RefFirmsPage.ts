@@ -1,5 +1,4 @@
-import { RefKpiStrip }  from './RefKpiStrip'
-import { RefCard, type FirmData } from './RefCard'
+import type { FirmData } from './RefCard'
 import { artImg } from './refArt'
 import { fmtMoney, fmtMoneyExact, fmtMoneyTrim, refToast, buyNeedsConfirm, ownedFirmCounts, dailyNetIncomeOf } from './refShared'
 import { i18n, fmt, requiredDomainText } from '../../i18n'
@@ -15,16 +14,6 @@ import { namedManagerDef, managerDisplayName } from '../../game/NamedManagers'
 import { openManagersSheet } from './RefManagersSheet'
 import type { FirmEconomyBreakdown, InvestmentLabel } from '../../game/CompanyEconomy'
 
-/* ── Mock data (gerçek veri/state yoksa saf önizleme) ──────────────────── */
-const MOCK_FIRMS: FirmData[] = [
-  { id: 'firin_1', name: 'Karahan Fırınları', slogan: 'Taze her gün', category: 'bakery', sector: 'gida', emoji: '🥖', level: 7, stars: 4, status: 'buyuyor', income: 580_000, expense: 210_000, growth: 12.1, city: 'Ankara', performance: 76 },
-  { id: 'firin_2', name: 'Altın Ekmek', category: 'bakery', sector: 'gida', emoji: '🥖', level: 5, stars: 3, status: 'karli', income: 410_000, expense: 160_000, growth: 9.4, city: 'Konya', performance: 71 },
-  { id: 'kahve_1', name: 'Mavi Çekirdek', category: 'coffee', sector: 'gida', emoji: '☕', level: 8, stars: 5, status: 'karli', income: 1_120_000, expense: 340_000, growth: 9.7, city: 'İzmir', performance: 84 },
-  { id: 'berber_1', name: 'Beyoğlu Berber', category: 'barber', sector: 'hizmet', emoji: '💈', level: 6, stars: 4, status: 'karli', income: 320_000, expense: 120_000, growth: 8.3, city: 'İstanbul', performance: 82 },
-  { id: 'eticaret_1', name: 'TrendAl', category: 'ecommerce', sector: 'teknoloji', emoji: '🛒', level: 6, stars: 4, status: 'buyuyor', income: 890_000, expense: 260_000, growth: 15.2, city: 'İstanbul', performance: 88 },
-  { id: 'yazilim_1', name: 'Piksel Stüdyo', category: 'software', sector: 'teknoloji', emoji: '💻', level: 5, stars: 3, status: 'karli', income: 760_000, expense: 190_000, growth: 11.4, city: 'Bursa', performance: 63 },
-  { id: 'lojistik_1', name: 'Hızlı Kargo', category: 'logistics', sector: 'hizmet', emoji: '🚚', level: 4, stars: 2, status: 'riskli', income: 1_050_000, expense: 180_000, growth: 7.6, city: 'Mersin', performance: 48, riskLevel: 65 },
-]
 
 /* ── Kategori ayrımı: İmparatorluk yatırımları normal listeden ayrılır (koçla AYNI kural: NextBestAction.isEmpireProducer) ──── */
 const NORMAL_PRODUCERS = PRODUCERS.filter(p => !isEmpireProducer(p))
@@ -141,19 +130,6 @@ interface Group {
 interface Ctx { perDay: number; purchaseLocked: boolean; best: BestPick | null }
 interface BestPick { kind: 'buy' | 'level'; def: ProducerDef; cost: number; gain: number; payback: number; affordable: boolean; eta: number; level: number }
 
-/* ── Önizleme kategori filtreleri (mock mod) ───────────────────────────── */
-type CategoryKey = 'tumu' | 'gida' | 'hizmet' | 'teknoloji' | 'finans' | 'turizm' | 'medya' | 'illegal'
-const CATEGORIES: { id: CategoryKey; labelKey: string; icon: string }[] = [
-  { id: 'tumu', labelKey: 'firms_cat_tumu', icon: '' },
-  { id: 'gida', labelKey: 'firms_cat_gida', icon: '🍔' },
-  { id: 'hizmet', labelKey: 'firms_cat_hizmet', icon: '🤝' },
-  { id: 'teknoloji', labelKey: 'firms_cat_teknoloji', icon: '🚀' },
-  { id: 'finans', labelKey: 'firms_cat_finans', icon: '💰' },
-  { id: 'turizm', labelKey: 'firms_cat_turizm', icon: '✈️' },
-  { id: 'medya', labelKey: 'firms_cat_medya', icon: '🎬' },
-  { id: 'illegal', labelKey: 'firms_cat_illegal', icon: '🚫' },
-]
-
 /* ── İmparatorluk alt sekmeleri ──────────────────────────────────────── */
 type EmpireTab = 'futbol' | 'siyaset' | 'yeralti' | 'luks' | 'bilim' | 'finans'
 const EMPIRE_TABS: { id: EmpireTab; labelKey: string; icon: string }[] = [
@@ -225,10 +201,6 @@ export class RefFirmsPage implements RefPage {
 
   onOpenFirm?: (firm: FirmData, live?: { state: GameState; producerId: string; rebuild?: () => FirmData; initialPanel?: 'manager' | 'franchise' }) => void
 
-  private activeCategory: CategoryKey = 'tumu'
-  private cardEls = new Map<string, RefCard>()
-  private cardsContainer!: HTMLElement
-  private catBtns = new Map<CategoryKey, HTMLButtonElement>()
 
   private activeEmpireTab: EmpireTab = 'futbol'
   private empireTabBtns: HTMLButtonElement[] = []
@@ -268,11 +240,9 @@ export class RefFirmsPage implements RefPage {
   private sortMode: SortMode = 'smart'
   private sortRow?: HTMLElement
 
-  private firms?: FirmData[]
   private state?: GameState
 
-  constructor(firms?: FirmData[], _hasRealData = false, state?: GameState) {
-    this.firms = firms
+  constructor(_firms?: FirmData[], _hasRealData = false, state?: GameState) {
     this.state = state
     this.loadSortMode()
 
@@ -283,22 +253,6 @@ export class RefFirmsPage implements RefPage {
   }
 
   private buildPage(): void {
-    if (!this.state) {
-      this.el.appendChild(this.buildKpi())
-      this.el.appendChild(this.buildMainTabs())
-      const normal = mk('div', 'ref-firms-tab-content')
-      normal.dataset.tab = 'normal'
-      normal.appendChild(this.buildMockSection())
-      this.el.appendChild(normal)
-      const empire = mk('div', 'ref-firms-tab-content')
-      empire.dataset.tab = 'empire'
-      empire.style.display = 'none'
-      empire.appendChild(this.buildEmpireSection())
-      this.el.appendChild(empire)
-      this.el.addEventListener('click', (e) => this.onClick(e))
-      return
-    }
-
     this.el.appendChild(this.buildSummary())
     this.el.appendChild(this.buildMainTabs())
     const controls = this.buildControls()
@@ -327,19 +281,6 @@ export class RefFirmsPage implements RefPage {
     for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'] as const) {
       this.el.addEventListener(ev, touch, { passive: true })
     }
-  }
-
-  // ── KPI (yalnız mock) ───────────────────────────────────────────────
-  private buildKpi(): HTMLElement {
-    const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
-    const totalIncome = data.reduce((a, f) => a + f.income, 0)
-    const avgPerf = data.length ? Math.round(data.reduce((a, f) => a + f.performance, 0) / data.length) : 0
-    return new RefKpiStrip([
-      { icon: '🏢', label: i18n.t('firms_kpi_active_firm'), value: String(data.length), sub: i18n.t('firms_kpi_total_sub'), subDir: 'muted' },
-      { icon: '📈', label: i18n.t('firms_kpi_income_label'), value: fmtMoney(totalIncome), sub: i18n.t('firms_kpi_income_sub'), subDir: 'up' },
-      { icon: '💰', label: i18n.t('firms_kpi_illegal_income'), value: i18n.t('ref_life_none'), sub: i18n.t('firms_kpi_daily_sub'), subDir: 'muted' },
-      { icon: '⚙️', label: i18n.t('firms_kpi_efficiency'), value: `${avgPerf}%`, sub: i18n.t('firms_kpi_efficiency_sub'), subDir: 'muted' },
-    ]).el
   }
 
   // ── Özet başlığı: sahip olunan firma, birim, günlük gelir, maksimum ───────
@@ -1629,61 +1570,6 @@ export class RefFirmsPage implements RefPage {
       const txt = this.etaText(Math.max(0, cost - s.money), Math.max(0, dailyNetIncomeOf(s)))
       if (eta && eta.textContent !== txt) eta.textContent = txt
     })
-  }
-
-  // ── Mock (saf önizleme, state yok) ───────────────────────────────────
-  private buildMockSection(): HTMLElement {
-    const wrap = document.createElement('div')
-    const data = (this.firms && this.firms.length) ? this.firms : MOCK_FIRMS
-
-    const note = mk('div', 'ref-preview-note ref-firms-note', `🔒 ${i18n.t('firms_preview_note')}`)
-    wrap.appendChild(note)
-
-    wrap.appendChild(this.buildCatTabs())
-
-    const summary = mk('div', 'ref-summary-strip')
-    const totalIncome = data.reduce((a, f) => a + f.income, 0)
-    summary.innerHTML = `
-      <span class="ref-summary-count">${fmt('firms_mock_count_fmt', { count: String(data.length) })}</span>
-      <span class="ref-summary-total">${fmt('firms_mock_total_fmt', { total: fmtMoney(totalIncome) })}</span>`
-    wrap.appendChild(summary)
-
-    this.cardsContainer = mk('div', 'ref-cards-list')
-    wrap.appendChild(this.cardsContainer)
-
-    for (const firm of data) {
-      const card = new RefCard(firm)
-      this.cardEls.set(firm.id, card)
-      card.el.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.ref-btn, .ref-firm-menu')) return
-        this.onOpenFirm?.(firm)
-      })
-      this.cardsContainer.appendChild(card.el)
-    }
-    return wrap
-  }
-
-  private buildCatTabs(): HTMLElement {
-    const wrap = mk('div', 'ref-cat-tabs')
-    for (const cat of CATEGORIES) {
-      const btn = document.createElement('button')
-      btn.className = 'ref-cat-tab' + (cat.id === 'tumu' ? ' active' : '')
-      const catLabel = requiredDomainText(cat.labelKey)
-      btn.innerHTML = cat.icon ? `<span class="tab-ico">${cat.icon}</span>${catLabel}` : catLabel
-      btn.addEventListener('click', () => this.setCategory(cat.id))
-      this.catBtns.set(cat.id, btn)
-      wrap.appendChild(btn)
-    }
-    return wrap
-  }
-
-  private setCategory(id: CategoryKey): void {
-    this.activeCategory = id
-    this.catBtns.forEach((btn, key) => btn.classList.toggle('active', key === id))
-    for (const [, card] of this.cardEls) {
-      const match = this.activeCategory === 'tumu' || card.data.sector === this.activeCategory
-      card.el.style.display = match ? '' : 'none'
-    }
   }
 
   // ── İmparatorluk Yatırımları (canlı — Büyüt aktif) ───────────────────

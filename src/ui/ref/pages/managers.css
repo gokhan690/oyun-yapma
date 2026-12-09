@@ -7,12 +7,6 @@
 .mgr2-sheet .ref-trade-title { flex: 1; min-width: 0; }
 
 /* Geri düğmesi (alt görünümlerde) */
-.mgr2-back {
-  min-height: 44px; padding: 0 var(--r-sp-3); border-radius: var(--r-md);
-  background: var(--r-surface); color: var(--r-text); border: 1px solid var(--r-border-lt);
-  font-size: var(--r-fs-md); font-weight: 800; cursor: pointer; flex-shrink: 0;
-}
-.mgr2-back:active { filter: var(--r-pressed); }
 
 /* Toplamlar */
 .mgr2-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--r-sp-2); margin-bottom: var(--r-sp-4); }
@@ -129,6 +123,7 @@
 
 /* Menajer maliyet uyarısı / en iyi firma işareti (HFIX-PLAY) */
 .mgr2-warn { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-warn-text, var(--r-text)); background: var(--r-warn-bg, rgba(229,165,46,0.16)); border-left: 3px solid var(--r-warning); border-radius: var(--r-radius-sm, 8px); padding: var(--r-sp-1, 4px) var(--r-sp-2, 8px); overflow-wrap: anywhere; }
-.mgr2-card__spec--note { font-size: var(--r-fs-xs, 12px); opacity: 0.85; }
+
 .mgr2-firm__best { display: inline-block; font-size: var(--r-fs-xs, 12px); font-weight: 800; color: var(--r-success-text, var(--r-text)); margin-right: var(--r-sp-1, 4px); }
 .mgr2-best { color: var(--r-text); font-weight: 700; }
+

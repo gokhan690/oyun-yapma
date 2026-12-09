@@ -11,10 +11,6 @@ export default defineConfig({
   preview: { port: 4173, strictPort: true },
   build: {
     rollupOptions: {
-      input: {
-        main: 'index.html',
-        firms: 'firms.html',
-      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
@@ -28,8 +24,6 @@ export default defineConfig({
             return m ? `locale-${m[1]}` : 'i18n'
           }
           if (id.includes('/src/game/GameState')) return 'game-core'
-          if (id.includes('/src/ui/components/ShopPanel')) return 'ui-shop'
-          if (id.includes('/src/ui/components/LifestylePanel')) return 'ui-lifestyle'
         },
       },
     },

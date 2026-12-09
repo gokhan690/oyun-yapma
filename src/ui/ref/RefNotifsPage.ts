@@ -1,4 +1,4 @@
-import { backRow, sectionTitle, demoBanner } from './refShared'
+import { backRow, sectionTitle, demoBanner, escapeHtml as esc } from './refShared'
 import { i18n, fmt } from '../../i18n'
 import type { RefPage } from './RefApp'
 import type { GameState } from '../../game/GameState'
@@ -14,10 +14,6 @@ const CATEGORY_EMOJI: Record<GazetteCategory, string> = {
   politics: '🏛️',
   crisis:   '🚨',
   calendar: '📅',
-}
-
-function esc(v: string): string {
-  return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 }
 
 /** Aynı gün içinde aynı metin tek satıra iner ("×3"). */

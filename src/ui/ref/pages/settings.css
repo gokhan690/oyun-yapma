@@ -4,11 +4,7 @@
 
 /* ── Başlık (gökyüzü üstünde: lacivert) ── */
 .ref-settings-page .ref-settings-header { padding: var(--r-sp-3) var(--r-page-x) var(--r-sp-1); }
-.ref-settings-page .ref-settings-title {
-  margin: 0 0 var(--r-sp-1);
-  font-size: var(--r-fs-xl); font-weight: 800; letter-spacing: var(--r-ls-label);
-  color: var(--r-on-sky);
-}
+
 .ref-settings-page .ref-settings-subtitle {
   margin: 0; font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-on-sky-muted);
 }
@@ -264,3 +260,4 @@
 .ref-settings-page .ref-help__terms dt { margin-top: var(--r-sp-3); font-weight: 800; color: var(--r-text); }
 .ref-settings-page .ref-help__terms dd { margin: 2px 0 0; }
 .ref-reset-modal-overlay { z-index: 10050; }
+
