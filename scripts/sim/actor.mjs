@@ -25,7 +25,7 @@ export class Actor {
       get(t, k) {
         const v = t[k]
         if (typeof v !== 'function') return v
-        return (...a) => { self.seq++; calls[k] = (calls[k] ?? 0) + 1; return v.apply(t, a) }
+        return (...a) => { self.seq++; const r = v.apply(t, a); if (r !== false && r !== 0 && r !== null) calls[k] = (calls[k] ?? 0) + 1; return r }   // failed attempts (false/0/null) are not interactions
       },
     })
   }

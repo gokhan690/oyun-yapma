@@ -238,9 +238,9 @@
     "min": -0.148,
     "max": 0.155
    },
-   "share.upgrades": {
-    "min": 0.53,
-    "max": 0.951
+   "share.upgrades (shop)": {
+    "min": 0.492,
+    "max": 0.905
    },
    "share.managers": {
     "min": -0.15,
@@ -249,6 +249,10 @@
    "share.branches/cities": {
     "min": -0.147,
     "max": 0.182
+   },
+   "share.firm levels/upgrades": {
+    "min": -0.13,
+    "max": 0.196
    },
    "share.departments": {
     "min": -0.144,
@@ -271,8 +275,12 @@
     "max": 0.2
    },
    "share.other": {
-    "min": -0.33,
-    "max": -0.02
+    "min": -0.113,
+    "max": 0.194
+   },
+   "share.soft cap (engine)": {
+    "min": -0.368,
+    "max": -0.059
    },
    "share.lifestyle/wellbeing": {
     "min": -0.135,
@@ -515,9 +523,9 @@
     "min": -0.144,
     "max": 0.157
    },
-   "share.upgrades": {
-    "min": 0.676,
-    "max": 0.983
+   "share.upgrades (shop)": {
+    "min": 0.63,
+    "max": 0.95
    },
    "share.managers": {
     "min": -0.15,
@@ -526,6 +534,10 @@
    "share.branches/cities": {
     "min": -0.147,
     "max": 0.163
+   },
+   "share.firm levels/upgrades": {
+    "min": -0.117,
+    "max": 0.199
    },
    "share.departments": {
     "min": -0.143,
@@ -548,8 +560,12 @@
     "max": 0.23
    },
    "share.other": {
-    "min": -0.342,
-    "max": -0.03
+    "min": -0.118,
+    "max": 0.19
+   },
+   "share.soft cap (engine)": {
+    "min": -0.374,
+    "max": -0.068
    },
    "share.lifestyle/wellbeing": {
     "min": -0.131,
@@ -558,132 +574,132 @@
   },
   "bot/continuous/90m": {
    "5m.income": {
-    "min": 248900,
-    "max": 2163000
+    "min": 274800,
+    "max": 1934000
    },
    "5m.nw": {
-    "min": 1066000,
-    "max": 8671000
+    "min": 1099000,
+    "max": 7189000
    },
    "5m.ipos": {
     "min": 0,
     "max": 1
    },
    "5m.cities": {
-    "min": 0,
-    "max": 6
+    "min": 1,
+    "max": 7
    },
    "5m.firms": {
     "min": 4,
-    "max": 8
+    "max": 11
    },
    "5m.cityShare": {
-    "min": -0.013,
-    "max": 0.314
+    "min": -0.033,
+    "max": 0.296
    },
    "10m.income": {
-    "min": 446100000,
-    "max": 8232000000
+    "min": 184500000,
+    "max": 2018000000
    },
    "10m.nw": {
-    "min": 1213000000,
-    "max": 30050000000
+    "min": 1267000000,
+    "max": 8516000000
    },
    "10m.ipos": {
     "min": 0,
-    "max": 5
+    "max": 4
    },
    "10m.cities": {
     "min": 10,
-    "max": 24
+    "max": 19
    },
    "10m.firms": {
-    "min": 25,
-    "max": 57
+    "min": 22,
+    "max": 38
    },
    "10m.cityShare": {
-    "min": -0.009,
-    "max": 0.34
+    "min": 0.002,
+    "max": 0.321
    },
    "15m.income": {
-    "min": 70830000000,
-    "max": 1302000000000
+    "min": 2815000000,
+    "max": 609600000000
    },
    "15m.nw": {
-    "min": 152800000000,
-    "max": 7102000000000
+    "min": 15530000000,
+    "max": 1066000000000
    },
    "15m.ipos": {
     "min": 1,
-    "max": 6
+    "max": 5
    },
    "15m.cities": {
-    "min": 20,
-    "max": 30
+    "min": 16,
+    "max": 29
    },
    "15m.firms": {
-    "min": 51,
-    "max": 76
+    "min": 43,
+    "max": 64
    },
    "15m.cityShare": {
-    "min": -0.038,
-    "max": 0.365
+    "min": 0.007,
+    "max": 0.345
    },
    "20m.income": {
-    "min": 253400000000000,
-    "max": 80860000000000000
+    "min": 79510000000,
+    "max": 2353000000000
    },
    "20m.nw": {
-    "min": 796100000000000,
-    "max": 376700000000000000
+    "min": 610700000000,
+    "max": 16990000000000
    },
    "20m.ipos": {
-    "min": 4,
-    "max": 11
+    "min": 2,
+    "max": 7
    },
    "20m.cities": {
     "min": 20,
     "max": 30
    },
    "20m.firms": {
-    "min": 59,
-    "max": 84
+    "min": 52,
+    "max": 75
    },
    "20m.cityShare": {
-    "min": -0.122,
-    "max": 0.362
+    "min": 0.011,
+    "max": 0.392
    },
    "30m.income": {
-    "min": 1564000000000000000,
-    "max": 20110000000000000000
+    "min": 2776000000000000,
+    "max": 33680000000000000
    },
    "30m.nw": {
-    "min": 35470000000000000000,
-    "max": 464400000000000000000
+    "min": 19520000000000000,
+    "max": 300400000000000000
    },
    "30m.ipos": {
-    "min": 8,
-    "max": 14
+    "min": 5,
+    "max": 11
    },
    "30m.cities": {
     "min": 20,
     "max": 30
    },
    "30m.firms": {
-    "min": 62,
-    "max": 88
+    "min": 60,
+    "max": 84
    },
    "30m.cityShare": {
-    "min": 0.082,
-    "max": 0.416
+    "min": 0.017,
+    "max": 0.324
    },
    "45m.income": {
-    "min": 2283000000000000000,
-    "max": 19970000000000000000
+    "min": 1468000000000000000,
+    "max": 6266000000000000000
    },
    "45m.nw": {
-    "min": 215800000000000000000,
-    "max": 1.406e+21
+    "min": 102300000000000000000,
+    "max": 633300000000000000000
    },
    "45m.ipos": {
     "min": 8,
@@ -698,20 +714,20 @@
     "max": 88
    },
    "45m.cityShare": {
-    "min": 0.182,
-    "max": 0.494
+    "min": 0.06,
+    "max": 0.38
    },
    "60m.income": {
-    "min": 2740000000000000000,
-    "max": 29780000000000000000
+    "min": 1938000000000000000,
+    "max": 18370000000000000000
    },
    "60m.nw": {
-    "min": 484000000000000000000,
-    "max": 2.51e+21
+    "min": 224400000000000000000,
+    "max": 1.411e+21
    },
    "60m.ipos": {
-    "min": 9,
-    "max": 15
+    "min": 8,
+    "max": 14
    },
    "60m.cities": {
     "min": 20,
@@ -722,16 +738,16 @@
     "max": 88
    },
    "60m.cityShare": {
-    "min": 0.225,
-    "max": 0.53
+    "min": 0.12,
+    "max": 0.436
    },
    "90m.income": {
-    "min": 3430000000000000000,
-    "max": 15390000000000000000
+    "min": 3188000000000000000,
+    "max": 13710000000000000000
    },
    "90m.nw": {
-    "min": 1.036e+21,
-    "max": 5.135e+21
+    "min": 809900000000000000000,
+    "max": 3.662e+21
    },
    "90m.ipos": {
     "min": 9,
@@ -746,12 +762,12 @@
     "max": 88
    },
    "90m.cityShare": {
-    "min": 0.238,
-    "max": 0.542
+    "min": 0.202,
+    "max": 0.504
    },
    "firstIpoMin": {
-    "min": 4.48,
-    "max": 10.79
+    "min": 4.62,
+    "max": 10.27
    },
    "ipoCount": {
     "min": 9,
@@ -761,17 +777,17 @@
     "max": 50
    },
    "plateauMaxSec": {
-    "max": 1500
+    "max": 1485
    },
    "plateauUpTo45MinSec": {
-    "max": 630
+    "max": 465
    },
    "maxMinuteJump": {
-    "max": 134.24
+    "max": 144.38
    },
    "victory.economic.activeMin": {
-    "min": 9.8,
-    "max": 20.8
+    "min": 11.2,
+    "max": 26
    },
    "victory.political.activeMin": {
     "allowNull": true,
@@ -792,45 +808,53 @@
     "min": -0.148,
     "max": 0.152
    },
-   "share.upgrades": {
-    "min": 0.54,
-    "max": 0.847
+   "share.upgrades (shop)": {
+    "min": 0.464,
+    "max": 0.77
    },
    "share.managers": {
-    "min": -0.143,
-    "max": 0.157
+    "min": -0.142,
+    "max": 0.158
    },
    "share.branches/cities": {
-    "min": -0.071,
-    "max": 0.23
+    "min": -0.08,
+    "max": 0.221
+   },
+   "share.firm levels/upgrades": {
+    "min": -0.067,
+    "max": 0.234
    },
    "share.departments": {
     "min": -0.145,
     "max": 0.155
    },
    "share.prestige points": {
-    "min": -0.024,
-    "max": 0.28
+    "min": -0.028,
+    "max": 0.282
    },
    "share.IPO rounds": {
     "min": -0.113,
-    "max": 0.187
+    "max": 0.188
    },
    "share.boosts": {
-    "min": -0.043,
-    "max": 0.258
+    "min": -0.042,
+    "max": 0.26
    },
    "share.synergies": {
     "min": -0.063,
     "max": 0.238
    },
    "share.other": {
-    "min": -0.301,
-    "max": 0.005
+    "min": -0.119,
+    "max": 0.189
    },
    "share.lifestyle/wellbeing": {
     "min": -0.15,
-    "max": 0.15
+    "max": 0.151
+   },
+   "share.soft cap (engine)": {
+    "min": -0.335,
+    "max": -0.035
    }
   },
   "human/sessions/28d": {
@@ -979,8 +1003,8 @@
     "max": 0.574
    },
    "firstIpoMin": {
-    "min": 211.82,
-    "max": 401.44
+    "min": 8.82,
+    "max": 24.44
    },
    "ipoCount": {
     "min": 10,
@@ -1021,9 +1045,9 @@
     "min": -0.149,
     "max": 0.152
    },
-   "share.upgrades": {
-    "min": 0.521,
-    "max": 0.885
+   "share.upgrades (shop)": {
+    "min": 0.439,
+    "max": 0.784
    },
    "share.managers": {
     "min": -0.15,
@@ -1032,6 +1056,10 @@
    "share.branches/cities": {
     "min": -0.067,
     "max": 0.24
+   },
+   "share.firm levels/upgrades": {
+    "min": -0.068,
+    "max": 0.251
    },
    "share.departments": {
     "min": -0.145,
@@ -1054,12 +1082,16 @@
     "max": 0.193
    },
    "share.other": {
-    "min": -0.285,
-    "max": 0.03
+    "min": -0.101,
+    "max": 0.21
    },
    "share.lifestyle/wellbeing": {
     "min": -0.196,
     "max": 0.134
+   },
+   "share.soft cap (engine)": {
+    "min": -0.334,
+    "max": -0.029
    }
   },
   "human/continuous/30m": {
@@ -1226,9 +1258,9 @@
     "min": -0.142,
     "max": 0.167
    },
-   "share.upgrades": {
-    "min": 0.738,
-    "max": 1.044
+   "share.upgrades (shop)": {
+    "min": 0.657,
+    "max": 0.984
    },
    "share.managers": {
     "min": -0.142,
@@ -1237,6 +1269,10 @@
    "share.branches/cities": {
     "min": -0.148,
     "max": 0.195
+   },
+   "share.firm levels/upgrades": {
+    "min": -0.094,
+    "max": 0.237
    },
    "share.departments": {
     "min": -0.145,
@@ -1255,8 +1291,12 @@
     "max": 0.316
    },
    "share.other": {
-    "min": -0.312,
-    "max": 0.001
+    "min": -0.135,
+    "max": 0.199
+   },
+   "share.soft cap (engine)": {
+    "min": -0.348,
+    "max": -0.026
    },
    "share.lifestyle/wellbeing": {
     "min": -0.13,
