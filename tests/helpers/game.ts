@@ -143,6 +143,31 @@ export function measure<T>(g: GameState, fn: () => T): { result: T; spent: numbe
   return { result, spent: m0 - g.money + ach, credited: g.money - m0 - ach, incomeDelta: i1 - i0, incomeBefore: i0, incomeAfter: i1 }
 }
 
+/**
+ * Şehirleri açar: gerçek motor yolu (şube aç/yükselt → pay kapısı → şehir kilidi). `n` şehir açılana kadar
+ * (ya da ilerlenemeyene kadar) sürer. Arayüzdeki "sıradaki adım" ile aynı çağrılar.
+ */
+export function expandCities(g: GameState, n: number): void {
+  for (let guard = 0; guard < 400 && g.cities.unlocked.length < n; guard++) {
+    const next = g.nextCityToUnlock()
+    if (!next) return
+    const st = g.cityUnlockStatus(next.id)
+    if (st.ok) { if (!g.unlockCity(next.id, st.cost)) return; continue }
+    const share = st.reqs.find((r) => r.kind === 'share' && !r.ok)
+    const prevId = share?.cityId
+    if (!prevId) return
+    let moved = false
+    for (const pid of Object.keys(g.producers)) {
+      const pv = g.branchPreview(pid, prevId)
+      if ((pv.status === 'open' || pv.status === 'upgrade') && pv.afford) {
+        moved = pv.status === 'open' ? g.openBranch(pid, prevId, pv.cost) : g.upgradeBranch(pid, prevId, pv.cost)
+        if (moved) break
+      }
+    }
+    if (!moved) return
+  }
+}
+
 /** Yuvarlama toleranslı eşitlik (float birikimi için). */
 export function near(a: number, b: number, rel = 1e-9, abs = 1e-6): boolean {
   return Math.abs(a - b) <= Math.max(abs, rel * Math.max(Math.abs(a), Math.abs(b)))
