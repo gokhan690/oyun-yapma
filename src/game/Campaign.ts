@@ -1,6 +1,6 @@
 import type { GameState } from './GameState'
 import { formatMoney } from './Economy'
-import { fmt, tRaw } from '../i18n'
+import { fmt, resolvePlurals, tRaw } from '../i18n'
 import { currentTier } from './SeasonPass'
 
 export interface CampaignStep {
@@ -165,7 +165,7 @@ function localizeCampaignText(): void {
     step.type === 'earn_run' || step.type === 'total_earned' ? `₺${formatMoney(step.target)}` : String(step.target)
   const typeText = (step: CampaignStep): string | undefined => {
     const t = tRaw(`camp_t_${step.type}`)
-    return t === undefined ? undefined : t.replace('{n}', numArg(step))
+    return t === undefined ? undefined : resolvePlurals(t, { n: step.target }).split('{n}').join(numArg(step))
   }
   for (const ch of CAMPAIGN_CHAPTERS) {
     const literalTitle = ch.title
