@@ -1,6 +1,6 @@
 import type { GameState } from '../../game/GameState'
 import type { AdManager, RewardedAdType } from '../../ads/AdManager'
-import { fmtMoney, refToast } from './refShared'
+import { fmtMoney, refToast, escapeHtml as escHtml } from './refShared'
 import { PRODUCERS, producerName } from '../../game/Economy'
 import { calcDailyLoginReward } from '../../game/DailyGoal'
 import { i18n, fmt } from '../../i18n'
@@ -41,9 +41,6 @@ const RECHECK_MS = 4000
 
 const T = (key: string): string => i18n.t(key as keyof Translations)
 const F = (key: string, params: Record<string, string | number>): string => fmt(key as keyof Translations, params)
-const escHtml = (v: string): string => v.replace(/[&<>"']/g, (c) => (
-  c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
-))
 
 /** O oturumda yaşanan iflasın ayrıntıları (yeniden yükleme sonrası yalnız seizedSnapshot kalır). */
 interface BankruptcyInfo { loss: number; reason: string }

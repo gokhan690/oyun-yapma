@@ -12,7 +12,7 @@ import {
   getEventPacingMeta,
   type EventPacingMeta,
 } from '../../game/EventPacing'
-import { fmtMoney, refToast, notePendingAchievement } from './refShared'
+import { fmtMoney, refToast, notePendingAchievement, escapeHtml as esc } from './refShared'
 import './pages/decision.css'
 import { i18n, fmt } from '../../i18n'
 import { diseaseDef, diseaseName } from '../../game/Diseases'
@@ -82,9 +82,6 @@ interface QueuedDecision {
 
 const T = (key: string): string => i18n.t(key as keyof Translations)
 const F = (key: string, params: Record<string, string | number>): string => fmt(key as keyof Translations, params)
-const esc = (v: string): string => v.replace(/[&<>"']/g, (c) => (
-  c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
-))
 
 /** HTML içeren etiketi düz metne çevirir (bildirim metni textContent ile basılır). */
 const plainText = (html: string): string => {
