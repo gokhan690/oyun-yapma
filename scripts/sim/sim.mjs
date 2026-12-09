@@ -8,7 +8,7 @@ import { incomeShares } from './attribution.mjs'
 const FRAME = 500
 const MODULES = ['ExpansionMap', 'Prestige', 'NamedManagers', 'CalendarEvents', 'CrisisEvents', 'LifeEvents', 'PrestigeTree', 'Synergies', 'Research', 'Dynasty',
   'Franchise', 'UndergroundMarket', 'Lifestyle', 'PlayerPersonality', 'PlayerSkills', 'Friendships', 'MentorEnemy', 'Education', 'Travel',
-  'EmpireDepartments', 'PrestigeShop', 'Hobby', 'Career', 'GameClock', 'VictoryConditions']
+  'EmpireDepartments', 'PrestigeShop', 'Hobby', 'Career', 'GameClock', 'VictoryConditions', 'Cities']
 
 export const CHECKPOINTS_CONTINUOUS = [5, 10, 15, 20, 30, 45, 60, 90]
 export const CHECKPOINTS_SESSIONS = [1, 3, 7, 14, 21, 28]
@@ -38,6 +38,27 @@ export async function runSimulation(cfg) {
   }
   let g = newGame()
   const A = new Actor(h, g)
+  A.minute = () => activeMs / 60000      // IPO/tap logs use ACTIVE play minutes (offline gaps excluded)
+  // PERFORMANCE PATCH (sim only): the engine's cityBonusOf rebuilds a cache-key string over every branch on EVERY call
+  // (GameState.ts ~8721), making one income evaluation O(branches^2). Here the per-city bonus is memoised per
+  // (virtual frame, player action, cityVer). Same values, ~10x faster late game. Disable with SIM_NO_PATCH=1.
+  const patchCity = (gs) => {
+    if (process.env.SIM_NO_PATCH) return
+    const C = h.mods.Cities
+    let memo = null
+    gs.cityBonusOf = function (cityId) {
+      const key = `${clock.vt}|${A.seq}|${this.cityVer}`
+      if (!memo || memo.key !== key) memo = { key, bonus: new Map() }
+      let v = memo.bonus.get(cityId)
+      if (v === undefined) {
+        const info = C.computeShare(this.cityRt(), this.cityMetaOf(cityId))
+        v = C.tierBonus(C.effectiveTier(info.pct, this.cities.tiers?.[cityId] ?? 0))
+        memo.bonus.set(cityId, v)
+      }
+      return v
+    }
+  }
+  patchCity(g)
 
   // money ledger by source (wraps the engine's own recordMoneyTx on the live instance)
   const ledger = { credit: {}, debit: {} }
@@ -170,6 +191,7 @@ export async function runSimulation(cfg) {
     g = ng
     A.setGame(g)
     hookLedger(g)
+    patchCity(g)
     const amount = g.applyOfflineEarnings(data.lastSaveTime)
     model.onReturn(A)
     if (g.isIntroFlowReady()) g.startTick()

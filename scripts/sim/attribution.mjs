@@ -14,7 +14,9 @@
 
 export const GROUPS = {
   firms_base: 'firms base',
-  upgrades: 'upgrades', upgrades_global: 'upgrades', firm_upgrades: 'upgrades', firm_level: 'upgrades', firm_maxed: 'upgrades', tier_efficiency: 'upgrades',
+  upgrades: 'upgrades (shop)', upgrades_global: 'upgrades (shop)',
+  firm_upgrades: 'firm levels/upgrades', firm_level: 'firm levels/upgrades', firm_maxed: 'firm levels/upgrades', tier_efficiency: 'firm levels/upgrades',
+  soft_cap: 'soft cap (engine)',
   manager: 'managers',
   branch: 'branches/cities', city: 'branches/cities',
   ipo_rounds: 'IPO rounds',

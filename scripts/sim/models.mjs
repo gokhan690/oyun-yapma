@@ -7,7 +7,7 @@
 //           taps a golden event 70% of visits. --burst N: after a coach tap, 0..N-1 extra quick taps.
 //   onetap  same cadence as human, but exactly ONE action per visit: the top coach card. Nothing else (no wandering, no
 //           spontaneous claims; rewards only through the coach's "claim all" card).
-//   bot     looks every 0.5 s and does everything available instantly: claims, boosts, decisions, coach, upgrades,
+//   bot     looks every 10 s and does everything available instantly: claims, boosts, decisions, coach, upgrades,
 //           branches, cities, IPO, chores.
 //   idle    follows the coach until the first firm is bought, then never touches the game again (offline path only).
 
@@ -62,10 +62,10 @@ export const MODELS = {
   human: (opts) => humanLike(opts, { wander: true, spontaneous: true }),
   onetap: (opts) => humanLike({ ...opts, burst: 1 }, { wander: false, spontaneous: false }),
   bot: () => ({
-    nextGapMs: () => 500,
+    nextGapMs: () => 10000,
     visit(a) {
       a.stats.visits = (a.stats.visits ?? 0) + 1
-      for (let round = 0; round < 6; round++) {
+      for (let round = 0; round < 2; round++) {
         const before = a.stats.firm + a.stats.upg + a.stats.branch + a.stats.cityUnlock + a.stats.ipo + a.stats.claims + a.stats.decisions + a.stats.mgr + a.stats.chores + a.stats.boosts + a.stats.golden
         a.doGolden()
         a.answerDecisions()
@@ -78,12 +78,12 @@ export const MODELS = {
         a.doBranchMove()
         a.doStepBranches()
         a.buyBestMove(5)
-        for (const c of a.coachList().slice(0, 4)) {
-          if (!c.ready || c.id === 'explore' || c.id === 'wait_day') continue
-          if (c.id === 'hire_manager' || c.target.kind === 'rest' || c.target.kind === 'treat' || c.id === 'rival_event' || c.id === 'rival_offer') a.performCoach(c)
-        }
         const after = a.stats.firm + a.stats.upg + a.stats.branch + a.stats.cityUnlock + a.stats.ipo + a.stats.claims + a.stats.decisions + a.stats.mgr + a.stats.chores + a.stats.boosts + a.stats.golden
         if (after === before) break
+      }
+      for (const c of a.coachList().slice(0, 4)) {
+        if (!c.ready || c.id === 'explore' || c.id === 'wait_day') continue
+        if (c.id === 'hire_manager' || c.target.kind === 'rest' || c.target.kind === 'treat' || c.id === 'rival_event' || c.id === 'rival_offer') a.performCoach(c)
       }
     },
     onReturn(a) { a.claimReturnRewards() },

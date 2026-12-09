@@ -44,7 +44,7 @@ export function renderConfig(key, runs, { detail = false } = {}) {
   line('largest 1-min income jump >8m', (r) => `x${r.maxMinuteJump.ratio}@${r.maxMinuteJump.atMin}m`)
   if (c0.schedule === 'continuous') line('coach not ready, longest (s)', (r) => `${r.coachNotReadyMaxSec}@${r.coachNotReadyAtMin}m`)
   for (const id of ['economic', 'political', 'dynasty', 'shadow']) {
-    line(`victory ${id} (active min / day)`, (r) => { const v = r.victory.unlocked[id]; return v ? `${v.activeMin}m (d${v.day})` : `not reached (progress ${r.victory.progress[id]})` })
+    line(`victory ${id} (active min / day)`, (r) => { const v = r.victory.unlocked[id]; return v ? `${v.activeMin}m (d${v.day})` : `not reached (${r.victory.progress[id]}%)` })
   }
   line('decisions answered / golden taps', (r) => `${r.stats.decisions} / ${r.stats.golden}`)
   line('errors caught', (r) => String(r.errors.length))

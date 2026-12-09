@@ -9,6 +9,7 @@ export class Actor {
     this.Econ = h.Econ
     this.mods = h.mods
     this.errors = []
+    this.seq = 0               // bumps on every player action (used by the sim's cityBonusOf memo)
     this.calls = {}            // engine method name -> number of player-initiated calls
     this.stats = { firm: 0, upg: 0, branch: 0, cityUnlock: 0, ipo: 0, boosts: 0, mgr: 0, chores: 0, claims: 0, decisions: 0, golden: 0, offline: 0, comeback: 0, ctaKinds: {}, decisionKinds: {} }
     this.ipoLog = []
@@ -19,11 +20,12 @@ export class Actor {
   setGame(g) {
     this.g = g
     const calls = this.calls
+    const self = this
     this.P = new Proxy(g, {
       get(t, k) {
         const v = t[k]
         if (typeof v !== 'function') return v
-        return (...a) => { calls[k] = (calls[k] ?? 0) + 1; return v.apply(t, a) }
+        return (...a) => { self.seq++; calls[k] = (calls[k] ?? 0) + 1; return v.apply(t, a) }
       },
     })
   }
