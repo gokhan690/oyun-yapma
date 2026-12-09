@@ -1,6 +1,3 @@
-import './ui/tokens.css'
-import './ui/styles.css'
-import './ui/responsive.css'
 import { GameState } from './game/GameState'
 import { SaveManager } from './security/SaveManager'
 import { AdManager } from './ads/AdManager'
@@ -12,6 +9,7 @@ import { OnboardingOverlay, applyOnboardingToState } from './ui/components/Onboa
 import { i18n, normalizeToProductionLang } from './i18n'
 import { installGlobalCrashHandlers, reportCrash } from './utils/crashReport'
 import { RefApp } from './ui/ref/RefApp'
+import './ui/base.css' // RefApp CSS'inden SONRA: eski derlemede taban stiller ref CSS'ini geçersiz kılıyordu (kademe sırası korunur)
 import type { RefNavTab } from './ui/ref/RefBottomNav'
 import { buildRefViewModel } from './ui/ref/refAppDataAdapter'
 
