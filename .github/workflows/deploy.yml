@@ -1,24 +1,25 @@
-name: Deploy to GitHub Pages
+name: Verify and deploy to GitHub Pages
 
+# master  : verify (build + testler + simülasyon + duman testi) -> geçerse GitHub Pages'e dağıt
+# claude/**: yalnız verify (aday sürümler master'a gelmeden kontrol edilir; dağıtım YOK)
 on:
   push:
-    branches: [master]
+    branches: [master, 'claude/**']
+  workflow_dispatch:
 
+# En az yetki; Pages yetkileri yalnız deploy işinde verilir.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Aynı dalda eski koşuyu iptal et (yeni push'ta). Pages dağıtımının kendi kilidi deploy işinde ('pages').
 concurrency:
-  group: pages
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04 # Playwright 1.60 ubuntu 26.04 üzerinde Chromium kuramıyor
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,14 +27,68 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run build
+      # Derleme Pages ile AYNI taban yoluyla yapılır: duman testi ve dağıtılan paket birebir aynı dosyalardır.
+      - name: Build
+        run: npm run build
         env:
           VITE_BASE: /oyun-yapma/
+      # Aşağıdaki iki betik başka işlerce yazılıyor; yoksa adım atlanır (iş yine geçerli kalır).
+      - name: Unit tests
+        run: npm run test --if-present
+      - name: Quick simulation
+        run: npm run sim:quick --if-present
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test (production build, real taps)
+        run: npm run smoke
+        env:
+          VITE_BASE: /oyun-yapma/
+          SMOKE_SHOTS: ${{ runner.temp }}/smoke-shots
+      - name: Upload smoke screenshots (failure only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: ${{ runner.temp }}/smoke-shots
+          if-no-files-found: ignore
+      # Yalnız master: doğrulanan dist, deploy işine paket olarak gider.
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: verify
+    # claude/** dallarında ve diğer her yerde ATLANIR; yalnız master.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Pages dağıtımları art arda sıraya girer, yarıda kesilmez.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+    steps:
       - uses: actions/configure-pages@v4
         with:
           enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - uses: actions/deploy-pages@v4
-        id: deployment
+      # 1. deneme: hata verirse iş durmaz (continue-on-error), sonuç steps.deploy1.outcome ile okunur.
+      - name: Deploy to GitHub Pages (attempt 1)
+        id: deploy1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # 2. deneme yalnız birincisi BAŞARISIZ olduysa; bu da başarısız olursa iş kırmızı biter.
+      - name: Wait before retry
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages (attempt 2)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
