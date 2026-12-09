@@ -50,15 +50,7 @@
 }
 
 /* ── Hanedan başlık kartı ── */
-.ref-life-page .ref-dynasty-head {
-  margin: var(--r-sp-2) var(--r-page-x) 0;
-  padding: var(--r-card-pad);
-  gap: var(--r-sp-3);
-  background: var(--r-card);
-  border: 1px solid var(--r-border-gold);
-  border-radius: var(--r-lg);
-  box-shadow: var(--r-elev-2), var(--r-card-inset);
-}
+
 .ref-life-page .ref-dynasty-info { flex: 1; min-width: 0; }
 .ref-life-page .ref-dynasty-name {
   font-size: var(--r-fs-xl);
@@ -96,75 +88,7 @@
 }
 
 /* ── Ortak kart yüzeyi ── */
-.ref-life-page .ref-spouse-card,
-.ref-life-page .ref-member-row,
-.ref-life-page .ref-legacy-row,
-.ref-life-page .ref-sibling-row,
-.ref-life-page .ref-pet-row,
-.ref-life-page .ref-life-item-row,
-.ref-life-page .ref-life-room-card {
-  background: var(--r-card-soft);
-  border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg);
-  box-shadow: var(--r-elev-1), var(--r-card-inset);
-  padding: var(--r-card-pad);
-  gap: var(--r-sp-3);
-  transition: border-color var(--r-dur) var(--r-ease), opacity var(--r-dur) var(--r-ease);
-}
-.ref-life-page .ref-spouse-card { margin: var(--r-sp-2) var(--r-page-x) 0; }
-.ref-life-page .ref-spouse-card.single {
-  opacity: 1;
-  background: var(--r-surface);
-  border-style: dashed;
-  border-color: var(--r-border);
-}
-.ref-life-page .ref-spouse-name,
-.ref-life-page .ref-member-name,
-.ref-life-page .ref-sibling-name,
-.ref-life-page .ref-pet-name,
-.ref-life-page .ref-legacy-name {
-  font-size: var(--r-fs-lg);
-  font-weight: 800;
-  color: var(--r-text);
-}
-.ref-life-page .ref-spouse-meta,
-.ref-life-page .ref-member-role,
-.ref-life-page .ref-sibling-meta,
-.ref-life-page .ref-pet-meta,
-.ref-life-page .ref-legacy-desc {
-  font-size: var(--r-fs-sm);
-  font-weight: 600;
-  color: var(--r-muted);
-}
-.ref-life-page .ref-spouse-sat,
-.ref-life-page .ref-child-edu {
-  font-size: var(--r-fs-xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-}
-.ref-life-page .ref-spouse-tag {
-  font-size: var(--r-fs-xs);
-  color: var(--r-on-dark);
-  background: var(--r-fill);
-  padding: 1px var(--r-sp-2);
-}
-.ref-life-page .ref-heir-tag {
-  font-size: var(--r-fs-xs);
-  color: var(--r-gold-text);
-  background: var(--r-gold-lt);
-  border: 1px solid var(--r-border-gold);
-  padding: 1px var(--r-sp-2);
-}
-.ref-life-page .ref-member-list,
-.ref-life-page .ref-legacy-list,
-.ref-life-page .ref-sibling-list,
-.ref-life-page .ref-pet-list,
-.ref-life-page .ref-life-cat-list {
-  padding: var(--r-sp-1) var(--r-page-x) 0;
-  gap: var(--r-sp-3);
-}
+
 .ref-life-page .ref-member-chip {
   font-size: var(--r-fs-xs);
   color: var(--r-text2);
@@ -173,69 +97,16 @@
 }
 
 /* Miras: aktif = vurgulu, pasif = sönük ama okunur */
-.ref-life-page .ref-legacy-row.off { opacity: 1; background: var(--r-surface); }
-.ref-life-page .ref-legacy-row.off .ref-legacy-ico-emoji { filter: grayscale(0.9); opacity: 0.7; }
-.ref-life-page .ref-legacy-row:not(.off) {
-  border-color: var(--r-success-brd);
-  background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft));
-}
-.ref-life-page .ref-legacy-pct {
-  font-size: var(--r-fs-xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: var(--r-ls-label);
-  color: var(--r-muted);
-}
-.ref-life-page .ref-legacy-row:not(.off) .ref-legacy-pct { color: var(--r-teal-text); }
-.ref-life-page .ref-sibling-row.deceased { opacity: var(--r-disabled-opacity); }
-.ref-life-page .ref-sibling-deceased { font-size: var(--r-fs-xs); color: var(--r-muted); }
 
 /* Boş durum */
-.ref-life-page .ref-life-empty {
-  margin: 0 var(--r-page-x);
-  padding: var(--r-card-pad);
-  gap: var(--r-sp-3);
-  background: var(--r-card-soft);
-  border: 1px dashed var(--r-border);
-  border-radius: var(--r-lg);
-}
+
 .ref-life-page .ref-life-empty__title { font-size: var(--r-fs-lg); font-weight: 800; }
 .ref-life-page .ref-life-empty__desc { font-size: var(--r-fs-md); color: var(--r-muted); }
 
 /* İpucu şeridi (boş mülk / evcil) — gökyüzü üstünde: on-sky */
-.ref-life-page .ref-life-tab-hint {
-  margin: var(--r-sp-3) var(--r-page-x) 0;
-  padding: var(--r-sp-3) var(--r-card-pad);
-  font-size: var(--r-fs-md);
-  font-weight: 700;
-  color: var(--r-text2);
-  background: var(--r-card-soft);
-  border: 1px solid var(--r-border-lt);
-  border-radius: var(--r-lg);
-  box-shadow: var(--r-elev-1), var(--r-card-inset);
-  text-align: left;
-}
-.ref-life-page .ref-life-travel-banner {
-  margin: var(--r-sp-3) var(--r-page-x) 0;
-  padding: var(--r-sp-3) var(--r-card-pad);
-  font-size: var(--r-fs-md);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--r-text);
-  background: var(--r-gold-lt);
-  border: 1px solid var(--r-border-gold);
-  border-radius: var(--r-lg);
-  box-shadow: var(--r-elev-1), var(--r-card-inset);
-}
 
 /* ── Katalog satırları (konut / araç / seyahat / huzur) ── */
-.ref-life-page .ref-life-item-row { align-items: flex-start; flex-wrap: wrap; }
-.ref-life-page .ref-life-item-row__ico {
-  font-size: var(--r-fs-2xl);
-  width: 40px;
-  line-height: 1.1;
-}
-.ref-life-page .ref-life-item-row__main { flex: 1 1 160px; min-width: 0; }
+
 .ref-life-page .ref-life-item-row__name {
   font-size: var(--r-fs-lg);
   font-weight: 800;
@@ -247,22 +118,7 @@
   color: var(--r-text2);
   margin-top: var(--r-sp-1);
 }
-.ref-life-page .ref-life-item-row__meta {
-  font-size: var(--r-fs-sm);
-  font-weight: 700;
-  color: var(--r-teal-text);
-  margin-top: var(--r-sp-2);
-  line-height: 1.4;
-}
-.ref-life-page .ref-life-item-row__actions {
-  flex: 1 1 100%;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--r-sp-2);
-}
-.ref-life-page .ref-life-item-row__actions .ref-world-btn { flex: 1 1 0; min-width: 96px; }
+
 .ref-life-page .ref-world-city-row__reason {
   flex: 1 1 100%;
   font-size: var(--r-fs-sm);
@@ -273,36 +129,6 @@
 }
 
 /* Durumlar: sahip / alınabilir / yetmiyor / kilitli — birbirinden net ayrışır */
-.ref-life-page .ref-life-item-row.owned,
-.ref-life-page .ref-life-room-card.owned {
-  border: 1px solid var(--r-success-brd);
-  border-left: 4px solid var(--r-success);
-  background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft));
-}
-.ref-life-page .ref-life-item-row.can,
-.ref-life-page .ref-life-room-card.can { border-color: var(--r-accent); }
-.ref-life-page .ref-life-item-row.short,
-.ref-life-page .ref-life-room-card.short { background: var(--r-surface); }
-.ref-life-page .ref-life-item-row.short .ref-life-item-row__ico,
-.ref-life-page .ref-life-room-card.short .ref-life-room-card__ico { filter: grayscale(0.6); opacity: 0.75; }
-.ref-life-page .ref-life-item-row.locked {
-  opacity: 1;
-  background: var(--r-surface);
-  border-style: dashed;
-  border-color: var(--r-border);
-}
-.ref-life-page .ref-life-item-row.locked .ref-life-item-row__ico { filter: grayscale(1); opacity: 0.6; }
-
-.ref-life-page .ref-life-owned-tag {
-  font-size: var(--r-fs-xs);
-  font-weight: 800;
-  letter-spacing: var(--r-ls-label);
-  text-transform: uppercase;
-  color: var(--r-on-dark);
-  background: var(--r-fill-success);
-  padding: 2px var(--r-sp-2);
-  vertical-align: middle;
-}
 
 /* Eksik tutar ölçeri */
 .ref-life-page .life-afford {
@@ -321,16 +147,7 @@
 }
 
 /* ── Oda / hobi / evcil ızgarası ── */
-.ref-life-page .ref-life-room-grid {
-  gap: var(--r-sp-3);
-  padding: var(--r-sp-1) var(--r-page-x) 0;
-}
-.ref-life-page .ref-life-room-card {
-  padding: var(--r-card-pad) var(--r-sp-3);
-  gap: var(--r-sp-2);
-  justify-content: flex-start;
-}
-.ref-life-page .ref-life-room-card__ico { font-size: var(--r-fs-2xl); line-height: 1; }
+
 .ref-life-page .ref-life-room-card__name {
   font-size: var(--r-fs-md);
   font-weight: 800;
@@ -343,8 +160,6 @@
   line-height: 1.35;
   flex: 1;
 }
-.ref-life-page .ref-life-room-card .life-afford { margin-top: 0; }
-.ref-life-page .ref-life-room-card .ref-world-btn { width: 100%; }
 
 /* ── Butonlar: dolu, dokunulabilir, durumlu ── */
 .ref-life-page .ref-world-btn,
@@ -381,7 +196,6 @@
   border-color: var(--r-border);
   box-shadow: none;
 }
-.ref-life-page .ref-sibling-visit-btn { align-self: center; }
 
 /* ═══ v2: özet kartı + kompakt, açılır satırlar ═══ */
 .ref-life-page .life-sum {
@@ -471,7 +285,7 @@ html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .
 .ref-life-page .life-confirm,
 .ref-life-page .life-row > .ref-perf-track { grid-column: 1 / -1; }
 .ref-life-page .life-row__why { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); line-height: 1.35; }
-.ref-life-page .life-row__details { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.45; padding-top: var(--r-sp-1); border-top: 1px dashed var(--r-border); }
+
 .ref-life-page .life-bars { display: flex; flex-direction: column; gap: 2px; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-muted); }
 .ref-life-page .life-afford { margin-top: 0; }
 .ref-life-page .life-tag {
@@ -543,14 +357,14 @@ html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .
   padding: var(--r-sp-2) var(--r-sp-3); text-align: left; cursor: pointer;
   background: var(--r-card-soft); color: var(--r-text); border: 1px solid var(--r-border); border-radius: var(--r-md);
 }
-.ref-life-page .life-opt.sel { border-color: var(--r-accent); background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft)); }
+
 .ref-life-page .life-opt:active { filter: var(--r-pressed); }
 .ref-life-page .life-opt:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-life-page .life-opt__ico { font-size: var(--r-fs-xl); }
 .ref-life-page .life-opt__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ref-life-page .life-opt__txt b { font-size: var(--r-fs-md); font-weight: 800; }
 .ref-life-page .life-opt__txt small { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.35; }
-.ref-life-page .life-opt__tick { font-weight: 800; color: var(--r-text); }
+
 .ref-life-page .life-row__act .life-btn + .life-btn { margin-top: var(--r-sp-2); }
 
 /* Çocuk satırında kriz bloğu: neden + müdahale (bedel düğmede). */
@@ -589,3 +403,4 @@ html:root .ref-ach-page .ref-sec-action { color: var(--r-on-sky); }
 }
 /* görsel yüklenemezse (img kaldırıldı) boş kutu kalmasın */
 .ref-life-page .life-row .life-row__cover:not(:has(> img)) { display: none; }
+

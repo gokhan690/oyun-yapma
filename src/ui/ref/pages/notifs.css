@@ -1,12 +1,5 @@
 /* notifs — sayfaya özel stiller. Tasarım token sözleşmesi: ref-ui.css :root (--r-*). Token dışı sabit renk KULLANMA. */
 
-.ref-notif-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--r-sp-4);
-  padding: var(--r-sp-2) var(--r-page-x) var(--r-sp-6);
-}
-
 .ref-notif-day { display: flex; flex-direction: column; gap: var(--r-sp-2); }
 
 /* Gün etiketi gökyüzü üstünde → on-sky rengi */
@@ -88,13 +81,13 @@
 
 /* LS-23 (v4 son dalga): Yapılacaklar + Gün günlüğü. Renkler yalnız token. */
 .ref-nfp-h { margin: var(--r-sp-3) 0 var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 800; letter-spacing: 0.04em; color: var(--r-text); display: flex; align-items: center; gap: var(--r-sp-2); }
-.ref-nfp-count { min-width: 24px; padding: 0 var(--r-sp-2); border-radius: 999px; background: var(--r-fill); color: var(--r-on-dark); font-size: var(--r-fs-xs); text-align: center; line-height: 22px; }
+
 /* Yapılacaklar: dikkat şeridiyle aynı satır bileşeni (.v4-att__row, attention.css); burada yalnız kap. */
 .ref-nfp-todo__list { padding: var(--r-sp-1) var(--r-card-pad); color: var(--r-text); background: var(--r-card-soft); border: 1px solid var(--r-border-lt); border-radius: var(--r-lg); box-shadow: var(--r-elev-1), var(--r-card-inset); }
 .ref-nfp-todo__none { padding: var(--r-sp-3); font-size: var(--r-fs-sm); color: var(--r-muted); background: var(--r-surface); border-radius: 12px; }
 .ref-nfp-sub { margin: var(--r-sp-2) 0 var(--r-sp-1); font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .ref-nfp-rep { font-size: var(--r-fs-xs); font-weight: 700; color: var(--r-muted); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .ref-nfp-todo__row { transition: none; } }
 
 /* Görsel paketi (V3): yapılacak satırı ikonu */
-.ref-nfp-todo__ico .art-img { margin: 0 auto; }
+
+

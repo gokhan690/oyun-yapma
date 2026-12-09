@@ -47,11 +47,7 @@
 /* ── Yatırım kategorileri ── */
 .ref-empire-page .ref-empire-cat-grid { gap: var(--r-sp-2); padding: var(--r-sp-2) var(--r-page-x) 0; }
 .ref-empire-page .ref-empire-cat-card { padding: var(--r-sp-3) var(--r-sp-2); min-width: 0; }
-.ref-empire-page .ref-empire-cat-card.inactive {
-  opacity: 1; filter: none; background: var(--r-card-soft); border-style: dashed; border-color: var(--r-border);
-}
-.ref-empire-page .ref-empire-cat-card.inactive .ref-empire-cat-card__ico { opacity: 0.55; filter: grayscale(0.6); }
-.ref-empire-page .ref-empire-cat-card.inactive .ref-empire-cat-card__name { color: var(--r-text2); }
+
 .ref-empire-page .ref-empire-cat-card:not(.inactive) { border-color: var(--r-border-gold); background: var(--r-card); }
 .ref-empire-page .ref-empire-cat-card__ico { font-size: var(--r-fs-2xl); line-height: 1.1; }
 .ref-empire-page .ref-empire-cat-card__name { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); margin-top: var(--r-sp-1); }
@@ -201,14 +197,14 @@
 .ref-empire-page .ref-emp-pips i { width: var(--r-sp-2); height: var(--r-sp-2); border-radius: var(--r-pill); background: var(--r-border-lt); }
 .ref-empire-page .ref-emp-pips i.on { background: var(--r-fill); }
 .ref-empire-page .ref-emp-payback { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-teal-text); margin-top: var(--r-sp-1); }
-.ref-empire-page .ref-emp-block { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); margin-top: var(--r-sp-1); }
+
 .ref-empire-page .ref-emp-tag {
   font-size: var(--r-fs-sm); font-weight: 800; text-transform: uppercase; letter-spacing: var(--r-ls-label);
   border-radius: var(--r-pill); padding: var(--r-sp-2) var(--r-sp-3); white-space: nowrap;
 }
 .ref-empire-page .ref-emp-tag.max { background: var(--r-success-bg); color: var(--r-text); border: 1px solid var(--r-success-brd); }
 .ref-empire-page .ref-emp-tag.lock { background: var(--r-border-lt); color: var(--r-text2); }
-.ref-empire-page .ref-emp-done { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text2); padding: var(--r-sp-2) var(--r-sp-1); }
+
 .ref-empire-page .ref-emp-link {
   display: block; width: 100%; min-height: 44px; background: transparent; border: 1px dashed var(--r-border);
   border-radius: var(--r-md); color: var(--r-teal-text); font-family: inherit; font-size: var(--r-fs-md); font-weight: 800; cursor: pointer;
@@ -229,18 +225,12 @@
 }
 
 /* ── Şehir: sıradaki hedef, gereksinimler, açıklamalar ── */
-.ref-empire-page .ref-emp-nextcity__head { display: flex; align-items: center; gap: var(--r-sp-3); margin-top: var(--r-sp-1); font-size: var(--r-fs-lg); }
-.ref-empire-page .ref-emp-nextcity__emoji { font-size: var(--r-fs-2xl); line-height: 1; }
-.ref-empire-page .ref-emp-nextcity__gain { display: flex; flex-wrap: wrap; align-items: center; gap: var(--r-sp-2); margin-top: var(--r-sp-3); }
-.ref-empire-page .ref-emp-nextcity__gain > span:first-child { font-size: var(--r-fs-sm); font-weight: 800; text-transform: uppercase; letter-spacing: var(--r-ls-label); color: var(--r-muted); }
+
 .ref-empire-page .ref-emp-nextcity__reqs { margin-top: var(--r-sp-3); display: grid; gap: var(--r-sp-2); }
 .ref-empire-page .ref-emp-req { display: grid; grid-template-columns: 64px 1fr; gap: var(--r-sp-3); align-items: start; }
 .ref-empire-page .ref-emp-req--stack { display: block; margin-top: var(--r-sp-3); text-align: left; }
 .ref-empire-page .ref-emp-req__lbl { font-size: var(--r-fs-sm); font-weight: 800; color: var(--r-text2); }
 .ref-empire-page .ref-emp-req .ref-emp-prog { margin-top: 0; }
-.ref-empire-page .ref-emp-missing { margin-top: var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); line-height: 1.35; }
-.ref-empire-page .ref-emp-note { margin: var(--r-sp-1) var(--r-page-x) var(--r-sp-2); font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-on-sky-muted); line-height: 1.4; }
-.ref-empire-page .ref-emp-nextcity.done { text-align: center; }
 
 /* ── Rakipler: olay kartı, sayaç, aksiyon satırları ── */
 .ref-empire-page .ref-emp-cd {
@@ -338,10 +328,8 @@
 /* ── Onay bekleyen düğme ── */
 .ref-empire-page [data-confirm].armed { background: var(--r-gold); border-color: var(--r-gold-dk); color: var(--r-text); }
 .ref-empire-page .ref-emp-resp .ref-world-btn { min-height: 44px; }
-.ref-empire-page .ref-rival-offer-banner.expired { opacity: 0.8; }
 
 /* Gökyüzü üstündeki ipucu cümleleri okunur bir yüzeye oturur (sky ortasında 4.2:1 idi). */
-.ref-empire-page .ref-emp-note { background: var(--r-card-soft); color: var(--r-text2); border-radius: var(--r-md); padding: var(--r-sp-2) var(--r-sp-3); }
 
 /* Yan yana/alt alta dokunma hedefleri arasında ≥ 8px */
 .ref-empire-page .ref-emp-gloss-btn { margin-top: var(--r-sp-2); }
@@ -364,11 +352,6 @@
 /* ── v4: sahip olunan kalemler (sayaç + açılır liste) ── */
 .ref-empire-page .ref-emp-owned-toggle { margin-top: var(--r-sp-2); }
 .ref-empire-page .ref-emp-owned { margin-top: var(--r-sp-2); }
-.ref-empire-page .ref-emp-own {
-  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label); text-transform: uppercase;
-  color: var(--r-success-text); background: var(--r-success-bg); border: 1px solid var(--r-success-brd);
-  border-radius: var(--r-pill); padding: 0 var(--r-sp-2); margin-left: var(--r-sp-1); white-space: nowrap; vertical-align: middle;
-}
 
 /* ── v4: alınabilir ama etkisi yok: "değerli" gibi gösterilmez ── */
 .ref-empire-page .ref-emp-row.is-noeffect { border-style: dashed; border-color: var(--r-border); background: var(--r-card-soft); }
@@ -400,3 +383,4 @@
 .ref-empire-page .ref-torpil-row .art-portrait { border: 2px solid var(--r-border-gold, var(--r-border)); }
 .ref-empire-page .ref-emp-enemy__who { display: flex; align-items: center; gap: var(--r-sp-3); }
 .ref-empire-page .ref-emp-enemy__who .art-portrait { border: 2px solid var(--r-danger-brd); }
+

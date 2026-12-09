@@ -191,10 +191,8 @@ html.theme-beach {
    Sayfa CSS'lerinde aynı token hem metin hem dolgu olarak kullanıldığı için koyu temalarda
    (--r-*-dk = okunur METİN tonu) dolgular --r-fill-* ile yeniden verilir. ═══════════ */
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-avatar__lvl { color: var(--r-on-light-fill); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-cat-tab.active { background: var(--r-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-btn.develop { background: linear-gradient(180deg, var(--r-fill-orange) 0%, var(--r-fill-orange-dk) 100%); }
@@ -215,13 +213,10 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-dash-hero { background: linear-gradient(135deg, var(--r-fill), var(--r-fill-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-level-card__badge { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-mode-btn.buy.active { background: var(--r-fill-success); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-mode-btn.sell.active { background: var(--r-fill-danger); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-confirm.buy { background: var(--r-fill-success); }
@@ -230,10 +225,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-confirm.sell { background: var(--r-fill-danger); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-job-card__icon { background: linear-gradient(135deg, var(--r-fill), var(--r-fill-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-job-card__lvl { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-tab.active { background: var(--r-fill); }
@@ -245,7 +238,6 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-main-tab.active { background: var(--r-fill); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-prod-owned-badge { background: var(--r-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-prod-btn.buyable { background: linear-gradient(135deg, var(--r-fill-success), var(--r-fill-success-dk)); }
@@ -269,7 +261,6 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-tab.active { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-card__badge { color: var(--r-on-light-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-toast.ok { background: linear-gradient(135deg, var(--r-fill-success), var(--r-fill-success-dk)); }
@@ -278,10 +269,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-toast.err { background: linear-gradient(135deg, var(--r-fill-danger), var(--r-fill-danger-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-stock-buy-btn { background: var(--r-fill-success); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-stock-sell-btn { background: var(--r-fill-danger); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ipo-confirm-btn { background: var(--r-fill); }
@@ -293,22 +282,17 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-fame-action-btn { background: var(--r-fill); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-sibling-visit-btn { background: var(--r-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-profile-ach-btn { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-bank-btn.deposit { background: linear-gradient(135deg, var(--r-fill), var(--r-fill-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-bank-btn.loan { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-bank-btn.repay { background: linear-gradient(135deg, var(--r-fill-success), var(--r-fill-success-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-spouse-tag { background: var(--r-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-world-btn { background: linear-gradient(180deg, var(--r-fill), var(--r-fill-dk)); }
@@ -317,7 +301,6 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-world-btn.gold { background: linear-gradient(180deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-life-owned-tag { background: var(--r-fill-success); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-buy-mode-btn.active { background: var(--r-fill); }
@@ -332,10 +315,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-prod-action-btn.modernize:not(.disabled):hover { background: var(--r-fill-dk); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-city-active-badge { background: var(--r-fill); }
 
 /* ref-ui.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-city-mgmt-btn { background: var(--r-fill); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-daily-btn--go { background: var(--r-fill); }
@@ -359,7 +340,6 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-ach-chip.active { background: var(--r-fill); }
 
 /* pages/achievements.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-badge { background: var(--r-fill-danger); color: var(--r-on-dark); }
 
 /* pages/achievements.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-claim { background: var(--r-fill); }
@@ -374,10 +354,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-action-btn__go { background: var(--r-fill); }
 
 /* pages/career.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-cj-rec { background: var(--r-fill-gold-dk); }
 
 /* pages/career.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-job-card.is-rec .ref-career-job-card__button { background: var(--r-fill); }
 
 /* pages/career.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-job-card.is-active .ref-career-job-card__button { background: var(--r-fill); }
@@ -440,10 +418,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-page .ref-emp-pips i.on { background: var(--r-fill); }
 
 /* pages/empire.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-page .ref-city-active-badge { background: var(--r-fill); }
 
 /* pages/empire.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-page .ref-city-mgmt-btn--unlock { background: var(--r-fill); }
 
 /* pages/empire.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-empire-page .ref-world-btn { background: var(--r-fill); }
@@ -470,7 +446,6 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-detail .ref-btn.develop { background: var(--r-fill-dk); }
 
 /* pages/firm-detail.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firm-sheet .ref-btn.manager.mgr-assign { background: var(--r-fill-dk); }
 
 /* pages/firm-detail.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firm-sheet .ref-trade-qty-btn.active { background: var(--r-fill); }
@@ -493,16 +468,13 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-firms-lock-banner__cta { background: var(--r-fill); }
 
 /* pages/firms.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-prod-owned-badge { background: var(--r-fill); }
 
 /* pages/firms.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-prod-btn.buyable { background: var(--r-fill-success); }
 
 /* pages/firms.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-prod-lvl-inline { background: var(--r-fill); }
 
 /* pages/firms.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-prod-lvl-btn--active { background: var(--r-fill); }
 
 /* pages/firms.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-firms-page .ref-prod-action-btn.manager:not(.disabled):hover { background: var(--r-fill-blue); }
@@ -520,10 +492,8 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-life-page .ref-subtabs .ref-main-tab.active { background: var(--r-fill); }
 
 /* pages/life.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-life-page .ref-spouse-tag { background: var(--r-fill); }
 
 /* pages/life.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-life-page .ref-life-owned-tag { background: var(--r-fill-success); }
 
 /* pages/life.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-life-page .ref-world-btn,
@@ -555,16 +525,13 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ins__btn { background: var(--r-fill); }
 
 /* pages/market.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ipo__list .lose b { background: var(--r-fill-danger); }
 
 /* pages/market.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ipo__list .gain b { background: var(--r-fill-success); }
 
 /* pages/market.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .ref-ipo-confirm-btn { background: var(--r-fill); }
 
 /* pages/market.css */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .ref-ipo-confirm-btn.confirming { color: var(--r-on-light-fill); }
 
 /* pages/market.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-qty-btn.on { background: var(--r-fill); }
@@ -605,9 +572,7 @@ html.theme-beach {
   color: var(--r-gold);
 }
 /* beyaz zemin (--r-on-dark) üstündeki vurgu metni: açık tonlu --r-*-dk burada okunmaz */
-:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-dash-page .ref-dash-hero__chip--income {
-  color: var(--r-fill-dk);
-}
+
 /* "kapalı" yıldızlar: --r-border (yüzeyle aynı koyulukta) yerine soluk metin tonu */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic, html.theme-beach) .ref-life-page .ref-dynasty-stars .off,
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic, html.theme-beach) .ref-detail .ref-stars .off {
@@ -659,3 +624,4 @@ html.theme-beach .ref-header { background: var(--r-sky-top); }
 html.theme-beach .ref-career-page .ref-cj-doall__sub.is-warn { color: var(--r-on-dark); }
 html.theme-beach .ref-detail .ref-stars .on { color: var(--r-gold-dk); }
 html.theme-beach .ref-daily-btn--claim { background: linear-gradient(180deg, var(--r-gold-lt), var(--r-gold)); color: var(--r-text); }
+

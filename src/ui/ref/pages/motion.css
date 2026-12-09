@@ -15,20 +15,19 @@
   100% { background-color: transparent; }
 }
 
-.v4-pop   { animation: v4Pop 220ms var(--r-ease) both; }
 .v4-rise  { animation: v4Rise 240ms var(--r-ease) both; }
 .v4-flash { animation: v4Flash 400ms var(--r-ease) both; border-radius: var(--r-md); }
 /* Dolum çubuğu: genişlik geçişi; sayfa kendi width değerini set eder. */
-.v4-bar   { transition: width 320ms var(--r-ease); }
 
 @media (prefers-reduced-motion: reduce) {
   .v4-pop, .v4-rise, .v4-flash { animation: none !important; }
-  .v4-bar { transition: none !important; }
+  
   /* Hareketsiz vurgu: "Git" ile gidilen öğe yine de görünür kalsın. */
   .v4-flash { outline: 2px solid var(--r-gold); outline-offset: 2px; }
 }
 html.reduced-motion .v4-pop,
 html.reduced-motion .v4-rise,
 html.reduced-motion .v4-flash { animation: none !important; }
-html.reduced-motion .v4-bar { transition: none !important; }
+
 html.reduced-motion .v4-flash { outline: 2px solid var(--r-gold); outline-offset: 2px; }
+
