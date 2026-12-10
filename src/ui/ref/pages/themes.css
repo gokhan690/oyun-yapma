@@ -191,6 +191,7 @@ html.theme-beach {
    Sayfa CSS'lerinde aynı token hem metin hem dolgu olarak kullanıldığı için koyu temalarda
    (--r-*-dk = okunur METİN tonu) dolgular --r-fill-* ile yeniden verilir. ═══════════ */
 /* ref-ui.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-avatar__lvl { color: var(--r-on-light-fill); }
 
 /* ref-ui.css */
 
@@ -225,8 +226,10 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-confirm.sell { background: var(--r-fill-danger); }
 
 /* ref-ui.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-job-card__icon { background: linear-gradient(135deg, var(--r-fill), var(--r-fill-dk)); }
 
 /* ref-ui.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-job-card__lvl { background: linear-gradient(135deg, var(--r-fill-gold), var(--r-fill-gold-dk)); }
 
 /* ref-ui.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-tab.active { background: var(--r-fill); }
@@ -340,6 +343,7 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-ach-chip.active { background: var(--r-fill); }
 
 /* pages/achievements.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-badge { background: var(--r-fill-danger); color: var(--r-on-dark); }
 
 /* pages/achievements.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-ach-page .ref-rw-claim { background: var(--r-fill); }
@@ -354,8 +358,10 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-action-btn__go { background: var(--r-fill); }
 
 /* pages/career.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-cj-rec { background: var(--r-fill-gold-dk); }
 
 /* pages/career.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-job-card.is-rec .ref-career-job-card__button { background: var(--r-fill); }
 
 /* pages/career.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-career-page .ref-career-job-card.is-active .ref-career-job-card__button { background: var(--r-fill); }
@@ -525,13 +531,16 @@ html.theme-beach {
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ins__btn { background: var(--r-fill); }
 
 /* pages/market.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ipo__list .lose b { background: var(--r-fill-danger); }
 
 /* pages/market.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .mk-ipo__list .gain b { background: var(--r-fill-success); }
 
 /* pages/market.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .ref-ipo-confirm-btn { background: var(--r-fill); }
 
 /* pages/market.css */
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-market-page .ref-ipo-confirm-btn.confirming { color: var(--r-on-light-fill); }
 
 /* pages/market.css */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-trade-qty-btn.on { background: var(--r-fill); }
@@ -572,7 +581,9 @@ html.theme-beach {
   color: var(--r-gold);
 }
 /* beyaz zemin (--r-on-dark) üstündeki vurgu metni: açık tonlu --r-*-dk burada okunmaz */
-
+:is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic) .ref-dash-page .ref-dash-hero__chip--income {
+  color: var(--r-fill-dk);
+}
 /* "kapalı" yıldızlar: --r-border (yüzeyle aynı koyulukta) yerine soluk metin tonu */
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic, html.theme-beach) .ref-life-page .ref-dynasty-stars .off,
 :is(html.theme-dark, html.theme-gold, html.theme-night, html.theme-neon, html.theme-red, html.theme-galactic, html.theme-beach) .ref-detail .ref-stars .off {

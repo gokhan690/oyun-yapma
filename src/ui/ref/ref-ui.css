@@ -225,6 +225,23 @@
   display: block;
 }
 
+.ref-avatar__lvl {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  background: var(--r-gold);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 900;
+  color: var(--r-gold-dk);
+}
+
 .ref-header__info { flex: 1; min-width: 0; }
 
 .ref-header__name {
@@ -845,6 +862,13 @@
   text-shadow: 0 2px 8px rgba(0,0,0,0.4);
   line-height: 1.1;
 }
+.ref-detail-slogan {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.92);
+  text-shadow: 0 1px 5px rgba(0,0,0,0.45);
+  margin-top: 3px;
+}
 
 .ref-detail-body { padding: 14px 14px calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + 26px); gap: 0; }
 
@@ -938,7 +962,7 @@
   gap: 6px;
   box-shadow: var(--r-shadow-sm);
 }
-
+.ref-detail-upg__img { width: 34px; height: 34px; object-fit: contain; display: block; }
 .ref-detail-upg__lbl { font-size: 11px; font-weight: 700; color: var(--r-text2); }
 .ref-detail-upgrades.live { grid-template-columns: 1fr; }
 .ref-detail-upg.live {
@@ -1134,7 +1158,7 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-mgr-current__emoji { font-size: 24px; }
 .ref-mgr-current__name { font-size: 13.5px; font-weight: 900; color: var(--r-text); }
 .ref-mgr-current__bonus { font-size: 11.5px; font-weight: 700; color: var(--r-success); }
-
+.ref-mgr-current__actions { display: flex; gap: 6px; }
 .ref-btn.manager.sm { padding: 8px 12px; font-size: 12px; width: auto; }
 .ref-btn.manager.sm.ghost { background: transparent; color: var(--r-muted); border: 1px solid var(--r-border); }
 
@@ -1300,6 +1324,10 @@ body.ref-sheet-open { overflow: hidden !important; }
 
 .ref-donut-legend { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
 .ref-donut-legend.sm { gap: 3px; }
+.ref-legend-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.ref-legend-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+.ref-legend-lbl { color: var(--r-text2); font-weight: 700; flex: 1; }
+.ref-legend-val { color: var(--r-muted); font-weight: 800; }
 
 .ref-perf-track.sm { height: 5px; }
 
@@ -1327,6 +1355,15 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-detail-upg__price { font-size: 10px; font-weight: 800; color: var(--r-gold-dk); margin-top: 2px; }
 
 .ref-branch-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+.ref-branch-row {
+  display: flex; align-items: center; gap: 11px;
+  background: var(--r-card-soft); border: 1px solid var(--r-border-lt);
+  border-radius: var(--r-md); padding: 10px 13px; box-shadow: var(--r-shadow-sm);
+}
+.ref-branch-ico { font-size: 20px; flex-shrink: 0; }
+.ref-branch-main { flex: 1; min-width: 0; }
+.ref-branch-name { font-size: 12.5px; font-weight: 800; color: var(--r-text); margin-bottom: 5px; }
+.ref-branch-income { font-size: 12px; font-weight: 800; color: var(--r-success); flex-shrink: 0; }
 
 /* ===== İmparatorluk ek bölümler ===== */
 
@@ -1340,6 +1377,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   box-shadow: var(--r-shadow); display: flex; align-items: center; gap: 18px;
 }
 .ref-ach-ring { flex-shrink: 0; }
+.ref-ach-summary__stats { flex: 1; display: flex; flex-direction: column; gap: 7px; }
 
 /* ===== Ana Panel ek (zenginleştirme) ===== */
 
@@ -1348,9 +1386,19 @@ body.ref-sheet-open { overflow: hidden !important; }
   margin: 8px 14px 0; padding: 14px 16px; border-radius: var(--r-lg);
   background: var(--r-card); border: 1.5px solid var(--r-border-gold); box-shadow: var(--r-shadow);
 }
-
+.ref-job-card__top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+.ref-job-card__icon {
+  width: 46px; height: 46px; border-radius: var(--r-md); flex-shrink: 0;
+  background: linear-gradient(135deg, var(--r-teal), var(--r-teal-dk));
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+}
+.ref-job-card__id { flex: 1; min-width: 0; }
 .ref-job-card__title { font-size: 16px; font-weight: 900; color: var(--r-text); }
 .ref-job-card__company { font-size: 11.5px; font-weight: 700; color: var(--r-muted); }
+.ref-job-card__lvl {
+  background: linear-gradient(135deg, var(--r-gold), var(--r-gold-dk)); color: #fff;
+  font-size: 12px; font-weight: 900; padding: 5px 11px; border-radius: var(--r-pill); box-shadow: var(--r-shadow-gold); flex-shrink: 0;
+}
 
 /* ===== Piyasa ek ===== */
 .ref-sentiment-lbl { text-align: center; font-size: 12px; font-weight: 800; color: var(--r-success); margin-top: -4px; }
@@ -1378,6 +1426,11 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-milestone-track { position: relative; display: flex; justify-content: space-between; }
 .ref-milestone-line { position: absolute; top: 13px; left: 4%; right: 4%; height: 4px; border-radius: 999px; background: rgba(0,0,0,0.1); }
 .ref-milestone-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--r-gold), var(--r-gold-dk)); }
+.ref-milestone-node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 1; }
+.ref-milestone-node img { width: 28px; height: 28px; object-fit: contain; filter: grayscale(0.7); opacity: 0.5; }
+.ref-milestone-node.on img { filter: none; opacity: 1; }
+.ref-milestone-node span { font-size: 9px; font-weight: 800; color: var(--r-muted); }
+.ref-milestone-node.on span { color: var(--r-gold-dk); }
 
 .ref-ach-tabs { display: flex; gap: 6px; padding: 12px 14px 4px; }
 .ref-ach-tab {
@@ -1512,13 +1565,18 @@ body.ref-sheet-open { overflow: hidden !important; }
 }
 
 /* Tur 3 (B3): gerçek ekonomi satırı (net kâr / geri dönüş / menajer maaşı) */
-
+.ref-prod-econ-line {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 0 13px 4px; font-size: 10.5px; font-weight: 700;
+}
+.ref-prod-econ-line:empty { display: none; }
 .ref-prod-econ-item { color: var(--r-muted); }
 .ref-prod-econ-item.pos { color: var(--r-success); }
 .ref-prod-econ-item.neg { color: var(--r-danger); }
 
 /* Tur 3 (B3): yatırım etiketleri (maks. 2/kart) */
-
+.ref-prod-labels { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 13px 6px; }
+.ref-prod-labels:empty { display: none; }
 .ref-prod-label-chip {
   font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: var(--r-pill);
   color: #fff; white-space: nowrap; line-height: 1.5;
@@ -1625,6 +1683,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   font-size: 13px; font-weight: 800; background: var(--r-accent); color: #fff;
 }
 .ref-ipo-confirm-btn:disabled { background: var(--r-muted-lt); color: var(--r-muted); cursor: not-allowed; }
+.ref-ipo-confirm-btn.confirming { background: #FFB02E; color: #000; }
 
 /* ===== Sağlık & Hastalık (RefCareerPage) ===== */
 .ref-health-card {
@@ -1710,7 +1769,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   font-size: 13px; font-weight: 800; border: 1px solid var(--r-border-lt);
 }
 .ref-karma-good { background: rgba(5,150,105,0.08); border-color: rgba(5,150,105,0.25); color: var(--r-success); }
-
+.ref-karma-bad  { background: rgba(220,38,38,0.08); border-color: rgba(220,38,38,0.25); color: var(--r-danger); }
 .ref-karma-val { font-size: 15px; font-weight: 900; }
 
 /* ===== Kardeşler (RefFamilyPage) ===== */
@@ -1726,7 +1785,10 @@ body.ref-sheet-open { overflow: hidden !important; }
   border: 1px solid var(--r-border-lt); box-shadow: var(--r-shadow-sm);
 }
 .ref-profile-avatar-wrap { position: relative; flex-shrink: 0; }
-
+.ref-profile-avatar {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+  border: 2.5px solid var(--r-teal); display: block;
+}
 .ref-profile-avatar-ring {
   position: absolute; inset: -4px; border-radius: 50%;
   border: 2px solid rgba(19,184,166,0.3); pointer-events: none;
@@ -1860,7 +1922,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   background: var(--r-card, #fff); border-radius: var(--r-md); box-shadow: var(--r-shadow-sm);
 }
 .ref-torpil-row.active { border-left: 3px solid var(--r-success); }
-
+.ref-torpil-row.gift-due { border-left: 3px solid var(--r-warning); }
 .ref-torpil-row__ico { font-size: 22px; flex-shrink: 0; }
 .ref-torpil-row__main { flex: 1; min-width: 0; }
 .ref-torpil-row__name { font-size: 12px; font-weight: 800; color: var(--r-text); }
@@ -1903,6 +1965,8 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-rival-relation { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .ref-rival-relation__lbl { font-size: 12px; font-weight: 800; color: var(--r-text2); width: 72px; flex-shrink: 0; }
 .ref-rival-relation .ref-perf-track { flex: 1; }
+.ref-rival-card__actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.ref-rival-card__actions .ref-world-btn { flex: 1; min-width: 90px; }
 
 .ref-rival-offer-banner {
   margin: 8px 14px 0; padding: 12px; border-radius: var(--r-md);
@@ -2039,7 +2103,7 @@ body.ref-sheet-open { overflow: hidden !important; }
 .ref-job-card__lvl-pill { color: #fff; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 20px; white-space: nowrap; align-self: flex-start; flex-shrink: 0; }
 .ref-career-tips { display: flex; flex-direction: column; gap: 4px; padding: 0 2px 4px; }
 .ref-career-tip { font-size: 0.73rem; padding: 5px 10px; border-radius: 6px; }
-
+.ref-career-tip--warn { background: #fef3c7; color: #92400e; }
 .ref-career-tip--good { background: #dcfce7; color: #166534; }
 .ref-health-stats { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 6px; }
 .ref-health-stat { display: flex; align-items: center; gap: 8px; }
@@ -2196,8 +2260,19 @@ body.ref-sheet-open { overflow: hidden !important; }
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
   padding: 12px 14px 4px;
 }
+.ref-cities-kpi__item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: rgba(255,255,255,0.65); border-radius: 10px; padding: 8px 4px;
+  box-shadow: var(--r-shadow-sm);
+}
+.ref-cities-kpi__item > span { font-size: 14px; }
+.ref-cities-kpi__item > b { font-size: 12px; font-weight: 800; color: var(--r-text1); }
+.ref-cities-kpi__item > small { font-size: 9px; color: var(--r-text2); }
 
 .ref-cities-journey { overflow-x: auto; padding: 4px 14px 16px; -webkit-overflow-scrolling: touch; }
+.ref-cities-journey__inner {
+  display: flex; align-items: flex-start; min-width: max-content;
+}
 
 .ref-city-mgmt-card__name { font-size: 14px; font-weight: 800; color: var(--r-text1); }
 
@@ -2219,6 +2294,11 @@ body.ref-sheet-open { overflow: hidden !important; }
 }
 .ref-detail-ib-row span { color: var(--r-muted); min-width: 0; }
 .ref-detail-ib-row b { font-weight: 800; color: var(--r-text); flex-shrink: 0; }
+.ref-detail-ib-row--total {
+  margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(0,0,0,0.08);
+}
+.ref-detail-ib-row--total span { color: var(--r-text2); font-weight: 700; }
+.ref-detail-ib-row--total b { color: var(--r-success); font-size: 13px; }
 
 /* ── Tur 7 Fix: İmparatorluk Kart Kategorisi ───────────────────────── */
 
@@ -2355,7 +2435,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   margin-bottom: 8px;
 }
 .ref-reward-desc { margin: 0 0 4px; font-size: 13px; color: var(--r-muted); line-height: 1.4; }
-
+.ref-reward-warn { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--r-orange-dk); }
 .ref-reward-primary {
   width: 100%;
   margin-top: 16px;
@@ -2425,7 +2505,7 @@ body.ref-sheet-open { overflow: hidden !important; }
   cursor: pointer;
   line-height: 1;
 }
-
+.ref-decision-emoji { font-size: 38px; line-height: 1; text-align: center; margin-bottom: 4px; }
 .ref-decision-title { margin: 0 0 8px; font-size: 17px; font-weight: 800; color: var(--r-text); text-align: center; }
 .ref-decision-body { margin: 0 0 14px; font-size: 13.5px; color: var(--r-muted); line-height: 1.45; text-align: center; }
 .ref-decision-options { display: flex; flex-direction: column; gap: 9px; }
@@ -2605,7 +2685,7 @@ body.ref-sheet-open { overflow: hidden !important; }
 /* ── RTL overrides (Arabic) ─────────────────────────────────────── */
 [dir="rtl"] .ref-back-btn { direction: rtl; }
 [dir="rtl"] .ref-torpil-row.active { border-left: none; border-right: 3px solid var(--r-success); }
-
+[dir="rtl"] .ref-torpil-row.gift-due { border-left: none; border-right: 3px solid var(--r-warning); }
 [dir="rtl"] .ref-rival-card.gone.bankrupt { border-left: none; border-right: 3px solid var(--r-warning); }
 [dir="rtl"] .ref-rival-card.allied { border-left: none; border-right: 3px solid var(--r-success); }
 [dir="rtl"] .ref-rival-card.hostile { border-left: none; border-right: 3px solid var(--r-danger); }

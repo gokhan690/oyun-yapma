@@ -221,7 +221,7 @@
 .ref-market-page .mk-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--r-sp-3); }
 .ref-market-page .mk-card__title { font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text); }
 .ref-market-page .mk-card__bal { font-size: var(--r-fs-xl); font-weight: 800; color: var(--r-text); overflow-wrap: anywhere; }
-
+.ref-market-page .mk-card__bal.debt { color: var(--r-danger-text); }
 .ref-market-page .mk-card__rate,
 .ref-market-page .mk-card__limit { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-muted); line-height: 1.35; }
 .ref-market-page .mk-seg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--r-sp-2); }
@@ -348,6 +348,7 @@
 .ref-market-page .ref-ipo-confirm-btn:disabled {
   background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed;
 }
+.ref-market-page .ref-ipo-confirm-btn.confirming { background: var(--r-warning); color: var(--r-on-light-fill); opacity: 1; }
 
 /* ── Alım/satım paneli (body'ye eklenir; sınıf adlarıyla hedeflenir) ── */
 .ref-trade-sheet {
@@ -369,7 +370,7 @@
 .ref-trade-price { font-size: var(--r-fs-2xl); font-weight: 800; color: var(--r-text); }
 .ref-trade-sheet .mk-tr-price { display: flex; align-items: center; justify-content: space-between; gap: var(--r-sp-3); margin-bottom: var(--r-sp-2); }
 .ref-trade-sheet .mk-tr-price__main { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--r-sp-2); min-width: 0; }
-
+.ref-trade-sheet .mk-tr-updated { font-style: normal; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-blue-text); }
 .ref-trade-sheet .mk-tr-meta {
   display: flex;
   justify-content: space-between;
@@ -454,11 +455,21 @@
 .ref-market-page .mk-warn.confirm { border-color: var(--r-gold-brd); font-weight: 800; }
 .ref-market-page .mk-act-row { display: grid; grid-template-columns: 1fr; gap: var(--r-sp-2); }
 .ref-market-page .mk-act-row.two { grid-template-columns: 1fr 2fr; }
-
+.ref-market-page .mk-cancel {
+  min-height: 48px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--r-border);
+  background: var(--r-surface);
+  color: var(--r-text);
+  font-size: var(--r-fs-md);
+  font-weight: 800;
+}
+.ref-market-page .mk-cancel:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
+.ref-market-page .mk-act.confirming { background: var(--r-warning); border-color: var(--r-gold-dk); color: var(--r-on-light-fill); }
 .ref-market-page .mk-chips { grid-template-columns: repeat(4, 1fr); }
 
 .ref-market-page .mk-ins__state.bad { color: var(--r-danger-text); }
-
+.ref-market-page .mk-ins__card.unpaid { border-color: var(--r-danger-brd); }
 .ref-market-page .mk-ins__btn:disabled { background: var(--r-border-lt); color: var(--r-text2); border-color: var(--r-border); box-shadow: none; opacity: 1; cursor: not-allowed; }
 
 /* ── Prestij mağazası / ağaç ── */
@@ -471,7 +482,7 @@
   font-size: var(--r-fs-lg); font-weight: 800; color: var(--r-text);
 }
 .ref-market-page .mk-pres__bal b { font-size: var(--r-fs-sm); color: var(--r-text2); }
-
+.ref-market-page .mk-pres__note { padding: var(--r-sp-2) var(--r-sp-3); border-radius: var(--r-md); background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft)); border: 1px solid var(--r-success-brd); color: var(--r-text); font-size: var(--r-fs-sm); font-weight: 800; }
 .ref-market-page .mk-pres__toggle {
   width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center;
   padding: 0 var(--r-card-pad); border-radius: var(--r-md);
@@ -479,7 +490,7 @@
   font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text);
 }
 .ref-market-page .mk-pres__toggle:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
-
+.ref-market-page .mk-pres__list { display: flex; flex-direction: column; gap: var(--r-sp-2); margin-top: var(--r-sp-2); }
 .ref-market-page .mk-pres__row {
   padding: var(--r-sp-3) var(--r-card-pad);
   background: var(--r-card-soft); border: 1px solid var(--r-border-lt); border-radius: var(--r-lg);
