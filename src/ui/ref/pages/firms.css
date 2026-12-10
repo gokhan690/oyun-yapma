@@ -443,11 +443,14 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto; font-variant-numeric: tabular-nums;
 }
 .ref-firms-page .ref-prod-stat b.inc { font-size: var(--r-fs-lg); color: var(--r-text); }
-
+.ref-firms-page .ref-prod-econ-line {
+  display: flex; flex-wrap: wrap; gap: var(--r-sp-2) var(--r-sp-4); padding: 0; margin: 0;
+  font-size: var(--r-fs-sm); font-weight: 800;
+}
 .ref-firms-page .ref-prod-econ-item { color: var(--r-muted); }
 .ref-firms-page .ref-prod-econ-item.pos { color: var(--r-text); }
 .ref-firms-page .ref-prod-econ-item.neg { color: var(--r-danger-text); }
-
+.ref-firms-page .ref-prod-labels { display: flex; flex-wrap: wrap; gap: var(--r-sp-2); padding: 0; }
 .ref-firms-page .ref-prod-label-chip {
   font-size: max(12px, var(--r-fs-xs)); font-weight: 800; padding: 2px var(--r-sp-2);
   border-radius: var(--r-pill); color: var(--r-on-dark); line-height: 1.4;

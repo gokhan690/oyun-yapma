@@ -57,6 +57,12 @@
   overflow-wrap: anywhere;
   text-shadow: 0 1px 2px color-mix(in srgb, var(--r-text) 70%, transparent);
 }
+.ref-detail .ref-detail-slogan {
+  font-size: var(--r-fs-md);
+  font-weight: 600;
+  color: var(--r-on-dark);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--r-text) 80%, transparent);
+}
 
 .ref-detail .ref-detail-body {
   padding: var(--r-sp-4) var(--r-page-x) calc(var(--r-nav-h) + env(safe-area-inset-bottom, 0px) + var(--r-sp-6));
@@ -197,7 +203,9 @@
 .ref-detail .ref-detail-2col { margin-bottom: 0; gap: var(--r-sp-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .ref-detail .ref-mini-donut { flex-direction: column; align-items: stretch; gap: var(--r-sp-2); }
 .ref-detail .ref-mini-donut .ref-donut-svg { align-self: center; }
-
+.ref-detail .ref-legend-row { gap: var(--r-sp-1); font-size: var(--r-fs-sm); min-width: 0; }
+.ref-detail .ref-legend-lbl { color: var(--r-text2); min-width: 0; overflow-wrap: anywhere; }
+.ref-detail .ref-legend-val { color: var(--r-text); font-weight: 800; }
 .ref-detail .ref-area-svg { display: block; width: 100%; height: auto; }
 
 /* ───────────────────────── Bölüm başlıkları (gökyüzü zemini) ───────────────────────── */
@@ -243,6 +251,13 @@
 .ref-detail .ref-detail-ib-row { font-size: var(--r-fs-md); gap: var(--r-sp-3); }
 .ref-detail .ref-detail-ib-row span { color: var(--r-text2); }
 .ref-detail .ref-detail-ib-row b { color: var(--r-text); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.ref-detail .ref-detail-ib-row--total {
+  margin-top: var(--r-sp-1);
+  padding-top: var(--r-sp-3);
+  border-top: 1px solid var(--r-border-lt);
+}
+.ref-detail .ref-detail-ib-row--total span { color: var(--r-muted); font-weight: 700; }
+.ref-detail .ref-detail-ib-row--total b { font-size: var(--r-fs-2xl); font-weight: 800; color: var(--r-success-text); line-height: 1.1; }
 
 /* ───────────────────────── Butonlar (ortak durumlar) ───────────────────────── */
 .ref-detail .ref-btn,
@@ -372,6 +387,9 @@
 
 /* ───────────────────────── Şubeler ───────────────────────── */
 .ref-detail .ref-branch-list { gap: var(--r-sp-2); margin-bottom: 0; }
+.ref-detail .ref-branch-row { padding: var(--r-sp-3) var(--r-card-pad); gap: var(--r-sp-3); min-height: 44px; }
+.ref-detail .ref-branch-name { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-text); margin-bottom: var(--r-sp-1); }
+.ref-detail .ref-branch-income { font-size: var(--r-fs-md); font-weight: 800; color: var(--r-success-text); white-space: nowrap; }
 
 /* ───────────────────────── Paneller (menajer / satış): opak sheet ───────────────────────── */
 .ref-firm-overlay {
@@ -500,6 +518,7 @@
 .ref-detail .ref-detail-danger-zone { margin-top: var(--r-sp-6); padding-top: var(--r-sp-4); border-top: 1px solid var(--r-border-lt); }
 .ref-detail .ref-detail-actions.live .ref-detail-develop-wrap + .ref-detail-develop-wrap { margin-top: var(--r-sp-2); }
 
+.ref-firm-sheet .ref-confirm-note { font-size: var(--r-fs-md); font-weight: 600; color: var(--r-text2); line-height: 1.4; margin-bottom: var(--r-sp-3); }
 .ref-firm-sheet .ref-confirm-actions { display: flex; gap: var(--r-sp-3); margin-top: var(--r-sp-3); }
 .ref-firm-sheet .ref-confirm-actions button {
   flex: 1 1 0; min-height: 48px; border-radius: var(--r-md); font-size: var(--r-fs-lg); font-weight: 800; cursor: pointer;
@@ -540,7 +559,11 @@
   color: var(--r-muted);
 }
 .ref-detail .ref-detail-own__head .ref-detail-lvl { font-size: var(--r-fs-sm); }
-
+.ref-detail .ref-detail-own__max {
+  font-size: var(--r-fs-xs); font-weight: 800; letter-spacing: var(--r-ls-label);
+  padding: 3px 10px; border-radius: var(--r-pill);
+  background: var(--r-fill-gold); color: var(--r-on-dark);
+}
 .ref-detail .ref-detail-own__count { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--r-sp-2); }
 .ref-detail .ref-detail-own__num {
   font-size: var(--r-fs-2xl); font-weight: 800; line-height: 1.1; color: var(--r-text);

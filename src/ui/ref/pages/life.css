@@ -285,7 +285,7 @@ html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .
 .ref-life-page .life-confirm,
 .ref-life-page .life-row > .ref-perf-track { grid-column: 1 / -1; }
 .ref-life-page .life-row__why { font-size: var(--r-fs-sm); font-weight: 700; color: var(--r-text2); line-height: 1.35; }
-
+.ref-life-page .life-row__details { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.45; padding-top: var(--r-sp-1); border-top: 1px dashed var(--r-border); }
 .ref-life-page .life-bars { display: flex; flex-direction: column; gap: 2px; font-size: var(--r-fs-xs); font-weight: 800; color: var(--r-muted); }
 .ref-life-page .life-afford { margin-top: 0; }
 .ref-life-page .life-tag {
@@ -357,14 +357,14 @@ html[lang="de"] .ref-life-page .life-chip__ico, html[lang="ru"] .ref-life-page .
   padding: var(--r-sp-2) var(--r-sp-3); text-align: left; cursor: pointer;
   background: var(--r-card-soft); color: var(--r-text); border: 1px solid var(--r-border); border-radius: var(--r-md);
 }
-
+.ref-life-page .life-opt.sel { border-color: var(--r-accent); background: color-mix(in srgb, var(--r-success) 9%, var(--r-card-soft)); }
 .ref-life-page .life-opt:active { filter: var(--r-pressed); }
 .ref-life-page .life-opt:focus-visible { outline: none; box-shadow: var(--r-focus-ring); }
 .ref-life-page .life-opt__ico { font-size: var(--r-fs-xl); }
 .ref-life-page .life-opt__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ref-life-page .life-opt__txt b { font-size: var(--r-fs-md); font-weight: 800; }
 .ref-life-page .life-opt__txt small { font-size: var(--r-fs-sm); font-weight: 600; color: var(--r-text2); line-height: 1.35; }
-
+.ref-life-page .life-opt__tick { font-weight: 800; color: var(--r-text); }
 .ref-life-page .life-row__act .life-btn + .life-btn { margin-top: var(--r-sp-2); }
 
 /* Çocuk satırında kriz bloğu: neden + müdahale (bedel düğmede). */
